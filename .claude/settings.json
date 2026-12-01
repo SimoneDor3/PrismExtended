@@ -1,0 +1,6 @@
+{
+  "env": {
+    "PONYTAIL_DEFAULT_MODE": "off",
+    "GATEGUARD_EXEMPT_GLOBS": "product/**,product-desktop/**"
+  }
+}
