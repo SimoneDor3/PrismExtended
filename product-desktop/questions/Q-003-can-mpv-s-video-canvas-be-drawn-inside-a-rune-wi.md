@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Status | open |
-| Topic | player |
+| Topic | canvas |
 | Blocking | no |
 | Raised | 2026-12-02 |
 | Answered by | - |

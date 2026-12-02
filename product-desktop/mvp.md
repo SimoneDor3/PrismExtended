@@ -22,7 +22,7 @@ listen to your podcasts as Prism does on Android (including new episodes and dis
 
 Later ideas, wanted but not needed to replace YouTube Music in the browser:
 
-- F-010 Downloads on desktop, F-011 Canvas (waits on Q-003), F-012 Replay, F-002 Sing.
+- F-010 Downloads on desktop, F-011 Canvas (waits on Q-003), F-012 Replay, F-014 DJ mode, F-015 lyrics translation and pronunciation, F-016 your own music files, F-002 Sing.
 - F-013 Play on another device, live (move what's playing between phone and PC, like Spotify Connect).
 - F-001 Prism Desktop for listeners without the phone app.
 

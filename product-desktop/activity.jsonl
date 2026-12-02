@@ -33,3 +33,12 @@
 {"t": "2026-12-02T21:23:28+01:00", "kind": "decision", "text": "D-007 accepted: Home hides sections whose feature isn't built yet"}
 {"t": "2026-12-02T21:25:12+01:00", "kind": "feature", "text": "F-013 added (later): Play on another device, live", "item": "F-013"}
 {"t": "2026-12-02T21:25:13+01:00", "kind": "discovery", "text": "mvp.md written: goal, 7 MVP features, later ideas, measures", "command": "/chef:discover mvp"}
+{"t": "2026-12-02T21:26:42+01:00", "kind": "topic", "text": "topic home: in progress"}
+{"t": "2026-12-02T21:28:33+01:00", "kind": "decision", "text": "D-008 accepted: Home layout syncs between phone and PC"}
+{"t": "2026-12-02T21:34:33+01:00", "kind": "topic", "text": "topic home: covered"}
+{"t": "2026-12-02T21:34:33+01:00", "kind": "topic", "text": "topic player: in progress"}
+{"t": "2026-12-02T21:36:35+01:00", "kind": "feature", "text": "F-014 added (later): DJ mode on desktop", "item": "F-014"}
+{"t": "2026-12-02T21:36:36+01:00", "kind": "topic", "text": "topic player: covered"}
+{"t": "2026-12-02T21:38:36+01:00", "kind": "feature", "text": "F-015 added (later): Lyrics translation and pronunciation on desktop", "item": "F-015"}
+{"t": "2026-12-02T21:38:36+01:00", "kind": "feature", "text": "F-016 added (later): Your own music files on desktop", "item": "F-016"}
+{"t": "2026-12-02T21:38:56+01:00", "kind": "discovery", "text": "Acceptance criteria: F-008 Home, F-005 Player, F-006 Lyrics (draft)", "command": "/chef:discover mvp"}
