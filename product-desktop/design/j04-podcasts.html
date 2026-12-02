@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Prism Desktop · J-04 Podcasts (mockup)</title>
+<link rel="stylesheet" href="mock.css">
+<style>
+.ep { width: 236px; flex: none; }
+.ep .p { width: 236px; height: 133px; border-radius: 14px; position: relative; overflow: hidden; }
+.ep .p .bar2 { position: absolute; left: 0; bottom: 0; height: 4px; background: var(--split); }
+.ep .n { font: 500 15px/20px Outfit; margin-top: 8px; } .ep .s { font: 400 13px Outfit; }
+.tiles2 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+.gt { height: 92px; border-radius: 16px; padding: 14px 16px; font: 500 18px Outfit; color: #fff; display: flex; align-items: end; }
+.sh .p { border-radius: 14px; }
+.epr { display: grid; grid-template-columns: 168px 1fr auto; gap: 18px; padding: 10px; border-radius: 16px; align-items: start; }
+.epr:hover, .epr.hov { background: var(--ph); }
+.epr .p { width: 168px; height: 95px; border-radius: 12px; position: relative; overflow: hidden; }
+.epr .p .bar2 { position: absolute; left: 0; bottom: 0; height: 4px; background: var(--split); }
+.epr .t { font: 500 17px/23px Outfit; } .epr .m { font: 400 14px Outfit; margin-top: 4px; } .epr .d { font: 400 14px/20px Outfit; margin-top: 6px; }
+.epr.now .t { color: #8ab4ff; }
+.dlg { position: absolute; inset: 0; background: hsl(0 0% 0% / .5); display: grid; place-items: center; z-index: 5; }
+.dlg .box { width: 560px; border-radius: 28px; background: var(--s2); padding: 28px; border: 1px solid var(--line); }
+.field { height: 52px; border-radius: 14px; border: 2px solid var(--accent); padding: 0 16px; display: flex; align-items: center; font: 400 16px Outfit; margin-top: 16px; }
+.field.err { border-color: #ff6b81; }
+.mini .ctl .sp { font: 500 14px Outfit; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); }
+</style>
+</head>
+<body>
+<div class="bar" id="bar">
+  <b>J-04 Podcasts</b>
+  <button data-s="podcasts" class="on">1 Podcasts</button>
+  <button data-s="genre">2 Genre</button>
+  <button data-s="show">3 Show</button>
+  <span class="sep"></span><span id="states"></span>
+  <span class="sep"></span><span id="themes"></span>
+</div>
+<div class="stage">
+  <div class="win dark" id="win">
+    <div class="title"><span><img class="tlogo" src="../../docs/screenshots/icon.png" alt="">Prism</span><span class="dots"><span>—</span><span>☐</span><span>✕</span></span></div>
+    <div class="app">
+      <nav class="rail" id="rail"></nav>
+      <div class="page"><div id="content"></div><div id="mini"></div></div>
+    </div>
+  </div>
+</div>
+<div class="notes" id="notes"></div>
+<script>
+const I = n => `<img class="ico" src="../../design/icons/${n}.svg" alt="">`;
+const G = i => "g" + (i % 8 + 1);
+const ph = on => on ? " ph" : "";
+function rail() { document.getElementById("rail").innerHTML = [["Home", "Home"], ["Library", "Library"], ["Search", "Search"]].map(([n, ic]) => `<div class="it ${n === "Home" ? "on" : ""}"><div class="ic">${I(ic)}</div>${n}</div>`).join(""); }
+function mini(ep) {
+  document.getElementById("mini").innerHTML = ep
+    ? `<div class="mini"><div class="ma" style="background:linear-gradient(135deg,#e17055,#fdcb6e)"></div><div><div style="font:500 15px Outfit">The Hacker Who Broke the Music Industry</div><div class="ink2" style="font:400 13px Outfit">The Monday Music Club</div></div><div class="ctl" style="align-items:center">${I("Backward")}<img class="ico" src="../../design/icons/Pause.svg" alt="Pause">${I("Forward")}<span class="sp">1.2×</span></div><div class="prog"></div></div>`
+    : `<div class="mini"><div class="ma"></div><div><div style="font:500 15px Outfit">Blinding Lights</div><div class="ink2" style="font:400 13px Outfit">The Weeknd</div></div><div class="ctl">${I("Previous")}${I("Pause")}${I("Next")}</div><div class="prog"></div></div>`;
+}
+const SHOWS = ["The Monday Music Club", "Song Exploder", "Switched on Pop", "Broken Record", "Dissect", "Popcast", "Strong Songs", "Cocaine & Rhinestones"];
+const EPS = [["De La Soul: A Conversation with Marcus Moore", "1h ago · 22 min"], ["Les Paul vs. Fender with Cory Wong", "Oct 12 · 33 min"], ["The Hacker Who Broke the Music Industry", "Oct 5 · 31 min left"], ["The Genius Behind the Beach Boys", "Sep 28 · 34 min"]];
+function podcasts(kind) {
+  const L = kind === "loading", none = kind === "empty";
+  const head = `<div class="top"><h1>Podcasts</h1><span class="chip" style="margin:0">${I("Add")}Add a podcast by RSS</span></div>`;
+  const row = (title, items, w) => `<h2>${title}</h2><div class="row">${items}</div>`;
+  let out = head;
+  if (none) out += `<p class="ink2" style="font:400 15px Outfit;margin:14px 0 0">Follow shows and their new episodes show up here.</p>`;
+  else {
+    out += row("Continue listening", EPS.slice(1, 4).map((e, i) => `<div class="ep"><div class="p ${G(i + 3)}${ph(L)}">${L ? "" : `<div class="bar2" style="width:${[35, 70, 20][i]}%"></div>`}</div>${L ? "" : `<div class="n">${e[0]}</div><div class="s ink2">${["22 min left", "9 min left", "26 min left"][i]}</div>`}</div>`).join(""));
+    out += `<div class="top" style="margin-top:6px"><h2>New episodes</h2><span class="ink2" style="font:500 14px Outfit">Show more</span></div><div class="row">${EPS.map((e, i) => `<div class="ep"><div class="p ${G(i)}${ph(L)}"></div>${L ? "" : `<div class="n">${e[0]}</div><div class="s ink2">${SHOWS[i]} · ${e[1].split(" · ")[0]}</div>`}</div>`).join("")}</div>`;
+  }
+  if (kind !== "error") out += `<h2>Browse <span class="ink3" style="font:400 13px Outfit;margin-left:8px">Apple Podcasts</span></h2><div class="tiles2">${["Music", "Comedy", "News", "True Crime", "Society & Culture", "History", "Arts", "Sports"].map((g, i) => `<div class="gt ${G(i)}${ph(L)}">${L ? "" : g}</div>`).join("")}</div>`;
+  else out += `<h2>Your shows</h2><div class="row">${SHOWS.slice(0, 6).map((n, i) => `<div class="sq sh"><div class="p ${G(i)}"></div><div class="n">${n}</div></div>`).join("")}</div>`;
+  return out;
+}
+function genre(kind) {
+  if (kind === "error") return `<div class="top"><span class="round">${I("ArrowBack")}</span></div><div class="msg ink2">The directory didn't load.<br><button class="btn ton" style="margin-top:14px">Try again</button></div>`;
+  const L = kind === "loading";
+  return `<div class="top"><span class="round">${I("ArrowBack")}</span><span></span></div><h1 style="margin-top:14px">Music</h1><div class="ink3" style="font:400 14px Outfit">Apple Podcasts</div>
+    <h2>Top shows</h2><div class="grid">${SHOWS.slice(0, 6).map((n, i) => `<div><div class="p ${G(i)}${ph(L)}"></div>${L ? "" : `<div class="n">${n}</div><div class="s ink2">Music</div>`}</div>`).join("")}</div>
+    <h2>Browse</h2><div class="tiles2">${["Music Commentary", "Music History", "Music Interviews"].map((g, i) => `<div class="gt ${G(i + 4)}${ph(L)}">${L ? "" : g}</div>`).join("")}</div>`;
+}
+function show(kind) {
+  const L = kind === "loading", rss = kind === "rss";
+  const dlg = kind === "add" || kind === "addErr";
+  const eps = EPS.map((e, i) => L ? `<div class="epr"><div class="p ph"></div><div><span class="phl" style="width:300px"></span><span class="phl" style="width:140px;margin-top:8px"></span></div></div>`
+    : `<div class="epr ${i === 2 ? "now" : ""} ${i === 1 ? "hov" : ""}"><div class="p ${G(i)}">${i === 2 ? '<div class="bar2" style="width:20%"></div>' : ""}</div><div><div class="t">${e[0]}</div><div class="m ink2">${e[1]}</div>${i === 1 ? '<div class="d ink2">In their own very different ways, Les Paul and Leo Fender revolutionized the sound…</div>' : ""}</div><div>${I("More")}</div></div>`).join("");
+  return `<div class="top"><span class="round">${I("ArrowBack")}</span><span class="round">${I("Share")}</span></div>
+    <div class="two" style="margin-top:14px"><div class="col">
+      <div class="cov g5${ph(L)}" style="width:300px;height:300px"></div>
+      <div style="font:300 30px/36px Outfit;letter-spacing:-.015em;margin-top:18px">${L ? "" : "The Monday Music Club"}</div>
+      <div style="font:400 15px Outfit;margin-top:4px;color:#8ab4ff">${rss ? "Added by RSS · from the show's own server" : "Monday Music Club with Will Anderson"}</div>
+      <div class="ink2" style="font:400 14px Outfit">Podcast</div>
+      <div style="display:flex;gap:12px;margin-top:18px"><span class="btn fill">${I("Play")}Latest episode</span><span class="btn ton">${I(rss ? "More" : "Add")}${rss ? "More" : "Follow"}</span></div>
+      <p class="ink2" style="font:400 15px/22px Outfit;margin-top:16px">A podcast about the defining moments that have shaped the way we hear the world. <span style="color:#8ab4ff">Show more</span></p>
+    </div><div class="col"><h2 style="margin-top:0">Episodes</h2>${kind === "error" ? '<div class="chip" style="color:#ffd3a1">Couldn\'t check for new episodes. Try again</div>' : ""}${eps}</div></div>` +
+    (dlg ? `<div class="dlg"><div class="box"><div style="font:300 26px Outfit">Add a podcast by RSS</div>
+      <p class="ink2" style="font:400 14px/20px Outfit;margin:10px 0 0">Paste the address of a show's RSS feed; its website or host usually lists it. Prism reads the feed from the podcast's own server and plays episodes from there, with no YouTube and no account.</p>
+      <div class="field ${kind === "addErr" ? "err" : ""}">${kind === "addErr" ? "https://example.com/blog" : "https://feeds.example.com/monday-music-club"}</div>
+      ${kind === "addErr" ? '<p style="color:#ff8a9b;font:400 14px Outfit;margin:8px 0 0">That address isn\'t a podcast feed. Look for the RSS link on the show\'s website.</p>' : ""}
+      <div style="display:flex;gap:10px;justify-content:end;margin-top:20px"><span class="btn ton">Cancel</span><span class="btn fill">Add</span></div></div></div>` : "");
+}
+const C = document.getElementById("content");
+const S = {
+  podcasts: { note: "<b>Podcasts</b>: Android's page with the branch: Continue listening, New episodes (14 days, newest first), Your shows, Added by RSS, Browse (Apple Podcasts), then YouTube Music's sections. Opens from Home's Podcasts button.",
+    explain: { Default: "a listener with shows.", Loading: "placeholders.", "No shows yet": "Browse comes first, with a line saying new episodes show up once you follow shows.", "Directory unreachable": "no Browse section at all, as on Android; your shows and YouTube Music's sections still show." },
+    states: { Default: () => podcasts(), Loading: () => podcasts("loading"), "No shows yet": () => podcasts("empty"), "Directory unreachable": () => podcasts("error") } },
+  genre: { note: "<b>Genre</b>: the branch's genre page: its top shows, then its kinds as tiles. A show picked is followed by its own feed.",
+    explain: { Default: "Music: top shows and kinds.", Loading: "placeholders.", Error: "the directory didn't load, Try again." },
+    states: { Default: () => genre(), Loading: () => genre("loading"), Error: () => genre("error") } },
+  show: { note: "<b>Show</b>: Android's show page in two columns. Playing an episode, the mini player gives 10 s back / forward and the speed, as Android's episode controls.",
+    explain: { Default: "a YouTube Music show; the episode you're in shows its time left and progress.", "RSS show": "added by its feed: More holds Remove show.", Loading: "placeholders.", "Couldn't check": "the episodes as last read, with a line to try again.", "Add by RSS": "the dialog, with Android's explanation.", "Not a feed": "RssGuard's message for an address that isn't a feed." },
+    states: { Default: () => show(), "RSS show": () => show("rss"), Loading: () => show("loading"), "Couldn't check": () => show("error"), "Add by RSS": () => show("add"), "Not a feed": () => show("addErr") } },
+};
+let cur = "podcasts", curSt, theme = "dark";
+function go(s, st) {
+  cur = s; const d = S[s];
+  document.querySelectorAll("#bar [data-s]").forEach(b => b.classList.toggle("on", b.dataset.s === s));
+  const keys = Object.keys(d.states); st = st || keys[0]; curSt = st;
+  document.getElementById("states").innerHTML = keys.map(k => `<button data-st="${k}" class="${k === st ? "on" : ""}">${k}</button>`).join(" ");
+  document.getElementById("themes").innerHTML = ["dark", "light"].map(t => `<button data-th="${t}" class="${t === theme ? "on" : ""}">${t === "dark" ? "Dark" : "Light"}</button>`).join(" ");
+  document.getElementById("win").className = "win " + theme;
+  rail(); C.innerHTML = d.states[st](); mini(s === "show");
+  document.getElementById("notes").innerHTML = d.note + "<br><br><b>" + st + "</b>: " + d.explain[st];
+  history.replaceState(null, "", "#" + s);
+}
+document.getElementById("bar").onclick = e => { const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.th) { theme = b.dataset.th; go(cur, curSt); } else if (b.dataset.s) go(b.dataset.s); else go(cur, b.dataset.st); };
+go(S[location.hash.slice(1)] ? location.hash.slice(1) : "podcasts");
+</script>
+</body>
+</html>

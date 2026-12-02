@@ -23,4 +23,4 @@
 
 ## Screens
 
-- `design/podcasts.md`, `design/podcast-discover.md`, `design/show.md`, `design/player.md`
+- `design/podcasts.md`, `design/podcast-discover.md`, `design/show.md`, `design/player.md` (episode controls: speed, 10 s back and forward, as Android, skip silence)
