@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | draft |
+| Status | approved |
 | Item | mvp |
 | Journeys | J-04 |
 | Mockup | design/j04-podcasts.html#podcasts |
@@ -19,3 +19,4 @@ Android's Podcasts page with `feat/podcast-new-episodes-and-discovery` (`Podcast
 - **Error (directory unreachable):** no Browse section at all, as on Android; YouTube Music's sections still show.
 
 ## Review notes
+- 2026-12-02: owner approved.

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | draft |
+| Status | approved |
 | Item | mvp |
 | Journeys | J-04 |
 | Mockup | design/j04-podcasts.html#genre |
@@ -18,3 +18,4 @@ The branch's genre page (`PodcastGenreScreen`): one genre of Apple's directory, 
 - **Error:** "The directory didn't load. Try again."
 
 ## Review notes
+- 2026-12-02: owner approved.

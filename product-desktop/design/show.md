@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | draft |
+| Status | approved |
 | Item | mvp |
 | Journeys | J-04 |
 | Mockup | design/j04-podcasts.html#show |
@@ -20,3 +20,4 @@ Android's show page (`docs/screenshots/podcasts.jpg`) in two columns: the show o
 - **Add by RSS (dialog):** the feed address field with Android's explanation; errors from `RssGuard`: "That address isn't a podcast feed. Look for the RSS link on the show's website."
 
 ## Review notes
+- 2026-12-02: owner approved.

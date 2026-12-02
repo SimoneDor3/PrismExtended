@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | draft |
+| Status | approved |
 | Persona | The owner at the PC |
 | Features | F-007 |
 
@@ -24,3 +24,4 @@
 ## Screens
 
 - `design/podcasts.md`, `design/podcast-discover.md`, `design/show.md`, `design/player.md` (episode controls: speed, 10 s back and forward, as Android, skip silence)
+- 2026-12-02: owner approved.
