@@ -2,3 +2,7 @@
 {"t": "2026-12-01T23:11:12+00:00", "kind": "question", "text": "Q-001 raised: Which Rust UI framework is 'Rune'?"}
 {"t": "2026-12-01T23:11:18+00:00", "kind": "discovery", "text": "Product folder created, setup checked", "command": "/chef:start new"}
 {"t": "2026-12-02T19:36:11+00:00", "kind": "discovery", "text": "Session handed off to local environment"}
+{"t": "2026-12-02T20:55:48+01:00", "kind": "feature", "text": "F-001 added (later): Prism Desktop for listeners without the phone app", "item": "F-001"}
+{"t": "2026-12-02T20:58:25+01:00", "kind": "question", "text": "Q-002 raised: How do the phone and the computer sync, with no Prism server?"}
+{"t": "2026-12-02T21:00:11+01:00", "kind": "feature", "text": "F-002 added (later): Sing on desktop", "item": "F-002"}
+{"t": "2026-12-02T21:02:20+01:00", "kind": "discovery", "text": "Vision written: all seven sections, with the owner", "command": "/chef:vision"}
