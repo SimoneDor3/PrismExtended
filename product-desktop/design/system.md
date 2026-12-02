@@ -77,3 +77,4 @@ Source of truth: `app/src/main/java/com/prism/music/ui/theme/` (`Theme.kt`, `Tok
 
 ## Review notes
 - 2026-12-02: owner approved (mockup design/system.html). Wide windows follow Android's WindowLayout.kt.
+- 2026-12-02: mockups use Prism's real icon and its own SVG icons (design/icons/), never placeholders.

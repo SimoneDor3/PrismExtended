@@ -29,7 +29,9 @@ body { margin: 0; font-family: Outfit, sans-serif; background: #1b1b1f; color: #
 .btn.tonal { background: hsl(255 30% 22%); color: #eee; }
 .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .center { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 14px; }
-.mark { width: 88px; height: 88px; border-radius: 26px; background: conic-gradient(from 200deg, #ff3b5c, #ffb627, #2ec27e, #00b4d8, #7c5cff, #e056fd, #ff3b5c); margin-bottom: 18px; }
+.mark { width: 104px; height: 104px; border-radius: 26px; margin-bottom: 18px; }
+.ico { width: 22px; height: 22px; display: block; }
+.dark .ico { filter: invert(1); }
 h1 { font: 200 44px/50px Outfit; letter-spacing: -.025em; margin: 0; }
 .pair { display: grid; grid-template-columns: 1fr 380px; gap: 56px; padding: 64px 120px; height: 100%; }
 .step { display: flex; gap: 18px; align-items: center; margin: 22px 0; font: 400 19px/26px Outfit; }
@@ -105,7 +107,7 @@ h1 { font: 200 44px/50px Outfit; letter-spacing: -.025em; margin: 0; }
 
     <section class="screen on" id="welcome">
       <div class="center">
-        <div class="mark"></div>
+        <img class="mark" src="../../docs/screenshots/icon.png" alt="Prism">
         <h1>Prism on your computer</h1>
         <p class="ink2" style="font:400 18px/26px Outfit;margin:0 0 22px">Your phone's Prism: your music, your lyrics, your Home.</p>
         <button class="btn primary">Sign in with your phone</button>
@@ -143,9 +145,9 @@ h1 { font: 200 44px/50px Outfit; letter-spacing: -.025em; margin: 0; }
     <section class="screen" id="home">
       <div class="home">
         <nav class="rail">
-          <div class="it on"><div class="ic">⌂</div>Home</div>
-          <div class="it"><div class="ic">▥</div>Library</div>
-          <div class="it"><div class="ic">⌕</div>Search</div>
+          <div class="it on"><div class="ic"><img class="ico" src="../../design/icons/Home.svg" alt=""></div>Home</div>
+          <div class="it"><div class="ic"><img class="ico" src="../../design/icons/Library.svg" alt=""></div>Library</div>
+          <div class="it"><div class="ic"><img class="ico" src="../../design/icons/Search.svg" alt=""></div>Search</div>
         </nav>
         <div class="page" id="hpage"></div>
       </div>
@@ -199,11 +201,11 @@ function home(kind) {
   document.getElementById("hpage").innerHTML = `
     <div class="hdr"><div><div class="eb ink2">Wednesday, December 2</div><div class="greet">Good evening</div><div class="ink2" style="font:400 18px Outfit">Alex</div>
       ${kind === "new" ? "" : '<div class="cont"><span class="rb"></span>Continue Blinding Lights ›</div>'}</div>
-      <div><span class="round">◎</span><span class="round">⊞</span><span class="round" style="background:conic-gradient(#ff3b5c,#ffb627,#2ec27e,#00b4d8,#7c5cff,#ff3b5c)"></span></div></div>
+      <div><span class="round"><img class="ico" src="../../design/icons/Podcasts.svg" alt="Podcasts"></span><span class="round"><img class="ico" src="../../design/icons/Customize.svg" alt="Customize"></span><span class="round" style="background:conic-gradient(#ff3b5c,#ffb627,#2ec27e,#00b4d8,#7c5cff,#ff3b5c)"></span></div></div>
     ${kind === "new" ? "" : `<div class="tiles">${tiles.map(([g, i, n]) => `<div class="tile"><div class="a ${g}${ph}" style="color:#fff">${i}</div>${kind === "loading" ? "" : n}</div>`).join("")}</div>`}
     <div class="sec"><div class="sub ink2">Made on this PC from what you play</div><div class="h">Made for you</div>${made}</div>
     <div class="sec"><div class="h">Quick picks</div>${quick}</div>
-    ${kind === "new" ? "" : '<div class="mini"><div class="ma"></div><div><div style="font:500 16px Outfit">Blinding Lights</div><div class="ink2" style="font:400 14px Outfit">The Weeknd</div></div><div class="ctl"><span>❚❚</span><span>▶❙</span></div><div class="prog"></div></div>'}`;
+    ${kind === "new" ? "" : '<div class="mini"><div class="ma"></div><div><div style="font:500 16px Outfit">Blinding Lights</div><div class="ink2" style="font:400 14px Outfit">The Weeknd</div></div><div class="ctl"><img class="ico" src="../../design/icons/Pause.svg" alt="Pause"><img class="ico" src="../../design/icons/Next.svg" alt="Next"></div><div class="prog"></div></div>'}`;
 }
 let cur = "welcome";
 function show(s, st) {

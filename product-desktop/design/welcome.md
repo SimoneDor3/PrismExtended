@@ -18,3 +18,4 @@ First run only. The TV's welcome (`TvWelcomePage`) in the phone's look: say what
 - Keyboard: Enter takes the primary button; Tab reaches both.
 
 ## Review notes
+- 2026-12-02: owner asked about the logo; the placeholder was an oversight. Mockup now uses Prism's icon (docs/screenshots/icon.png); the app uses the same icon.
