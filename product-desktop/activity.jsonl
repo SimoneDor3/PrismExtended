@@ -45,3 +45,4 @@
 {"t": "2026-12-02T21:40:59+01:00", "kind": "decision", "text": "D-009 accepted: Sign-in: the phone signs the PC in"}
 {"t": "2026-12-02T21:54:16+01:00", "kind": "decision", "text": "D-010 accepted: Sync runs on its own on the same Wi-Fi"}
 {"t": "2026-12-02T21:54:20+01:00", "kind": "discovery", "text": "Acceptance criteria for F-003, F-004, F-007, F-009; D-009, D-010", "command": "/chef:discover mvp"}
+{"t": "2026-12-02T21:57:53+01:00", "kind": "stage", "text": "mvp: discovering -> scoped", "item": "mvp"}
