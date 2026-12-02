@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | draft |
+| Status | approved |
 | Persona | The owner at the PC |
 | Features | F-008, F-005, F-006 |
 
@@ -29,3 +29,4 @@
 ## Screens
 
 - `design/home.md`, `design/player.md`, `design/immersive.md` (mini player is part of every page)
+- 2026-12-02: owner approved.

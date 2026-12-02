@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | draft |
+| Status | approved |
 | Item | mvp |
 | Journeys | J-02, J-04 |
 | Mockup | design/j02-daily-listening.html#player |
@@ -22,3 +22,4 @@ Android's player (`docs/screenshots/player.jpg`, `lyrics.jpg`) in its own two-pa
 
 ## Review notes
 - 2026-12-02: owner: a hard line between the panes in the lyrics view (the mesh's blob ended abruptly) → mesh fades out softly; lyrics fade with a mask. Top buttons poorly integrated → the close chevron sits on the background, no filled circle.
+- 2026-12-02: owner approved.

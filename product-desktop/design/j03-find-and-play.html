@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Prism Desktop · J-03 Find and play (mockup)</title>
+<style>
+@font-face { font-family: Outfit; src: url("../../app/src/main/res/font/outfit.ttf"); font-weight: 100 900; }
+:root { --accent: #7C5CFF; --split: linear-gradient(90deg, #ff3b5c, #ffb627, #2ec27e, #3a86ff, #7c5cff); }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: Outfit, sans-serif; background: #1b1b1f; color: #eee; }
+.bar { display: flex; gap: 8px; padding: 12px 20px; align-items: center; flex-wrap: wrap; background: #111; position: sticky; top: 0; z-index: 9; }
+.bar b { font-weight: 500; margin-right: 8px; }
+.bar button { font: 500 13px Outfit; padding: 6px 12px; border-radius: 999px; border: 1px solid #444; background: #222; color: #ddd; cursor: pointer; }
+.bar button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.bar .sep { width: 1px; height: 20px; background: #444; margin: 0 6px; }
+.stage { padding: 24px; display: flex; justify-content: center; }
+.win { width: 1280px; height: 800px; transform: scale(.82); transform-origin: top center; margin-bottom: -144px; border-radius: 10px; overflow: hidden; position: relative; box-shadow: 0 20px 60px #0008; }
+/* themes as variables */
+.dark { --bg: hsl(255 10% 5.5%); --s1: hsl(255 10% 8.5%); --s2: hsl(255 10% 13.5%); --s3: hsl(255 10% 18%); --ink: hsl(0 0% 95%); --ink2: hsl(0 0% 95% / .72); --ink3: hsl(0 0% 95% / .52); --line: hsl(0 0% 95% / .12); --ph: hsl(0 0% 100% / .07); --inv: 1; --onfill: #111; --fill: #fff; }
+.light { --bg: hsl(30 20% 96%); --s1: hsl(30 15% 93%); --s2: #fff; --s3: hsl(30 10% 90%); --ink: hsl(0 0% 8%); --ink2: hsl(0 0% 8% / .72); --ink3: hsl(0 0% 8% / .52); --line: hsl(0 0% 8% / .1); --ph: hsl(0 0% 0% / .06); --inv: 0; --onfill: #fff; --fill: #17171a; }
+.win { background: var(--bg); color: var(--ink); }
+.ink2 { color: var(--ink2); } .ink3 { color: var(--ink3); }
+.title { height: 32px; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; font-size: 12px; color: var(--ink3); }
+.tlogo { width: 16px; height: 16px; border-radius: 4px; vertical-align: -3px; margin-right: 8px; }
+.title .dots span { display: inline-block; width: 46px; text-align: center; }
+.ico { width: 22px; height: 22px; display: block; filter: invert(var(--inv)); }
+.app { display: grid; grid-template-columns: 88px 1fr; height: calc(100% - 32px); }
+.rail { display: flex; flex-direction: column; align-items: center; gap: 22px; padding-top: 26px; font: 500 12px Outfit; background: var(--s1); }
+.rail .it { display: flex; flex-direction: column; align-items: center; gap: 5px; opacity: .6; }
+.rail .it.on { opacity: 1; }
+.rail .ic { width: 56px; height: 32px; border-radius: 999px; display: grid; place-items: center; }
+.rail .it.on .ic { background: var(--s3); }
+.page { position: relative; overflow: hidden; padding: 30px 40px 0; }
+.screen { display: none; } .screen.on { display: block; }
+h1 { font: 200 44px/50px Outfit; letter-spacing: -.02em; margin: 0; }
+h2 { font: 400 22px/28px Outfit; margin: 26px 0 12px; }
+.round { width: 48px; height: 48px; border-radius: 50%; background: var(--s2); display: grid; place-items: center; border: 1px solid var(--line); }
+.row { display: flex; gap: 18px; align-items: start; }
+.sbox { display: flex; align-items: center; gap: 14px; height: 56px; border-radius: 999px; background: var(--s2); border: 1px solid var(--line); padding: 0 20px; font: 400 18px Outfit; margin-top: 18px; max-width: 760px; }
+.sbox.focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+.chip { display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px; border-radius: 999px; background: var(--s2); border: 1px solid var(--line); font: 500 15px Outfit; margin: 0 8px 8px 0; }
+.chip.on { border: 2px solid transparent; background: linear-gradient(var(--s3), var(--s3)) padding-box, var(--split) border-box; padding: 8px 15px; }
+.chip .ico { width: 18px; height: 18px; }
+.circ { text-align: center; width: 150px; flex: none; }
+.circ .p { width: 150px; height: 150px; border-radius: 50%; }
+.circ .n { font: 500 16px Outfit; margin-top: 8px; } .circ .s { font: 400 13px Outfit; }
+.sq { width: 150px; flex: none; }
+.sq .p { width: 150px; height: 150px; border-radius: 14px; }
+.sq .n { font: 500 15px/20px Outfit; margin-top: 8px; } .sq .s { font: 400 13px Outfit; }
+.sug { max-width: 760px; margin-top: 6px; border-radius: 22px; background: var(--s2); border: 1px solid var(--line); padding: 8px; }
+.sug div { padding: 10px 14px; border-radius: 14px; display: flex; gap: 12px; align-items: center; font: 400 16px Outfit; }
+.sug div.sel { background: var(--s3); }
+.sug .p { width: 40px; height: 40px; border-radius: 8px; flex: none; }
+.song { display: flex; align-items: center; gap: 14px; padding: 7px 10px; border-radius: 14px; }
+.song:hover, .song.hov { background: var(--ph); }
+.song .art { width: 44px; height: 44px; border-radius: 10px; flex: none; }
+.song .t { font: 500 15px Outfit; } .song .s { font: 400 13px Outfit; }
+.song .num { width: 26px; text-align: right; font: 400 15px Outfit; }
+.song .end { margin-left: auto; display: flex; align-items: center; gap: 14px; font: 400 14px Outfit; }
+.song.now .t { color: #ff8a65; }
+.top { display: flex; justify-content: space-between; align-items: center; }
+.btn { font: 500 16px/20px Outfit; padding: 14px 30px; border-radius: 999px; border: 0; display: inline-flex; align-items: center; gap: 10px; }
+.btn.fill { background: var(--fill); color: var(--onfill); }
+.btn.fill .ico { filter: invert(calc(1 - var(--inv))); }
+.btn.ton { background: var(--s2); color: var(--ink); border: 1px solid var(--line); }
+.two { display: grid; grid-template-columns: 380px 1fr; gap: 44px; height: 100%; }
+.col { overflow: hidden; }
+.cov { width: 300px; height: 300px; border-radius: 14px; box-shadow: 0 16px 40px #0005; }
+.about { margin-top: 16px; border-radius: 22px; background: var(--s2); padding: 16px 18px; font: 400 14px/20px Outfit; border: 1px solid var(--line); }
+.about a { color: #8ab4ff; }
+.inbox { display: flex; align-items: center; gap: 12px; height: 46px; border-radius: 999px; background: var(--s2); padding: 0 18px; font: 400 15px Outfit; border: 1px solid var(--line); margin-bottom: 8px; }
+.ph { background: var(--ph) !important; color: transparent !important; box-shadow: none !important; }
+.phl { display: block; height: 14px; border-radius: 7px; background: var(--ph); }
+.msg { text-align: center; margin-top: 90px; font: 400 18px/26px Outfit; }
+.banner { position: absolute; left: 0; right: 0; top: 0; height: 360px; background: radial-gradient(500px 360px at 72% 30%, #c8a27a 0 18%, transparent 19%), linear-gradient(135deg, #3b2f6b, #7a4b7d 50%, #d49a6a); }
+.banner::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 40%, var(--bg)); }
+.grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 18px; }
+.grid .p { width: 100%; aspect-ratio: 1; border-radius: 14px; }
+.grid .n { font: 500 15px/20px Outfit; margin-top: 8px; } .grid .s { font: 400 13px Outfit; }
+.prismpl { position: relative; } .prismpl::before { content: ""; position: absolute; inset: -2px; border-radius: 16px; background: var(--split); z-index: -1; }
+.mini { position: absolute; left: 24px; right: 24px; bottom: 16px; height: 68px; border-radius: 22px; background: var(--s2); border: 1px solid var(--line); display: flex; align-items: center; gap: 14px; padding: 0 14px; box-shadow: 0 6px 24px #0004; }
+.mini .ma { width: 46px; height: 46px; border-radius: 10px; background: linear-gradient(135deg, #b91c1c, #1c0a05); }
+.mini .ctl { margin-left: auto; display: flex; gap: 22px; padding-right: 8px; }
+.mini .prog { position: absolute; left: 22px; right: 22px; bottom: 6px; height: 3px; border-radius: 2px; background: var(--line); }
+.mini .prog::before { content: ""; display: block; width: 40%; height: 100%; border-radius: 2px; background: var(--split); }
+.g1 { background: linear-gradient(135deg, #f0a6ca, #b8bedd); } .g2 { background: linear-gradient(135deg, #2d3436, #636e72); } .g3 { background: linear-gradient(135deg, #e17055, #fdcb6e); }
+.g4 { background: linear-gradient(135deg, #0984e3, #74b9ff); } .g5 { background: linear-gradient(135deg, #6c5ce7, #a29bfe); } .g6 { background: linear-gradient(135deg, #00b894, #55efc4); }
+.g7 { background: linear-gradient(135deg, #d63031, #ff7675); } .g8 { background: linear-gradient(135deg, #2d1b4e, #e84393); }
+.notes { max-width: 1050px; margin: 0 auto 60px; padding: 0 24px; font: 400 14px/21px Outfit; color: #bbb; }
+.notes b { color: #eee; font-weight: 500; }
+</style>
+</head>
+<body>
+<div class="bar" id="bar">
+  <b>J-03 Find and play</b>
+  <button data-s="search" class="on">1 Search</button>
+  <button data-s="album">2 Album</button>
+  <button data-s="artist">3 Artist</button>
+  <button data-s="playlist">4 Playlist</button>
+  <button data-s="library">5 Library</button>
+  <span class="sep"></span><span id="states"></span>
+  <span class="sep"></span><span id="themes"></span>
+</div>
+<div class="stage">
+  <div class="win dark" id="win">
+    <div class="title"><span><img class="tlogo" src="../../docs/screenshots/icon.png" alt="">Prism</span><span class="dots"><span>—</span><span>☐</span><span>✕</span></span></div>
+    <div class="app">
+      <nav class="rail" id="rail"></nav>
+      <div class="page"><div id="content"></div>
+        <div class="mini" id="mini"><div class="ma"></div><div><div style="font:500 15px Outfit">Blinding Lights</div><div class="ink2" style="font:400 13px Outfit">The Weeknd</div></div>
+          <div class="ctl"><img class="ico" src="../../design/icons/Previous.svg" alt="Previous"><img class="ico" src="../../design/icons/Pause.svg" alt="Pause"><img class="ico" src="../../design/icons/Next.svg" alt="Next"></div><div class="prog"></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="notes" id="notes"></div>
+<script>
+const I = n => `<img class="ico" src="../../design/icons/${n}.svg" alt="">`;
+const G = i => "g" + (i % 8 + 1);
+const ph = on => on ? " ph" : "";
+function rail(tab) {
+  document.getElementById("rail").innerHTML = [["Home", "Home"], ["Library", "Library"], ["Search", "Search"]].map(([n, ic]) => `<div class="it ${n === tab ? "on" : ""}"><div class="ic">${I(ic)}</div>${n}</div>`).join("");
+}
+const ART = ["Sabrina Carpenter", "Kendrick Lamar", "Dua Lipa", "Olivia Rodrigo", "The Weeknd", "Taylor Swift", "Daft Punk"];
+const SONGS = [["Get Lucky", "Daft Punk · Pharrell Williams", "6:09"], ["Instant Crush", "Daft Punk · Julian Casablancas", "5:37"], ["Lose Yourself to Dance", "Daft Punk", "5:53"], ["Giorgio by Moroder", "Daft Punk", "9:04"], ["Within", "Daft Punk", "3:48"], ["Doin' it Right", "Daft Punk · Panda Bear", "4:11"], ["Fragments of Time", "Daft Punk · Todd Edwards", "4:39"], ["Touch", "Daft Punk · Paul Williams", "8:18"]];
+function search(kind) {
+  rail("Search");
+  if (kind === "results" || kind === "loading" || kind === "empty" || kind === "error") {
+    const box = `<h1>Search</h1><div class="sbox">${I("Search")}<span>daft punk</span><span style="margin-left:auto">${I("Close")}</span></div>`;
+    const chips = `<div style="margin-top:16px">${["All", "Songs", "Albums", "Artists", "Playlists", "Podcasts"].map((c, i) => `<span class="chip ${i ? "" : "on"}">${c}</span>`).join("")}</div>`;
+    if (kind === "empty") return box.replace("daft punk", "dfat pnuk") + chips + `<div class="msg ink2">Nothing found for “dfat pnuk”.<br>Check the spelling or try fewer words.</div>`;
+    if (kind === "error") return box + chips + `<div class="msg ink2">Search didn't load.<br><button class="btn ton" style="margin-top:14px">Try again</button></div>`;
+    const L = kind === "loading";
+    return box + chips + `<div class="row" style="margin-top:10px">
+      <div style="width:360px;flex:none"><h2>Top result</h2><div style="background:var(--s2);border-radius:22px;padding:20px;border:1px solid var(--line)"><div class="circ" style="text-align:left;width:auto"><div class="p g2${ph(L)}" style="width:110px;height:110px"></div><div style="font:300 28px Outfit;margin-top:14px"${L ? ' class="ph"' : ""}>Daft Punk</div><div class="ink2" style="font:400 14px Outfit">Artist · 21M monthly listeners</div></div></div></div>
+      <div style="flex:1"><h2>Songs</h2>${SONGS.slice(0, 4).map((s, i) => `<div class="song"><div class="art ${G(i + 1)}${ph(L)}"></div><div>${L ? '<span class="phl" style="width:180px"></span><span class="phl" style="width:110px;margin-top:6px"></span>' : `<div class="t">${s[0]}</div><div class="s ink2">${s[1]}</div>`}</div><div class="end ink2">${L ? "" : s[2]}</div></div>`).join("")}</div></div>
+      <h2>Albums</h2><div class="row">${["Random Access Memories", "Discovery", "Homework", "Human After All", "Alive 2007", "TRON: Legacy"].map((n, i) => `<div class="sq"><div class="p ${G(i)}${ph(L)}"></div>${L ? "" : `<div class="n">${n}</div><div class="s ink2">Album · Daft Punk</div>`}</div>`).join("")}</div>`;
+  }
+  const typing = kind === "typing";
+  return `<h1>Search</h1><div class="sbox ${typing ? "focus" : ""}">${I("Search")}<span class="${typing ? "" : "ink3"}">${typing ? "daft p" : "Songs, albums, artists, lyrics…"}</span><span class="ink3" style="margin-left:auto;font:500 13px Outfit">Ctrl K</span></div>` +
+    (typing ? `<div class="sug"><div class="sel">${I("Search")}daft punk</div><div>${I("Search")}daft punk get lucky</div><div>${I("Search")}daft punk one more time</div><div><span class="p g2" style="border-radius:50%"></span><span>Daft Punk<br><span class="ink2" style="font-size:13px">Artist</span></span></div><div><span class="p g3"></span><span>Random Access Memories<br><span class="ink2" style="font-size:13px">Album · Daft Punk</span></span></div></div>`
+      : `<h2>Recently opened</h2><div class="row">${ART.map((a, i) => `<div class="circ"><div class="p ${G(i)}"></div><div class="n">${a}</div><div class="s ink2">Artist</div></div>`).join("")}</div>
+      <h2>Recent searches</h2><div>${["sabrina carpenter", "kendrick lamar", "dua lipa", "olivia rodrigo", "the weeknd"].map(r => `<span class="chip">${I("History")}${r}</span>`).join("")}</div>`);
+}
+function collection(kind, pl) {
+  rail(pl ? "Library" : "Search");
+  const L = kind === "loading";
+  if (kind === "error") return `<div class="msg ink2">This ${pl ? "playlist" : "album"} didn't load.<br><button class="btn ton" style="margin-top:14px">Try again</button></div>`;
+  const songs = kind === "empty" ? `<div class="msg ink2" style="margin-top:60px">Nothing here yet.<br><button class="btn ton" style="margin-top:14px">${I("Add")}Add songs</button></div>`
+    : SONGS.map((s, i) => L ? `<div class="song"><span class="num"></span><div><span class="phl" style="width:200px"></span><span class="phl" style="width:120px;margin-top:6px"></span></div></div>`
+      : `<div class="song ${i === 0 ? "now" : ""} ${i === 2 ? "hov" : ""}">${pl ? `<div class="art ${G(i)}"></div>` : `<span class="num ink3">${i + 1}</span>`}<div><div class="t">${s[0]}</div><div class="s ink2">${s[1]}</div></div><div class="end ink2">${i === 2 ? I("Heart") + I("More") : ""}${s[2]}${pl && i === 2 ? I("DragHandle") : ""}</div></div>`).join("");
+  return `<div class="top"><span class="round">${I("ArrowBack")}</span><span style="display:flex;gap:10px"><span class="round" title="Pin to Home">${I("Pin")}</span><span class="round">${I("More")}</span></span></div>
+    <div class="two" style="margin-top:14px"><div class="col">
+      <div class="cov ${pl ? (kind === "empty" ? "g5" : "g8") : "g3"}${ph(L)}"></div>
+      <div style="font:300 34px/40px Outfit;letter-spacing:-.015em;margin-top:18px"${L ? ' class="ph"' : ""}>${pl ? (kind === "empty" ? "New playlist" : "Late night drive") : "Random Access Memories"}</div>
+      <div style="font:400 15px Outfit;margin-top:4px;color:#8ab4ff">${pl ? "Prism playlist · synced with your phone" : "Daft Punk · 2013 · 13 songs · 74 min"}</div>
+      <div style="display:flex;gap:12px;margin-top:18px"><span class="btn fill">${I("Play")}Play</span><span class="btn ton">${I("Shuffle")}Shuffle</span>${pl ? `<span class="round">${I("Edit")}</span>` : `<span class="round" title="Save">${I("Bookmark")}</span>`}</div>
+      ${pl ? "" : `<div class="about ink2">The fourth studio album, recorded with live musicians in Paris, New York and Los Angeles… <a>Show more</a><br><span class="ink3" style="font-size:12px">From Wikipedia under CC BY-SA</span></div>`}
+    </div><div class="col"><div class="inbox ink3">${I("Search")}Search in ${pl ? "this playlist" : "Random Access Memories"}<span style="margin-left:auto">${I("Sort")}</span></div>${songs}</div></div>`;
+}
+function artist(kind) {
+  rail("Search");
+  if (kind === "error") return `<div class="msg ink2">This artist didn't load.<br><button class="btn ton" style="margin-top:14px">Try again</button></div>`;
+  const L = kind === "loading";
+  return `<div class="banner${L ? " ph" : ""}" style="margin:-30px -40px 0"></div><div style="position:relative">
+    <div class="top"><span class="round">${I("ArrowBack")}</span><span class="round">${I("More")}</span></div>
+    <div style="margin-top:120px;font:200 64px/70px Outfit;letter-spacing:-.03em">${L ? "" : "Dua Lipa"}</div>
+    <div class="ink2" style="font:400 15px Outfit">${L ? "" : "61M monthly listeners"}${kind === "offline" ? ' · <span style="color:#ffd3a1">Offline: as last seen</span>' : ""}</div>
+    <div style="display:flex;gap:12px;margin-top:16px"><span class="btn fill">${I("Play")}Play</span><span class="btn ton">${I("Shuffle")}Shuffle</span><span class="btn ton">${I("Star")}Follow</span><span class="btn ton">${I("Radio")}Radio</span></div>
+    <h2>Top songs</h2><div style="display:grid;grid-template-columns:1fr 1fr;column-gap:30px">${["Levitating", "Don't Start Now", "Houdini", "New Rules", "Physical", "Training Season", "Dance The Night", "One Kiss"].map((t, i) => `<div class="song"><span class="num ink3">${i + 1}</span><div class="art ${G(i)}${ph(L)}"></div><div>${L ? '<span class="phl" style="width:160px"></span>' : `<div class="t">${t}</div><div class="s ink2">Dua Lipa</div>`}</div></div>`).join("")}</div>
+    <h2>Albums</h2><div class="row">${["Radical Optimism", "Future Nostalgia", "Dua Lipa", "Club Future Nostalgia", "Studio 2054", "Live"].map((n, i) => `<div class="sq"><div class="p ${G(i + 2)}${ph(L)}"></div>${L ? "" : `<div class="n">${n}</div>`}</div>`).join("")}</div></div>`;
+}
+function library(kind) {
+  rail("Library");
+  const L = kind === "loading";
+  const head = `<div class="top"><h1>Library</h1><span style="display:flex;gap:10px"><span class="round">${I("Edit")}</span><span class="round">${I("Queue")}</span><span class="round">${I("Settings")}</span></span></div>
+    <div style="margin-top:14px">${["Playlists", "Songs", "Albums", "Artists", "History"].map((t, i) => `<span class="chip ${i ? "" : "on"}">${t}</span>`).join("")}</div>`;
+  if (kind === "empty") return head + `<div class="msg ink2">Your playlists and saved albums will be here.<br><span class="btn ton" style="margin-top:14px">${I("Add")}New playlist</span> <span class="btn fill" style="margin-top:14px">Sign in with your phone</span></div>`;
+  const items = [["Weekend", "Folder · 1 playlist", 0, "folder"], ["Everything I like", "Prism playlist · 1,100 songs", 4, "prism"], ["Hip Hop Hits", "Playlist · YouTube Music", 3], ["Classic Rock", "Playlist · 1,503 songs", 1], ["Pop Certified", "Playlist · YouTube Music", 6], ["Chill Bangers", "Playlist · YouTube Music", 5], ["Late night drive", "Prism playlist · 42 songs", 7, "prism"], ["Workout", "Playlist · YouTube Music", 2]];
+  return head + `<div style="display:flex;align-items:center;gap:12px;margin:8px 0 14px"><span class="ink2" style="font:400 15px Outfit">8 playlists</span><span class="chip" style="margin:0">${I("Link")}Open a link</span><span class="chip" style="margin:0">${I("SwapVertical")}Rearrange</span><span style="margin-left:auto;display:flex;gap:8px;align-items:center;font:500 15px Outfit">${I("Sort")}Recent activity</span></div>
+    <div class="grid"><div><div class="p" style="background:#7c5cff;display:grid;place-items:center"><img class="ico" style="filter:invert(1);width:40px;height:40px" src="../../design/icons/Add.svg" alt=""></div><div class="n">New playlist</div><div class="s ink2">Kept here, synced</div></div>
+    ${items.map(([n, s, g, k]) => `<div><div class="p ${G(g)}${ph(L)} ${k === "prism" && !L ? "prismpl" : ""}"></div>${L ? "" : `<div class="n">${n}</div><div class="s ink2">${s}</div>`}</div>`).join("")}</div>` +
+    (kind === "error" ? `<div class="chip" style="margin-top:14px;color:#ffd3a1">Your YouTube Music playlists didn't load. Try again</div>` : "");
+}
+const C = document.getElementById("content");
+const S = {
+  search: { note: "<b>Search</b>: Android's Search in the wide window. Opens from the rail or Ctrl+K anywhere.",
+    explain: { Landing: "Recently opened and Recent searches, as on Android, more per row.", Typing: "suggestions under the box; ↑/↓ and Enter pick one.", Results: "filter chips, the top result beside the first songs, then a row per kind.", Loading: "chips at once, results as placeholders.", "No results": "said plainly, with what to try.", Error: "the window stays responsive; Try again." },
+    states: { Landing: () => search(), Typing: () => search("typing"), Results: () => search("results"), Loading: () => search("loading"), "No results": () => search("empty"), Error: () => search("error") } },
+  album: { note: "<b>Album</b>: Android's collection page in two columns: cover and actions on the left, songs on the right. Hover a song for like and ⋯; right-click opens the same menu.",
+    explain: { Default: "the album with its About from Wikipedia; the playing song in the cover's colour.", Loading: "cover and rows as placeholders.", Error: "didn't load, Try again." },
+    states: { Default: () => collection(), Loading: () => collection("loading"), Error: () => collection("error") } },
+  artist: { note: "<b>Artist</b>: Android's artist page, the banner fading into the page; Top songs in two columns because the window is wide.",
+    explain: { Default: "Play, Shuffle, Follow, Radio; Top songs; Albums.", Loading: "placeholders.", Offline: "the page as last seen, marked as possibly out of date.", Error: "didn't load, Try again." },
+    states: { Default: () => artist(), Loading: () => artist("loading"), Offline: () => artist("offline"), Error: () => artist("error") } },
+  playlist: { note: "<b>Playlist</b>: the same page for a playlist; your own ones add Edit and drag to reorder.",
+    explain: { Default: "a Prism playlist, synced with the phone.", "New playlist": "empty: Add songs opens Search.", Loading: "placeholders." },
+    states: { Default: () => collection(0, 1), "New playlist": () => collection("empty", 1), Loading: () => collection("loading", 1) } },
+  library: { note: "<b>Library</b>: Android's Library, six columns at 1280. Tiles for later features (Recognized, Downloads, Local files, Replay…) hidden in the MVP.",
+    explain: { Default: "folders, Prism playlists (split-light edge) and YouTube Music playlists.", Loading: "placeholders.", "Nothing yet": "no account, nothing made: New playlist or sign in.", Error: "local playlists show; a line says YouTube Music's didn't load." },
+    states: { Default: () => library(), Loading: () => library("loading"), "Nothing yet": () => library("empty"), Error: () => library("error") } },
+};
+let cur = "search", curSt, theme = "dark";
+function show(s, st) {
+  cur = s; const d = S[s];
+  document.querySelectorAll("#bar [data-s]").forEach(b => b.classList.toggle("on", b.dataset.s === s));
+  const keys = Object.keys(d.states); st = st || keys[0]; curSt = st;
+  document.getElementById("states").innerHTML = keys.map(k => `<button data-st="${k}" class="${k === st ? "on" : ""}">${k}</button>`).join(" ");
+  document.getElementById("themes").innerHTML = ["dark", "light"].map(t => `<button data-th="${t}" class="${t === theme ? "on" : ""}">${t === "dark" ? "Dark" : "Light"}</button>`).join(" ");
+  document.getElementById("win").className = "win " + theme;
+  C.innerHTML = d.states[st]();
+  document.getElementById("notes").innerHTML = d.note + "<br><br><b>" + st + "</b>: " + d.explain[st];
+  history.replaceState(null, "", "#" + s);
+}
+document.getElementById("bar").onclick = e => { const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.th) { theme = b.dataset.th; show(cur, curSt); } else if (b.dataset.s) show(b.dataset.s); else show(cur, b.dataset.st); };
+show(S[location.hash.slice(1)] ? location.hash.slice(1) : "search");
+</script>
+</body>
+</html>

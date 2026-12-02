@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | draft |
+| Status | approved |
 | Item | mvp |
 | Journeys | J-02 |
 | Mockup | design/j02-daily-listening.html#immersive |
@@ -20,3 +20,4 @@ Android's Immersive (`docs/screenshots/immersive.jpg`): the cover and the lyrics
 
 ## Review notes
 - 2026-12-02: owner: full-bleed cover stretched and low-res → the square cover as in the player, on the mesh (a desktop change from Android's full-bleed). Top bar of buttons poorly integrated → the player's transport at the bottom, in glass.
+- 2026-12-02: owner approved.
