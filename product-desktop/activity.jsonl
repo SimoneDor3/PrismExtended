@@ -19,3 +19,17 @@
 {"t": "2026-12-02T21:13:45+01:00", "kind": "question", "text": "Q-004 raised: What wins when the phone and the computer disagree?"}
 {"t": "2026-12-02T21:15:20+01:00", "kind": "decision", "text": "D-006 accepted: Sync conflicts: newest change wins, item by item; device options stay local"}
 {"t": "2026-12-02T21:15:20+01:00", "kind": "discovery", "text": "Discovery round 1: stack decided (D-001..D-004), sync decided (D-005, D-006)", "command": "/chef:discover mvp"}
+{"t": "2026-12-02T21:16:33+01:00", "kind": "topic", "text": "topic sync: covered"}
+{"t": "2026-12-02T21:22:07+01:00", "kind": "feature", "text": "F-003 added (MVP): Sign-in and library", "item": "mvp"}
+{"t": "2026-12-02T21:22:07+01:00", "kind": "feature", "text": "F-004 added (MVP): Search and pages", "item": "mvp"}
+{"t": "2026-12-02T21:22:08+01:00", "kind": "feature", "text": "F-005 added (MVP): Player and queue", "item": "mvp"}
+{"t": "2026-12-02T21:22:08+01:00", "kind": "feature", "text": "F-006 added (MVP): Word-by-word lyrics", "item": "mvp"}
+{"t": "2026-12-02T21:22:08+01:00", "kind": "feature", "text": "F-007 added (MVP): Podcasts", "item": "mvp"}
+{"t": "2026-12-02T21:22:08+01:00", "kind": "feature", "text": "F-008 added (MVP): Home", "item": "mvp"}
+{"t": "2026-12-02T21:22:08+01:00", "kind": "feature", "text": "F-009 added (MVP): Sync with the phone", "item": "mvp"}
+{"t": "2026-12-02T21:22:08+01:00", "kind": "feature", "text": "F-010 added (later): Downloads on desktop", "item": "F-010"}
+{"t": "2026-12-02T21:22:09+01:00", "kind": "feature", "text": "F-011 added (later): Canvas on desktop", "item": "F-011"}
+{"t": "2026-12-02T21:22:09+01:00", "kind": "feature", "text": "F-012 added (later): Replay on desktop", "item": "F-012"}
+{"t": "2026-12-02T21:23:28+01:00", "kind": "decision", "text": "D-007 accepted: Home hides sections whose feature isn't built yet"}
+{"t": "2026-12-02T21:25:12+01:00", "kind": "feature", "text": "F-013 added (later): Play on another device, live", "item": "F-013"}
+{"t": "2026-12-02T21:25:13+01:00", "kind": "discovery", "text": "mvp.md written: goal, 7 MVP features, later ideas, measures", "command": "/chef:discover mvp"}

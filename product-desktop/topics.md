@@ -6,5 +6,6 @@ The areas to discuss. Label is `MVP` or `later`; Status is `open`, `in progress`
 | id | Topic | Label | Status | Scope |
 |---|---|---|---|---|
 | stack | Tech stack | MVP | covered | Languages, frameworks, hosting, test tools; the decision produces toolset.json |
-| sync | Sync between phone and computer | MVP | in progress | How library, history, downloads, Replay and settings move between Prism on Android and Prism Desktop. |
+| sync | Sync between phone and computer | MVP | covered | How library, history, downloads, Replay and settings move between Prism on Android and Prism Desktop. |
 | player | Player screen | MVP | open | Now playing: album-art colors, word-by-word lyrics, Canvas, controls, as on Android. |
+| home | Home | MVP | open | Home's sections, mixes made on the device, Customize Home, as on Android. |

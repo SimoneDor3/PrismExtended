@@ -5,7 +5,11 @@
   "stages": {
     "mvp": "discovering",
     "F-001": "idea",
-    "F-002": "idea"
+    "F-002": "idea",
+    "F-010": "idea",
+    "F-011": "idea",
+    "F-012": "idea",
+    "F-013": "idea"
   },
   "separation_terms": []
 }
