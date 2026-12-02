@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Prism Desktop · J-05 Make it mine (mockup)</title>
+<link rel="stylesheet" href="mock.css">
+<style>
+.dash { position: relative; border-radius: 22px; padding: 10px; margin: 0 -10px 14px; }
+.dash svg.o { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; opacity: .65; }
+.dash.sel svg.o, .dash.hov svg.o { opacity: 1; }
+.dash.sel svg.o rect, .dash.hov svg.o rect { stroke-width: 3; }
+.ava { width: 52px; height: 52px; border-radius: 50%; background: #1e8e6e; color: #fff; display: grid; place-items: center; font: 500 22px Outfit; flex: none; }
+.dash .handle { position: absolute; left: -34px; top: 50%; transform: translateY(-50%); opacity: .6; }
+.edit-banner { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); display: flex; gap: 14px; align-items: center; padding: 12px 22px; border-radius: 999px; background: var(--s2); border: 1px solid var(--line); box-shadow: 0 8px 30px #0005; font: 400 15px Outfit; z-index: 4; }
+.edit-banner b { color: #8ab4ff; font-weight: 500; }
+.side { position: absolute; top: 0; right: 0; bottom: 0; width: 370px; background: var(--s1); border-left: 1px solid var(--line); padding: 26px 24px; z-index: 5; box-shadow: -10px 0 40px #0005; }
+.opt { display: flex; align-items: center; gap: 12px; padding: 13px 4px; border-bottom: 1px solid var(--line); font: 400 15px Outfit; }
+.seg { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 10px 0 4px; }
+.seg span { text-align: center; padding: 9px 0; border-radius: 12px; background: var(--s2); font: 500 13px Outfit; border: 1px solid var(--line); }
+.seg span.on { border: 2px solid transparent; background: linear-gradient(var(--s3), var(--s3)) padding-box, var(--split) border-box; }
+.tog { margin-left: auto; width: 46px; height: 26px; border-radius: 999px; background: var(--accent); position: relative; }
+.tog::after { content: ""; position: absolute; right: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; }
+.tog.off { background: var(--s3); } .tog.off::after { right: auto; left: 3px; }
+.tl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.tl div { height: 56px; border-radius: 16px; background: var(--s2); display: flex; align-items: center; overflow: hidden; font: 500 14px Outfit; border: 1px solid var(--line); }
+.tl i { width: 56px; height: 56px; margin-right: 12px; }
+.set { display: grid; grid-template-columns: 400px 1fr; height: 100%; gap: 0; }
+.set .lst { padding-right: 24px; border-right: 1px solid var(--line); overflow: hidden; }
+.set .pg { padding: 0 8px 0 36px; overflow: hidden; }
+.card { border-radius: 22px; background: var(--s2); border: 1px solid var(--line); overflow: hidden; margin-top: 12px; }
+.it2 { display: flex; align-items: center; gap: 14px; padding: 12px 16px; font: 400 16px Outfit; }
+.it2 .ic2 { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; flex: none; }
+.it2 .ic2 .ico { filter: invert(1); }
+.it2 .sub { font: 400 13px Outfit; }
+.it2.on { background: var(--s3); }
+.grp { font: 500 12px Outfit; letter-spacing: .1em; text-transform: uppercase; margin: 20px 0 0 6px; }
+.row2 { display: flex; align-items: center; gap: 12px; padding: 16px 18px; border-bottom: 1px solid var(--line); font: 400 16px Outfit; }
+.row2:last-child { border-bottom: 0; }
+.row2 .sub { font: 400 13px Outfit; }
+.pc { font: 500 11px Outfit; padding: 3px 8px; border-radius: 999px; background: var(--s3); margin-left: 8px; }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: #2ec27e; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs><linearGradient id="split" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#ff3b5c"/><stop offset=".25" stop-color="#ffb627"/><stop offset=".5" stop-color="#2ec27e"/><stop offset=".75" stop-color="#3a86ff"/><stop offset="1" stop-color="#7c5cff"/></linearGradient></defs></svg>
+<div class="bar" id="bar">
+  <b>J-05 Make it mine</b>
+  <button data-s="customize" class="on">1 Customize Home</button>
+  <button data-s="settings">2 Settings</button>
+  <span class="sep"></span><span id="states"></span>
+  <span class="sep"></span><span id="themes"></span>
+</div>
+<div class="stage">
+  <div class="win dark" id="win">
+    <div class="title"><span><img class="tlogo" src="../../docs/screenshots/icon.png" alt="">Prism</span><span class="dots"><span>—</span><span>☐</span><span>✕</span></span></div>
+    <div class="app">
+      <nav class="rail" id="rail"></nav>
+      <div class="page" id="page"><div id="content"></div></div>
+    </div>
+  </div>
+</div>
+<div class="notes" id="notes"></div>
+<script>
+const I = n => `<img class="ico" src="../../design/icons/${n}.svg" alt="">`;
+const G = i => "g" + (i % 8 + 1);
+function rail(on) { document.getElementById("rail").innerHTML = [["Home", "Home"], ["Library", "Library"], ["Search", "Search"]].map(([n, ic]) => `<div class="it ${n === on ? "on" : ""}"><div class="ic">${I(ic)}</div>${n}</div>`).join(""); }
+function customize(kind) {
+  rail("Home");
+  const sel = kind === "panel", add = kind === "add";
+  const sec = (cls, inner) => `<div class="dash ${cls}"><svg class="o"><rect x="0" y="0" width="100%" height="100%" rx="22" fill="none" stroke="url(#split)" stroke-width="2" stroke-dasharray="12 9"/></svg><span class="handle">${I("DragHandle")}</span>${inner}</div>`;
+  const room = sel || add ? "padding-right:380px;" : "";
+  let h = `<div class="edit-banner" style="${sel || add ? "left:calc(50% - 190px)" : ""}">${I("Customize")}Click anything outlined to change it<b>Done</b></div><div style="padding-left:26px;margin-top:40px;${room}">` +
+    sec("", `<div class="eb ink2" style="font:500 12px Outfit;letter-spacing:.1em;text-transform:uppercase">Wednesday, December 2</div><div style="font:200 40px/46px Outfit;letter-spacing:-.02em">Good evening</div><div class="chip" style="margin:10px 0 0">Continue Blinding Lights ›</div>`) +
+    sec(kind === "hover" ? "hov" : "", `<div class="tl" style="${sel || add ? "grid-template-columns:repeat(2,1fr)" : ""}">${["Liked songs", "Blinding Lights", "Starboy", "Short n' Sweet", "Daily Mix 1", "Late night drive"].map((n, i) => `<div><i class="${G(i)}"></i>${n}</div>`).join("")}</div>`) +
+    sec(sel ? "sel" : "", `<div style="font:300 24px Outfit;margin-bottom:10px">Made for you</div><div class="row">${[0, 1, 2, 3, 4].slice(0, sel || add ? 3 : 5).map(i => `<div class="sq"><div class="p ${G(i + 2)}" style="width:${sel ? 120 : 150}px;height:${sel ? 120 : 150}px"></div></div>`).join("")}</div>`) + `</div>`;
+  if (sel) h += `<div class="side"><div class="top"><div style="font:300 26px Outfit">Made for you</div><span class="round">${I("Close")}</span></div>
+    <div class="opt" style="display:block"><div class="ink2" style="font:500 12px Outfit;letter-spacing:.1em;text-transform:uppercase">Name</div><div class="field" style="height:46px;border-radius:12px;border:2px solid var(--accent);display:flex;align-items:center;padding:0 14px;margin-top:8px">Made for you</div></div>
+    <div class="opt" style="display:block"><div class="ink2" style="font:500 12px Outfit;letter-spacing:.1em;text-transform:uppercase">Style</div><div class="seg">${["Carousel", "Hero", "Grid", "List", "Tile"].map((s, i) => `<span class="${i ? "" : "on"}">${s}</span>`).join("")}</div></div>
+    <div class="opt">${I("Looks")}Show on Home<span class="tog"></span></div>
+    <div class="opt">${I("ChevronUp")}Move up</div><div class="opt">${I("ChevronDown")}Move down</div>
+    <div class="opt" style="color:#ff8a9b;border:0">${I("Remove")}Remove from Home</div></div>`;
+  if (add) h += `<div class="side"><div class="top"><div style="font:300 26px Outfit">Add to Home</div><span class="round">${I("Close")}</span></div>
+    ${["New episodes", "Discover: New to you", "Deep cuts", "On this day", "Forgotten favorites", "Pin an album or playlist…"].map(n => `<div class="opt">${I("Add")}${n}</div>`).join("")}</div>`;
+  return h;
+}
+function settings(kind) {
+  rail("");
+  const G2 = ["#ff4d6d", "#ff4d6d", "#ff4d6d", "#ff4d6d", "#ff8c42", "#ffb627", "#ff8c42", "#3a86ff", "#7c5cff"];
+  const items = [["Make it yours"], ["Looks", "Whole looks, day and night", "Looks"], ["Theme & colors", "From the cover · System", "Palette"], ["Text & icons", "Prism font", "Edit"], ["Home & Library", "Sections, tiles, views", "Home"], ["Listening"], ["Playback & sound", "Crossfade · Normalized", "Equalizer"], ["Lyrics", "Better Lyrics first · Prism style", "Lyrics"], ["Devices"], ["Your phone", "Pixel 9 · synced 2 min ago", "Phone"], ["Backup & about", "Version 0.1", "Info"]];
+  const search = kind === "search" || kind === "none";
+  let k = 0;
+  const lst = `<h1 style="font-size:40px">Settings</h1><div class="sbox ${search ? "focus" : ""}" style="height:48px;font-size:16px;margin-top:14px">${I("Search")}<span class="${search ? "" : "ink3"}">${kind === "none" ? "spotify" : search ? "cross" : "Search settings"}</span></div>` +
+    (kind === "none" ? `<div class="msg ink2" style="margin-top:50px;font-size:16px">No setting matches “spotify”.</div>` :
+    search ? `<div class="card"><div class="it2 on"><div><div>Crossfade</div><div class="sub ink2">Playback & sound</div></div></div><div class="it2"><div><div>Crossfade curve</div><div class="sub ink2">Playback & sound</div></div></div><div class="it2"><div><div>Crossfade on skip</div><div class="sub ink2">Playback & sound</div></div></div></div>` :
+    `<div class="card"><div class="it2"><span class="ava" style="width:46px;height:46px;font-size:18px">A</span><div><div>Alex</div><div class="sub ink2">YouTube Music · signed in through Pixel 9</div></div></div></div>` +
+    items.map(([n, s, ic]) => !s ? `<div class="grp ink3">${n}</div>` : `<div class="it2 ${(kind === "devices" ? n === "Your phone" : n === "Playback & sound") ? "on" : ""}" style="border-radius:16px"><div class="ic2" style="background:${G2[k++]}">${I(ic)}</div><div><div>${n}</div><div class="sub ink2">${s}</div></div><span style="margin-left:auto;opacity:.5">${I("ChevronRight")}</span></div>`).join(""));
+  const pg = kind === "devices"
+    ? `<div style="font:300 30px Outfit">Your phone</div><div class="card"><div class="row2"><span class="dot"></span><div><div>Pixel 9</div><div class="sub ink2">Synced 2 min ago · on this Wi-Fi</div></div></div>
+       <div class="row2"><div><div>Syncs by itself</div><div class="sub ink2">When Prism opens and every few minutes, while both are on the same Wi-Fi</div></div></div>
+       <div class="row2" style="color:#ff8a9b">Forget this phone</div></div>
+       <div class="card"><div class="row2">${I("Add")}<div>Pair a phone<div class="sub ink2">Shows a code to enter on the phone</div></div></div></div>`
+    : `<div style="font:300 30px Outfit">Playback & sound</div><div class="card">
+       <div class="row2"><div><div>Crossfade</div><div class="sub ink2">Songs fade into each other</div></div><span class="tog"></span></div>
+       <div class="row2"><div><div>Even volume</div><div class="sub ink2">−14 LUFS · albums kept as made</div></div><span class="tog"></span></div>
+       <div class="row2"><div><div>Equalizer</div><div class="sub ink2">Off</div></div><span style="margin-left:auto;opacity:.5">${I("ChevronRight")}</span></div>
+       <div class="row2"><div><div>Speed and pitch</div><div class="sub ink2">Normal</div></div><span style="margin-left:auto;opacity:.5">${I("ChevronRight")}</span></div></div>
+       <div class="card"><div class="row2"><div><div>Audio output<span class="pc">This PC only</span></div><div class="sub ink2">Speakers (Realtek)</div></div><span style="margin-left:auto;opacity:.5">${I("ChevronRight")}</span></div></div>`;
+  return `<div class="set"><div class="lst">${lst}</div><div class="pg">${search && kind !== "none" ? pg : kind === "none" ? "" : pg}</div></div>`;
+}
+const C = document.getElementById("content");
+const S = {
+  customize: { note: "<b>Customize Home</b>: Android's in-place editing: everything outlined with the dashed split-light line, changed where it is. On the PC: drag a section by its handle (or Alt+↑/↓), and a side panel instead of the phone's bottom sheet.",
+    explain: { Editing: "Home in editing mode; the banner's Done saves and syncs to the phone (D-008).", "Hovering a section": "the outline lights fully under the pointer.", "Section picked": "the side panel: name, style, show, move, remove; Home updates live behind it.", "Add to Home": "sections not on Home, as Android's list." },
+    states: { Editing: () => customize(), "Hovering a section": () => customize("hover"), "Section picked": () => customize("panel"), "Add to Home": () => customize("add") } },
+  settings: { note: "<b>Settings</b>: Android's Settings in its own wide layout (listDetail): the list left, the page right. Android's groups and coloured icons, plus Devices (new on the PC). Opens from the account picture or Ctrl+,.",
+    explain: { "Playback & sound": "a page open beside the list; device-only rows say “This PC only” (D-006).", Devices: "the paired phone, last sync, forget, pair another.", Search: "typing filters every setting across pages; Enter opens the page at that row.", "No match": "said plainly." },
+    states: { "Playback & sound": () => settings(), Devices: () => settings("devices"), Search: () => settings("search"), "No match": () => settings("none") } },
+};
+let cur = "customize", curSt, theme = "dark";
+function go(s, st) {
+  cur = s; const d = S[s];
+  document.querySelectorAll("#bar [data-s]").forEach(b => b.classList.toggle("on", b.dataset.s === s));
+  const keys = Object.keys(d.states); st = st || keys[0]; curSt = st;
+  document.getElementById("states").innerHTML = keys.map(k => `<button data-st="${k}" class="${k === st ? "on" : ""}">${k}</button>`).join(" ");
+  document.getElementById("themes").innerHTML = ["dark", "light"].map(t => `<button data-th="${t}" class="${t === theme ? "on" : ""}">${t === "dark" ? "Dark" : "Light"}</button>`).join(" ");
+  document.getElementById("win").className = "win " + theme;
+  C.innerHTML = d.states[st]();
+  document.getElementById("notes").innerHTML = d.note + "<br><br><b>" + st + "</b>: " + d.explain[st];
+  history.replaceState(null, "", "#" + s);
+}
+document.getElementById("bar").onclick = e => { const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.th) { theme = b.dataset.th; go(cur, curSt); } else if (b.dataset.s) go(b.dataset.s); else go(cur, b.dataset.st); };
+go(S[location.hash.slice(1)] ? location.hash.slice(1) : "customize");
+</script>
+</body>
+</html>
