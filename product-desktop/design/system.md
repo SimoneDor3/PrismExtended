@@ -65,7 +65,7 @@ Source of truth: `app/src/main/java/com/prism/music/ui/theme/` (`Theme.kt`, `Tok
   lyrics / up next), list and page side by side in Settings. Between 600 and 840 (MEDIUM): rail, one pane.
   Below 600 the phone layout. The PC window starts EXPANDED (1280 x 800).
 - **Desktop additions** (no Android equivalent): hover states (the pressed colour at half strength),
-  a visible keyboard focus ring (2 px accent), right-click opening the same ⋯ menu as a long press,
+  a visible keyboard focus ring (2 px accent), right-click opening the same ⋯ menu as a long press, buttons for what the phone does by swiping (the mini player's Previous; Next stays a button as on Android),
   scroll wheel and keyboard shortcuts, the Windows title bar drawn in the page colour.
 
 ## Motion

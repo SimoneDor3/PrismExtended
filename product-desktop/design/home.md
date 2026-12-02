@@ -13,10 +13,11 @@ Android's Home (`HomeScreen.kt`, screenshot `docs/screenshots/home.jpg`) in the 
 
 ## Content and states
 
-- **Default:** rail on the left (Home, Library, Search; Replay hidden until F-012). Header: date eyebrow, "Good evening", the name, the Continue line; on the right the Podcasts, Customize and account buttons. Shortcut tiles in a grid (Liked songs, recent albums; Downloads and Replay hidden, D-007), then sections (Made for you, Quick picks, YouTube Music shelves…) as carousels, more cards per row than the phone. Mini player at the bottom, the page tinted by the cover.
+- **Default:** rail on the left (Home, Library, Search; Replay hidden until F-012). Header: date eyebrow, "Good evening", the name, the Continue line; on the right the Podcasts, Customize and account buttons. Shortcut tiles in a grid (Liked songs, recent albums; Downloads and Replay hidden, D-007), then sections (Made for you, Quick picks, YouTube Music shelves…) as carousels, more cards per row than the phone. Mini player at the bottom (Previous, Play/Pause, Next: Previous is a swipe on the phone, so the PC shows it as a button), the page tinted by the cover.
 - **Loading:** the header at once; sections as soft placeholders of the right shape, filling in as they come (Android's own loading).
 - **Empty (new listener, no history):** as Android's: Quick picks and YouTube Music's shelves; Made for you says it fills in as you listen.
-- **Error (offline):** local sections still show (shortcut tiles, made mixes, recent); YouTube Music's shelves show "You're offline" with Try again.
+- **Error (no internet):** local sections still show (shortcut tiles, made mixes, recent); YouTube Music's shelves show "You're offline" with Try again.
 - **Light and dark:** follows the Windows setting, as Android follows the phone's. Dark: Android's dark scheme (page 5.5%, surfaces tinted by the cover); both shown in the mockup.
 
 ## Review notes
+- 2026-12-02: owner: the mini player lacked Previous (on Android it's a swipe right) → added as a button. "Offline" state unclear → renamed "No internet", with an explanation of each state under the mockup. Dark mode added.

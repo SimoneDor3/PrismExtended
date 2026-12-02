@@ -81,7 +81,7 @@ h1 { font: 200 44px/50px Outfit; letter-spacing: -.025em; margin: 0; }
 .mini .ma { width: 50px; height: 50px; border-radius: 10px; background: linear-gradient(135deg, #b8001f, #ff6b35); }
 .mini .ctl { margin-left: auto; display: flex; gap: 22px; font-size: 22px; padding-right: 10px; }
 .mini .prog { position: absolute; left: 22px; right: 22px; bottom: 6px; height: 3px; border-radius: 2px; background: hsl(0 0% 0% / .1); }
-.mini .prog::before { content: ""; display: block; width: 12%; height: 100%; border-radius: 2px; background: #e0354f; }
+.mini .prog::before { content: ""; display: block; width: 12%; height: 100%; border-radius: 2px; background: linear-gradient(90deg, #ff3b5c, #ffb627, #2ec27e, #3a86ff); }
 /* Home in dark mode: Android's dark scheme (page 5.5%, surfaces 10.5-16.5%, tinted by the cover's hue) */
 .dark .rail { background: hsl(350 14% 8.5%); }
 .dark .rail .it.on .ic { background: hsl(350 20% 20%); box-shadow: none; }
@@ -189,7 +189,13 @@ const S = {
       "Phone is new": () => parts(null),
     } },
   home: { theme: "light", note: "<b>Home</b>: Android's Home in the wide layout (EXPANDED): rail instead of the bottom bar, three tile columns, more cards per row. Replay card, Downloads tile and Replay tab hidden (D-007). Follows Windows' light or dark mode.",
-    states: { "Default": () => home("full"), "Loading": () => home("loading"), "New listener": () => home("new"), "Offline": () => home("offline") } },
+    explain: {
+      "Default": "a listener with history, signed in, online. Mini player: Previous, Pause, Next (Previous is a swipe on the phone; a mouse needs the button).",
+      "Loading": "Home just opened: the header shows at once, the sections are placeholders of the right shape until they arrive.",
+      "New listener": "no listening history yet (a new account, nothing synced): no Continue line or tiles; Made for you says it fills in as you listen.",
+      "No internet": "the PC is offline. What Prism keeps on the PC still shows (tiles, your mixes made from history, Continue). What comes from YouTube Music (Quick picks and its shelves) is replaced by a line saying it comes back when you're online, with Try again.",
+    },
+    states: { "Default": () => home("full"), "Loading": () => home("loading"), "New listener": () => home("new"), "No internet": () => home("offline") } },
 };
 const P = ["Your account", "Looks and settings", "Home", "Library and playlists", "Listening history", "Podcasts", "Downloads list"];
 const N = ["", "", "", "214 of 380", "1,240 of 3,800", "", ""];
@@ -208,7 +214,7 @@ function home(kind) {
   const tiles = [["g5", "♥", "Liked songs"], ["g3", "", "Blinding Lights"], ["g6", "", "Starboy"], ["g2", "", "Short n' Sweet"], ["g4", "", "Your Tuesday night pop"], ["g1", "", "Daily Mix 1"]];
   const made = kind === "new" ? `<div class="offline">Made for you fills in as you listen: your mixes are made here from what you play.</div>`
     : `<div class="cards">${["Your Tuesday night pop", "Daily Mix 1", "Daily Mix 2", "Release Radar", "Daily Mix 3"].map((n, i) => `<div class="mix g${i % 6 + 1}${ph}"><span>${n}</span></div>`).join("")}</div>`;
-  const quick = kind === "offline" ? `<div class="offline">You're offline. Quick picks come back when you are. <button class="btn tonal" style="margin-left:auto;padding:8px 18px;background:#fff;color:#111">Try again</button></div>`
+  const quick = kind === "offline" ? `<div class="offline">No internet connection. Quick picks and YouTube Music's sections come back when you're online. <button class="btn tonal" style="margin-left:auto;padding:8px 18px;background:#fff;color:#111">Try again</button></div>`
     : `<div class="cards">${["g4", "g2", "g6", "g3", "g5"].map(g => `<div class="mix ${g}${ph}" style="width:150px;height:150px;border-radius:14px"></div>`).join("")}</div>`;
   document.getElementById("hpage").innerHTML = `
     <div class="hdr"><div><div class="eb ink2">Wednesday, December 2</div><div class="greet">Good evening</div><div class="ink2" style="font:400 18px Outfit">Alex</div>
@@ -217,7 +223,7 @@ function home(kind) {
     ${kind === "new" ? "" : `<div class="tiles">${tiles.map(([g, i, n]) => `<div class="tile"><div class="a ${g}${ph}" style="color:#fff">${i}</div>${kind === "loading" ? "" : n}</div>`).join("")}</div>`}
     <div class="sec"><div class="sub ink2">Made on this PC from what you play</div><div class="h">Made for you</div>${made}</div>
     <div class="sec"><div class="h">Quick picks</div>${quick}</div>
-    ${kind === "new" ? "" : '<div class="mini"><div class="ma"></div><div><div style="font:500 16px Outfit">Blinding Lights</div><div class="ink2" style="font:400 14px Outfit">The Weeknd</div></div><div class="ctl"><img class="ico" src="../../design/icons/Pause.svg" alt="Pause"><img class="ico" src="../../design/icons/Next.svg" alt="Next"></div><div class="prog"></div></div>'}`;
+    ${kind === "new" ? "" : '<div class="mini"><div class="ma"></div><div><div style="font:500 16px Outfit">Blinding Lights</div><div class="ink2" style="font:400 14px Outfit">The Weeknd</div></div><div class="ctl"><img class="ico" src="../../design/icons/Previous.svg" alt="Previous"><img class="ico" src="../../design/icons/Pause.svg" alt="Pause"><img class="ico" src="../../design/icons/Next.svg" alt="Next"></div><div class="prog"></div></div>'}`;
 }
 let cur = "welcome";
 function show(s, st) {
@@ -229,7 +235,7 @@ function show(s, st) {
   th.innerHTML = ["light", "dark"].map(t => `<button data-th="${t}" class="${t === homeTheme ? "on" : ""}">${t === "light" ? "Light" : "Dark"}</button>`).join(" ");
   const keys = Object.keys(d.states); st = st || keys[0]; curSt = st;
   document.getElementById("states").innerHTML = keys.map(k => `<button data-st="${k}" class="${k === st ? "on" : ""}">${k}</button>`).join(" ");
-  d.states[st](); document.getElementById("notes").innerHTML = d.note;
+  d.states[st](); document.getElementById("notes").innerHTML = d.note + (d.explain && d.explain[st] ? "<br><br><b>" + st + "</b>: " + d.explain[st] : "");
   history.replaceState(null, "", "#" + s);
 }
 let homeTheme = "light", curSt;
