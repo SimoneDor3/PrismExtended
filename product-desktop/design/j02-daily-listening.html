@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Prism Desktop · J-02 Daily listening (mockup)</title>
+<style>
+@font-face { font-family: Outfit; src: url("../../app/src/main/res/font/outfit.ttf"); font-weight: 100 900; }
+:root { --accent: #7C5CFF; --split: linear-gradient(90deg, #ff3b5c, #ffb627, #2ec27e, #3a86ff, #7c5cff); }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: Outfit, sans-serif; background: #1b1b1f; color: #eee; }
+.bar { display: flex; gap: 8px; padding: 12px 20px; align-items: center; flex-wrap: wrap; background: #111; position: sticky; top: 0; z-index: 9; }
+.bar b { font-weight: 500; margin-right: 8px; }
+.bar button { font: 500 13px Outfit; padding: 6px 12px; border-radius: 999px; border: 1px solid #444; background: #222; color: #ddd; cursor: pointer; }
+.bar button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.bar .sep { width: 1px; height: 20px; background: #444; margin: 0 6px; }
+.stage { padding: 24px; display: flex; justify-content: center; }
+.win { width: 1280px; height: 800px; transform: scale(.82); transform-origin: top center; margin-bottom: -144px; border-radius: 10px; overflow: hidden; position: relative; box-shadow: 0 20px 60px #0008; color: hsl(0 0% 96%); background: #120806; }
+.title { height: 32px; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; font-size: 12px; position: relative; z-index: 3; color: hsl(0 0% 100% / .6); }
+.tlogo { width: 16px; height: 16px; border-radius: 4px; vertical-align: -3px; margin-right: 8px; }
+.title .dots span { display: inline-block; width: 46px; text-align: center; }
+.ico { width: 22px; height: 22px; display: block; filter: invert(1); }
+.ink2 { color: hsl(0 0% 100% / .72); } .ink3 { color: hsl(0 0% 100% / .52); }
+.screen { display: none; position: absolute; inset: 32px 0 0 0; } .screen.on { display: block; }
+/* the colour mesh from the cover */
+.mesh { position: absolute; inset: -32px 0 0 0; background:
+  radial-gradient(600px 500px at 12% 18%, #c2410c 0%, transparent 60%),
+  radial-gradient(700px 600px at 30% 90%, #7c2d12 0%, transparent 65%),
+  radial-gradient(600px 500px at 85% 10%, #7f1d1d 0%, transparent 60%),
+  radial-gradient(700px 700px at 90% 95%, #431407 0%, transparent 70%), #1c0a05; }
+.player { position: relative; display: grid; grid-template-columns: 520px 1fr; height: 100%; }
+.left { padding: 18px 56px 0 64px; display: flex; flex-direction: column; }
+.top { display: flex; align-items: center; justify-content: space-between; font: 500 14px Outfit; height: 36px; }
+.round { width: 44px; height: 44px; border-radius: 50%; background: hsl(0 0% 100% / .12); display: grid; place-items: center; }
+.cover { width: 360px; height: 360px; border-radius: 14px; margin: 14px auto 0; background:
+  radial-gradient(160px 160px at 50% 42%, #f4c7a1 0 30%, transparent 31%), linear-gradient(160deg, #b91c1c, #7f1d1d 55%, #1c0a05); box-shadow: 0 24px 60px #0007; }
+.meta { display: flex; align-items: center; margin-top: 26px; gap: 12px; }
+.meta .t { font: 300 30px/36px Outfit; letter-spacing: -.01em; }
+.meta .a { font: 400 18px Outfit; }
+.meta .acts { margin-left: auto; display: flex; gap: 10px; }
+.meta .acts .round { background: hsl(0 0% 100% / .14); border: 1px solid hsl(0 0% 100% / .18); }
+.prog { margin-top: 22px; height: 4px; border-radius: 2px; background: hsl(0 0% 100% / .2); position: relative; }
+.prog i { position: absolute; inset: 0 auto 0 0; width: 48%; border-radius: 2px; background: var(--split); }
+.times { display: flex; justify-content: space-between; font: 400 14px Outfit; margin-top: 8px; }
+.ctl { display: flex; align-items: center; justify-content: center; gap: 64px; margin-top: 18px; }
+.ctl .ico { width: 34px; height: 34px; }
+.play { width: 84px; height: 84px; border-radius: 50%; background: #fff; display: grid; place-items: center; position: relative; }
+.play::before { content: ""; position: absolute; inset: -4px; border-radius: 50%; padding: 4px; background: conic-gradient(#ff3b5c, #ffb627, #2ec27e, #3a86ff, #7c5cff, #ff3b5c);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+.play.spin::before { animation: r 1.2s linear infinite; }
+@keyframes r { to { transform: rotate(1turn); } }
+.play .ico { filter: none; width: 34px; height: 34px; }
+.capsule { display: flex; gap: 8px; margin: 24px auto 0; padding: 8px 14px; border-radius: 999px; background: hsl(0 0% 100% / .1); border: 1px solid hsl(0 0% 100% / .14); }
+.capsule span { width: 52px; height: 40px; border-radius: 999px; display: grid; place-items: center; cursor: pointer; }
+.capsule span.on { background: hsl(0 0% 100% / .16); }
+.right { padding: 40px 80px 0 40px; overflow: hidden; position: relative; }
+.lyr p { font: 500 34px/44px Outfit; letter-spacing: -.01em; margin: 0 0 26px; color: hsl(0 0% 100% / .32); filter: blur(.4px); }
+.lyr p.now { color: #fff; font-weight: 700; filter: none; }
+.lyr p.now span { transition: color 160ms, font-weight 160ms; }
+.lyr p.now::after { content: ""; display: block; width: 62%; height: 3px; border-radius: 2px; background: var(--split); margin-top: 12px; }
+.lyr p.past { color: hsl(0 0% 100% / .5); }
+.fadeb { position: absolute; left: 0; right: 0; bottom: 0; height: 140px; background: linear-gradient(transparent, #2a0f07); pointer-events: none; }
+.qh { font: 500 12px Outfit; letter-spacing: .1em; text-transform: uppercase; margin: 6px 0 12px; }
+.qrow { display: flex; align-items: center; gap: 14px; padding: 8px 10px; border-radius: 14px; }
+.qrow:hover { background: hsl(0 0% 100% / .06); }
+.qrow.now { background: hsl(0 0% 100% / .1); }
+.qrow .art { width: 48px; height: 48px; border-radius: 10px; flex: none; }
+.qrow .t { font: 500 16px Outfit; } .qrow .s { font: 400 13px Outfit; }
+.qrow .drag { margin-left: auto; opacity: .5; }
+.msg { font: 400 20px/28px Outfit; margin-top: 120px; text-align: center; }
+.btn { font: 500 15px/20px Outfit; padding: 12px 24px; border-radius: 999px; border: 0; cursor: pointer; background: hsl(0 0% 100% / .14); color: #fff; margin-top: 18px; }
+.note2 { font: 400 14px Outfit; text-align: center; margin-top: 8px; min-height: 20px; }
+.warn { color: #ffd3a1; }
+/* immersive */
+.imm { position: absolute; inset: -32px 0 0 0; background: linear-gradient(180deg, transparent 40%, #160806 78%),
+  radial-gradient(420px 380px at 50% 34%, #f4c7a1 0 30%, transparent 31%), linear-gradient(160deg, #b91c1c, #7f1d1d 55%, #1c0a05); }
+.imm .line { position: absolute; left: 0; right: 0; top: 590px; text-align: center; font: 700 44px/54px Outfit; }
+.imm .line::after { content: ""; display: block; width: 360px; height: 3px; border-radius: 2px; background: var(--split); margin: 16px auto 0; }
+.imm .next { position: absolute; left: 0; right: 0; top: 690px; text-align: center; font: 400 20px Outfit; }
+.imm .pl { position: absolute; left: 0; bottom: 0; height: 3px; width: 32%; background: var(--split); }
+.imm .hover { position: absolute; top: 44px; left: 50%; transform: translateX(-50%); display: flex; gap: 22px; padding: 10px 18px; border-radius: 999px; background: hsl(0 0% 0% / .35); backdrop-filter: blur(10px); }
+.imm .title2 { position: absolute; left: 0; right: 0; top: 600px; text-align: center; }
+.notes { max-width: 1050px; margin: 0 auto 60px; padding: 0 24px; font: 400 14px/21px Outfit; color: #bbb; }
+.notes b { color: #eee; font-weight: 500; }
+</style>
+</head>
+<body>
+<div class="bar" id="bar">
+  <b>J-02 Daily listening</b>
+  <button data-s="player" class="on">1 Player</button>
+  <button data-s="immersive">2 Immersive</button>
+  <span class="sep"></span>
+  <span id="states"></span>
+</div>
+<div class="stage">
+  <div class="win" id="win">
+    <div class="title"><span><img class="tlogo" src="../../docs/screenshots/icon.png" alt="">Prism</span><span class="dots"><span>—</span><span>☐</span><span>✕</span></span></div>
+
+    <section class="screen on" id="player">
+      <div class="mesh"></div>
+      <div class="player">
+        <div class="left">
+          <div class="top"><span class="round" title="Close (Esc)"><img class="ico" src="../../design/icons/ChevronDown.svg" alt="Close"></span><span class="ink2">From the album Blinding Lights</span><span style="width:44px"></span></div>
+          <div class="cover"></div>
+          <div class="meta"><div><div class="t">Blinding Lights</div><div class="a ink2">The Weeknd</div></div>
+            <div class="acts"><span class="round"><img class="ico" src="../../design/icons/Heart.svg" alt="Like"></span><span class="round"><img class="ico" src="../../design/icons/More.svg" alt="More"></span></div></div>
+          <div class="prog"><i></i></div>
+          <div class="times"><span class="ink2">2:04</span><span class="ink3" id="codec">Opus 124 kbps</span><span class="ink2">−2:17</span></div>
+          <div class="ctl"><img class="ico" src="../../design/icons/Previous.svg" alt="Previous"><div class="play" id="playb"><img class="ico" src="../../design/icons/Pause.svg" alt="Pause"></div><img class="ico" src="../../design/icons/Next.svg" alt="Next"></div>
+          <div class="capsule"><span id="capL" class="on"><img class="ico" src="../../design/icons/Lyrics.svg" alt="Lyrics"></span><span id="capQ"><img class="ico" src="../../design/icons/Queue.svg" alt="Up next"></span><span title="Immersive (F)"><img class="ico" src="../../design/icons/Fullscreen.svg" alt="Immersive"></span></div>
+        </div>
+        <div class="right" id="pane"></div>
+      </div>
+    </section>
+
+    <section class="screen" id="immersive"><div class="imm" id="imm"></div></section>
+  </div>
+</div>
+<div class="notes" id="notes"></div>
+<script>
+const L = ["The city lights are warm tonight", "I hear the rhythm in the street", "Every word lights up as it is sung", "And carries on beyond the beat", "We keep on dancing through the dark", "Until the morning finds us here", "The sky turns gold above the park", "And every song is crystal clear"];
+const Q = [["Blinding Lights", "The Weeknd", "linear-gradient(135deg,#b91c1c,#1c0a05)"], ["Levitating", "Dua Lipa", "linear-gradient(135deg,#1e3a8a,#e0aaff)"], ["Espresso", "Sabrina Carpenter", "linear-gradient(135deg,#0ea5e9,#fde68a)"], ["Starboy", "The Weeknd", "linear-gradient(135deg,#1e3c72,#e11d48)"], ["As It Was", "Harry Styles", "linear-gradient(135deg,#9a3412,#fcd34d)"], ["Flowers", "Miley Cyrus", "linear-gradient(135deg,#be185d,#fbcfe8)"]];
+let tick = 0, timer;
+function lyrics(sung) {
+  clearInterval(timer);
+  const pane = document.getElementById("pane");
+  pane.innerHTML = '<div class="lyr">' + L.map((l, i) => `<p class="${i < 2 ? "past" : i === 2 ? "now" : ""}">${i === 2 ? l.split(" ").map(w => `<span>${w}</span>`).join(" ") : l}</p>`).join("") + '</div><div class="fadeb"></div>';
+  const words = pane.querySelectorAll(".now span"); tick = 0;
+  timer = setInterval(() => { words.forEach((w, k) => { w.style.color = k <= tick ? "#fff" : "hsl(0 0% 100% / .45)"; w.style.fontWeight = k <= tick ? 700 : 400; }); tick = (tick + 1) % (words.length + 2); }, 420);
+}
+function queue() {
+  clearInterval(timer);
+  document.getElementById("pane").innerHTML = `<div class="qh ink3">Playing from Daily Mix 1</div>` +
+    Q.map(([t, a, g], i) => `${i === 1 ? '<div class="qh ink3" style="margin-top:22px">Up next</div>' : ""}<div class="qrow ${i ? "" : "now"}"><div class="art" style="background:${g}"></div><div><div class="t">${t}</div><div class="s ink2">${a}</div></div>${i ? '<img class="ico drag" src="../../design/icons/DragHandle.svg" alt="Drag to reorder">' : ""}</div>`).join("") +
+    `<div class="qh ink3" style="margin-top:22px">Then: radio from Blinding Lights</div>`;
+}
+function set(o) {
+  document.getElementById("capL").classList.toggle("on", o.pane === "l");
+  document.getElementById("capQ").classList.toggle("on", o.pane === "q");
+  document.getElementById("playb").classList.toggle("spin", !!o.spin);
+  const c = document.getElementById("codec"); c.textContent = o.codec || "Opus 124 kbps"; c.className = o.codec ? "warn" : "ink3";
+  if (o.pane === "q") queue(); else if (o.none) { clearInterval(timer); document.getElementById("pane").innerHTML = '<div class="msg ink2">No lyrics for this song yet.<br><button class="btn">Search other sources</button></div>'; } else lyrics();
+}
+function imm(kind) {
+  clearInterval(timer);
+  const e = document.getElementById("imm");
+  e.innerHTML = kind === "none" ? '<div class="title2"><div style="font:300 40px Outfit">Blinding Lights</div><div class="ink2" style="font:400 20px Outfit;margin-top:6px">The Weeknd</div></div><div class="pl"></div>'
+    : `<div class="line" id="iline">${L[2].split(" ").map(w => `<span>${w}</span>`).join(" ")}</div><div class="next ink3">${L[3]}</div><div class="pl"></div>` +
+      (kind === "hover" ? '<div class="hover"><img class="ico" src="../../design/icons/FullscreenExit.svg" alt="Leave Immersive (Esc)"><img class="ico" src="../../design/icons/Previous.svg" alt="Previous"><img class="ico" src="../../design/icons/Pause.svg" alt="Pause"><img class="ico" src="../../design/icons/Next.svg" alt="Next"></div>' : "");
+  const words = e.querySelectorAll("#iline span"); tick = 0;
+  if (words.length) timer = setInterval(() => { words.forEach((w, k) => w.style.color = k <= tick ? "#fff" : "hsl(0 0% 100% / .45)"); tick = (tick + 1) % (words.length + 2); }, 420);
+}
+const S = {
+  player: { note: "<b>Player</b>: Android's player in its own two-pane layout for wide windows (WindowLayout.twoPanePlayer). Opens from the mini player; Esc or the chevron closes it. Keys: Space play/pause, Ctrl+←/→ previous/next, ←/→ seek, L lyrics, Q up next, F Immersive. Video button hidden until F-011.",
+    explain: { "Lyrics": "a song playing, lyrics on the right: the sung line bold with its split-light underline, its words lighting up.",
+      "Up next": "the right pane shows the queue: what it's playing from, Up next (drag to reorder), then the radio that carries on.",
+      "Loading": "the stream is being found (yt-dlp): the play button's ring turns, the window stays responsive.",
+      "No lyrics": "no source has lyrics for this song: said plainly, with Search other sources, as on Android.",
+      "Reconnecting": "the connection dropped mid-song: Prism picks up from the same place (Android 1.8.7). It never skips the song." },
+    states: { "Lyrics": () => set({ pane: "l" }), "Up next": () => set({ pane: "q" }), "Loading": () => set({ pane: "l", spin: true }), "No lyrics": () => set({ none: true }), "Reconnecting": () => set({ pane: "l", codec: "Reconnecting… Prism picks up from 2:04" }) } },
+  immersive: { note: "<b>Immersive</b>: Android's full-screen lyric video, filling the window (F11 for the whole screen). The pointer and controls hide after 3 s; Esc goes back to the player.",
+    explain: { "Default": "lyrics over the cover, the sung line lighting up, the next one below, a thin progress line at the bottom.",
+      "Mouse moved": "moving the mouse shows a small bar: leave Immersive, previous, play/pause, next. It hides again after 3 s.",
+      "No lyrics": "the cover with the title and artist centred." },
+    states: { "Default": () => imm(), "Mouse moved": () => imm("hover"), "No lyrics": () => imm("none") } },
+};
+let cur = "player", curSt;
+function show(s, st) {
+  cur = s; const d = S[s];
+  document.querySelectorAll(".screen").forEach(x => x.classList.toggle("on", x.id === s));
+  document.querySelectorAll("#bar [data-s]").forEach(b => b.classList.toggle("on", b.dataset.s === s));
+  const keys = Object.keys(d.states); st = st || keys[0]; curSt = st;
+  document.getElementById("states").innerHTML = keys.map(k => `<button data-st="${k}" class="${k === st ? "on" : ""}">${k}</button>`).join(" ");
+  d.states[st]();
+  document.getElementById("notes").innerHTML = d.note + "<br><br><b>" + st + "</b>: " + d.explain[st];
+  history.replaceState(null, "", "#" + s);
+}
+document.getElementById("bar").onclick = e => { const b = e.target.closest("button"); if (!b) return; b.dataset.s ? show(b.dataset.s) : show(cur, b.dataset.st); };
+show(S[location.hash.slice(1)] ? location.hash.slice(1) : "player");
+</script>
+</body>
+</html>

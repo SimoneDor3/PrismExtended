@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | draft |
+| Status | approved |
 | Item | mvp |
 | Journeys | J-01, J-02 |
 | Mockup | design/j01-first-run.html#home |
@@ -22,3 +22,4 @@ Android's Home (`HomeScreen.kt`, screenshot `docs/screenshots/home.jpg`) in the 
 ## Review notes
 - 2026-12-02: owner: the mini player lacked Previous (on Android it's a swipe right) → added as a button. "Offline" state unclear → renamed "No internet", with an explanation of each state under the mockup. Dark mode added.
 - 2026-12-02: owner: rainbow circles read as placeholders → the account picture is now a person's picture (Google's initial style), centred in one row with Podcasts and Customize; Prism's logo in the title bar. The split-light lines (Continue, progress) stay: Android's design.
+- 2026-12-02: owner approved.

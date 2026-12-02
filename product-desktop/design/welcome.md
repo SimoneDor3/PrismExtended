@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | draft |
+| Status | approved |
 | Item | mvp |
 | Journeys | J-01 |
 | Mockup | design/j01-first-run.html#welcome |
@@ -19,3 +19,4 @@ First run only. The TV's welcome (`TvWelcomePage`) in the phone's look: say what
 
 ## Review notes
 - 2026-12-02: owner asked about the logo; the placeholder was an oversight. Mockup now uses Prism's icon (docs/screenshots/icon.png); the app uses the same icon.
+- 2026-12-02: owner approved.

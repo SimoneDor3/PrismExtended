@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | draft |
+| Status | approved |
 | Persona | The owner, Prism already on the phone |
 | Features | F-009, F-003, F-008 |
 
@@ -28,3 +28,4 @@
 ## Screens
 
 - `design/welcome.md`, `design/pair.md`, `design/first-sync.md`, `design/home.md`
+- 2026-12-02: owner approved.

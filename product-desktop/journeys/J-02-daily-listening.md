@@ -28,4 +28,4 @@
 
 ## Screens
 
-- `design/home.md`, `design/player.md`, `design/immersive.md`
+- `design/home.md`, `design/player.md`, `design/immersive.md` (mini player is part of every page)

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | draft |
+| Status | approved |
 | Item | mvp |
 | Journeys | J-01, J-05 |
 | Mockup | design/j01-first-run.html#pair |
@@ -22,3 +22,4 @@ The TV's "Sign in with your phone" page (`TvPairPage`, signIn = true; screenshot
 - Back / Esc returns to Welcome (first run) or Settings.
 
 ## Review notes
+- 2026-12-02: owner approved.

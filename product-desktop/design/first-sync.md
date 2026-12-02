@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | draft |
+| Status | approved |
 | Item | mvp |
 | Journeys | J-01 |
 | Mockup | design/j01-first-run.html#sync |
@@ -20,3 +20,4 @@ Show what is coming from the phone the first time, so the listener knows their P
 
 ## Review notes
 - 2026-12-02: the account picture is a person's picture (initial), not a rainbow.
+- 2026-12-02: owner approved.
