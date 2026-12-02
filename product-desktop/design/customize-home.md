@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | draft |
+| Status | approved |
 | Item | mvp |
 | Journeys | J-05 |
 | Mockup | design/j05-make-it-mine.html#customize |
@@ -20,3 +20,4 @@ Android's in-place Customize Home (`docs/screenshots/customize.jpg`, `customize-
 - **Empty / error:** none of their own; a layout from the phone arriving while editing waits until Done.
 
 ## Review notes
+- 2026-12-02: owner approved.

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | draft |
+| Status | approved |
 | Persona | The owner at the PC |
 | Features | F-008, F-005, F-006, F-009 |
 

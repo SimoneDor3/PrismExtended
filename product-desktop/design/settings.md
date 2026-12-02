@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | draft |
+| Status | approved |
 | Item | mvp |
 | Journeys | J-05, J-01 |
 | Mockup | design/j05-make-it-mine.html#settings |
@@ -21,3 +21,4 @@ Android's Settings (`SettingsScreen.kt`, `SettingsIndex.kt`; `docs/screenshots/s
 - Left out in the MVP: Performance mode (a phone option), Spotify, Last.fm, Discord, Android Auto, widgets, lock screen.
 
 ## Review notes
+- 2026-12-02: owner approved.
