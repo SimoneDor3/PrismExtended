@@ -48,7 +48,10 @@ h1 { font: 200 44px/50px Outfit; letter-spacing: -.025em; margin: 0; }
 @keyframes r { to { transform: rotate(1turn); } }
 .sync { max-width: 620px; margin: 0 auto; padding-top: 80px; }
 .who { display: flex; gap: 14px; align-items: center; margin-bottom: 28px; }
-.ava { width: 52px; height: 52px; border-radius: 50%; background: conic-gradient(#ff3b5c, #ffb627, #2ec27e, #00b4d8, #7c5cff, #ff3b5c); }
+.ava { width: 52px; height: 52px; border-radius: 50%; background: #1e8e6e; color: #fff; display: grid; place-items: center; font: 500 22px Outfit; flex: none; }
+.tlogo { width: 16px; height: 16px; border-radius: 4px; vertical-align: -3px; margin-right: 8px; }
+.acts { display: flex; align-items: center; gap: 10px; }
+.acts .round, .acts .ava { margin: 0; }
 .part { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-bottom: 1px solid hsl(0 0% 100% / .09); font: 400 16px/22px Outfit; }
 .part .m { width: 24px; text-align: center; }
 .part .n { margin-left: auto; font-size: 13px; }
@@ -62,6 +65,7 @@ h1 { font: 200 44px/50px Outfit; letter-spacing: -.025em; margin: 0; }
 .page { overflow: hidden; position: relative; padding: 36px 44px 0;
   background: radial-gradient(800px 380px at 70% -12%, hsl(42 70% 75% / .45), transparent), radial-gradient(700px 320px at 10% 0%, hsl(270 70% 80% / .35), transparent); }
 .hdr { display: flex; justify-content: space-between; align-items: start; }
+.hdr > .acts { margin-top: 30px; }
 .eb { font: 500 12px/14px Outfit; letter-spacing: .1em; text-transform: uppercase; }
 .greet { font: 200 48px/54px Outfit; letter-spacing: -.02em; margin: 6px 0 2px; }
 .round { width: 52px; height: 52px; border-radius: 50%; background: #fff; display: inline-grid; place-items: center; margin-left: 10px; box-shadow: 0 1px 4px #0001; font-size: 20px; }
@@ -115,7 +119,7 @@ h1 { font: 200 44px/50px Outfit; letter-spacing: -.025em; margin: 0; }
 
 <div class="stage">
   <div class="win dark" id="win">
-    <div class="title"><span class="ink3">Prism</span><span class="dots ink3"><span>—</span><span>☐</span><span>✕</span></span></div>
+    <div class="title"><span class="ink3"><img class="tlogo" src="../../docs/screenshots/icon.png" alt="">Prism</span><span class="dots ink3"><span>—</span><span>☐</span><span>✕</span></span></div>
 
     <section class="screen on" id="welcome">
       <div class="center">
@@ -148,7 +152,7 @@ h1 { font: 200 44px/50px Outfit; letter-spacing: -.025em; margin: 0; }
 
     <section class="screen" id="sync">
       <div class="sync">
-        <div class="who"><div class="ava"></div><div><div style="font:300 30px/36px Outfit" id="stitle">Bringing your Prism</div><div class="ink2" style="font:400 15px Outfit">from Pixel 9 · Alex</div></div></div>
+        <div class="who"><div class="ava" aria-label="Alex">A</div><div><div style="font:300 30px/36px Outfit" id="stitle">Bringing your Prism</div><div class="ink2" style="font:400 15px Outfit">from Pixel 9 · Alex</div></div></div>
         <div id="parts"></div>
         <div style="margin-top:28px;display:flex;gap:12px" id="sbtns"></div>
       </div>
@@ -219,7 +223,7 @@ function home(kind) {
   document.getElementById("hpage").innerHTML = `
     <div class="hdr"><div><div class="eb ink2">Wednesday, December 2</div><div class="greet">Good evening</div><div class="ink2" style="font:400 18px Outfit">Alex</div>
       ${kind === "new" ? "" : '<div class="cont"><span class="rb"></span>Continue Blinding Lights ›</div>'}</div>
-      <div><span class="round"><img class="ico" src="../../design/icons/Podcasts.svg" alt="Podcasts"></span><span class="round"><img class="ico" src="../../design/icons/Customize.svg" alt="Customize"></span><span class="round" style="background:conic-gradient(#ff3b5c,#ffb627,#2ec27e,#00b4d8,#7c5cff,#ff3b5c)"></span></div></div>
+      <div class="acts"><span class="round"><img class="ico" src="../../design/icons/Podcasts.svg" alt="Podcasts"></span><span class="round"><img class="ico" src="../../design/icons/Customize.svg" alt="Customize"></span><span class="ava" role="img" aria-label="Your account: Alex">A</span></div></div>
     ${kind === "new" ? "" : `<div class="tiles">${tiles.map(([g, i, n]) => `<div class="tile"><div class="a ${g}${ph}" style="color:#fff">${i}</div>${kind === "loading" ? "" : n}</div>`).join("")}</div>`}
     <div class="sec"><div class="sub ink2">Made on this PC from what you play</div><div class="h">Made for you</div>${made}</div>
     <div class="sec"><div class="h">Quick picks</div>${quick}</div>

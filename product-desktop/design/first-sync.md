@@ -19,3 +19,4 @@ Show what is coming from the phone the first time, so the listener knows their P
 - **Empty (phone has nothing yet):** "Your phone's Prism is new too. You're all set." → Home.
 
 ## Review notes
+- 2026-12-02: the account picture is a person's picture (initial), not a rainbow.
