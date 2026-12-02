@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | draft |
+| Status | approved |
 | Item | mvp |
 | Journeys | J-03 |
 | Mockup | design/j03-find-and-play.html#playlist |
@@ -18,3 +18,4 @@ The same collection page for a playlist: YouTube Music's, or a Prism playlist ke
 - **Loading / error:** as Album.
 
 ## Review notes
+- 2026-12-02: owner approved.

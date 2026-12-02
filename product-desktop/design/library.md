@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | draft |
+| Status | approved |
 | Item | mvp |
 | Journeys | J-03 |
 | Mockup | design/j03-find-and-play.html#library |
@@ -19,3 +19,4 @@ Android's Library (`LibraryScreen.kt`; `docs/screenshots/library-yours.jpg`) in 
 - **Error:** account playlists didn't load: local ones still show, a line "Your YouTube Music playlists didn't load. Try again."
 
 ## Review notes
+- 2026-12-02: owner approved.

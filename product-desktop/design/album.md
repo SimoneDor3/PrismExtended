@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | draft |
+| Status | approved |
 | Item | mvp |
 | Journeys | J-03 |
 | Mockup | design/j03-find-and-play.html#album |
@@ -20,3 +20,4 @@ Android's collection page (`CollectionScreen.kt`, `CollectionAbout.kt`; `docs/sc
 - Right-click on a song opens the same ⋯ menu.
 
 ## Review notes
+- 2026-12-02: owner approved.

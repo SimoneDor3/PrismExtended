@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | draft |
+| Status | approved |
 | Item | mvp |
 | Journeys | J-03 |
 | Mockup | design/j03-find-and-play.html#artist |
@@ -19,3 +19,4 @@ Android's artist page (`ArtistScreen.kt`) in the wide window: a banner picture w
 - **Offline:** what Android keeps offline (the page as last seen) with a line saying it may be out of date.
 
 ## Review notes
+- 2026-12-02: owner approved.

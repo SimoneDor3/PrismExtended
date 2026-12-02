@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | draft |
+| Status | approved |
 | Persona | The owner at the PC |
 | Features | F-004, F-003 |
 
@@ -23,3 +23,4 @@
 ## Screens
 
 - `design/search.md`, `design/album.md`, `design/artist.md`, `design/playlist.md`, `design/library.md`
+- 2026-12-02: owner approved.

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | draft |
+| Status | approved |
 | Item | mvp |
 | Journeys | J-03 |
 | Mockup | design/j03-find-and-play.html#search |
@@ -21,3 +21,4 @@ Android's Search (`SearchLanding.kt`, `SearchScreen.kt`; `docs/screenshots/searc
 - **Error:** "Search didn't load. Try again." with a button (F-004 AC-004).
 
 ## Review notes
+- 2026-12-02: owner approved.
