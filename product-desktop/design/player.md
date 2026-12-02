@@ -21,3 +21,4 @@ Android's player (`docs/screenshots/player.jpg`, `lyrics.jpg`) in its own two-pa
 - **Keyboard:** Space play/pause, Ctrl+→/← next/previous, ←/→ seek 5 s, L lyrics, Q up next, F Immersive, Esc close.
 
 ## Review notes
+- 2026-12-02: owner: a hard line between the panes in the lyrics view (the mesh's blob ended abruptly) → mesh fades out softly; lyrics fade with a mask. Top buttons poorly integrated → the close chevron sits on the background, no filled circle.

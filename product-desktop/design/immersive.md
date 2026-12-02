@@ -13,9 +13,10 @@ Android's Immersive (`docs/screenshots/immersive.jpg`): the cover and the lyrics
 
 ## Content and states
 
-- **Default:** the cover fills the window, fading into the cover's darkest colour at the bottom; the sung line centred, its words lighting up, the split-light underline, the next line small below; a thin progress line at the very bottom. The pointer and any controls hide after 3 s still; moving the mouse shows a small bar (close, play/pause, previous/next).
+- **Default:** the album cover, square as in the player (not stretched: a PC window is far larger than a phone and the cover would blur), centred on the colour mesh; under it the sung line, its words lighting up, the split-light underline, the next line small below; a thin progress line at the very bottom. The pointer and controls hide after 3 s still; moving the mouse brings up the player's own transport at the bottom in glass (progress and times, previous, play/pause, next, Leave Immersive).
 - **Empty (no lyrics):** the cover with title and artist centred.
 - **Loading / error:** as the player's (the line under the lyrics says it).
 - Esc or a click on close returns to the player.
 
 ## Review notes
+- 2026-12-02: owner: full-bleed cover stretched and low-res → the square cover as in the player, on the mesh (a desktop change from Android's full-bleed). Top bar of buttons poorly integrated → the player's transport at the bottom, in glass.
