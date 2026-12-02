@@ -46,3 +46,6 @@
 {"t": "2026-12-02T21:54:16+01:00", "kind": "decision", "text": "D-010 accepted: Sync runs on its own on the same Wi-Fi"}
 {"t": "2026-12-02T21:54:20+01:00", "kind": "discovery", "text": "Acceptance criteria for F-003, F-004, F-007, F-009; D-009, D-010", "command": "/chef:discover mvp"}
 {"t": "2026-12-02T21:57:53+01:00", "kind": "stage", "text": "mvp: discovering -> scoped", "item": "mvp"}
+{"t": "2026-12-02T22:12:11+01:00", "kind": "design", "text": "Design system drafted from Android's theme; mockup design/system.html", "command": "/chef:design system"}
+{"t": "2026-12-02T22:22:32+01:00", "kind": "stage", "text": "mvp: scoped -> designing", "item": "mvp"}
+{"t": "2026-12-02T22:24:52+01:00", "kind": "design", "text": "J-01 First run: 4 screens and mockup design/j01-first-run.html", "command": "/chef:design mvp"}
