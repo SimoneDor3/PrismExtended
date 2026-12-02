@@ -42,3 +42,6 @@
 {"t": "2026-12-02T21:38:36+01:00", "kind": "feature", "text": "F-015 added (later): Lyrics translation and pronunciation on desktop", "item": "F-015"}
 {"t": "2026-12-02T21:38:36+01:00", "kind": "feature", "text": "F-016 added (later): Your own music files on desktop", "item": "F-016"}
 {"t": "2026-12-02T21:38:56+01:00", "kind": "discovery", "text": "Acceptance criteria: F-008 Home, F-005 Player, F-006 Lyrics (draft)", "command": "/chef:discover mvp"}
+{"t": "2026-12-02T21:40:59+01:00", "kind": "decision", "text": "D-009 accepted: Sign-in: the phone signs the PC in"}
+{"t": "2026-12-02T21:54:16+01:00", "kind": "decision", "text": "D-010 accepted: Sync runs on its own on the same Wi-Fi"}
+{"t": "2026-12-02T21:54:20+01:00", "kind": "discovery", "text": "Acceptance criteria for F-003, F-004, F-007, F-009; D-009, D-010", "command": "/chef:discover mvp"}
