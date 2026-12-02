@@ -17,6 +17,6 @@ Android's Home (`HomeScreen.kt`, screenshot `docs/screenshots/home.jpg`) in the 
 - **Loading:** the header at once; sections as soft placeholders of the right shape, filling in as they come (Android's own loading).
 - **Empty (new listener, no history):** as Android's: Quick picks and YouTube Music's shelves; Made for you says it fills in as you listen.
 - **Error (offline):** local sections still show (shortcut tiles, made mixes, recent); YouTube Music's shelves show "You're offline" with Try again.
-- **Light and dark:** follows the Windows setting, as Android follows the phone's.
+- **Light and dark:** follows the Windows setting, as Android follows the phone's. Dark: Android's dark scheme (page 5.5%, surfaces tinted by the cover); both shown in the mockup.
 
 ## Review notes

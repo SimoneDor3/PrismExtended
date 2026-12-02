@@ -82,6 +82,16 @@ h1 { font: 200 44px/50px Outfit; letter-spacing: -.025em; margin: 0; }
 .mini .ctl { margin-left: auto; display: flex; gap: 22px; font-size: 22px; padding-right: 10px; }
 .mini .prog { position: absolute; left: 22px; right: 22px; bottom: 6px; height: 3px; border-radius: 2px; background: hsl(0 0% 0% / .1); }
 .mini .prog::before { content: ""; display: block; width: 12%; height: 100%; border-radius: 2px; background: #e0354f; }
+/* Home in dark mode: Android's dark scheme (page 5.5%, surfaces 10.5-16.5%, tinted by the cover's hue) */
+.dark .rail { background: hsl(350 14% 8.5%); }
+.dark .rail .it.on .ic { background: hsl(350 20% 20%); box-shadow: none; }
+.dark .page { background: radial-gradient(800px 380px at 70% -12%, hsl(350 70% 30% / .45), transparent), radial-gradient(700px 320px at 10% 0%, hsl(270 60% 30% / .35), transparent), hsl(350 14% 5.5%); }
+.dark .round, .dark .cont, .dark .tile { background: hsl(350 14% 13.5%); box-shadow: none; }
+.dark .mini { background: hsl(350 22% 15% / .9); box-shadow: 0 4px 20px #0006; }
+.dark .mini .prog { background: hsl(0 0% 100% / .14); }
+.dark .ph { background: hsl(0 0% 100% / .07) !important; }
+.dark .offline { background: hsl(0 0% 100% / .06); }
+.dark .offline .btn { background: hsl(350 20% 22%) !important; color: #eee !important; }
 .offline { display: flex; align-items: center; gap: 14px; padding: 18px 20px; border-radius: 16px; background: hsl(0 0% 0% / .05); font: 400 15px Outfit; }
 .g1 { background: linear-gradient(135deg, #3d2a7a, #c86fb5 60%, #ffb3a7); } .g2 { background: linear-gradient(135deg, #e38b6d, #f4c6a5); }
 .g3 { background: linear-gradient(135deg, #2b3a8f, #e0354f 70%); } .g4 { background: linear-gradient(135deg, #0d6e6e, #9be15d); }
@@ -99,6 +109,8 @@ h1 { font: 200 44px/50px Outfit; letter-spacing: -.025em; margin: 0; }
   <button data-s="home">4 Home</button>
   <span class="sep"></span>
   <span id="states"></span>
+  <span class="sep"></span>
+  <span id="themes"></span>
 </div>
 
 <div class="stage">
@@ -212,13 +224,17 @@ function show(s, st) {
   cur = s; const d = S[s];
   document.querySelectorAll(".screen").forEach(x => x.classList.toggle("on", x.id === s));
   document.querySelectorAll("#bar [data-s]").forEach(b => b.classList.toggle("on", b.dataset.s === s));
-  document.getElementById("win").className = "win " + d.theme;
-  const keys = Object.keys(d.states); st = st || keys[0];
+  document.getElementById("win").className = "win " + (s === "home" ? homeTheme : d.theme);
+  const th = document.getElementById("themes"); th.style.display = s === "home" ? "" : "none";
+  th.innerHTML = ["light", "dark"].map(t => `<button data-th="${t}" class="${t === homeTheme ? "on" : ""}">${t === "light" ? "Light" : "Dark"}</button>`).join(" ");
+  const keys = Object.keys(d.states); st = st || keys[0]; curSt = st;
   document.getElementById("states").innerHTML = keys.map(k => `<button data-st="${k}" class="${k === st ? "on" : ""}">${k}</button>`).join(" ");
   d.states[st](); document.getElementById("notes").innerHTML = d.note;
   history.replaceState(null, "", "#" + s);
 }
-document.getElementById("bar").onclick = e => { const b = e.target.closest("button"); if (!b) return; b.dataset.s ? show(b.dataset.s) : show(cur, b.dataset.st); };
+let homeTheme = "light", curSt;
+document.getElementById("bar").onclick = e => { const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.th) { homeTheme = b.dataset.th; show(cur, curSt); } else if (b.dataset.s) show(b.dataset.s); else show(cur, b.dataset.st); };
 show(S[location.hash.slice(1)] ? location.hash.slice(1) : "welcome");
 </script>
 </body>
