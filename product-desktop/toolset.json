@@ -1,0 +1,10 @@
+{
+  "stack": ["rust", "rune", "tokio", "rusqlite", "ytmapi-rs", "yt-dlp", "libmpv"],
+  "tests": ["cargo test", "rune headless render (PNG + element tree)", "cargo clippy", "rustfmt"],
+  "ecc": {
+    "reviewer": "rust-reviewer",
+    "build_fix": "rust-build-resolver",
+    "skills": ["rust-patterns", "rust-testing"]
+  },
+  "extra_skills": []
+}

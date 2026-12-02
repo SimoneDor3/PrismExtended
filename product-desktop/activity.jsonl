@@ -6,3 +6,16 @@
 {"t": "2026-12-02T20:58:25+01:00", "kind": "question", "text": "Q-002 raised: How do the phone and the computer sync, with no Prism server?"}
 {"t": "2026-12-02T21:00:11+01:00", "kind": "feature", "text": "F-002 added (later): Sing on desktop", "item": "F-002"}
 {"t": "2026-12-02T21:02:20+01:00", "kind": "discovery", "text": "Vision written: all seven sections, with the owner", "command": "/chef:vision"}
+{"t": "2026-12-02T21:04:34+01:00", "kind": "stage", "text": "mvp: idea -> discovering", "item": "mvp"}
+{"t": "2026-12-02T21:06:09+01:00", "kind": "topic", "text": "topic stack: in progress"}
+{"t": "2026-12-02T21:06:10+01:00", "kind": "decision", "text": "D-001 accepted: UI framework: Rune (anomalyco/rune), pinned to a commit"}
+{"t": "2026-12-02T21:08:12+01:00", "kind": "decision", "text": "D-002 accepted: YouTube Music access: ytmapi-rs plus bundled yt-dlp for streams"}
+{"t": "2026-12-02T21:09:30+01:00", "kind": "decision", "text": "D-003 accepted: Audio playback: libmpv"}
+{"t": "2026-12-02T21:09:30+01:00", "kind": "question", "text": "Q-003 raised: Can mpv's video (Canvas) be drawn inside a Rune window?"}
+{"t": "2026-12-02T21:10:24+01:00", "kind": "decision", "text": "D-004 accepted: Rest of the stack: Rust stable, tokio, rusqlite, desktop/ workspace"}
+{"t": "2026-12-02T21:11:19+01:00", "kind": "topic", "text": "topic stack: covered"}
+{"t": "2026-12-02T21:11:19+01:00", "kind": "topic", "text": "topic sync: in progress"}
+{"t": "2026-12-02T21:13:45+01:00", "kind": "decision", "text": "D-005 accepted: Sync over Prism's existing Wi-Fi link; downloads travel as a list"}
+{"t": "2026-12-02T21:13:45+01:00", "kind": "question", "text": "Q-004 raised: What wins when the phone and the computer disagree?"}
+{"t": "2026-12-02T21:15:20+01:00", "kind": "decision", "text": "D-006 accepted: Sync conflicts: newest change wins, item by item; device options stay local"}
+{"t": "2026-12-02T21:15:20+01:00", "kind": "discovery", "text": "Discovery round 1: stack decided (D-001..D-004), sync decided (D-005, D-006)", "command": "/chef:discover mvp"}

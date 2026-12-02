@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Status | open |
+| Status | decided |
 | Topic | stack |
 | Blocking | yes |
 | Raised | 2026-12-01 |
-| Answered by | - |
+| Answered by | D-001 |
 
 ## Context
 
