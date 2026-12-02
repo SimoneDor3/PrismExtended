@@ -1,3 +1,4 @@
 {"t": "2026-12-01T23:11:00+00:00", "kind": "start", "text": "product folder created for Prism Desktop"}
 {"t": "2026-12-01T23:11:12+00:00", "kind": "question", "text": "Q-001 raised: Which Rust UI framework is 'Rune'?"}
 {"t": "2026-12-01T23:11:18+00:00", "kind": "discovery", "text": "Product folder created, setup checked", "command": "/chef:start new"}
+{"t": "2026-12-02T19:36:11+00:00", "kind": "discovery", "text": "Session handed off to local environment"}
