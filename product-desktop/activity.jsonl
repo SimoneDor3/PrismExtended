@@ -76,3 +76,4 @@
 {"t": "2026-12-03T20:32:26+01:00", "kind": "decision", "text": "D-018 accepted: yt-dlp kept current by Prism's own signed updater, stable channel"}
 {"t": "2026-12-03T20:34:35+01:00", "kind": "decision", "text": "D-019 accepted: Mockup captures leave the approved mockups untouched"}
 {"t": "2026-12-03T20:36:43+01:00", "kind": "decision", "text": "D-020 accepted: The PC acts as exactly the phone's account and channel"}
+{"t": "2026-12-03T20:39:52+01:00", "kind": "decision", "text": "D-021 accepted: Streams: Android's visionOS request first, yt-dlp as fallback"}
