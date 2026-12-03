@@ -61,3 +61,5 @@
 {"t": "2026-12-03T19:14:24+01:00", "kind": "build", "text": "Waiting for the owner to approve the build plan", "item": "mvp", "phase": "PLAN", "agent": "planner", "model": "opus", "status": "waiting"}
 {"t": "2026-12-03T19:26:12+01:00", "kind": "build", "text": "Re-planning in Chef 0.4.4's format: slices, risks and the crew", "item": "mvp", "phase": "PLAN", "command": "/chef:build mvp", "agent": "planner", "model": "opus", "status": "working"}
 {"t": "2026-12-03T19:30:05+01:00", "kind": "build", "text": "Plan and crew waiting for your yes", "item": "mvp", "phase": "PLAN", "agent": "planner", "model": "opus", "status": "waiting"}
+{"t": "2026-12-03T19:33:56+01:00", "kind": "build", "text": "plan and crew of mvp approved by the owner", "item": "mvp"}
+{"t": "2026-12-03T19:33:56+01:00", "kind": "build", "text": "Plan and crew approved by the owner", "item": "mvp", "phase": "PLAN", "agent": "planner", "model": "opus", "status": "done"}

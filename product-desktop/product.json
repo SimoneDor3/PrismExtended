@@ -14,5 +14,11 @@
     "F-015": "idea",
     "F-016": "idea"
   },
-  "separation_terms": []
+  "separation_terms": [],
+  "plans": {
+    "mvp": {
+      "date": "2026-12-03",
+      "crew": "8cee550483e3"
+    }
+  }
 }
