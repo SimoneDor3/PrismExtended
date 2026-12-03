@@ -70,3 +70,4 @@
 {"t": "2026-12-03T20:10:48+01:00", "kind": "decision", "text": "D-012 accepted: The PC introduces itself to the phone as a TV, then as a desktop"}
 {"t": "2026-12-03T20:14:01+01:00", "kind": "decision", "text": "D-013 accepted: When Rune falls short: build, bump, fix, degrade; reopen only for headless render"}
 {"t": "2026-12-03T20:21:12+01:00", "kind": "decision", "text": "D-014 accepted: Auto-sync: the phone calls the PC, on open and every 5 minutes while Prism runs"}
+{"t": "2026-12-03T20:23:10+01:00", "kind": "decision", "text": "D-015 accepted: The phone's downloads list: stored in full, shown as a count until F-010"}
