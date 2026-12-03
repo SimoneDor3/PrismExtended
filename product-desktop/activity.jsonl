@@ -66,3 +66,4 @@
 {"t": "2026-12-03T19:43:28+01:00", "kind": "discovery", "text": "Wayfinder map charted on GitHub (#2): 4 research + 10 grilling tickets; research running", "command": "/mattpocock-skills:wayfinder mvp"}
 {"t": "2026-12-03T19:49:26+01:00", "kind": "discovery", "text": "Wayfinder research done (Rune, yt-dlp, ytmapi-rs, libmpv); 4 new tickets: brand account, 3 s first click, toolchain install, Rune/Rust pin", "command": "/mattpocock-skills:wayfinder mvp"}
 {"t": "2026-12-03T19:56:33+01:00", "kind": "discovery", "text": "Build PC ready: MSVC 14.44 + Windows SDK, Rust 1.100.1 stable (MSVC), clippy, rustfmt (#19 closed)", "command": "/mattpocock-skills:wayfinder"}
+{"t": "2026-12-03T20:03:28+01:00", "kind": "decision", "text": "D-011 accepted: Podcast branch merged into main before M0"}
