@@ -73,3 +73,4 @@
 {"t": "2026-12-03T20:23:10+01:00", "kind": "decision", "text": "D-015 accepted: The phone's downloads list: stored in full, shown as a count until F-010"}
 {"t": "2026-12-03T20:25:35+01:00", "kind": "decision", "text": "D-016 accepted: The account session: encrypted in Prism's database, key in Windows Credential Manager"}
 {"t": "2026-12-03T20:29:00+01:00", "kind": "decision", "text": "D-017 accepted: Looks like Prism: mockups first, three-layer check, one sign-off"}
+{"t": "2026-12-03T20:32:26+01:00", "kind": "decision", "text": "D-018 accepted: yt-dlp kept current by Prism's own signed updater, stable channel"}
