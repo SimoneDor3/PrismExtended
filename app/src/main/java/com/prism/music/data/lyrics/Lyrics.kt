@@ -262,30 +262,48 @@ object Lrc {
     fun metaTag(text: String, name: String): String? =
         Regex("^\\[${Regex.escape(name)}:(.*)]\\s*$", setOf(RegexOption.IGNORE_CASE, RegexOption.MULTILINE)).find(text)?.groupValues?.get(1)?.trim()
 
+    /**
+     * Apple Music's singer label at a line's start ("v1: ", "v2:"), after a first word stamp in enhanced LRC (#555).
+     * Group 1 keeps that stamp, group 2 is the voice.
+     */
+    private val singerLabel = Regex("^(<[^>]*>)?\\s*v(\\d{1,4})\\s*:\\s*")
+
     fun parse(text: String): List<LyricLine> {
-        val raw = mutableListOf<Pair<Long, String>>()
+        // Time, content and the voice singing it (null until a singer label appears).
+        val raw = mutableListOf<Triple<Long, String, Int?>>()
         // [offset:+500] means the lyrics come 500 ms sooner than their stamps say. It used to be skipped
         // with the other tags, which left every line of such a file that much late (or early).
         var offset = 0L
+        // The singer of the last labelled line: a file that labels only where the voice changes keeps it (#555).
+        var voice: Int? = null
         for (rawLine in text.lines()) {
             val line = rawLine.trim()
             offsetTag.find(line)?.let { offset = it.groupValues[1].toLongOrNull() ?: 0L; continue }
             if (line.isEmpty() || meta.matches(line)) continue
             val stamps = tag.findAll(line).toList()
             if (stamps.isEmpty()) continue
-            val content = line.substring(stamps.last().range.last + 1).trim()
+            var content = line.substring(stamps.last().range.last + 1).trim()
+            singerLabel.find(content)?.let { m ->
+                voice = m.groupValues[2].toInt()
+                content = m.groupValues[1] + content.substring(m.range.last + 1)
+            }
             if (creditLine.matches(content.replace(wordTag, ""))) continue
-            for (m in stamps) raw += ms(m.groupValues[1], m.groupValues[2], m.groupValues[3]) to content
+            for (m in stamps) raw += Triple(ms(m.groupValues[1], m.groupValues[2], m.groupValues[3]), content, voice)
         }
-        val sorted = raw.map { (t, s) -> (t - offset).coerceAtLeast(0) to s }.sortedBy { it.first }
-        return sorted.mapIndexed { i, (t, s) ->
+        val sorted = raw.map { (t, s, v) -> Triple((t - offset).coerceAtLeast(0), s, v) }.sortedBy { it.first }
+        // Only a song with more than one singer is drawn as a duet, v1 (else whoever sings first) on the left:
+        // a one-singer file tagged v2 or Apple's group voice v1000 sat wholly on the right (mirrors Ttml, #613).
+        val voices = sorted.mapNotNull { it.third }.distinct()
+        val mainVoice = if (voices.size < 2) null else voices.firstOrNull { it == 1 } ?: voices.first()
+        return sorted.mapIndexed { i, (t, s, v) ->
             val end = sorted.getOrNull(i + 1)?.first ?: (t + 5000)
             val text = s.replace(wordTag, "")
             // Enhanced LRC ([words]), as [com.prism.music.data.local.LyricsTags] writes it into files: the stamps never show.
             val words = if (text.length == s.length) emptyList() else words(s, end + offset).map { w ->
                 w.copy(startMs = (w.startMs - offset).coerceAtLeast(0), endMs = (w.endMs - offset).coerceAtLeast(0))
             }
-            LyricLine(t, text.trim(), end, words = words, isGap = text.isBlank())
+            val other = mainVoice != null && v != null && v != mainVoice
+            LyricLine(t, text.trim(), end, words = words, alignEnd = other && text.isNotBlank(), isGap = text.isBlank())
         }.withLeadingGap()
     }
 
@@ -366,7 +384,12 @@ object Ttml {
             }
         }
         val out = mutableListOf<LyricLine>()
-        for (m in para.findAll(ttml)) {
+        val paras = para.findAll(ttml).toList()
+        // Only a song with more than one singer is drawn as a duet, the first voice ("v1", else whoever sings first) on
+        // the left: a one-singer song tagged "v2" or Apple's group voice "v1000" sat wholly on the right (#613).
+        val agents = paras.mapNotNull { attr(it.groupValues[1], "ttm:agent") }.distinct()
+        val mainVoice = if (agents.size < 2) null else agents.firstOrNull { it == "v1" } ?: agents.first()
+        for (m in paras) {
             val attrs = m.groupValues[1]
             val begin = time(attr(attrs, "begin")) ?: continue
             val end = time(attr(attrs, "end")) ?: begin
@@ -380,7 +403,7 @@ object Ttml {
             else content.replace(Regex("<[^>]+>"), "").decodeEntities().trim()
             if (text.isBlank()) continue
             val lineEnd = maxOf(end, background.lastOrNull()?.endMs ?: 0L)
-            out += LyricLine(begin, text, lineEnd, words, alignEnd = agent != null && agent != "v1", background = background)
+            out += LyricLine(begin, text, lineEnd, words, alignEnd = mainVoice != null && agent != null && agent != mainVoice, background = background)
         }
         return out.withInstrumentalGaps()
     }

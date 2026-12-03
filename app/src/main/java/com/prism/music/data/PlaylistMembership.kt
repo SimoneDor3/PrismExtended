@@ -21,6 +21,12 @@ object PlaylistMembership {
         added.getOrPut(key(playlistId)) { ConcurrentHashMap.newKeySet() }.addAll(ids)
     }
 
+    /** [ids] were taken out of the playlist [playlistId] again (an Undo): they no longer count as added. */
+    fun noteRemoved(playlistId: String, ids: Collection<String>) {
+        if (ids.isEmpty()) return
+        added[key(playlistId)]?.removeAll(ids.toSet())
+    }
+
     /** Forgets this session's additions (signing out, switching accounts; tests). */
     fun forget() = added.clear()
 

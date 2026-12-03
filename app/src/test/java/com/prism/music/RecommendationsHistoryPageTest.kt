@@ -138,7 +138,8 @@ class RecommendationsHistoryPageTest : ListeningPageHarness(SettingsPageId.RECOM
         // 1.8.5: Replay's three notices are one row; Rewind's is on as Prism comes, the two new ones off.
         assertEquals(SettingsTags.ROW_PICK, typeOf(notices))
         // W45 (1.8.7.6): the ones on, by name ("1 of 3 on" before).
-        assertEquals("Rewind", valueOf(notices))
+        // 1.8.8.5 words: says when.
+        assertEquals("Rewind, on December 1", valueOf(notices))
         assertFalse(hasRow(rewind))
         assertEquals(SettingsTags.ROW_SWITCH, typeOf(finishLyric))
         assertEquals(SettingsTags.ROW_PICK, typeOf(countFrom))

@@ -76,6 +76,7 @@ val rootIndex: List<SettingEntry> by lazy {
         SettingEntry(null, tr(R.string.account), tr(R.string.prism_account), tr(R.string.profile_name_picture_photo_local_on)),
         SettingEntry(null, tr(R.string.performance), tr(R.string.performance_mode), tr(R.string.slow_lag_laggy_stutter_battery_old)),
         SettingEntry(null, tr(R.string.performance), tr(R.string.performance_mode_is_on), tr(R.string.paused_effects_turn_off)),
+        SettingEntry(null, tr(R.string.performance), tr(R.string.performance_mode_pauses), tr(R.string.performance_mode_pauses_keywords)),
         SettingEntry(null, tr(R.string.performance), tr(R.string.smooth_scrolling), tr(R.string.smooth_scrolling_keywords)),
     )
 }
@@ -124,6 +125,7 @@ fun SettingsRoot(
         account = { AccountCard() }, onPerformance = { c.settings.setPerformanceMode(it) },
         onOpen = onOpen, onRoute = { nav.go(it) }, searchFocus = searchFocus,
         fastScreen = fastScreen, onSmoothScrolling = { c.settings.setSmoothScrolling(it) },
+        onPerformanceKeep = { part, keep -> c.settings.setPerformanceKeeps(part, keep) },
     )
 }
 
@@ -147,6 +149,8 @@ internal fun SettingsRootContent(
     /** #336: the screen can go faster than 60 Hz; on a screen that can't, "Smoother scrolling" is left out (unless on). */
     fastScreen: Boolean = false,
     onSmoothScrolling: (Boolean) -> Unit = {},
+    /** #614: Performance mode keeps (true) or pauses a part. */
+    onPerformanceKeep: (com.prism.music.data.prefs.PerformancePart, Boolean) -> Unit = { _, _ -> },
 ) {
     // Search (#73): matching settings in place of the groups. A result on the root itself (the account, Performance
     // mode) is found here; one on a page opens that page at its group.
@@ -191,6 +195,17 @@ internal fun SettingsRootContent(
                 value = if (settings.performanceMode) tr(R.string.on_prism_is_drawn_lightly) else tr(R.string.for_slower_phones_lighter_fewer_effects),
                 info = tr(R.string.pauses_every_feature_still_works_and, PERFORMANCE_PAUSES.lowercase()),
                 onChange = onPerformance,
+            )
+            // #614 (1.8.8.5): what it pauses, while it's on: every part ticked as before; untick one to keep it running
+            // (the lock screen player, say).
+            if (settings.performanceMode) ShowChipsRow(
+                tr(R.string.performance_mode_pauses),
+                com.prism.music.data.prefs.PerformancePart.entries.map { part ->
+                    com.prism.music.ui.screens.ShowOption(part.label, part !in settings.behavior.performanceKeeps) { paused -> onPerformanceKeep(part, !paused) }
+                },
+                Modifier.testTag("performancePauses"),
+                info = tr(R.string.performance_mode_pauses_info),
+                changed = settings.behavior.performanceKeeps.isNotEmpty(),
             )
             // #336 (1.8.7): the screen's fastest refresh rate while Prism is open. Left out on a screen with nothing
             // faster than 60 Hz, as other pages leave out what a phone can't do; still shown while on, to turn it off.

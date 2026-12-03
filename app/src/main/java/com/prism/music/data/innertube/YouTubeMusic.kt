@@ -55,6 +55,14 @@ class YouTubeMusic(
     private val onPairs: (List<Pair<Song, String>>) -> Unit = {},
 ) {
     companion object {
+        /**
+         * L2 (1.8.8.5, #605): what of [ids] can go in a YouTube playlist: video ids (11 letters, digits, - and _), once
+         * each, in order. A local file's, a feed episode's or any other id stays out of the request.
+         */
+        fun videoIdsFor(ids: List<String>): List<String> = ids.filter { VIDEO_ID.matches(it) }.distinct()
+
+        private val VIDEO_ID = Regex("[A-Za-z0-9_-]{11}")
+
         /** An artist page "id" that's looked up by name ([artistIdByName]). */
         const val ARTIST_BY_NAME = "name:"
 
@@ -390,6 +398,12 @@ class YouTubeMusic(
 
     suspend fun moodsAndGenres(): List<Shelf> = moodsCache?.get(api.pageLanguage, { browse("FEmusic_moods_and_genres") }, Parser::shelves)
         ?: Parser.shelves(browse("FEmusic_moods_and_genres"))
+
+    /**
+     * What a screen keeps its Moods & genres under (Home's and Search's last as long as the app): one per page language
+     * and country, so after a new country in Settings they ask again instead of showing the old country's.
+     */
+    fun moodsLoadKey(): String = "moods:${api.pageLanguage}"
 
     /**
      * Explore's new releases, moods and genres, and trending. Asked without the account: it's the same public page, and
@@ -968,7 +982,8 @@ class YouTubeMusic(
         for (l in lines) {
             val ms = l.str("cueRange", "startTimeMilliseconds")?.toLongOrNull() ?: continue
             val text = l.str("lyricLine") ?: continue
-            out.append("[%02d:%02d.%02d]%s\n".format(ms / 60_000, ms / 1000 % 60, ms % 1000 / 10, text.trim()))
+            // Locale.ROOT: in Arabic or Persian the phone's digits (٠٥) made the times unreadable to the LRC reader (C46).
+            out.append("[%02d:%02d.%02d]%s\n".format(java.util.Locale.ROOT, ms / 60_000, ms / 1000 % 60, ms % 1000 / 10, text.trim()))
         }
         return out.toString().takeIf { it.isNotBlank() }
     }
@@ -1064,7 +1079,17 @@ class YouTubeMusic(
         return out.distinctBy { it.authUser to it.dataSyncId }
     }
 
-    suspend fun likedSongs(limit: Int = 5000): List<Song> = playlistAll("LM", limit).songs
+    /**
+     * The account's liked songs. [LikedRead.complete] is false when a page of them couldn't be read (or [limit] stopped
+     * the read): the list is then only the start of them, and mustn't be taken as everything that's liked.
+     */
+    suspend fun likedSongs(limit: Int = 5000): LikedRead {
+        var all = true
+        val songs = playlistAll("LM", limit) { all = false }.songs
+        return LikedRead(songs, all)
+    }
+
+    class LikedRead(val songs: List<Song>, val complete: Boolean)
 
     /** Every playlist in the library, following its continuations (YouTube sends the first ~25, Reddit R5). */
     suspend fun libraryPlaylists(): List<BrowseItem> = libraryItems("FEmusic_liked_playlists")
@@ -1272,9 +1297,22 @@ class YouTubeMusic(
         node.findAll("musicMultiRowListItemRenderer").mapNotNull { Parser.episode(it, show) }.distinctBy { it.song.id }
 
     suspend fun like(videoId: String, liked: Boolean) {
-        api.post(if (liked) "like/like" else "like/removelike", buildJsonObject {
-            putJsonObject("target") { put("videoId", videoId) }
-        })
+        val what = if (liked) "like" else "unlike"
+        // L1 (1.8.8.5, #609): every like's answer goes in Share diagnostics (no song ids): likes made in Prism never
+        // reached one listener's account, with nothing logged to say why.
+        val who = buildString {
+            append(if (api.brandChannel) "for the brand channel" else "for the account")
+            if (api.plainNow) append(", plain context (after a refused request)")
+        }
+        val res = try {
+            api.post(if (liked) "like/like" else "like/removelike", buildJsonObject {
+                putJsonObject("target") { put("videoId", videoId) }
+            })
+        } catch (e: Exception) {
+            com.prism.music.playback.AudioDiagnostics.log("likes", "$what sent $who: failed, ${e.javaClass.simpleName} ${e.message.orEmpty().take(120)}")
+            throw e
+        }
+        com.prism.music.playback.AudioDiagnostics.log("likes", "$what sent $who: answered with ${res.keys.sorted().joinToString().ifBlank { "nothing" }}")
     }
 
     suspend fun dislike(videoId: String, disliked: Boolean) {
@@ -1388,13 +1426,22 @@ class YouTubeMusic(
     }
 
     suspend fun createPlaylist(title: String, videoIds: List<String>, description: String = "", privacy: String = "PRIVATE"): String? {
+        // L2 (1.8.8.5, #605): only YouTube video ids, once each (a playlist made from Liked songs then 404'd on YouTube
+        // Music itself), and what YouTube answered goes in Share diagnostics (no ids, no title).
+        val ids = videoIdsFor(videoIds)
         val res = api.post("playlist/create", buildJsonObject {
             put("title", title)
             put("description", description)
             put("privacyStatus", privacy)
-            putJsonArray("videoIds") { videoIds.forEach { add(it) } }
+            putJsonArray("videoIds") { ids.forEach { add(it) } }
         })
-        return res.str("playlistId")
+        val id = res.str("playlistId")
+        com.prism.music.playback.AudioDiagnostics.log(
+            "playlists",
+            "made with ${ids.size} songs${if (ids.size < videoIds.size) " (${videoIds.size - ids.size} left out: not YouTube videos, or twice)" else ""}, " +
+                "${if (api.brandChannel) "for the brand channel" else "for the account"}: ${if (id != null) "YouTube gave it an id" else "no id in the answer (${res.keys.sorted().joinToString()})"}",
+        )
+        return id
     }
 
     /** Renames an owned playlist, rewrites its description and/or changes who can open it ("PRIVATE", "UNLISTED", "PUBLIC"). */

@@ -15,7 +15,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.prism.music.AppContainer
@@ -114,7 +113,6 @@ fun ambientDrift(nowMs: Long): DpOffset {
 fun AmbientHost(onTv: Boolean, content: (@Composable () -> Unit)? = null) {
     val c = LocalContainer.current
     val context = LocalContext.current
-    val view = LocalView.current
     val settings by c.settings.flow.collectAsState()
     val playing by c.player.isPlaying.collectAsState()
     val video by c.player.videoMode.collectAsState()
@@ -125,14 +123,9 @@ fun AmbientHost(onTv: Boolean, content: (@Composable () -> Unit)? = null) {
         while (desk) { value = isCharging(context); delay(CHECK_MS * 6) }
     }
     val allowed = ambientAllowed(onTv, settings.tv.ambientMinutes, settings.tv.deskMode, charging, video, singing)
-    // The window's own flag (the player sets the view's for videos, #169): neither turns the other off.
-    val window = (view.context as? android.app.Activity)?.window
-    val keepOn = keepScreenOn(playing, allowed, onTv, video, singing)
-    androidx.compose.runtime.DisposableEffect(keepOn, window) {
-        val on = keepOn
-        if (on) window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        onDispose { if (on) window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
-    }
+    // The window's own flag (the player sets the view's for videos, #169): neither turns the other off. Held by name
+    // (#616): the car's "Keep the screen on" holds the same flag, and neither lets go of the other's.
+    com.prism.music.ui.KeepScreenOnWhile(keepScreenOn(playing, allowed, onTv, video, singing), "ambient")
     var shown by remember { mutableStateOf(false) }
     var input by remember { mutableLongStateOf(Idle.lastInput) }
     androidx.compose.runtime.DisposableEffect(Unit) {

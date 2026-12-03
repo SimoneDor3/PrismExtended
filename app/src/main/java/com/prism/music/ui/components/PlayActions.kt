@@ -274,13 +274,17 @@ fun PlayActionsSheet(target: Playable, extra: List<SheetItem> = emptyList(), ext
                 }) else emptyList()
             )
         }.orEmpty()
+        // #407: an icon on the Home screen that starts it playing (Samsung Routines can run it too).
+        val home = if (item is PlaylistItem && com.prism.music.AppShortcuts.canPin(context)) listOf(ActionItem(PrismIcons.Play, tr(R.string.add_to_home_screen)) {
+            com.prism.music.AppShortcuts.pin(context, item)
+        }) else emptyList()
         val cover = if (item is AlbumItem) listOf(ActionItem(PrismIcons.Photo, tr(R.string.change_cover), active = c.covers.custom(c.covers.albumKey(item.id)) != null, keepOpen = true) {
             coverFor = CoverFor.OfAlbum(item.id, item.title, item.thumbnail, c.covers.albumKey(item.id))
         }) else emptyList()
         if (extraTitle != null) {
-            ActionGroup(null, addTo + djSet + copy + pin + cover + remove) { runAction(it, close) }
+            ActionGroup(null, addTo + djSet + copy + pin + home + cover + remove) { runAction(it, close) }
             ActionGroup(extraTitle, extra.map { it.toAction() }) { runAction(it, close) }
-        } else ActionGroup(null, addTo + djSet + copy + pin + cover + extra.map { it.toAction() } + remove) { runAction(it, close) }
+        } else ActionGroup(null, addTo + djSet + copy + pin + home + cover + extra.map { it.toAction() } + remove) { runAction(it, close) }
     }
 }
 

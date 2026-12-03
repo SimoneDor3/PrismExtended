@@ -58,6 +58,7 @@ import coil3.compose.AsyncImage
 import com.prism.music.data.model.Song
 import com.prism.music.data.model.hiRes
 import com.prism.music.playback.QueueEntry
+import com.prism.music.ui.components.listRowLook
 import com.prism.music.ui.theme.LocalContainer
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -150,17 +151,23 @@ fun InlineQueue(onRevealPlayer: () -> Unit, onHidePlayer: () -> Unit, modifier: 
     val context = androidx.compose.ui.platform.LocalContext.current
     if (saving) com.prism.music.ui.components.NewPlaylistDialog(onDismiss = { saving = false }, local = !settings.isLoggedIn) { name, privacy ->
         saving = false
-        // Signed out, the queue becomes a Prism playlist on the phone (H7).
-        if (!settings.isLoggedIn) {
-            val list = (listOfNotNull(now) + order).map { it.song }.filter { !it.isLive && !it.isEpisode }.distinctBy { it.id }
+        val queueSongs = (listOfNotNull(now) + order).map { it.song }
+        // #620: signed in, only what YouTube Music can hold goes there (a phone file in the request made the save fail).
+        val pick = com.prism.music.playback.QueueEdit.forYouTube(queueSongs)
+        // Signed out, the queue becomes a Prism playlist on the phone (H7); signed in, so does a queue of phone files only.
+        if (!settings.isLoggedIn || (pick.ids.isEmpty() && pick.phoneFilesLeftOut > 0)) {
+            val list = queueSongs.filter { !it.isLive && !it.isEpisode }.distinctBy { it.id }
             c.prismLibrary.create(name, list)
             android.widget.Toast.makeText(context, tr(R.string.saved_to, com.prism.music.data.model.songCount(list.size), name), android.widget.Toast.LENGTH_SHORT).show()
             return@NewPlaylistDialog
         }
-        val songs = (listOfNotNull(now) + order).map { it.song.id }.distinct().take(300)
+        val songs = pick.ids
         c.scope.launch(kotlinx.coroutines.Dispatchers.Main) {
-            val id = runCatching { c.ytm.createPlaylist(name, songs, privacy = privacy) }.getOrNull()
-            android.widget.Toast.makeText(context, if (id != null) tr(R.string.saved_to, com.prism.music.data.model.songCount(songs.size), name) else tr(R.string.couldn_t_save_the_queue), android.widget.Toast.LENGTH_SHORT).show()
+            val id = if (songs.isEmpty()) null else runCatching { c.ytm.createPlaylist(name, songs, privacy = privacy) }.getOrNull()
+            val left = pick.phoneFilesLeftOut
+            val text = if (id == null) tr(R.string.couldn_t_save_the_queue)
+            else tr(R.string.saved_to, com.prism.music.data.model.songCount(songs.size), name) + (if (left > 0) "\n" + trp(R.plurals.n_phone_songs_left_out, left) else "")
+            android.widget.Toast.makeText(context, text, if (id != null && left > 0) android.widget.Toast.LENGTH_LONG else android.widget.Toast.LENGTH_SHORT).show()
             if (id != null) c.library.created(id, name, songs.size)
         }
     }
@@ -197,6 +204,12 @@ fun InlineQueue(onRevealPlayer: () -> Unit, onHidePlayer: () -> Unit, modifier: 
             locked = locked, onLock = { c.settings.setQueueLocked(!locked) },
             modifier = pullToClose,
         )
+        // Q4 (1.8.8.5, #405): with "Song lengths in the queue", how many songs are still to come and how long they last.
+        if (!selecting && settings.view.queueLengths) {
+            com.prism.music.playback.QueueEdit.summary((queued + upcoming).map { it.song })?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.6f), maxLines = 1, modifier = Modifier.padding(top = 2.dp).testTag("queueSummary"))
+            }
+        }
         if (dj) {
             Spacer(Modifier.height(10.dp))
             Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
@@ -318,7 +331,8 @@ private fun LazyListScope.queueSection(
     val selecting = rows.selected != null
     // D46 (1.8.3): while a song is dragged its rows trade places here only; the player moves it once, on letting go.
     val shown = com.prism.music.playback.QueueDrag.shown(entries, rows.drag.value) { it.uid }
-    items(shown, key = { (if (played) "played-" else "") + it.uid }) { entry ->
+    items(shown.size, key = { (if (played) "played-" else "") + shown[it].uid }) { position ->
+        val entry = shown[position]
         val pc = LocalContainer.current.player
         val rowPx = with(LocalDensity.current) { 56.dp.toPx() }
         var drag by remember { mutableFloatStateOf(0f) }
@@ -366,6 +380,7 @@ private fun LazyListScope.queueSection(
             swipeable = !rows.locked,
             showLength = rows.lengths,
             removeButton = !rows.tidy,
+            position = position,
             // Locked (or picking songs), there's nothing to grab: scrolling can't move a song.
             dragHandle = if (rows.locked || selecting) null else Modifier.pointerInput(entry.uid) {
                 detectDragGestures(
@@ -513,7 +528,7 @@ private fun AutoplayHeading(hasTracks: Boolean) {
 }
 
 @Composable
-private fun QueueRow(
+internal fun QueueRow(
     song: Song,
     isCurrent: Boolean,
     onClick: () -> Unit,
@@ -532,7 +547,10 @@ private fun QueueRow(
     showLength: Boolean = false,
     /** #294: the × ([onRemove] still goes with a swipe; the ⋯ has it too). */
     removeButton: Boolean = true,
+    /** #488, #559: the row's place in its section, for "Rows in lists" (null: plain). */
+    position: Int? = null,
 ) {
+    val listRows = com.prism.music.ui.theme.LocalAppSettings.current.view.listRows
     // Swiped left past a third of the row, it slides out and goes (#149); short of that it springs back. Moved in the
     // drawing layer, so a swipe doesn't lay the row out again each frame.
     val slide = remember { androidx.compose.animation.core.Animatable(0f) }
@@ -568,6 +586,8 @@ private fun QueueRow(
                 alpha = 1f - (-slide.value / size.width.coerceAtLeast(1f)).coerceIn(0f, 0.7f)
             }
             .clip(RoundedCornerShape(8.dp))
+            // #488, #559: the line starts under the words (after the handle or tick, and the cover).
+            .listRowLook(listRows, position, Color.White, lineStart = (if (pick != null) 30.dp else if (dragHandle != null) 24.dp else 0.dp) + 56.dp)
             .then(if (pick == true) Modifier.background(Color.White.copy(alpha = 0.1f)) else Modifier)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick).padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,

@@ -21,6 +21,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
@@ -200,6 +201,7 @@ class HistoryImports(private val c: AppContainer) {
         var library = ParsedLibrary()
         val kinds = mutableSetOf<FileKind>()
         var skipped = 0
+        var entries = 0
         val novelty = importer.novelty(source)
         val count: (ParsedPlay) -> Unit = { p ->
             plays++; keys += ImportKeys.songKey(p.title, p.artist)
@@ -216,7 +218,7 @@ class HistoryImports(private val c: AppContainer) {
                     ImportSource.SPOTIFY -> SpotifyExport.read(nameOf(u), s, SpotifyExport.Options(accountHistory = !extended), count).let { r ->
                         library += r.library; kinds += r.kinds; skipped += r.skippedFiles
                     }
-                    ImportSource.TAKEOUT -> if (TakeoutHistory.read(nameOf(u), s, count)) kinds += FileKind.TAKEOUT_HISTORY else skipped++
+                    ImportSource.TAKEOUT -> if (TakeoutHistory.read(nameOf(u), s, onEntry = { entries++ }, onPlay = count)) kinds += FileKind.TAKEOUT_HISTORY else skipped++
                     ImportSource.LASTFM, ImportSource.SPOTIFY_LIVE, ImportSource.YOUTUBE_LIVE -> Unit
                 }
             }
@@ -227,6 +229,7 @@ class HistoryImports(private val c: AppContainer) {
             newPlays = fresh.plays, newFirstAt = fresh.firstAt, newLastAt = fresh.lastAt,
             lastImportAt = ImportReminders.lastImport(prefs, source),
             libraryNews = if (library.isEmpty) LibraryNews() else LibraryJob.load(jobFile).news(library),
+            entries = entries,
         )
     }
 
@@ -262,7 +265,7 @@ class HistoryImports(private val c: AppContainer) {
                                 SpotifyExport.read(nameOf(u), s, SpotifyExport.Options(history = choice.history, accountHistory = !extended), batched(sink, plays) { runBlocking { drain() } })
                                     .let { library += it.library }
                             }
-                            ImportSource.TAKEOUT -> if (choice.history) TakeoutHistory.read(nameOf(u), s, batched(sink, plays) { runBlocking { drain() } })
+                            ImportSource.TAKEOUT -> if (choice.history) TakeoutHistory.read(nameOf(u), s, onPlay = batched(sink, plays) { runBlocking { drain() } })
                             ImportSource.LASTFM, ImportSource.SPOTIFY_LIVE, ImportSource.YOUTUBE_LIVE -> Unit
                         }
                     }
@@ -342,7 +345,9 @@ class HistoryImports(private val c: AppContainer) {
     }
 
     /** Lines [lib] up (as far as [choice] says); returns what of it is new. */
-    private suspend fun addLibrary(lib: ParsedLibrary, choice: LibraryJob.LibraryChoice): LibraryNews {
+    private suspend fun addLibrary(all: ParsedLibrary, choice: LibraryJob.LibraryChoice): LibraryNews {
+        // #541: only the playlists left ticked.
+        val lib = choice.applyTo(all)
         val before = LibraryJob.load(jobFile)
         val news = before.news(ParsedLibrary(
             if (choice.liked) lib.liked else emptyList(), if (choice.playlists) lib.playlists else emptyList(),
@@ -384,6 +389,16 @@ class HistoryImports(private val c: AppContainer) {
             _lastImports.value = lastImportsNow()
             runCatching { ImportReminders.schedule(c.app) }
         }
+    }
+
+    /**
+     * #541 (1.8.8.5): "Take the best match for all" in Needs a look: every song waiting there takes the first match
+     * listed for it ([HistoryImporter.takeBest]), then the library follows once. Returns how many were taken.
+     */
+    suspend fun takeBestForAll(): Int = withContext(Dispatchers.IO) {
+        val n = importer.takeBest(c.db.imports().reviewFlow().first())
+        if (n > 0) applyLibrary()
+        n
     }
 
     /** The listener's pick in "Needs a look" ([song] null: none of these). */

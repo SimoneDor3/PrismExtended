@@ -198,14 +198,16 @@ fun CanvasPlayer(
     // 1.8.6: Reduce motion, battery saver and a hot phone hold the picture on its frame (decoding stops, it isn't just
     // hidden); so does a song paused for half a minute. Performance mode never gets here (it switches Canvas off).
     val reduceMotion = com.prism.music.ui.theme.LocalAppSettings.current.reduceMotion
+    // #550: "Move in battery saver".
+    val movesInSaver = com.prism.music.ui.theme.LocalAppSettings.current.behavior.canvas.movesInSaver
     val strain = rememberPhoneStrain()
     var pausedLong by remember { mutableStateOf(false) }
     LaunchedEffect(isPlaying) {
         pausedLong = false
         if (!isPlaying) { kotlinx.coroutines.delay(PAUSED_HOLD_MS); pausedLong = true }
     }
-    LaunchedEffect(foreground, hold, reduceMotion, strain.value, pausedLong) {
-        player.playWhenReady = canvasMoves(foreground, hold, reduceMotion, strain.value.powerSave, strain.value.hot, pausedLong)
+    LaunchedEffect(foreground, hold, reduceMotion, strain.value, pausedLong, movesInSaver) {
+        player.playWhenReady = canvasMoves(foreground, hold, reduceMotion, strain.value.powerSave, strain.value.hot, pausedLong, movesInSaver)
     }
 
     // 1.8.6 (R2): it comes in from the cover over half a second, never pops.
@@ -216,7 +218,7 @@ fun CanvasPlayer(
     )
     val cover by rememberUpdatedState(onCoverChanged)
     // Held, the still cover shows in the clip's place (the video view is taken off screen, below).
-    LaunchedEffect(alpha, hold) { cover(if (hold) 0f else alpha * presentationAlpha()) }
+    ReportCanvasCover(alpha = { alpha }, hold = hold, presentationAlpha = presentationAlpha, onCoverChanged = onCoverChanged)
     DisposableEffect(Unit) { onDispose { cover(0f) } }
 
     AndroidView(
@@ -397,9 +399,17 @@ internal const val PAUSED_HOLD_MS = 30_000L
  * Whether a canvas moves now (1.8.6). It holds its frame while the app is away or a sheet covers it (as before), with
  * Reduce motion on (until 1.8.6 animated covers ignored it), in battery saver, while the phone is hot, and once the song
  * has been paused for [PAUSED_HOLD_MS].
+ *
+ * #550 (1.8.8.5): [movesInSaver] ("Move in battery saver") lets it move in battery saver. Heat and Reduce motion still
+ * hold it (Performance mode switches Canvas off before it gets here).
  */
-internal fun canvasMoves(foreground: Boolean, hold: Boolean, reduceMotion: Boolean, powerSave: Boolean, hot: Boolean, pausedLong: Boolean): Boolean =
-    foreground && !hold && !reduceMotion && !powerSave && !hot && !pausedLong
+internal fun canvasMoves(
+    foreground: Boolean, hold: Boolean, reduceMotion: Boolean, powerSave: Boolean, hot: Boolean, pausedLong: Boolean,
+    movesInSaver: Boolean = false,
+): Boolean = foreground && !hold && !reduceMotion && !heldBySaver(powerSave, movesInSaver) && !hot && !pausedLong
+
+/** #550: battery saver holds Canvas still now (it is on, and "Move in battery saver" is off). */
+internal fun heldBySaver(powerSave: Boolean, movesInSaver: Boolean): Boolean = powerSave && !movesInSaver
 
 /** The phone asking to be spared: battery saver on, or running hot (Android 10+ says so; "severe" and up counts). */
 internal data class PhoneStrain(val powerSave: Boolean = false, val hot: Boolean = false)

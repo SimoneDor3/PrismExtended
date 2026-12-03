@@ -254,6 +254,20 @@ class HistoryImporter(private val db: PrismDatabase) {
     suspend fun fix(m: ImportMatchEntity, song: Song?) =
         applyMatch(m, MatchResult(if (song != null) MatchStatus.FIXED else MatchStatus.SKIPPED, song, candidatesOf(m)))
 
+    /**
+     * #541 (1.8.8.5): each of [waiting] (Needs a look) takes its first candidate, the matcher's best, as if picked there
+     * by hand; one with no candidate stays waiting. Returns how many were taken.
+     */
+    suspend fun takeBest(waiting: List<ImportMatchEntity>): Int {
+        var n = 0
+        for (m in waiting) {
+            val best = candidatesOf(m).firstOrNull() ?: continue
+            fix(m, best)
+            n++
+        }
+        return n
+    }
+
     /** Takes one source's plays away; matches nothing refers to any more go too (except [keep] and the listener's picks). */
     suspend fun remove(source: ImportSource, keep: Set<String>): Int = db.withTransaction {
         val n = db.imports().deletePlays(source.key)

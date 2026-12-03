@@ -135,7 +135,8 @@ object RewindBuild {
         // Last year over the same stretch (all of it, once this one's over).
         val prevFrom = RewindCalendar.bounds(year - 1, zone).first
         val prevTo = minOf(RewindCalendar.bounds(year - 1, zone).second, Instant.ofEpochMilli(to).atZone(zone).minusYears(1).toInstant().toEpochMilli())
-        val previousMs = dao.totalMs(prevFrom, prevTo).takeIf { it > 60 * 60_000L }
+        // An hour at least, and a tenth of this year (1.8.8.5 check: a recap read "24669% more" against ~1.5 minutes).
+        val previousMs = dao.totalMs(prevFrom, prevTo).takeIf { it > 60 * 60_000L && it * 10 >= totalMs }
 
         // The whole history up to the year's end, once: milestones and finds need what came before; the year's own
         // plays are its tail (in time order).

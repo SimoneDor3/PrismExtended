@@ -19,8 +19,10 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -63,6 +65,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -169,6 +172,8 @@ fun SongRow(
     extraActions: List<SheetItem> = emptyList(),
     /** The album's name after the artist when there's no [trailingInfo] (#310: Downloads can leave it out). */
     showAlbum: Boolean = true,
+    /** #488, #559: the row's place in its list, for "Rows in lists" (null: drawn plain whatever it says). */
+    position: Int? = null,
     onClick: () -> Unit,
 ) {
     // The likes, downloads and saved videos, collected once for the whole app (PrismRoot) rather than by each row: a
@@ -201,7 +206,7 @@ fun SongRow(
             else -> onLongClick ?: { menu = true }
         },
         onMore = { menu = true }, onClick = if (pick != null) ({ selection!!.toggle(song) }) else onClick,
-        pick = pick,
+        pick = pick, position = position,
     )
     if (menu) SongActionsSheet(song, extraActions) { menu = false }
 }
@@ -258,16 +263,21 @@ fun SongRowLayout(
     onClick: () -> Unit = {},
     /** Select many: null when not picking, else whether this song is picked (a check in place of the ⋯). */
     pick: Boolean? = null,
+    /** #488, #559: the row's place in its list, for "Rows in lists" (null: plain). */
+    position: Int? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val ui = com.prism.music.ui.theme.LocalUi.current
     val art = ui.songArt
     // #328: shown as the version picked to play in its place, if any.
     @Suppress("NAME_SHADOWING") val song = com.prism.music.data.SongVersions.shownOf(song)
-    val pageMark = if (com.prism.music.ui.theme.LocalAppSettings.current.view.playingInPageColor) LocalPageColor.current else null
+    val view = com.prism.music.ui.theme.LocalAppSettings.current.view
+    val pageMark = if (view.playingInPageColor) LocalPageColor.current else null
     Row(
         modifier
             .fillMaxWidth()
+            // The line starts under the words (after the number and the cover), as Apple Music draws it.
+            .listRowLook(view.listRows, position, scheme.onSurface, lineStart = if (index != null) 116.dp else 78.dp)
             .then(if (pick == true) Modifier.background(scheme.onSurface.copy(alpha = 0.08f)) else Modifier)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .then(if (pick != null) Modifier.semantics { selected = pick } else Modifier)
@@ -327,6 +337,28 @@ fun SongRowLayout(
         }
     }
 }
+
+/**
+ * #488, #559 (1.8.8.5), "Rows in lists" for a row at [position] in its list: a thin line along its foot from [lineStart]
+ * ([ListRows.LINES]), or every second row a shade lighter or darker in [ink] ([ListRows.ALTERNATING]). Plain, or a
+ * row with no place given, is drawn as before. Only a draw, no layout: a long list scrolls as it did.
+ */
+fun Modifier.listRowLook(rows: com.prism.music.data.prefs.ListRows, position: Int?, ink: Color, lineStart: Dp = 0.dp): Modifier = when {
+    position == null -> this
+    rows == com.prism.music.data.prefs.ListRows.LINES -> this.drawBehind {
+        val stroke = maxOf(1f, 0.6.dp.toPx())
+        val y = size.height - stroke / 2f
+        val from = if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Ltr) lineStart.toPx() else 0f
+        val to = if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Ltr) size.width else size.width - lineStart.toPx()
+        drawLine(ink.copy(alpha = LIST_LINE_ALPHA), androidx.compose.ui.geometry.Offset(from, y), androidx.compose.ui.geometry.Offset(to, y), stroke)
+    }
+    rows == com.prism.music.data.prefs.ListRows.ALTERNATING && position % 2 == 1 -> this.background(ink.copy(alpha = LIST_STRIPE_ALPHA))
+    else -> this
+}
+
+/** How strong "Rows in lists"' line and stripe are: there to guide the eye, not to be looked at. */
+internal const val LIST_LINE_ALPHA = 0.14f
+internal const val LIST_STRIPE_ALPHA = 0.06f
 
 /**
  * Three bouncing bars: what's playing. [spectrum]: Spectrum's mark, the bars in the split light (red, green, violet)
@@ -712,7 +744,7 @@ fun SongActionsSheet(song: Song, extra: List<SheetItem> = emptyList(), onDismiss
         if (guest != null) ActionItem(PrismIcons.PersonAdd, tr(R.string.add_to_queue)) { c.together.suggest(song, next = false); toast(tr(R.string.sent_to, guest.hostName)) }
         else ActionItem(PrismIcons.QueueMusic, tr(R.string.add_to_queue)) { c.player.addToQueue(song) },
         // A radio of a podcast episode is music radio: not offered for episodes.
-        if (song.isEpisode || local) null else ActionItem(PrismIcons.Radio, tr(R.string.radio_2)) { c.player.playRadio(song) },
+        if (song.isEpisode || local) null else ActionItem(PrismIcons.Radio, tr(R.string.radio_2)) { c.player.playRadio(song, announce = true) },
         // #471: named for what a tap does once it's downloaded (it read "Downloaded", and nobody found how to remove one).
         if (local || rss) null else ActionItem(
             if (downloaded) PrismIcons.DownloadDone else PrismIcons.Download, if (downloaded) tr(R.string.remove_download) else tr(R.string.download),
@@ -822,6 +854,8 @@ fun PlaylistPicker(songs: List<Song>, what: String, onDismiss: () -> Unit) {
     val context = LocalContext.current
     var creating by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
+    // L5 (#430): the playlists ticked to add to at once.
+    var ticked by remember { mutableStateOf(emptySet<String>()) }
     fun toast(text: String) = android.widget.Toast.makeText(context, text, android.widget.Toast.LENGTH_SHORT).show()
     if (creating) {
         NewPlaylistDialog(onDismiss = { creating = false; onDismiss() }, local = !signedIn) { name, privacy ->
@@ -831,11 +865,9 @@ fun PlaylistPicker(songs: List<Song>, what: String, onDismiss: () -> Unit) {
             c.scope.launch(kotlinx.coroutines.Dispatchers.Main) {
                 // A long list (Liked songs, a big playlist) goes in 50 at a time after the first: one request with
                 // thousands of songs could be refused.
-                val id = runCatching {
-                    c.ytm.createPlaylist(name, ids.take(50), privacy = privacy)?.also { if (ids.size > 50) runCatching { c.ytm.addAllToPlaylist(it, ids.drop(50)) } }
-                }.getOrNull()
-                toast(if (id != null) tr(R.string.added_to, name) else tr(R.string.couldn_t_make_the_playlist))
-                if (id != null) c.library.created(id, name, ids.size)
+                val made = makeYouTubePlaylist(c.ytm, name, ids, privacy)
+                toast(if (made != null) tr(R.string.added_to, name) else tr(R.string.couldn_t_make_the_playlist))
+                if (made != null) c.library.created(made.first, name, made.second)
             }
         }
         return
@@ -880,7 +912,15 @@ fun PlaylistPicker(songs: List<Song>, what: String, onDismiss: () -> Unit) {
                         has >= ids.distinct().size -> tr(R.string.already_has_all_of_these)
                         else -> tr(R.string.already_has_n_of_these, has, ids.distinct().size)
                     }
-                    PickerRow(c.covers.art(p), p.title, line, has > 0, if (has > 0) tr(R.string.already_in, p.title) else null, p.id) {
+                    // L5 (#430): one that has them all already gets its ✓, the others a tick box.
+                    val full = has > 0 && has >= ids.distinct().size
+                    PickerRow(
+                        c.covers.art(p), p.title, line, has > 0, if (full) tr(R.string.already_in, p.title) else null, p.id,
+                        ticked = if (full) null else p.id in ticked,
+                        onTick = { ticked = if (p.id in ticked) ticked - p.id else ticked + p.id },
+                    ) {
+                        // While some are ticked, a tap ticks too; with none, it adds at once, as before.
+                        if (ticked.isNotEmpty()) { if (!full) ticked = if (p.id in ticked) ticked - p.id else ticked + p.id; return@PickerRow }
                         close {
                             if (com.prism.music.data.PrismLibrary.isPrismList(p.id)) {
                                 val added = c.prismLibrary.add(p.id, songs)
@@ -900,13 +940,84 @@ fun PlaylistPicker(songs: List<Song>, what: String, onDismiss: () -> Unit) {
                                 toast(addedMessage(result.getOrNull(), p.title, many))
                                 // #246: the next time the sheet opens it says they're in, though the kept copy predates them.
                                 result.getOrNull()?.takeIf { it.added + it.alreadyThere > 0 }?.let { com.prism.music.data.PlaylistMembership.noteAdded(p.id, ids) }
-                                if ((result.getOrNull()?.added ?: 0) > 0) c.library.playlistChanged(p.id)
+                                if ((result.getOrNull()?.added ?: 0) > 0) {
+                                    c.library.playlistChanged(p.id)
+                                    // L3 (#608): kept downloaded, what went in comes down now.
+                                    c.scope.launch(kotlinx.coroutines.Dispatchers.IO) { c.keptPlaylists.added(p.id, songs) }
+                                }
                             }
                         }
                     }
                 }
             }
+            if (ticked.isNotEmpty()) PrismButton(
+                {
+                    val targets = mine.filter { it.id in ticked }
+                    close { c.scope.launch(kotlinx.coroutines.Dispatchers.Main) { addToMany(c, targets, songs, ::toast) } }
+                },
+                Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp).testTag("addToTicked"),
+            ) { Text(com.prism.music.trp(R.plurals.add_to_n_playlists, ticked.size, ticked.size)) }
         }
+    }
+}
+
+/** [addToMany]'s Undo for one YouTube Music playlist: takes out again the songs [wentIn] that went in. */
+internal fun youTubeUndo(ytm: com.prism.music.data.innertube.YouTubeMusic, playlistId: String, wentIn: List<String>, changed: () -> Unit): suspend () -> Unit = {
+    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val slots = ytm.playlistSlots(playlistId)
+        ytm.removeAllFromPlaylist(playlistId, wentIn.mapNotNull { v -> slots[v]?.let { v to it } })
+    }
+    // Add to playlist no longer marks them as in it (1.8.8.5 check).
+    com.prism.music.data.PlaylistMembership.noteRemoved(playlistId, wentIn)
+    changed()
+}
+
+/**
+ * L2 (1.8.8.5, #605): makes the YouTube Music playlist [name] from the YouTube videos among [ids] (once each), a long
+ * list 50 at a time after the first. Its id and how many songs went in, or null if YouTube gave no id.
+ */
+internal suspend fun makeYouTubePlaylist(ytm: com.prism.music.data.innertube.YouTubeMusic, name: String, ids: List<String>, privacy: String): Pair<String, Int>? {
+    val videos = com.prism.music.data.innertube.YouTubeMusic.videoIdsFor(ids)
+    val id = runCatching {
+        ytm.createPlaylist(name, videos.take(50), privacy = privacy)?.also { if (videos.size > 50) runCatching { ytm.addAllToPlaylist(it, videos.drop(50)) } }
+    }.getOrNull() ?: return null
+    return id to videos.size
+}
+
+/**
+ * L5 (1.8.8.5, #430): adds [songs] to every playlist in [targets]; one message and one Undo for all of them. Undo takes
+ * out only what went in: songs a playlist had before stay in it.
+ */
+internal suspend fun addToMany(c: com.prism.music.AppContainer, targets: List<PlaylistItem>, songs: List<Song>, toast: (String) -> Unit) {
+    val io = kotlinx.coroutines.Dispatchers.IO
+    val ids = songs.map { it.id }.distinct()
+    val undos = mutableListOf<suspend () -> Unit>()
+    val failed = mutableListOf<String>()
+    var into = 0
+    for (p in targets) {
+        if (com.prism.music.data.PrismLibrary.isPrismList(p.id)) {
+            val had = c.prismLibrary.list(p.id)?.songs?.mapTo(HashSet()) { it.id }.orEmpty()
+            val fresh = ids.filterTo(HashSet()) { it !in had }
+            if (c.prismLibrary.add(p.id, songs) > 0) { into++; undos += { c.prismLibrary.removeAll(p.id, fresh) } }
+            continue
+        }
+        // Several songs: what the playlist has now, so Undo leaves those in it (one song needs no read: YouTube skips
+        // a song that's there already, so one that went in wasn't).
+        val before = if (ids.size > 1) kotlinx.coroutines.withContext(io) { runCatching { c.ytm.playlistSlots(p.id).keys }.getOrNull() } else emptySet()
+        val result = kotlinx.coroutines.withContext(io) { runCatching { c.ytm.addSongsToPlaylist(p.id, ids) }.getOrNull() }
+        if (result == null) { failed += p.title; continue }
+        if (result.added + result.alreadyThere > 0) com.prism.music.data.PlaylistMembership.noteAdded(p.id, ids)
+        if (result.added == 0) continue
+        into++
+        c.library.playlistChanged(p.id)
+        c.scope.launch(io) { c.keptPlaylists.added(p.id, songs) }
+        val wentIn = if (result.alreadyThere == 0) ids else before?.let { b -> ids.filter { it !in b } }
+        if (wentIn != null) undos += youTubeUndo(c.ytm, p.id, wentIn) { c.library.playlistChanged(p.id) }
+    }
+    if (failed.isNotEmpty()) toast(tr(R.string.couldn_t_add_to, failed.joinToString(", ")))
+    if (into == 0) { if (failed.isEmpty()) toast(tr(R.string.already_in_those_playlists)); return }
+    c.looks.offerUndo(com.prism.music.trp(R.plurals.added_to_n_playlists, into, into)) {
+        c.scope.launch(kotlinx.coroutines.Dispatchers.Main) { undos.forEach { runCatching { it() } } }
     }
 }
 
@@ -915,9 +1026,13 @@ fun PlaylistPicker(songs: List<Song>, what: String, onDismiss: () -> Unit) {
  * in there), and a ✓ described as [mark] (tagged with the playlist's [id]) when they are.
  */
 @Composable
-internal fun PickerRow(art: String?, title: String, line: String?, strong: Boolean, mark: String?, id: String, onClick: () -> Unit) {
+internal fun PickerRow(
+    art: String?, title: String, line: String?, strong: Boolean, mark: String?, id: String,
+    ticked: Boolean? = null, onTick: () -> Unit = {}, onClick: () -> Unit,
+) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).testTag("pick:$id")
+            .padding(start = 20.dp, end = if (ticked != null) 8.dp else 20.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Artwork(art, Modifier.size(46.dp), com.prism.music.ui.theme.LocalUi.current.smallArt, size = 120, placeholderIcon = PrismIcons.QueueMusic)
@@ -937,6 +1052,20 @@ internal fun PickerRow(art: String?, title: String, line: String?, strong: Boole
             PrismIcons.Check, mark,
             Modifier.padding(start = 8.dp).size(20.dp).testTag("inPlaylist:$id"), tint = MaterialTheme.colorScheme.onSurface,
         )
+        // L5 (#430): ticked to be added to with others, by the sheet's button.
+        if (ticked != null) Box(
+            Modifier.size(48.dp).testTag("tick:$id")
+                .toggleable(ticked, role = androidx.compose.ui.semantics.Role.Checkbox) { onTick() }
+                .semantics { contentDescription = tr(R.string.choose_playlist, title) },
+            contentAlignment = Alignment.Center,
+        ) {
+            val ink = MaterialTheme.colorScheme.onSurface
+            Box(
+                Modifier.size(24.dp).clip(CircleShape)
+                    .then(if (ticked) Modifier.background(ink) else Modifier.border(2.dp, MaterialTheme.colorScheme.onSurfaceVariant, CircleShape)),
+                contentAlignment = Alignment.Center,
+            ) { if (ticked) Icon(PrismIcons.Check, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.surface) }
+        }
     }
 }
 
