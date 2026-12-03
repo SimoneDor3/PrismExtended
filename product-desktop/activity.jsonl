@@ -55,3 +55,7 @@
 {"t": "2026-12-02T23:13:50+01:00", "kind": "design", "text": "J-04 approved; J-05 Make it mine: customize home and settings; mockup design/j05-make-it-mine.html", "command": "/chef:design mvp"}
 {"t": "2026-12-02T23:15:23+01:00", "kind": "design", "text": "J-05 approved; every MVP screen approved", "command": "/chef:design mvp"}
 {"t": "2026-12-03T18:29:08+01:00", "kind": "stage", "text": "mvp: designing -> designed", "item": "mvp"}
+{"t": "2026-12-03T19:02:32+01:00", "kind": "stage", "text": "mvp: designed -> building", "item": "mvp"}
+{"t": "2026-12-03T19:03:40+01:00", "kind": "build", "text": "Planning the MVP build: slices, order, risks, model per role", "item": "mvp", "phase": "PLAN", "command": "/chef:build mvp", "agent": "planner", "model": "opus", "status": "working"}
+{"t": "2026-12-03T19:14:24+01:00", "kind": "build", "text": "Plan written: 8 milestones, ~50 slices, 46/46 ACs mapped, UI reviewer on every screen slice", "item": "mvp", "phase": "PLAN", "agent": "planner", "model": "opus", "status": "done"}
+{"t": "2026-12-03T19:14:24+01:00", "kind": "build", "text": "Waiting for the owner to approve the build plan", "item": "mvp", "phase": "PLAN", "agent": "planner", "model": "opus", "status": "waiting"}

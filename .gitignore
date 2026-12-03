@@ -13,3 +13,4 @@ captures/
 .claude/settings.local.json
 keystore.properties
 CLAUDE.md
+graphify-out/
