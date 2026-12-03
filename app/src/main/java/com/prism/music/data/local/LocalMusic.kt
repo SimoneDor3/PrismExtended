@@ -294,7 +294,34 @@ class LocalMusic(
         if (ok) file else null
     }
 
+    /**
+     * I6 (1.8.8.5, Reddit): [songs] with each of the phone's files as it's known now. A file's id is Android's number for
+     * it, which can change (its media list rebuilt after an update, the file moved or copied back): a play remembered
+     * under the old number (Replay, History, a playlist of Prism's) then had nothing to play. Found again by its title
+     * and artist ([relink]). Songs found as they are, and files opened with Prism, stay as they are.
+     */
+    fun relinked(songs: List<Song>): List<Song> {
+        val known = byId
+        if (!_scanned.value || songs.none { it.isLocal && it.id !in known }) return songs
+        val tracks = _tracks.value
+        return songs.map { s -> if (!s.isLocal || s.id in known || OpenedAudio.uriOf(s.id) != null) s else relink(s, tracks) ?: s }
+    }
+
     companion object {
+        /**
+         * I6: the file in [tracks] that [song] (a file's song under an id no longer listed) is now: the same title and
+         * main artist, and when both say how long they are, within [RELINK_SLACK_SEC]; of several, the closest in length.
+         */
+        fun relink(song: Song, tracks: List<Track>): Song? {
+            val same = tracks.filter { t ->
+                t.song.title.trim().equals(song.title.trim(), ignoreCase = true) &&
+                    t.song.primaryArtist.trim().equals(song.primaryArtist.trim(), ignoreCase = true) &&
+                    (song.durationSec <= 0 || t.song.durationSec <= 0 || kotlin.math.abs(t.song.durationSec - song.durationSec) <= RELINK_SLACK_SEC)
+            }
+            return same.minByOrNull { kotlin.math.abs(it.song.durationSec - song.durationSec) }?.song
+        }
+
+        private const val RELINK_SLACK_SEC = 3
         private const val TAG = "PrismLocal"
         private const val MIN_DURATION_MS = 20_000L
         private const val MAX_COVER_READS = 400

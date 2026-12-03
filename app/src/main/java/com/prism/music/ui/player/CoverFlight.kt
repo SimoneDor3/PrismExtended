@@ -48,6 +48,20 @@ object CoverFlight {
     /** Where the player's cover is, kept as it moves. */
     fun Modifier.playerCover(): Modifier = onGloballyPositioned { player = it.boundsInRoot() }
 
+    /**
+     * #562 (1.8.8.5): the song whose canvas (a loop, an animated cover or Spotify's canvas) was up in the player last,
+     * while it stays up. Opening the player on it, the cover doesn't fly: the canvas is what shows there (over the whole
+     * player in Full screen, where the cover is hidden), so the flown cover landed and was gone in one frame. The player
+     * fades in instead, the way it does over a music video (whose player has no cover to fly to either).
+     */
+    var canvasSong: String? = null
+
+    /** #562: whether opening the player on [songId] flies the cover ([canvasSong]: not when its canvas is up). */
+    fun fliesFor(songId: String?): Boolean = songId == null || songId != canvasSong
+
+    /** The player is opening on [songId]: the cover flies ([fly]) unless that song's canvas is up ([fliesFor]). */
+    suspend fun open(songId: String?) { if (fliesFor(songId)) fly() }
+
     /** The player is opening: the cover flies, if both ends are known within a moment. */
     suspend fun fly() {
         if (mini == null) return
@@ -87,6 +101,9 @@ object CoverFlight {
 
     const val FLIGHT_MS = 420
 }
+
+/** #562: a song's canvas is up in the player: it has one, and it shows on the cover ([onCover]) or behind the player ([behind]). */
+internal fun canvasUp(hasCanvas: Boolean, onCover: Float, behind: Float): Boolean = hasCanvas && (onCover > 0f || behind > 0f)
 
 /** The flying cover, over everything, while [CoverFlight.flying]. */
 @Composable

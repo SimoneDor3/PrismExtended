@@ -125,7 +125,7 @@ internal fun WidePlayerContent(
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             // What's on the player (1.8.0) hides parts here too.
             if (settings.shows(PlayerPart.PROGRESS)) {
-                PlayheadScrubber(position, pc.duration) {
+                PlayheadScrubber(position, pc.shownDuration) {
                     if (!BestPartChip() && settings.showQuality) QualityLabel(Modifier.align(Alignment.Center), selected = pane == PlayerPane.STATS) {
                         onPane(if (pane == PlayerPane.STATS) PlayerPane.LYRICS else PlayerPane.STATS)
                     }
@@ -336,12 +336,15 @@ internal fun PlayerCredits(song: Song, onMore: () -> Unit, onCollapse: () -> Uni
     val heart = (com.prism.music.data.prefs.PlayerButton.LIKE !in settings.player.buttons || !settings.shows(PlayerPart.BUTTONS)) && settings.shows(PlayerPart.LIKE)
     // With the ⋯ button hidden (1.8.0), a long press on the title or the artist opens the menu.
     val menuHeld: (() -> Unit)? = if (settings.shows(PlayerPart.MENU)) null else onMore
+    // Scroll long titles only while playing (C25: a paused player draws nothing).
+    val playing by c.player.isPlaying.collectAsState()
+    val scrolls = playerTitleScrolls(open = true, covered = false, setting = settings.player.titleScroll, playing = playing)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             // #328: the title, artists and album of the version picked to play in its place, if any.
             @Suppress("NAME_SHADOWING") val song = com.prism.music.data.SongVersions.shownOf(song)
             if (settings.shows(PlayerPart.TITLE)) PlayerMarquee(
-                song.title, MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, lineHeight = 28.sp), Color.White, true,
+                song.title, MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, lineHeight = 28.sp), Color.White, scrolls,
                 Modifier.combinedClickable(enabled = song.album?.id != null || menuHeld != null, onLongClick = menuHeld) {
                     song.album?.id?.let { onCollapse(); nav.go(Routes.album(it)) }
                 },
@@ -353,7 +356,7 @@ internal fun PlayerCredits(song: Song, onMore: () -> Unit, onCollapse: () -> Uni
                     // #289: each name its own link, if asked for.
                     artistLinkText(song.artistText, linked, settings.view.artistLinks) { a -> onCollapse(); nav.go(Routes.artist(a)) },
                     MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.W500, fontSize = 17.sp, lineHeight = 22.sp),
-                    Color.White.copy(alpha = 0.6f), true,
+                    Color.White.copy(alpha = 0.6f), scrolls,
                     Modifier.combinedClickable(enabled = linked.isNotEmpty() || menuHeld != null, onLongClick = menuHeld) {
                         if (linked.size > 1) pickArtist = true else linked.firstOrNull()?.let { onCollapse(); nav.go(Routes.artist(it)) }
                     },

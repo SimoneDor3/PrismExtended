@@ -171,6 +171,7 @@ fun SoundQualityPage(bottomPadding: Dp, find: String? = null, showBack: Boolean 
             LinkRow(
                 tr(R.string.equalizer),
                 value = if (s.eq.enabled) tr(R.string.on, EqPresets.label(s.eq.preset)) else tr(R.string.off),
+                info = tr(R.string.equalizer_info),
                 changed = s.eq.enabled,
             ) { nav.go(Routes.EQ) }
             // #325: plainer names, and "Songs only".

@@ -91,6 +91,20 @@ class HistoryShuffleOrder(private val order: IntArray, private val current: () -
     }
 
     /**
+     * 1.8.8.5 check: the order with [indices] (in their order) straight after [beside]: songs added with "Next, in the
+     * order added" play after the listener's songs queued before them, wherever their queue index puts them
+     * ([cloneAndInsert] goes by the index, which shuffled says little about where they play). Nothing moves when any
+     * isn't in the order.
+     */
+    fun following(beside: Int, indices: List<Int>): HistoryShuffleOrder {
+        if (beside !in order.indices || beside in indices || indices.any { it !in order.indices } || indices.toSet().size != indices.size) return this
+        val moving = indices.toHashSet()
+        val list = order.filterNot { it in moving }.toMutableList()
+        list.addAll(list.indexOf(beside) + 1, indices)
+        return HistoryShuffleOrder(list.toIntArray(), current)
+    }
+
+    /**
      * The order with [added] (songs just put in the queue) scattered among the songs still to come, each at a random
      * place after [playing] and the [keep] songs straight after it: a long list started from its first page shuffles
      * across all of it as the rest arrives (#356). What's been heard stays where it is.

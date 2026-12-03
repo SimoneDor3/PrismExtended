@@ -2,6 +2,7 @@ package com.prism.music.data
 
 import com.prism.music.R
 import com.prism.music.tr
+import com.prism.music.trp
 import com.prism.music.AppContainer
 import com.prism.music.data.db.toEntity
 import com.prism.music.data.model.AlbumItem
@@ -111,6 +112,8 @@ class LibraryRepository(private val c: AppContainer) {
     fun forgetAccount() {
         synchronized(this) { keptLoad.cancel() }
         synchronized(pending) { pending.clear(); followUps?.cancel() }
+        // Likes waiting to land were the last account's: never sent to, or kept against, the next one.
+        changeWaiting { emptyMap() }
         playlists.value = emptyList(); albums.value = emptyList(); artists.value = emptyList()
         c.scope.launch(Dispatchers.IO) { c.offline.clear(); c.homeCache.clear() }
     }
@@ -215,8 +218,26 @@ class LibraryRepository(private val c: AppContainer) {
         if (song.isLocal) return
         if (liked && c.settings.current.downloadLikes) c.downloads.download(song)
         if (c.settings.current.isLoggedIn) {
+            // L1 (1.8.8.5, #609): kept as it is here until a sync sees it on the account, whatever YouTube answered.
+            changeWaiting { it + (song.id to WaitingLike(liked, System.currentTimeMillis())) }
             runCatching { c.ytm.like(song.id, liked) }.onFailure { lastError.value = tr(R.string.couldn_t_sync_like, it.friendlyMessage()) }
         }
+    }
+
+    private val waitingPrefs = c.app.getSharedPreferences("like_waiting", android.content.Context.MODE_PRIVATE)
+    private val waitingJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+    private val waitingLock = Any()
+
+    /** L1: likes and unlikes sent that no sync has seen land yet ([LikeWaiting]). */
+    internal fun waitingLikes(): Map<String, WaitingLike> = synchronized(waitingLock) {
+        waitingPrefs.getString("all", null)?.let { text ->
+            runCatching { waitingJson.decodeFromString<Map<String, WaitingLike>>(text) }.getOrNull()
+        } ?: emptyMap()
+    }
+
+    private fun changeWaiting(change: (Map<String, WaitingLike>) -> Map<String, WaitingLike>) = synchronized(waitingLock) {
+        val next = change(waitingLikes())
+        waitingPrefs.edit().putString("all", waitingJson.encodeToString(next)).apply()
     }
 
     suspend fun recordPlayed(song: Song) {
@@ -231,9 +252,18 @@ class LibraryRepository(private val c: AppContainer) {
         if (!c.settings.current.isLoggedIn || syncState.value == SyncState.SYNCING) return@withContext
         syncState.value = SyncState.SYNCING
         try {
-            val remote = c.ytm.likedSongs()
+            val read = c.ytm.likedSongs()
+            val fetched = read.songs
             val before = likedIds.value
             val now = System.currentTimeMillis()
+            // L1 (1.8.8.5, #609): what was liked or unliked here and hasn't shown on the account yet stays as it is here,
+            // and is sent again (three times at most; then the listener is told once).
+            val asked = waitingLikes()
+            val settled = LikeWaiting.settle(asked, fetched.mapTo(HashSet()) { it.id }, now, read.complete)
+            // A like or unlike made while this sync ran is kept as it was made.
+            changeWaiting { now -> settled.still + now.filter { (id, w) -> asked[id] != w } }
+            val unlikedHere = LikeWaiting.keepUnliked(settled.still)
+            val remote = fetched.filter { it.id !in unlikedHere }
             // Chunked: SQLite caps bound parameters at 999 on older Android versions.
             val existing = remote.map { it.id }.chunked(500).flatMap { songs.getAll(it) }.associateBy { it.id }
             // YouTube's order, newest like first, every time (#99): songs Prism already had kept their first like time,
@@ -241,12 +271,15 @@ class LibraryRepository(private val c: AppContainer) {
             songs.upsertAll(remote.mapIndexed { i, s ->
                 s.toEntity(existing[s.id]).copy(liked = true, likedAt = now - i)
             })
-            if (remote.isNotEmpty()) {
-                val remoteIds = remote.map { it.id }.toSet()
+            if (!read.complete) com.prism.music.playback.AudioDiagnostics.log("likes", "read ${fetched.size} likes, not all of them: none taken away")
+            if (fetched.isNotEmpty()) {
+                val remoteIds = fetched.map { it.id }.toSet()
                 // Local songs' likes are Prism's own, and so are imported likes kept off the account (1.8.1): YouTube
-                // doesn't know them, so it can't take them away.
-                likesToDrop(before, remoteIds, c.imports.keptLikes()).forEach { songs.setLiked(it, false, 0) }
+                // doesn't know them, so it can't take them away. Nor likes still on their way to it (L1).
+                likesToDrop(before, remoteIds, c.imports.keptLikes() + LikeWaiting.keepLiked(settled.still), read.complete).forEach { songs.setLiked(it, false, 0) }
             }
+            if (settled.resend.isNotEmpty()) com.prism.music.playback.AudioDiagnostics.log("likes", "${settled.resend.size} not on the account yet: sent again")
+            settled.resend.forEach { (id, liked) -> runCatching { c.ytm.like(id, liked) } }
             if (c.settings.current.downloadLikes && before.isNotEmpty()) {
                 remote.filter { it.id !in before }.forEach { c.downloads.download(it) }
             }
@@ -260,6 +293,11 @@ class LibraryRepository(private val c: AppContainer) {
             c.scope.launch(Dispatchers.IO) { runCatching { keepForOffline() } }
             syncState.value = SyncState.DONE
             lastError.value = null
+            // L1: said once, after the third try; they stay as they are in Prism.
+            if (settled.givenUp.isNotEmpty()) {
+                com.prism.music.playback.AudioDiagnostics.log("likes", "${settled.givenUp.size} still not on the account after ${LikeWaiting.MAX_TRIES} tries: told the listener")
+                lastError.value = trp(R.plurals.likes_not_on_youtube, settled.givenUp.size, settled.givenUp.size)
+            }
             // Likes from YouTube Music are in: bring the Liked songs playlist (if there is one) in line.
             c.likedPlaylist.syncInBackground(full = true)
             // New songs in playlists kept downloaded (#298).
@@ -287,11 +325,8 @@ class LibraryRepository(private val c: AppContainer) {
                     launch {
                         gate.acquire()
                         try {
-                            val thumb = runCatching { c.ytm.artist(id).thumbnail }.getOrNull()
-                            if (thumb != null) {
-                                thumbPrefs.edit().putString(id, thumb).apply()
-                                artistThumbs.value = artistThumbs.value + (id to thumb)
-                            }
+                            val page = runCatching { c.ytm.artist(id) }.getOrNull()
+                            if (page?.thumbnail != null) keepThumbs(pageNamed(id, page.name) + (id to page.thumbnail))
                         } finally { gate.release() }
                     }
                 }
@@ -299,19 +334,33 @@ class LibraryRepository(private val c: AppContainer) {
         }
     }
 
-    private fun nameKey(name: String) = "name:" + name.lowercase().trim()
+    private fun nameKey(name: String) = ArtistPhotos.nameKey(name)
 
-    /** An artist's photo, by id, or by name for songs saved without the artist's id. */
-    fun artistPhoto(thumbs: Map<String, String>, id: String?, name: String): String? = id?.let { thumbs[it] } ?: thumbs[nameKey(name)]
+    /** Kept on the phone and shown at once. */
+    @Synchronized private fun keepThumbs(entries: Map<String, String>) {
+        if (entries.isEmpty()) return
+        thumbPrefs.edit().apply { entries.forEach { (k, v) -> putString(k, v) } }.apply()
+        artistThumbs.value = artistThumbs.value + entries
+    }
 
     /**
-     * Fetches photos for artists from play history (Replay): by id when the song carried one,
-     * otherwise by searching for the name. Waits until they're in.
+     * [id]'s page name, kept beside its photo (1.8.8); "" for a page without a title ("Artist"), so that page is known
+     * too and not fetched again at every open ([ArtistPhotos.pageEntry]).
+     */
+    private fun pageNamed(id: String, name: String): Map<String, String> = mapOf(ArtistPhotos.pageEntry(id, name))
+
+    /** An artist's photo, by id, or by name for songs saved without the artist's id or linked to someone else's ([ArtistPhotos]). */
+    fun artistPhoto(thumbs: Map<String, String>, id: String?, name: String): String? = ArtistPhotos.photo(thumbs, id, name)
+
+    /**
+     * Fetches photos for artists from play history (Replay): by id when the song carried one (unless its page is someone
+     * else's, 1.8.8), otherwise by searching for the name. Waits until they're in.
      */
     suspend fun fetchArtistPhotos(artists: List<Pair<String?, String>>) = withContext(Dispatchers.IO) {
         if (c.dataSaving()) return@withContext
         val todo = artists.distinct().filter { (id, name) ->
-            artistPhoto(artistThumbs.value, id, name) == null && thumbsLoading.add(id ?: nameKey(name))
+            val thumbs = artistThumbs.value
+            ArtistPhotos.wanted(thumbs, id, name) && thumbsLoading.add(id ?: nameKey(name))
         }
         if (todo.isEmpty()) return@withContext
         val gate = kotlinx.coroutines.sync.Semaphore(4)
@@ -321,10 +370,17 @@ class LibraryRepository(private val c: AppContainer) {
                     val key = id ?: nameKey(name)
                     gate.acquire()
                     try {
-                        val thumb = if (id != null) runCatching { c.ytm.artist(id).thumbnail }.getOrNull() else photoByName(name)
-                        if (thumb != null) {
-                            thumbPrefs.edit().putString(key, thumb).apply()
-                            artistThumbs.value = artistThumbs.value + (key to thumb)
+                        if (id == null) {
+                            photoByName(name)?.let { keepThumbs(mapOf(key to it)) }
+                        } else {
+                            val page = runCatching { c.ytm.artist(id) }.getOrNull()
+                            if (page != null) {
+                                keepThumbs(pageNamed(id, page.name) + listOfNotNull(page.thumbnail?.let { id to it }))
+                                // The song linked the name to another artist's page: the name's own photo, if there is one.
+                                if (!ArtistPhotos.couldBe(page.name, name) && artistThumbs.value[nameKey(name)] == null) {
+                                    photoByName(name)?.let { keepThumbs(mapOf(nameKey(name) to it)) }
+                                }
+                            }
                         }
                     } finally {
                         gate.release()
@@ -360,6 +416,8 @@ class LibraryRepository(private val c: AppContainer) {
         runCatching { c.ytm.deletePlaylist(item.id) }
             .recoverCatching { c.ytm.unsavePlaylist(item.id) }
             .onSuccess {
+                // 1.8.8: its saved transitions go with it.
+                runCatching { c.transitions.forgetPlaylist(item.id) }
                 if (c.likedPlaylist.playlistId.value == item.id) c.likedPlaylist.forget()
                 val pins = c.settings.current.home.playlists
                 if (pins.any { it.id == item.id }) c.settings.setHomePlaylists(pins.filterNot { it.id == item.id })
@@ -399,6 +457,31 @@ class LibraryRepository(private val c: AppContainer) {
         val now = pinned.value.filterNot { it == id }.let { if (on) listOf(id) + it else it }
         pinned.value = now
         orderPrefs.edit().putString("pinned", now.joinToString("\n")).apply()
+    }
+
+    /**
+     * L7 (1.8.8.5): playlists hidden from Library's Playlists without being deleted, by id without "VL". Kept apart from
+     * the playlists themselves, so a sync that lists them again doesn't bring them back.
+     */
+    val hiddenPlaylists = MutableStateFlow(orderPrefs.getString("hidden_playlists", "")!!.split("\n").filter { it.isNotBlank() }.toSet())
+
+    fun setHidden(id: String, on: Boolean) {
+        val key = id.removePrefix("VL")
+        val now = if (on) hiddenPlaylists.value + key else hiddenPlaylists.value - key
+        hiddenPlaylists.value = now
+        orderPrefs.edit().putString("hidden_playlists", now.joinToString("\n")).apply()
+    }
+
+    /**
+     * #521 (1.8.8.5 L11): tiles taken off Home's Speed dial (hold → Remove from Speed dial), by id. Kept on the phone, so
+     * they stay away when Home or YouTube's Speed dial is read again; the page fills from the rest.
+     */
+    val speedDialRemoved = MutableStateFlow(orderPrefs.getString("speed_dial_removed", "")!!.split("\n").filter { it.isNotBlank() }.toSet())
+
+    fun removeFromSpeedDial(id: String) {
+        val now = speedDialRemoved.value + id
+        speedDialRemoved.value = now
+        orderPrefs.edit().putString("speed_dial_removed", now.joinToString("\n")).apply()
     }
 
     fun sortOf(list: String): String? = orderPrefs.getString("sort:$list", null)
@@ -530,6 +613,23 @@ class LibraryRepository(private val c: AppContainer) {
         /** When Library's playlists are asked for again after one is made (YouTube is slow to list it). */
         private val FOLLOW_UPS_MS = longArrayOf(5_000, 20_000, 60_000)
 
+        /** L4 (1.8.8.5, #415, #475): how a folder is kept among the pins (beside playlists', albums' and artists' ids). */
+        fun folderPin(id: String) = "folder:$id"
+
+        /**
+         * L4: the folders pinned to the top of Library's Playlists (above its tiles, whatever the sort), newest pin first,
+         * and the rest in their own order.
+         */
+        fun pinnedFolders(folders: List<PlaylistFolder>, pinned: List<String>): Pair<List<PlaylistFolder>, List<PlaylistFolder>> {
+            val rank = pinned.withIndex().associate { (i, id) -> id to i }
+            val (top, rest) = folders.partition { folderPin(it.id) in rank }
+            return top.sortedBy { rank[folderPin(it.id)] } to rest
+        }
+
+        /** L7: what Library's Playlists shows of [list]: the ones not [hidden], or with [onlyHidden] only those. */
+        fun <T : BrowseItem> shownOf(list: List<T>, hidden: Set<String>, onlyHidden: Boolean = false): List<T> =
+            if (hidden.isEmpty()) (if (onlyHidden) emptyList() else list) else list.filter { (it.id.removePrefix("VL") in hidden) == onlyHidden }
+
         internal data class PendingPlaylist(val item: PlaylistItem, val at: Long)
         internal data class PendingMerge(val list: List<BrowseItem>, val still: Map<String, PendingPlaylist>)
 
@@ -546,10 +646,11 @@ class LibraryRepository(private val c: AppContainer) {
 
         /**
          * The likes a sync takes away: liked here before, no longer in the account's liked list, and not Prism's own
-         * (local files' likes, and imported likes kept off the account: [kept]).
+         * (local files' likes, and imported likes kept off the account: [kept]). None when the account's list wasn't read
+         * to the end ([complete] false): a page that failed to load unliked every song after it on the phone.
          */
-        internal fun likesToDrop(before: Set<String>, remote: Set<String>, kept: Set<String>): List<String> =
-            (before - remote).filterNot { it.startsWith(Song.LOCAL_PREFIX) || it in kept }
+        internal fun likesToDrop(before: Set<String>, remote: Set<String>, kept: Set<String>, complete: Boolean = true): List<String> =
+            if (!complete) emptyList() else (before - remote).filterNot { it.startsWith(Song.LOCAL_PREFIX) || it in kept }
 
         /**
          * [items] in the listener's [order]; ones not placed yet (new playlists) lead, in the

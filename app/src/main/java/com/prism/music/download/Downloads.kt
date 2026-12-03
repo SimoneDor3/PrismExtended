@@ -54,6 +54,11 @@ data class DownloadInfo(val song: Song?, val state: Int, val percent: Float, val
  */
 fun Map<String, DownloadInfo>.forRow(id: String, standIns: Map<String, String>): DownloadInfo? = this[id] ?: standIns[id]?.let { this[it] }
 
+/** [work] for each of [songs], one after another (#621: never all at once, however many there are). */
+internal suspend fun inTurn(songs: List<Song>, work: suspend (Song) -> Unit) {
+    for (s in songs) work(s)
+}
+
 /**
  * A song row's downloaded mark (#385, 1.8.3): downloaded under its id or its song's (#315), or it plays from a file on
  * the phone. Playing matches a file by the song (title, artist, length), while the mark went by id only, so another
@@ -328,7 +333,10 @@ class DownloadRepository(private val context: Context, private val c: AppContain
                 // Lyrics come with synced songs too, like with any download (same Wi-Fi-only rule).
                 val metered = context.getSystemService(android.net.ConnectivityManager::class.java)?.isActiveNetworkMetered != false
                 if (!metered || !c.settings.current.downloadWifiOnly) {
-                    synced.keys.filter { it !in known }.forEach { id -> synced[id]?.first?.let { s -> c.scope.launch(Dispatchers.IO) { ensureLyrics(s) } } }
+                    // One song at a time (#621): a launch per song started every synced song's look at its file at
+                    // once, at every start (the first list counts them all as new).
+                    val fresh = synced.keys.filter { it !in known }.mapNotNull { id -> synced[id]?.first }
+                    if (fresh.isNotEmpty()) c.scope.launch(Dispatchers.IO) { inTurn(fresh) { s -> ensureLyrics(s) } }
                 }
             }
         }

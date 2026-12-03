@@ -264,7 +264,8 @@ fun PrismAccountScreen(onboarding: Boolean, bottomPadding: Dp, onDone: () -> Uni
                     Spacer(Modifier.height(8.dp))
                     val lists by c.prismLibrary.lists.collectAsState()
                     val albums by c.prismLibrary.albums.collectAsState()
-                    val liked by c.library.liked.collectAsState(initial = emptyList())
+                    // As Liked songs counts them (a song and its video as one, when that's on), so the two numbers agree.
+                    val liked by c.library.likedShown.collectAsState()
                     val stars by c.artistPrefs.favorites.collectAsState()
                     Text(
                         listOf(

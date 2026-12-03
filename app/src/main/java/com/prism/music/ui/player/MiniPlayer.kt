@@ -63,6 +63,8 @@ import com.prism.music.ui.theme.LocalContainer
 import com.prism.music.ui.theme.LocalUi
 import com.prism.music.ui.theme.hairline
 import androidx.compose.ui.draw.drawBehind
+import com.prism.music.ui.tour.TourAnchor
+import com.prism.music.ui.tour.tourAnchor
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -121,10 +123,11 @@ fun MiniPlayer(
     }
     val artSize = when (style) { MiniPlayerStyle.CARD -> 44.dp; MiniPlayerStyle.SLIM -> 40.dp; MiniPlayerStyle.PILL -> 44.dp }
     val artShape = if (style == MiniPlayerStyle.PILL) CircleShape else if (bar) ui.smallArt else ui.shape(9.dp)
-    fun fraction() = (position.value.toFloat() / pc.duration.coerceAtLeast(1)).coerceIn(0f, 1f)
+    // The shown song's length with its shown place (the chosen song's during a skip-blend, Q0), not the one fading out's.
+    fun fraction() = (position.value.toFloat() / pc.shownDuration.coerceAtLeast(1)).coerceIn(0f, 1f)
     val dark = com.prism.music.ui.theme.LocalIsDark.current
     // #231 (1.7.9.2): the progress in your accent, plain ink or the cover's color instead of the split light.
-    val progressBrush = miniProgressBrush(settings.view.miniProgressColor, com.prism.music.data.PlaylistCovers.artOf(s))
+    val progressBrush = miniProgressBrush(settings.view.miniProgressColor, com.prism.music.data.PlaylistCovers.artOf(s), dark)
     // The same piece of glass as the tab bar under it, with the tab bar's own Background (see-through, solid…): Card used
     // to turn into a solid bar with the progress along its top whenever Frosted Glass was off (owner, 1.7.6).
     val tint = com.prism.music.navFill(settings.navBarFill)
@@ -138,6 +141,7 @@ fun MiniPlayer(
             .fillMaxWidth()
             .height(height)
             .testTag("miniPlayer")
+            .tourAnchor(TourAnchor.MINI_PLAYER)
             .offset { IntOffset(drag.value.roundToInt(), pull.value.roundToInt()) }
             .graphicsLayer { alpha = 1f - (pull.value / (height.toPx() * 1.6f)).coerceIn(0f, 0.85f) }
             .pointerInput(Unit) {
@@ -215,6 +219,15 @@ fun MiniPlayer(
                 }
             },
     ) {
+        // #601 (1.8.8.5): the whole card in the cover's color, at the Fill strength, under whatever Progress shows.
+        if (settings.view.miniCoverColor) {
+            val cover = com.prism.music.ui.components.rememberArtPalette(com.prism.music.data.PlaylistCovers.artOf(s))?.vibrant
+            if (cover != null) Box(
+                Modifier.matchParentSize().drawBehind {
+                    drawRect(cover, alpha = settings.view.miniFillStrength * (if (dark) 1f else 0.82f))
+                },
+            )
+        }
         // Fill: the played part of the song tints the whole card, in the split light (red at the start, violet at the
         // end; White light's accent or greys).
         if (settings.miniProgress == MiniProgress.FILL) Box(
@@ -286,7 +299,7 @@ fun MiniPlayer(
 
 /** The mini player's progress in [color] (#231); null keeps the split light. Unlike the player it can sit on light glass. */
 @Composable
-private fun miniProgressBrush(color: com.prism.music.data.prefs.ScrubberColor, cover: String?):androidx.compose.ui.graphics.Brush? {
+private fun miniProgressBrush(color: com.prism.music.data.prefs.ScrubberColor, cover: String?, dark: Boolean):androidx.compose.ui.graphics.Brush? {
     val scheme = MaterialTheme.colorScheme
     return when (color) {
         com.prism.music.data.prefs.ScrubberColor.SPECTRUM -> null
@@ -294,7 +307,15 @@ private fun miniProgressBrush(color: com.prism.music.data.prefs.ScrubberColor, c
         com.prism.music.data.prefs.ScrubberColor.ACCENT -> androidx.compose.ui.graphics.SolidColor(scheme.primary)
         com.prism.music.data.prefs.ScrubberColor.COVER -> {
             val palette = com.prism.music.ui.components.rememberArtPalette(cover)
-            androidx.compose.ui.graphics.SolidColor(palette?.vibrant ?: scheme.primary)
+            androidx.compose.ui.graphics.SolidColor(palette?.vibrant?.let { miniCoverProgress(it, dark) } ?: scheme.primary)
         }
     }
 }
+
+/**
+ * The cover's color for the mini player's progress (#623): on dark glass ([LocalIsDark][com.prism.music.ui.theme.LocalIsDark],
+ * what the mini player's own split light goes by) a cover color too deep to see is lifted toward white, keeping its hue,
+ * as the lyrics do ([readableOnDark]); on light glass it stays as it is.
+ */
+internal fun miniCoverProgress(c: androidx.compose.ui.graphics.Color, darkBackground: Boolean): androidx.compose.ui.graphics.Color =
+    if (darkBackground) readableOnDark(c) else c

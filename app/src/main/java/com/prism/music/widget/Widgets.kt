@@ -323,6 +323,12 @@ object Widgets {
                 v.setColorStateList(R.id.widget_progress, "setProgressTintList", tint)
             }
         }
+        // #262: the wallpaper's colors (Android 12+), named as Android's own color resources so the launcher reads them:
+        // they follow a new wallpaper and dark theme without Prism having to redraw the widget.
+        if (o.background == WidgetBackground.WALLPAPER) {
+            if (Build.VERSION.SDK_INT >= 31) wallpaperColors(v, style, o)
+            return
+        }
         if (o.background == WidgetBackground.DESIGN) return
         // The style's own color layers go (Prism's frost, Apple's and Strip's tint); the panel takes the new color.
         if (style == WidgetStyle.PRISM) v.setViewVisibility(R.id.widget_bg, gone)
@@ -343,6 +349,31 @@ object Widgets {
         } else if (style != WidgetStyle.DISC) {
             // Before Android 12 a view's tint can't be set from a widget: a plain panel in the color.
             v.setInt(root, "setBackgroundColor", color)
+        }
+    }
+
+    /**
+     * #262 (1.8.8.5): the panel in the wallpaper's deep tone and, unless the listener picked the play button's color, the
+     * play button and progress line in its light one (`widget_wallpaper_*` in values-v31 and values-night-v31). The words
+     * stay light, as on every Prism widget, so they read on it in light and dark theme alike.
+     */
+    @androidx.annotation.RequiresApi(31)
+    private fun wallpaperColors(v: RemoteViews, style: WidgetStyle, o: WidgetOptions) {
+        val gone = android.view.View.GONE
+        if (style == WidgetStyle.PRISM) v.setViewVisibility(R.id.widget_bg, gone)
+        if (style == WidgetStyle.APPLE || style == WidgetStyle.STRIP) v.setViewVisibility(R.id.widget_tint, gone)
+        val root = if (style == WidgetStyle.DISC) R.id.widget_open else android.R.id.background
+        v.setColorStateList(root, "setBackgroundTintList", R.color.widget_wallpaper_panel)
+        if (o.buttons != WidgetButtons.LIGHT || !hasButtonColor(style)) return
+        if (style in RINGED) {
+            v.setInt(R.id.widget_play, "setBackgroundResource", R.drawable.widget_circle)
+            v.setColorStateList(R.id.widget_play, "setBackgroundTintList", R.color.widget_wallpaper_button)
+            v.setInt(R.id.widget_play, "setColorFilter", 0xFF111114.toInt())
+        }
+        if (style in SPLIT_PROGRESS && o.progress) {
+            v.setViewVisibility(R.id.widget_progress, android.view.View.VISIBLE)
+            v.setViewVisibility(R.id.widget_progress_white, gone)
+            v.setColorStateList(R.id.widget_progress, "setProgressTintList", R.color.widget_wallpaper_button)
         }
     }
 

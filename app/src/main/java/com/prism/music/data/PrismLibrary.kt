@@ -162,7 +162,13 @@ class PrismLibrary(private val dir: File) {
 
     fun rename(id: String, title: String, description: String) = edit(id) { it.copy(title = title.trim().ifBlank { it.title }, description = description.trim()) }
 
-    fun delete(id: String) = change { it.copy(lists = it.lists.filterNot { l -> l.id == id }) }
+    fun delete(id: String) {
+        change { it.copy(lists = it.lists.filterNot { l -> l.id == id }) }
+        onDeleted(id)
+    }
+
+    /** A playlist of Prism's own was deleted (1.8.8: its saved transitions go with it, [TransitionStore.forgetPlaylist]). */
+    @Volatile var onDeleted: (String) -> Unit = {}
 
     /** Adds the songs not in it yet, at the end; how many were added. */
     fun add(id: String, songs: List<Song>): Int {
@@ -179,6 +185,9 @@ class PrismLibrary(private val dir: File) {
     }
 
     fun remove(id: String, songId: String) = edit(id) { l -> l.copy(songs = l.songs.filterNot { it.id == songId }) }
+
+    /** Takes these songs out in one change (L5: Undo after adding to several playlists). */
+    fun removeAll(id: String, songIds: Set<String>) { if (songIds.isNotEmpty()) edit(id) { l -> l.copy(songs = l.songs.filterNot { it.id in songIds }) } }
 
     /** Puts the songs in this order (a reordered copy of the playlist's own songs). */
     fun reorder(id: String, songs: List<Song>) = edit(id) { l ->

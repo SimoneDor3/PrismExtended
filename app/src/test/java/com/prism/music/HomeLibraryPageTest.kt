@@ -10,6 +10,7 @@ import com.prism.music.data.prefs.FullWidthPictures
 import com.prism.music.data.prefs.LibraryColumns
 import com.prism.music.data.prefs.LibraryTile
 import com.prism.music.data.prefs.LibraryView
+import com.prism.music.data.prefs.ListRows
 import com.prism.music.data.prefs.RecentShows
 import com.prism.music.data.prefs.ReplayGraph
 import com.prism.music.data.prefs.SearchSection
@@ -64,6 +65,7 @@ class HomeLibraryPageTest : HomePagesHarness() {
     private val artistShow = t(R.string.hl_show_on_artist_pages)
     private val fullWidth = t(R.string.hl_full_width_pictures)
     private val locate = t(R.string.hl_locate_button)
+    private val rowsInLists = t(R.string.rows_in_lists)
 
     private val genres = t(R.string.hl_genres)
     private val albumNames = t(R.string.hl_album_names)
@@ -78,7 +80,7 @@ class HomeLibraryPageTest : HomePagesHarness() {
         assertBudgets("defaults")
         // The ledger's layout with a fresh install's settings.
         assertEquals(groups, groupTitles())
-        assertEquals(listOf(4, 2, 2, 6, 3, 1), groupSizes())
+        assertEquals(listOf(4, 2, 2, 6, 4, 1), groupSizes())
         assertEquals("nothing differs from how Prism comes", 0, changedRows())
         // No group is named as the page; the jump chips are there (four or more groups).
         assertTrue(groupTitles().none { it == SettingsPageId.HOME_LIBRARY.title })
@@ -206,6 +208,11 @@ class HomeLibraryPageTest : HomePagesHarness() {
         assertFalse(d.behavior.locatePlaying)
         tap(locate)
         until("locate_playing") { it.behavior.locatePlaying }
+        // list_rows (1.8.8.5, #488 #559): Plain as Prism comes, its three looks as cards in a sheet.
+        assertEquals(ListRows.PLAIN.label, valueOf(rowsInLists))
+        assertEquals(SettingsTags.ROW_PICK, typeOf(rowsInLists))
+        pick(rowsInLists, ListRows.LINES.label)
+        until("list_rows") { it.view.listRows == ListRows.LINES }
         // artist_you, artist_essentials, artist_bio: three chips of one row.
         chip(artistYou)
         until("artist_you") { it.behavior.artistYou != d.behavior.artistYou && it.behavior.artistEssentials == d.behavior.artistEssentials && it.behavior.artistBio == d.behavior.artistBio }
@@ -226,21 +233,21 @@ class HomeLibraryPageTest : HomePagesHarness() {
         p.setReplayCard(ReplayCardStyle.RING.name); p.setReplayGraph(ReplayGraph.DAYS)
         p.setLibraryTiles(d.library.tiles + LibraryTile.HISTORY); p.setLibraryTabView("ALBUMS", LibraryView.GRID); p.setLibraryColumns(LibraryColumns.THREE)
         p.setLibrarySubtitles(!d.library.subtitles); p.setLibraryStartTab("ALBUMS"); p.setMergeLikedVideos(!d.mergeLikedVideos)
-        p.setPlaylistGenres(!d.behavior.playlistGenres); p.setFullWidthPictures(FullWidthPictures.ALBUMS_AND_PLAYLISTS); p.setLocatePlaying(true)
+        p.setPlaylistGenres(!d.behavior.playlistGenres); p.setFullWidthPictures(FullWidthPictures.ALBUMS_AND_PLAYLISTS); p.setLocatePlaying(true); p.setListRows(ListRows.LINES)
         p.setArtistBio(!d.behavior.artistBio)
         until("everything changed") { it.behavior.artistBio != d.behavior.artistBio && it.home.continueLine != d.home.continueLine }
         showAt(PAGE)
         assertBudgets("everything changed")
-        assertEquals(listOf(4, 2, 2, 6, 3, 1), groupSizes())
+        assertEquals(listOf(4, 2, 2, 6, 4, 1), groupSizes())
         // Every row but the link to Customize Home (a screen of its own) differs, and says so.
-        assertEquals(17, changedRows())
+        assertEquals(18, changedRows())
         // The root's line is live and short.
         val line = SettingsPageId.HOME_LIBRARY.value(stored)
         assertTrue(line, t(R.string.hl_view_mixed) in line && line.length <= 30)
         assertTrue(SettingsPageId.HOME_LIBRARY.value(d), LibraryView.LIST.label in SettingsPageId.HOME_LIBRARY.value(d))
 
         val lines = resetLines(confirm = true)
-        assertEquals(lines.joinToString("\n"), 17, lines.size)
+        assertEquals(lines.joinToString("\n"), 18, lines.size)
         assertTrue(lines.toString(), lines.any { it.startsWith("$fullWidth: ${FullWidthPictures.ALBUMS_AND_PLAYLISTS.label} → ${FullWidthPictures.PLAYLISTS.label}") })
         until("the reset") { it.behavior == d.behavior && it.view == d.view }
         until("the reset") {

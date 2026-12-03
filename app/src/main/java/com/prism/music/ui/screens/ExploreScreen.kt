@@ -139,7 +139,7 @@ private fun LazyListScope.exploreShelves(shelves: List<Shelf>, name: String, ope
         if (songs.size == shelf.items.size && songs.none { it.isVideo }) {
             items(songs.take(SONG_ROWS).size, key = { i -> "$name:$place:$i:" + songs[i].id }) { i ->
                 val c = LocalContainer.current
-                SongRow(songs[i]) { c.player.playQueue(songs, i, QueueSource(QueueKind.OTHER, shelf.title)) }
+                SongRow(songs[i]) { c.player.playTapped(songs, i, QueueSource(QueueKind.OTHER, shelf.title)) }
             }
         } else {
             item(key = "$name:$place:c") { ItemCarousel(shelf.items, open) }

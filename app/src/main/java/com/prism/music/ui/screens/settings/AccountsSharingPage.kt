@@ -62,11 +62,19 @@ internal fun sharedLinkLabel(youtube: Boolean): String = if (youtube) tr(R.strin
  * What the Discord switch's line says: not signed in; signed in but off; and, on, how the connection is going. A pure
  * function of the four things it reads, so that it's tested without Discord.
  */
-internal fun discordValue(signedIn: Boolean, on: Boolean, state: DiscordPresence.State, user: String?): String = when {
+internal fun discordValue(
+    signedIn: Boolean, on: Boolean, state: DiscordPresence.State, user: String?, failure: DiscordPresence.Failure? = null,
+): String = when {
     !signedIn -> tr(R.string.tv_not_signed_in)
     !on -> user?.let { tr(R.string.cn_signed_in_as, it) } ?: tr(R.string.signed_in_2)
     state == DiscordPresence.State.CONNECTED -> user?.let { tr(R.string.on_as, it) } ?: tr(R.string.on_2)
     state == DiscordPresence.State.CONNECTING -> tr(R.string.connecting_to_discord)
+    // #597: it gave up, and says why.
+    state == DiscordPresence.State.FAILED -> when {
+        failure?.closeCode != null -> tr(R.string.discord_failed_code, failure.closeCode)
+        failure?.httpCode != null -> tr(R.string.discord_failed_http, failure.httpCode)
+        else -> tr(R.string.discord_failed_network)
+    }
     else -> user?.let { tr(R.string.on_discord_as, it) } ?: tr(R.string.on_discord)
 }
 
@@ -132,6 +140,7 @@ fun AccountsSharingPage(bottomPadding: Dp, find: String? = null, showBack: Boole
     // Discord
     val discordState by c.discord.state.collectAsState()
     val discordUser by c.discord.userName.collectAsState()
+    val discordFailure by c.discord.failure.collectAsState()
     val discordChanged = reset.add(tr(R.string.cn_discord_show), s.discordPresence, d.discordPresence, onOff) { c.settings.setDiscordPresence(it) }
 
     // Sharing
@@ -216,13 +225,17 @@ fun AccountsSharingPage(bottomPadding: Dp, find: String? = null, showBack: Boole
             val signedIn = c.discord.signedIn
             SwitchRow(
                 tr(R.string.cn_discord_show), s.discordPresence && signedIn,
-                value = discordValue(signedIn, s.discordPresence, discordState, discordUser),
+                value = discordValue(signedIn, s.discordPresence, discordState, discordUser, discordFailure),
                 // "About this" was a row that only explained: the small risk to the account is said here.
                 info = tr(R.string.your_profile_shows_the_song_and) + "\n\n" + tr(R.string.discord_has_no_way_for_android),
                 changed = discordChanged,
             ) { on ->
                 // The first time, it signs in on Discord's own page; the switch is turned on from there.
                 if (on && !signedIn) nav.go(Routes.DISCORD_LOGIN) else c.settings.setDiscordPresence(on)
+            }
+            // #597: after three failed tries it stops; this starts three more.
+            if (signedIn && s.discordPresence && discordState == DiscordPresence.State.FAILED) {
+                LinkRow(tr(R.string.try_again), action = true) { c.discord.tryAgain() }
             }
             if (signedIn) LinkRow(tr(R.string.sign_out_of_discord), info = tr(R.string.forgets_the_sign_in_on_this), action = true) {
                 c.settings.setDiscordPresence(false)
@@ -626,6 +639,8 @@ val accountsSharingIndex: List<SettingEntry> by lazy {
         // "About this" (the small risk to the Discord account) is behind the switch's ⓘ now.
         SettingEntry(page, discord, tr(R.string.cn_discord_show), tr(R.string.discord_rich_presence_status_listening) + " " + tr(R.string.discord_terms_risk)),
         SettingEntry(page, discord, tr(R.string.sign_out_of_discord)),
+        // #597 (1.8.8.5): shown only after Discord gave up; found by its words, it opens Discord's card.
+        SettingEntry(page, discord, tr(R.string.try_again), discord + " " + tr(R.string.connecting_to_discord), shown = "$discord: " + tr(R.string.try_again)),
         SettingEntry(page, sharing, sharing, tr(R.string.share_link)),
         SettingEntry(page, sharing, tr(R.string.links_you_share), tr(R.string.share_link_youtube_youtu_be_youtube)),
         SettingEntry(page, sharing, tr(R.string.open_youtube_music_links_in_prism), tr(R.string.open_by_default_supported_links_music)),

@@ -12,15 +12,20 @@ const val VIDEO_WAIT_MAX_MS = 80_000L
 /** A video's streams are asked for afresh after an error at most this often (more errors sooner: back to the song). */
 const val VIDEO_RETRY_WINDOW_MS = 60_000L
 
-enum class VideoWatch { FINE, WAIT, GIVE_UP }
+enum class VideoWatch { FINE, WAIT, GIVE_UP, UNSEEN }
 
 /**
  * The watchdog's verdict [waitedMs] after the video was switched on: it has a picture (fine); it's still loading and
  * hasn't been waited for too long (wait); or the song plays on without a picture, or loading never ends (give up).
+ * [canShow] false (the screen is off or no video view is attached): a playing video has nowhere to draw, so having no
+ * picture says nothing about it (unseen: the wait starts again once it can show). 1.8.8.5 night hunt: with music videos
+ * on and the phone locked, every song went back to its sound ~20 s in, with a ~1 s gap and "didn't load". Loading that
+ * never ends still gives up.
  */
-fun videoWatchVerdict(hasPicture: Boolean, buffering: Boolean, waitedMs: Long): VideoWatch = when {
+fun videoWatchVerdict(hasPicture: Boolean, buffering: Boolean, waitedMs: Long, canShow: Boolean = true): VideoWatch = when {
     hasPicture -> VideoWatch.FINE
     buffering && waitedMs < VIDEO_WAIT_MAX_MS -> VideoWatch.WAIT
+    !canShow && !buffering -> VideoWatch.UNSEEN
     else -> VideoWatch.GIVE_UP
 }
 
@@ -45,4 +50,27 @@ fun videoRetry(httpCode: Int?, unreadable: Boolean, network: Boolean, lastRetryA
     return if (videoRetryAllowed(lastRetryAt, now) && (httpCode == 403 || httpCode == 410 || busy || unreadable || network)) {
         VideoRetry(forgetCachedSound = unreadable, serverBusy = busy)
     } else null
+}
+
+/** How near its end the song may take over from its video and still be heard ([videoTakeOver]). */
+const val SONG_TAKEOVER_END_MS = 2_000L
+
+/** What follows a music video that failed: its song from [atMs], or the video once more where it was. */
+sealed interface VideoTakeOver {
+    data class Song(val atMs: Long) : VideoTakeOver
+    data object VideoAgain : VideoTakeOver
+}
+
+/**
+ * A music video that failed gives way to its song at the same moment: [videoPosMs] less the video's lead [lagMs] (its
+ * intro; 0 when not measured). A video often runs on past its song (scenes after the music, an intro the lead doesn't
+ * know of), so that moment can be at or past the end of the song's own length [songMs]: the song then ended at once and
+ * the next one started while the video still had a while to go (Ko-fi, Android TV, a Xiaomi box: "some music videos
+ * skip to the next song before they end"). There the video gets one more go instead, the first time ([triedAgain]
+ * false); after that the song takes over as before. [songMs] 0 (not known): the song, as before.
+ */
+fun videoTakeOver(videoPosMs: Long, lagMs: Long, songMs: Long, triedAgain: Boolean): VideoTakeOver {
+    val at = (videoPosMs - lagMs).coerceAtLeast(0)
+    val pastSong = songMs > 0 && at >= songMs - SONG_TAKEOVER_END_MS
+    return if (pastSong && !triedAgain) VideoTakeOver.VideoAgain else VideoTakeOver.Song(at)
 }

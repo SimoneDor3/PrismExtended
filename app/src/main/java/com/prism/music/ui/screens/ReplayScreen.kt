@@ -83,6 +83,7 @@ import com.prism.music.ui.theme.LocalContainer
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.foundation.layout.heightIn
 import kotlinx.coroutines.launch
+import androidx.compose.ui.platform.testTag
 import java.util.Calendar
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -353,7 +354,7 @@ internal fun ReplayContent(
         val dao = c.imports.replay()
         // The top 250 are kept for Play / Shuffle; the screen itself shows the top 100 at most.
         val top = dao.topSongs(from, to, 300).mergeUploads().take(250)
-        val songs = top.take(100)
+        val songs = top.take(REPLAY_SONGS_SHOWN)
         val genreMap = c.meta.cachedGenres(songs.map { it.toSong() })
         val genres = songs.filter { genreMap[it.songId] != null }.groupBy { genreMap.getValue(it.songId) }
             .mapValues { (_, v) -> v.sumOf { it.ms } }
@@ -368,6 +369,9 @@ internal fun ReplayContent(
     }
     var story by remember { mutableStateOf<ReplayStory?>(null) }
     var storyLoading by remember { mutableStateOf(false) }
+    // #495: every song of the period, once "Show all" is tapped (another period or history starts from the top 100 again).
+    var allSongs by remember(period, counted) { mutableStateOf<List<com.prism.music.data.db.SongPlays>?>(null) }
+    var loadingAll by remember(period, counted) { mutableStateOf(false) }
     val open: (Period) -> Unit = { p ->
         if (!storyLoading) scope.launch {
             storyLoading = true
@@ -541,9 +545,26 @@ internal fun ReplayContent(
         // "Finish the lyric" (1.8.5): draws nothing unless its setting is on and enough songs have saved lyrics.
         item(key = "finish_lyric") { FinishLyricCard() }
         item { SectionHeader(tr(R.string.top_songs_3)) }
-        itemsIndexed(d.songs, key = { _, s -> s.songId }) { i, s ->
-            val songs = remember(d) { d.songs.map { it.toSong() } }
-            ReplaySongRow(i, s) { c.player.playQueue(songs, i, QueueSource(QueueKind.REPLAY, tr(R.string.replay_2))) }
+        // #495 (L13): the top 100, then "Show all" for every song of the period, read only when asked for.
+        val listed = allSongs ?: d.songs
+        itemsIndexed(listed, key = { _, s -> s.songId }) { i, s ->
+            val songs = remember(listed) { listed.map { it.toSong() } }
+            ReplaySongRow(i, s) { c.player.playTapped(songs, i, QueueSource(QueueKind.REPLAY, tr(R.string.replay_2))) }
+        }
+        if (listed === d.songs && ReplaySections.hasMoreSongs(d.songs.size, d.songCount)) item(key = "show_all_songs") {
+            Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
+                com.prism.music.ui.components.PrismTextButton(
+                    onClick = {
+                        if (!loadingAll) scope.launch {
+                            loadingAll = true
+                            val (from, to) = range(period)
+                            runCatching { replayEverySong(c.imports.replay(), from, to) }.getOrNull()?.let { allSongs = it }
+                            loadingAll = false
+                        }
+                    },
+                    modifier = Modifier.testTag(ReplayTags.SHOW_ALL_SONGS),
+                ) { Text(tr(R.string.show_all)) }
+            }
         }
     }
     com.prism.music.ui.components.TopScrollEdge({ edge })
@@ -735,6 +756,7 @@ private fun ReplaySongRow(i: Int, s: SongPlays, modifier: Modifier = Modifier, o
 /** Test tags of Replay's 1.8.5 sections. */
 internal object ReplayTags {
     const val HERO_LABEL = "replay.hero.label"
+    const val SHOW_ALL_SONGS = "replay.songs.showAll"
     const val CLOCK = "replay.clock"
     const val CLOCK_GRID = "replay.clock.grid"
     const val CLOCK_DAY = "replay.clock.day"
@@ -751,8 +773,20 @@ internal object ReplayTags {
     const val MILESTONES_MORE = "replay.milestones.more"
 }
 
+/**
+ * #495 (1.8.8.5 L13): every song played in [from]..[to], most listened first, as the top 100 are (uploads merged with
+ * their songs). Asked for the period's whole count, so none is cut.
+ */
+internal const val REPLAY_SONGS_SHOWN = 100
+
+internal suspend fun replayEverySong(stats: com.prism.music.data.imports.PlayStats, from: Long, to: Long): List<com.prism.music.data.db.SongPlays> =
+    stats.topSongs(from, to, stats.songCount(from, to).coerceAtLeast(1) + 50).mergeUploads()
+
 /** Which periods get the clock and the calendar, and how much listening they need first. */
 internal object ReplaySections {
+    /** #495: the list shows the top [REPLAY_SONGS_SHOWN]; "Show all" follows when the period had more songs than that. */
+    fun hasMoreSongs(shown: Int, songCount: Int): Boolean = shown >= REPLAY_SONGS_SHOWN && songCount > shown
+
     /** Fewer plays than this make a clock of a few dots: it isn't shown. */
     const val CLOCK_MIN_PLAYS = 10
     /** A calendar needs at least this many days with music. */
@@ -1118,7 +1152,7 @@ private fun HourSongs(period: Period, d: ClockData, hour: Int, is24: Boolean, lo
             else -> {
                 val queue = remember(list) { list.map { it.toSong() } }
                 val source = QueueSource(QueueKind.REPLAY, tr(R.string.replay_2))
-                list.forEachIndexed { i, s -> ReplaySongRow(i, s, Modifier.testTag(ReplayTags.CLOCK_SONG)) { c.player.playQueue(queue, i, source) } }
+                list.forEachIndexed { i, s -> ReplaySongRow(i, s, Modifier.testTag(ReplayTags.CLOCK_SONG)) { c.player.playTapped(queue, i, source) } }
             }
         }
     }

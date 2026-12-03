@@ -214,7 +214,7 @@ private suspend fun loadRewindStory(c: AppContainer, year: Int): ReplayStory = w
         plays = s.plays, activeDays = s.activeDays, songCount = s.songCount, artistCount = s.artistCount,
         songs = s.songs, artists = s.artists, genres = s.genres.map { it.genre to it.ms }, genreSongs = genreSongs,
         habits = s.habits(), newArtists = s.newArtists, personality = s.personality,
-        topArtistImage = s.topArtistImage ?: leadPage?.thumbnail, topArtistType = leadType,
+        topArtistImage = s.topArtistImage ?: leadPage?.takeIf { com.prism.music.data.ArtistPhotos.sameArtist(it.name, lead?.artistName.orEmpty()) }?.thumbnail, topArtistType = leadType,
         rewind = true, months = s.months, topAlbum = s.topAlbum, firstSong = s.firstSong, seasons = s.seasons, prism = s.prism,
         topLyric = s.topLyric, previousTopArtist = s.previousTopArtist, previousSongCount = s.previousSongCount,
         includes = includesLine(c),
@@ -260,7 +260,7 @@ private suspend fun loadPeriodStory(c: AppContainer, period: Period): ReplayStor
             Period.Kind.YEAR, Period.Kind.ALL -> Triple(0L, -1L, null)
         }
     }
-    val previousMs = if (prevLabel != null) dao.totalMs(prevFrom, prevTo).takeIf { it > 60_000 } else null
+    val previousMs = if (prevLabel != null) comparableBefore(totalMs, dao.totalMs(prevFrom, prevTo)) else null
 
     val habits = ReplayStats.habits(dao.events(from, to))
     val artistCount = dao.artistCount(from, to)
@@ -300,7 +300,8 @@ private suspend fun loadPeriodStory(c: AppContainer, period: Period): ReplayStor
             topSongPlays = top?.plays ?: 0, topSongTitle = top?.title, activeDays = activeDays,
             topGenreShare = genres.firstOrNull()?.let { it.second.toDouble() / genreTotal }, habits = habits,
         ),
-        topArtistImage = leadPage?.thumbnail,
+        // Not when the id's page is another artist's (a song linked the name to the wrong page): their photo, below.
+        topArtistImage = leadPage?.takeIf { com.prism.music.data.ArtistPhotos.sameArtist(it.name, lead?.artistName.orEmpty()) }?.thumbnail,
         topArtistType = leadType,
         months = months,
         includes = includesLine(c),
@@ -493,6 +494,7 @@ private fun StoryContent(story: ReplayStory, onDismiss: () -> Unit) {
     }
 
     val slide = slides[index]
+    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
     val base by animateColorAsState(slide.colors[0], tween(700), label = "base")
     val c1 by animateColorAsState(slide.colors[1], tween(700), label = "c1")
     val c2 by animateColorAsState(slide.colors[2], tween(700), label = "c2")
@@ -513,10 +515,10 @@ private fun StoryContent(story: ReplayStory, onDismiss: () -> Unit) {
         Backdrop(base, c1, c2, c3)
         Box(
             Modifier.fillMaxSize()
-                .pointerInput(slides) {
+                .pointerInput(slides, rtl) {
                     detectTapGestures(
                         onPress = { paused = true; tryAwaitRelease(); paused = false },
-                        onTap = { o -> if (o.x < size.width * 0.3f) go(index - 1) else go(index + 1) },
+                        onTap = { o -> if (storyTapGoesBack(o.x, size.width, rtl)) go(index - 1) else go(index + 1) },
                     )
                 }
                 .pointerInput(Unit) {
@@ -1115,7 +1117,7 @@ private fun Genres(s: ReplayStory, modifier: Modifier) {
             val w = grow(share, 700L + i * 160, 900)
             Column(Modifier.padding(vertical = 6.dp).reveal(600 + i * 160)) {
                 Row(Modifier.fillMaxWidth()) {
-                    Text(g, style = body.copy(fontSize = 17.sp, fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f))
+                    Text(com.prism.music.data.meta.Genres.shown(g), style = body.copy(fontSize = 17.sp, fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f))
                     Text("${(share * 100).toInt()}%", style = body.copy(fontSize = 17.sp))
                 }
                 Box(Modifier.padding(top = 6.dp).fillMaxWidth().height(12.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.18f))) {
@@ -1266,7 +1268,7 @@ private fun HabitsSlide(h: Habits, modifier: Modifier) {
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(tr(R.string.prime_time), style = kicker(10.sp))
-                Text(ReplayStats.hourLabel(h.peakHour), style = display(34.sp))
+                Text(hourText(h.peakHour), style = display(34.sp))
             }
         }
         Spacer(Modifier.height(26.dp))
@@ -1466,6 +1468,19 @@ private fun PrismYearSlide(s: ReplayStory, modifier: Modifier) {
     }
 }
 
+/**
+ * The period before, if it's worth comparing with: more than a minute, and at least a tenth of this one (1.8.8.5 check:
+ * a November against an October of about 1.5 minutes read "24669% more than the month before"). Else no comparison.
+ */
+/**
+ * 1.8.8.5 check (C54, Arabic): a tap on the story's starting side goes back, the rest goes on. In a right-to-left
+ * language the story runs from the right, so the right 30% goes back (the progress bar already ran that way).
+ */
+internal fun storyTapGoesBack(x: Float, width: Int, rtl: Boolean): Boolean = if (rtl) x > width * 0.7f else x < width * 0.3f
+
+internal fun comparableBefore(totalMs: Long, previousMs: Long): Long? =
+    previousMs.takeIf { it > 60_000 && it * 10 >= totalMs }
+
 /** This year against last. */
 @Composable
 private fun YearCompare(s: ReplayStory, modifier: Modifier) {
@@ -1573,7 +1588,7 @@ internal fun SummaryCard(s: ReplayStory, image: Any?, modifier: Modifier = Modif
             s.genres.firstOrNull()?.let { (g, _) ->
                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
                     Text(tr(R.string.top_genre), style = kicker(10.sp).copy(color = Color.White.copy(alpha = 0.75f)))
-                    Text(g, style = body.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold), maxLines = 2)
+                    Text(com.prism.music.data.meta.Genres.shown(g), style = body.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold), maxLines = 2)
                 }
             }
         }

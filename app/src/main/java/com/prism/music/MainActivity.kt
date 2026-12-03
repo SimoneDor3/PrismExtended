@@ -2,6 +2,8 @@ package com.prism.music
 
 import com.prism.music.ui.components.quietGraphicsLayers
 import com.prism.music.ui.components.tabTint
+import com.prism.music.ui.tour.TourAnchor
+import com.prism.music.ui.tour.tourAnchor
 import android.Manifest
 import android.content.Intent
 import android.net.Uri
@@ -193,6 +195,8 @@ open class MainActivity : ComponentActivity() {
         // Not asked here any more (a prompt before the welcome screen, with no reason given): the tour or the first
         // download asks, through this.
         if (c.returningUser == null) c.returningUser = c.settings.current.let { it.onboarded || it.isLoggedIn }
+        // 1.8.8: a new install is given First steps (once), never the history pager.
+        com.prism.music.ui.tour.FirstSteps.load(this, c.returningUser == true)
         c.notificationPrompt = { if (Build.VERSION.SDK_INT >= 33) runOnUiThread { notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS) } }
         SmartDownloadWorker.schedule(this, c.settings.current.smartDownloads)
         // Tidies the smart-download queue (it only adds more if it's been a while).
@@ -369,7 +373,7 @@ open class MainActivity : ComponentActivity() {
     }
 }
 
-private data class Tab(val route: String, val label: String, val icon: ImageVector, val selectedIcon: ImageVector)
+internal data class Tab(val route: String, val label: String, val icon: ImageVector, val selectedIcon: ImageVector)
 
 /** [name]: the listener's own name for it (1.7.6), else its own. */
 private fun NavTab.tab(name: String? = null): Tab {
@@ -491,14 +495,11 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
             lifecycle.addObserver(watcher)
             onDispose { lifecycle.removeObserver(watcher) }
         }
-        // Settings → Controls & gestures → "Lock to portrait" (#190): phones stay upright; tablets keep their own layouts.
-        // A full-screen video still turns sideways (it sets its own and puts this back after).
-        val tablet = androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp >= 600
-        androidx.compose.runtime.LaunchedEffect(settings.behavior.lockPortrait, tablet) {
-            (rootView.context as? android.app.Activity)?.requestedOrientation =
-                if (settings.behavior.lockPortrait && !tablet) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-                else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-        }
+        // Settings → Controls & gestures → "Lock to portrait" (#190): phones stay upright; tablets keep their own layouts;
+        // nothing is forced in a car (#582). A full-screen video still turns sideways (it sets its own and puts this back after).
+        com.prism.music.ui.PortraitLockEffect(settings.behavior.lockPortrait)
+        // Settings → Car → "Keep the screen on in the car" (#616): for a car without Android Auto, marked by its Bluetooth.
+        com.prism.music.ui.CarScreenOnEffect(settings.behavior.carScreenOn, settings.behavior.carDeviceKey)
         // Settings → Performance → "Smoother scrolling" (#336): the screen's fastest mode while Prism is open. `settings` is
         // the effective one, so Performance mode reads it as off; battery saver does too.
         com.prism.music.ui.SmoothScrollingEffect(settings.behavior.smoothScrolling)
@@ -774,6 +775,9 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
                         composable(Routes.IMPORT) { ScreenBackdrop(BackdropScreen.LIBRARY) { com.prism.music.ui.screens.ImportScreen(bottomPadding) } }
                         composable(Routes.DESIGN_GALLERY) { ScreenBackdrop(BackdropScreen.SETTINGS) { com.prism.music.ui.components.DesignGallery(bottomPadding) } }
                         composable(Routes.SUPPORTERS) { ScreenBackdrop(BackdropScreen.SETTINGS) { com.prism.music.ui.screens.settings.SupportersScreen(bottomPadding) } }
+                        // 1.8.8: the Guide and its topics. HOOK (part B): onFirstSteps = start First steps again.
+                        composable(Routes.GUIDE) { ScreenBackdrop(BackdropScreen.SETTINGS) { com.prism.music.ui.tour.GuideScreen(bottomPadding, onFirstSteps = { com.prism.music.ui.tour.FirstSteps.start(context) { com.prism.music.ui.tour.FirstSteps.quickPick?.let { c.player.cue(it) } } }) } }
+                        composable(Routes.guideTopic("{topic}")) { ScreenBackdrop(BackdropScreen.SETTINGS) { com.prism.music.ui.tour.GuideTopicScreen(bottomPadding, it.arguments?.getString("topic")) } }
                         composable(Routes.TOGETHER) { ScreenBackdrop(BackdropScreen.LIBRARY) { com.prism.music.ui.screens.TogetherScreen(bottomPadding) } }
                         composable(Routes.PODCASTS) { ScreenBackdrop(BackdropScreen.LIBRARY) { com.prism.music.ui.screens.PodcastsScreen(bottomPadding) } }
                         composable(Routes.UPLOADS) { ScreenBackdrop(BackdropScreen.LIBRARY) { com.prism.music.ui.screens.UploadsScreen(bottomPadding) } }
@@ -931,7 +935,8 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
                     if (!playerOpen) {
                         if (flyBack) com.prism.music.ui.player.CoverFlight.flyBack()
                         com.prism.music.ui.player.CoverFlight.player = null
-                    } else if (flight) com.prism.music.ui.player.CoverFlight.fly()
+                    // #562: over a canvas that is up for this song, no flight: the player fades in as it does over a video.
+                    } else if (flight) com.prism.music.ui.player.CoverFlight.open(song?.id)
                 }
                 // #354: what the player shows for this song, ready before it's opened.
                 val artAhead = song?.takeIf { !playerOpen }?.let { c.covers.art(it) }
@@ -985,23 +990,45 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
                 // The tour (1.7): the whole of it after setting up a new install or the first time a release with tours
                 // runs; later releases show only what's new since the last one seen. Settings → About takes it again.
                 var tour by remember { mutableStateOf<com.prism.music.ui.tour.TourPlan?>(null) }
+                val firstSteps = com.prism.music.ui.tour.FirstSteps
                 LaunchedEffect(showChrome) {
                     if (showChrome && tour == null) {
                         kotlinx.coroutines.delay(600) // after the first page has drawn
-                        tour = com.prism.music.ui.tour.pendingTour(context, c.returningUser == true)
+                        // 1.8.8: a new install's First steps (plan-tour.md §3 B), on the coach, in place of the pager.
+                        if (firstSteps.pending) {
+                            if (com.prism.music.ui.tour.Coach.run == null) {
+                                playerOpen = false
+                                firstSteps.start(context) { firstSteps.quickPick?.let { c.player.cue(it) } }
+                            }
+                        } else tour = com.prism.music.ui.tour.pendingTour(context, c.returningUser == true)
                     }
                 }
-                LaunchedEffect(Unit) { c.tourRequests.collect { playerOpen = false; tour = com.prism.music.ui.tour.fullTour(c.returningUser == true) } }
                 tour?.let { plan ->
                     com.prism.music.ui.tour.TourOverlay(plan, onOpen = { r -> playerOpen = false; navigator.go(r) }, onDone = { tour = null })
                 }
+                // The coach (1.8.8): a tour that has the person do things, over everything. Nothing while none runs.
+                val coachActions = remember(navigator) { com.prism.music.ui.tour.CoachActions(go = { r -> navigator.go(r) }, setPlayerOpen = { playerOpen = it }, tab = selectTab) }
+                // The page showing with its arguments ("settings/looks", not "settings/{section}…"), for the steps' checks.
+                val place = route?.let { r -> com.prism.music.ui.filledRoute(r) { a -> @Suppress("DEPRECATION") backStack?.arguments?.get(a)?.toString() } }
+                com.prism.music.ui.tour.CoachHost(place, playerOpen && song != null, coachActions)
+                // A step that opened the player with no song in it (none came): closed again when the tour ends.
+                com.prism.music.ui.tour.CoachPlayerReset(playerOpen, { c.player.currentSong.value != null }) { playerOpen = false }
+                // First steps' last step: Settings opens Looks; then its closing card.
+                LaunchedEffect(place) { firstSteps.redirect(place)?.let { navigator.go(it) } }
+                if (firstSteps.closing) com.prism.music.ui.tour.FirstStepsClosing(
+                    onGuide = { firstSteps.closing = false; playerOpen = false; navigator.go(firstSteps.guideRoute) },
+                    onDone = { firstSteps.closing = false },
+                )
+                // What's new's "Show me" (1.8.8): the chip back to the next card, over the coach. Nothing otherwise.
+                com.prism.music.ui.tour.BackToWhatsNew { tour = it }
 
                 // Holiday Mode (1.8.0): once a season, the first time Prism opens in its month after setting up and the
                 // tour; never over the welcome screen, the tour, the player or another question.
                 var seasonAsk by remember { mutableStateOf<com.prism.music.data.looks.Season?>(null) }
                 val lookPending by c.looks.pending.collectAsState()
                 val blendPending by c.blends.pending.collectAsState()
-                val clear = showChrome && tour == null && !playerOpen && customizing == null && lookPending == null && blendPending == null
+                // 1.8.8 (D11): not while First steps is to come or its card is up, nor in a new install's first session.
+                val clear = showChrome && tour == null && !playerOpen && customizing == null && lookPending == null && blendPending == null && com.prism.music.ui.tour.Coach.run == null && !com.prism.music.ui.tour.FirstSteps.holidayWaits(newInstallSession = c.returningUser == false)
                 LaunchedEffect(clear) {
                     if (!clear || seasonAsk != null) return@LaunchedEffect
                     kotlinx.coroutines.delay(1_500) // after the tour would have come up
@@ -1083,7 +1110,7 @@ private fun NavRail(tabs: List<Tab>, route: String?, settings: AppSettings, onSe
                 val indicator by animateColorAsState(if (selected) scheme.primary.copy(alpha = 0.16f) else Color.Transparent, label = "railTab")
                 val showLabel = settings.navLabels == NavLabels.ALWAYS || settings.navLabels == NavLabels.WORDS || (settings.navLabels == NavLabels.SELECTED && selected)
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(indicator)
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(indicator).then(tabMark(tab.route))
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClickLabel = tab.label) { onSelect(tab.route) }
                         .padding(vertical = if (showLabel) 8.dp else 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -1099,6 +1126,11 @@ private fun NavRail(tabs: List<Tab>, route: String?, settings: AppSettings, onSe
         }
     }
 }
+
+/** The coach's marks on the tabs it points at (1.8.8), in the bar, the minimal bar and the rail alike. */
+private fun tabMark(route: String): Modifier = Modifier.tourAnchor(
+    when (route) { Routes.SETTINGS -> TourAnchor.SETTINGS_TAB; Routes.LIBRARY -> TourAnchor.LIBRARY_TAB; else -> null },
+)
 
 private fun isSelected(tab: Tab, route: String?): Boolean =
     route == tab.route || (tab.route == Routes.SETTINGS && route?.startsWith("settings/") == true) ||
@@ -1215,7 +1247,7 @@ internal fun navFill(fill: com.prism.music.data.prefs.NavBarFill): Color {
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun TabItem(tab: Tab, selected: Boolean, labels: NavLabels, compact: Float, modifier: Modifier, line: Boolean = false, onClick: () -> Unit) {
+internal fun TabItem(tab: Tab, selected: Boolean, labels: NavLabels, compact: Float, modifier: Modifier, line: Boolean = false, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val fg by animateColorAsState(if (selected) scheme.onSurface else scheme.ink3, label = "tabInk")
     // Aura × Spectrum: the current tab is lifted on the glass, with a short line of split light under it.
@@ -1230,11 +1262,13 @@ private fun TabItem(tab: Tab, selected: Boolean, labels: NavLabels, compact: Flo
         onLongClickLabel = if (tab.route == Routes.SETTINGS) tr(R.string.customize_this) else null,
         onLongClick = if (tab.route == Routes.SETTINGS) ({ c.customizing.value = !c.customizing.value }) else null,
         onClick = onClick,
-    ).semantics { this.selected = selected }
+    ).semantics { this.selected = selected }.then(tabMark(tab.route))
     val icon = if (selected) tab.selectedIcon else tab.icon
     // The current tab's icon in ink, the accent or the light (1.7.7).
     val tabTint = com.prism.music.ui.theme.LocalAppSettings.current.shapes.tabTint
-    val spectrumLine = Modifier.drawWithContent {
+    // u/BigCat211221 (1.8.8.5): Tabs & mini player → "Hide the tab's line".
+    val lineHidden = com.prism.music.ui.theme.LocalAppSettings.current.shapes.tabLineHidden
+    val spectrumLine = if (lineHidden) Modifier else Modifier.drawWithContent {
         drawContent()
         if (mark > 0f) {
             // Docked: a longer line along the top; floating: a short one under the label.
@@ -1302,6 +1336,8 @@ private fun TabItem(tab: Tab, selected: Boolean, labels: NavLabels, compact: Flo
                     tab.label, color = fg, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.labelLarge, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                     autoSize = com.prism.music.ui.components.FitAutoSize(minFontSize = androidx.compose.ui.unit.TextUnit(9f, androidx.compose.ui.unit.TextUnitType.Sp), maxFontSize = MaterialTheme.typography.labelLarge.fontSize),
+                    // I12 (1.8.8.5, Reddit): with no icon, the name takes "The tab you're on" (it stayed ink).
+                    modifier = if (selected) Modifier.tabTint(tabTint) else Modifier,
                 )
             }
         }
@@ -1309,15 +1345,23 @@ private fun TabItem(tab: Tab, selected: Boolean, labels: NavLabels, compact: Flo
 }
 
 @Composable
-private fun MinimalTab(tab: Tab, selected: Boolean, height: Dp = 44.dp, onClick: () -> Unit) {
+internal fun MinimalTab(tab: Tab, selected: Boolean, height: Dp = 44.dp, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    val bg by animateColorAsState(if (selected) scheme.onSurface else Color.Transparent, label = "minTab")
+    // I12 (1.8.8.5, Reddit): "The tab you're on" here too (it stayed an ink pill): the accent fills the pill, the light
+    // paints the icon on it.
+    val tint = com.prism.music.ui.theme.LocalAppSettings.current.shapes.tabTint
+    val accent = tint == com.prism.music.data.prefs.TabTint.ACCENT
+    val bg by animateColorAsState(if (selected) (if (accent) scheme.primary else scheme.onSurface) else Color.Transparent, label = "minTab")
     Box(
-        Modifier.size(54.dp, height).clip(CircleShape).background(bg)
+        Modifier.size(54.dp, height).clip(CircleShape).background(bg).then(tabMark(tab.route))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClickLabel = tab.label, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(if (selected) tab.selectedIcon else tab.icon, tab.label, tint = if (selected) scheme.surface else scheme.onSurfaceVariant, modifier = Modifier.size(23.dp))
+        Icon(
+            if (selected) tab.selectedIcon else tab.icon, tab.label,
+            tint = if (!selected) scheme.onSurfaceVariant else if (accent) scheme.onPrimary else scheme.surface,
+            modifier = Modifier.size(23.dp).then(if (selected && tint == com.prism.music.data.prefs.TabTint.LIGHT) Modifier.tabTint(tint) else Modifier),
+        )
     }
 }
 
@@ -1362,6 +1406,10 @@ private fun handleDeepLink(uri: Uri, nav: Navigator, c: AppContainer) {
         uri.scheme == "prism" && uri.host == "search" -> nav.go(Routes.SEARCH)
         uri.scheme == "prism" && uri.host == "liked" -> nav.go(Routes.liked())
         uri.scheme == "prism" && uri.host == "downloads" -> nav.go(Routes.DOWNLOADS)
+        // A playlist pinned to the Home screen (#407; Samsung Routines and launchers run it too): it starts playing.
+        uri.scheme == "prism" && uri.host == AppShortcuts.PLAY_HOST -> AppShortcuts.startFrom(uri) { target, title ->
+            com.prism.music.ui.components.playPlayable(c, c.app, target, title, shuffle = false)
+        }
         // The 1 December notification: that year's Rewind.
         uri.scheme == "prism" && uri.host == "rewind" -> {
             path.firstOrNull()?.toIntOrNull()?.let { c.rewindRequest.value = it }

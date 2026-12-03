@@ -106,6 +106,24 @@ class CanvasCropTest {
         assertEquals(listOf(false, false, false, true, true, true, true), (0..6).map { isHot(it) })
     }
 
+    /** #550 (1.8.8.5): "Move in battery saver" lets it move in battery saver, and nothing else. */
+    @Test fun moveInBatterySaverLetsItMoveThereOnly() {
+        fun moves(save: Boolean = false, saver: Boolean = false, reduce: Boolean = false, hot: Boolean = false, paused: Boolean = false, foreground: Boolean = true, hold: Boolean = false) =
+            canvasMoves(foreground, hold, reduce, save, hot, paused, movesInSaver = saver)
+        assertFalse("battery saver, the switch off (as before)", moves(save = true))
+        assertTrue("battery saver, the switch on", moves(save = true, saver = true))
+        assertTrue("no battery saver, the switch on", moves(saver = true))
+        assertFalse("a hot phone still holds it", moves(save = true, saver = true, hot = true))
+        assertFalse("Reduce motion still holds it", moves(save = true, saver = true, reduce = true))
+        assertFalse("paused half a minute still holds it", moves(save = true, saver = true, paused = true))
+        assertFalse("in the background still holds it", moves(save = true, saver = true, foreground = false))
+        assertFalse("under a sheet still holds it", moves(save = true, saver = true, hold = true))
+        // What the Canvas row says: held by battery saver only while it is on and the switch is off.
+        assertTrue(heldBySaver(powerSave = true, movesInSaver = false))
+        assertFalse(heldBySaver(powerSave = true, movesInSaver = true))
+        assertFalse(heldBySaver(powerSave = false, movesInSaver = false))
+    }
+
     @Test fun anotherPartOfTheSameFileIsAnotherClipToThePlayer() {
         val f = java.io.File("/data/x/abc.720.136.57891-75075.mp4")
         val a = ClipRepository.fileUrl(f, want); val b = ClipRepository.fileUrl(f, want.copy(startMs = 57_891))

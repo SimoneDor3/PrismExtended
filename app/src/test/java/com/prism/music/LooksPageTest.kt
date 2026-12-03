@@ -47,7 +47,7 @@ class LooksPageTest : ThemeLooksPageHarness() {
     private fun page() = show { LooksPage(0.dp, onSearch = {}) }
 
     private val history = "History and editing"
-    private val groupNames = listOf("Prism's Looks", "Your Looks", "From the community", "Get a Look", "Day and night", history)
+    private val groupNames = listOf("Prism's Looks", "Your Looks", "Community", "Get a Look", "Day and night", history)
 
     private fun listed() = textsOf(compose.onNodeWithTag(SettingsTags.PAGE_LIST, useUnmergedTree = true).fetchSemanticsNode())
 

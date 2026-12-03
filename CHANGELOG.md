@@ -2,6 +2,129 @@
 
 What changed in each release. Older releases are described on the [Releases page](https://github.com/Yigder/Prism/releases).
 
+## 1.8.8.5
+
+### Your queue
+
+- **Add to queue, the way you want it.** "Add to queue puts songs" (Settings, Playback, Queue and shuffle) can be "Next, in the order added": songs you add line up one after the other instead of going to the end, and Play next still goes first. Off until you turn it on (#428, #554, #568, #589, #599).
+- **Tap a song and keep your queue.** "Tapping a song in a list" can be "Plays it now, keeps your queue": the song plays straight away and everything you had coming up still follows. Off until you turn it on (#453).
+- **Queued songs stay when a new list starts.** With "Next, in the order added", the songs you queued follow the new list's first song instead of being thrown out.
+- **How much is left, under the queue's title.** With "Song lengths in the queue" on, the queue says how many songs are still to come and how long they last, like "42 songs · 2 hr 50 min" (#405).
+- **Swipe Search rows to the queue.** Songs and videos in Search swipe like the rest of Prism, behind "Swipe song rows to queue" (#553).
+- **Shuffle starts again from a song you've played.** Tap a song you already heard while shuffled and every other song follows it in a new order, not only the ones not yet heard. On the page of the list that is playing, a tap keeps it shuffled (#604).
+- While a skip-blend plays the song you picked, the time and the bar follow that song straight away.
+
+### A tidier Library
+
+- **Add a song to several playlists at once.** Each row in "Add to playlist" has a tick box; tick some, add to all of them, and one Undo takes it back out of every one (#430).
+- **Hide a playlist without deleting it.** "Hide from Library" in a playlist's menu takes it out of Library's Playlists. A Hidden chip at the end of the row shows the hidden ones, where "Show in Library" brings one back.
+- **Folders and pins.** Hold a folder to pin it to the top of Library's Playlists, and a Folders chip shows only folders (#415, #475).
+- **Likes are kept while YouTube Music catches up.** A like or unlike you make in Prism is held until YouTube Music shows it, sent again a few times if needed, and Prism says once if YouTube Music never saved it (#609).
+- **Liked songs read in full.** A part-loaded list of likes no longer unlikes the songs after it on your phone.
+- **A song added to a playlist you keep downloaded comes down at once**, not an hour later (#608).
+- **New YouTube playlists** are made from real YouTube songs only, and Share diagnostics notes how each one went (#605).
+- **Your liked songs on an artist's page.** A new choice in Settings, Home & Library, "Show on artist pages": the artist's songs you've liked, in Liked songs' order. Off until you turn it on.
+- **A "Your artists" tile** for Library, off until you tick it in Edit tiles (#565).
+- **A Downloaded chip** on Library's Songs, Playlists and Albums shows only what has downloads (#537).
+- **Downloads has chips for All, Songs and Videos**, when there are both (#397).
+- **Shuffle your History.** A Shuffle button beside History's search plays the songs listed, or the ones your search found.
+- Hold a tile in Home's Speed dial and pick "Remove from Speed dial"; it stays away (#521).
+- Replay's song list ends with "Show all" (#495).
+- Settings, Home & Library, Lists: "Rows in lists" draws songs plain, with thin lines, or in alternating shades, in the queue and in song lists (#488, #559).
+
+### Blends
+
+- **A gentler Blend when I skip.** It now runs over a few seconds. The song you leave stays at full volume at first while the new one comes up, and the new song comes in at the level of the one you left, so the two don't jump in loudness.
+- **Cleaner hand-overs.** When two players carry the same song a moment apart, they are lined up more closely and cross over faster.
+- **Automix stays within full scale.** Bass swap, filter out and echo out no longer add up to more than full volume, so loud songs don't distort.
+- The Play button shows playing, not loading, while a blend carries the sound over a seek. The song that is ending plays at your chosen speed, and the cover over a Canvas loop clears when a blend ends (#610, #612).
+- **Crossfade on the TV.** The TV's Sound settings have a Crossfade row with the phone's four choices, and a Length list while a fixed length is picked. Off until you turn it on (#617).
+- A transition's length in the editor now matches what plays.
+
+### Also new
+
+- **A turntable's tonearm.** Settings, Player, Layout: "Tonearm" is now Off, Classic or Turntable, which bends the arm's head in toward the record (#591).
+- **Tint the mini player with the cover's color.** Settings, Tabs & mini player, Mini player: "Tint with the cover's color", set with "Fill strength". Off until you turn it on (#601).
+- Settings, Tabs & mini player, Navigation bar: "Hide the tab's line" hides the line of light on the tab you're on. Off until you turn it on.
+- Widgets can take "Wallpaper colors" for their background on Android 12 and up (#262).
+- **Choose what Performance mode pauses.** Under the Performance mode switch in Settings, tick which of Lock screen player, Canvas, Moving backgrounds, Blur and glass and Visualizer it pauses (#614).
+- **Your music in the mix.** With "When the queue ends" on "Yours and new", Settings, Playback has a choice of Some or A little of your own songs among the ones that follow. Some is how it was (#461).
+- Settings, Player, Modes: "Keep the screen on in the player" (#484) and "Videos go full screen when sideways" (on, as before), and leaving full screen now sticks for the next videos (#422). "Keep the screen on" is off until you turn it on.
+- Settings, Player, Canvas: "Move in battery saver" lets Canvas and animated covers keep moving with battery saver on (#550). Immersive mode has a "Canvas source" of its own (#596).
+- Settings, Car, Bluetooth car: "Keep the screen on in the car" for a car without Android Auto: mark your car once and the screen stays on while music plays (#616).
+- Android Auto's Library shows your Albums and Artists, fills in when it finishes loading, and has Recent searches (#556).
+- A playlist's menu can add it to your Home screen as an icon that starts it playing (#407).
+- "Play a different version" has a "Filter the versions" field, and a "Search YouTube for" row when nothing fits (#393).
+- A podcast's page has a search field for its episodes (#536).
+- In Bring your history, "Take the best match for all" in Needs a look, and "Which playlists" to tick what a Spotify import brings (#541). Count history from YouTube Music (live) now says when it last looked, and a history that brought no plays says why.
+- The smart playlist editor explains itself behind ⓘ marks (#570).
+- Settings words: sixteen small wording changes across the pages, and Crossfade's ⓘ now says your own transitions play even with it off.
+- The TV app's lyrics settings have "Translate into" (#611).
+
+### Fixes from your reports
+
+- Prism no longer closes when a media button wakes a second playback service (#569).
+- With your own music files on the phone, Prism no longer runs out of memory looking for lyrics inside them at start (#621).
+- Changing the speed while a song plays no longer makes the speed bounce back and forth on phones that hand back high-precision sound (#510).
+- With Lossless on, only 24-bit and 32-bit lossless files ask the phone for high-precision sound, so your other songs keep volume levelling, the equaliser, speed and Crossfade's effects on every phone.
+- Prism no longer closes at start on some Xiaomi phones, where a recycled cover crashed the lock screen and notification (#594).
+- "What's new" no longer closes by itself on phones in Chinese where an ad-skipping tool tapped Skip. Skip ignores a tap in its first moments, and its words changed so such tools don't match them (#539).
+- Romaji for Japanese songs with English words in them shows again, whichever lyrics source they come from (#613).
+- Word-synced lyrics of a song with one singer no longer all sit on the right.
+- Saving the queue as a playlist works with songs from your phone in it: they stay out of the YouTube Music playlist, and Prism says how many (#620).
+- The mini player's progress line in the cover's color no longer turns black on the dark and black themes when the cover is dark (#623).
+- An artist's "Use your own photo" takes the photo you pick (#615).
+- With "Cover flies into place", opening the player over a playing Canvas no longer drops the cover in with nothing in its place: the player fades in (#562).
+- Over the lyrics, swiping the title goes to the next or previous song, and a tap on the small cover no longer flashes the play sign when you pause (#551).
+- Discord stops after three failed tries and says why, with a "Try again" row (#597).
+- Embedded lyric lines no longer show the singer's "v1:" or "v2:" as words (#555).
+- YouTube Music's synced lyrics stay synced with the phone in Arabic or Persian.
+- A phone file that Android gave a new id is found again by title and artist when played.
+- "A song and its video as one" no longer folds a cover act's songs into the artist's, and a channel called VEVO no longer matches everyone. An unlike that failed no longer hides a song forever.
+- Google Takeout history brings YouTube Music plays again, and an account named by its channel and then its email counts as one.
+- "The tab you're on" shows with Words only tabs and on the Minimal bar.
+- A paused player no longer scrolls a long title or artist name: it stands still and scrolls again when you play. On a tablet or a phone turned sideways, "Scroll long titles" now counts too.
+- With music videos on and the phone locked, songs no longer stop for a moment about 20 seconds in, and "The music video didn't load" no longer shows: the video waits until it can be seen.
+- Replay's and Rewind's stories no longer compare you with a month or year you hardly listened in, so you won't see "24669% more than the month before".
+- Replay's and Rewind's stories write the genres and the hour you listen most in your language, and in Arabic and other right-to-left languages a tap on the right goes back a slide.
+
+## 1.8.8.1
+
+A small fix while 1.8.8.5 gets its last checks.
+
+- **Songs that need your YouTube account play again, and Premium quality (256 kbps) is back.** A change YouTube made on November 23 stopped Prism from opening signed-in streams: some songs stopped with "Couldn't unlock this track's stream", and Premium quality quietly fell back to the usual stream.
+
+## 1.8.8
+
+### Mix
+
+- **Automix.** A fourth choice under Crossfade (Settings, Playback): Prism mixes like a DJ, picking a move for each pair of songs: a bass swap, a filter out, an echo out, a cut on the beat, or a blend. Moves that need the beat only happen where the two songs' tempos line up; everywhere else the songs blend as before. Songs are measured first, on Wi-Fi unless you allow mobile data. Crossfade's choices are now cards with an example each, and "Hear it on the next song" jumps to just before the coming transition so you can listen. Off until you pick it.
+- **Blend when I skip.** Next, Previous and a tap in the queue blend into the song you picked instead of cutting: the song playing carries on until the next one is ready, then the two cross over. The cover and title blend too. Works from the notification, lock screen, headset and car, and with Crossfade off. Off until you turn it on (Settings, Playback, under Crossfade).
+- **Your own transitions.** In a playlist, a song's ⋯ menu has "Transition to the next song": drag where the first song leaves and where the next comes in on their waveforms, pick how long they overlap and how (a curve, or one of Automix's moves), snap to the beat, and listen before you keep it. It plays whenever those two songs follow each other in that playlist. A small mark between the two rows shows it is there.
+
+### The tour, redone
+
+- **First steps.** A new install is shown five things by doing them: play a song, open the player, the lyrics, the heart, and Settings. Skip ends it for good.
+- **What's new has "Show me".** It opens the place and points at the control, then brings you back to the next card. Each release now has two cards at most.
+- **The Guide.** Every tip, by topic, in Settings, Backup & about, with a search line.
+
+### Also new
+
+- "Radio started" shows when a Radio button's radio gets going, where there was only a small buzz.
+- Settings, Lyrics & Sing: "Show the Sing button" can hide the microphone under the lyrics.
+- On the TV, Settings, Storage has "Clear cache", and the caches fit a small box (#535).
+
+### Fixes from your reports
+
+- Prism no longer closes at every play on some phones with custom ROMs (#594).
+- Prism shows up when Android asks which music app to use (#548).
+- Select many: every button in the bar is in reach on a phone; the rest are under More (#567).
+- The player's backdrop holds still under a sheet, then carries on (#547).
+- "Lock to portrait" leaves the screen alone while the phone is in a car (#582).
+- Replay's top artists keep their own photo when a song credits them under someone else's page.
+- Moods and genres follow a change of country without a restart.
+- A music video that fails near its end gets one more go instead of skipping to the next song.
+
 ## 1.8.7.6
 
 ### The small things

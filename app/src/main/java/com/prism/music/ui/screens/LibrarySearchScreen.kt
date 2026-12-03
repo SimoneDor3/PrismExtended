@@ -137,7 +137,7 @@ fun LibrarySearchScreen(initial: String, bottomPadding: androidx.compose.ui.unit
                 last = e.kind
                 item("${e.kind.name}:${e.item.id}") {
                     val s = (e.item as? SongItem)?.song
-                    if (s != null) SongRow(s) { c.player.playQueue(songs, songs.indexOfFirst { it.id == s.id }.coerceAtLeast(0), source) }
+                    if (s != null) SongRow(s) { c.player.playTapped(songs, songs.indexOfFirst { it.id == s.id }.coerceAtLeast(0), source) }
                     else ResultRow(e.item) { nav.open(e.item) { c.player.playSingle(it.song) } }
                 }
             }
