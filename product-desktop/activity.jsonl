@@ -80,3 +80,4 @@
 {"t": "2026-12-03T20:44:38+01:00", "kind": "decision", "text": "D-022 accepted: Rune commit and Rust version pins"}
 {"t": "2026-12-03T21:16:01+01:00", "kind": "build", "text": "Podcast branch merged into main (PR #22), unit tests green"}
 {"t": "2026-12-03T21:22:40+01:00", "kind": "decision", "text": "D-023 accepted: How the M6 Android changes ship"}
+{"t": "2026-12-03T22:26:44+01:00", "kind": "build", "text": "Fork caught up with upstream Prism 1.8.8.5 (PR #25), unit tests green"}
