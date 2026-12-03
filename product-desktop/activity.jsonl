@@ -54,3 +54,4 @@
 {"t": "2026-12-02T23:05:21+01:00", "kind": "design", "text": "J-04 Podcasts: podcasts, genre, show; mockup design/j04-podcasts.html", "command": "/chef:design mvp"}
 {"t": "2026-12-02T23:13:50+01:00", "kind": "design", "text": "J-04 approved; J-05 Make it mine: customize home and settings; mockup design/j05-make-it-mine.html", "command": "/chef:design mvp"}
 {"t": "2026-12-02T23:15:23+01:00", "kind": "design", "text": "J-05 approved; every MVP screen approved", "command": "/chef:design mvp"}
+{"t": "2026-12-03T18:29:08+01:00", "kind": "stage", "text": "mvp: designing -> designed", "item": "mvp"}
