@@ -5685,4 +5685,6 @@
     <string name="spot_canvas_first_keywords">spotify canvas loop vídeo clipe não oficial</string>
     <string name="spot_canvas_offer_title">Mostrar o Canvas do Spotify?</string>
     <string name="spot_canvas_offer_text">O Prism pode tocar o vídeo curto em loop que o Spotify mostra com uma música, quando houver. Isso não é oficial e usa seu login do Spotify. O Prism Canvas aparece nas outras músicas. Você pode mudar isso depois em Player, em Canvas.</string>
+    <string name="section_new_episodes">Novos episódios</string>
+    <string name="podcast_top_shows">Programas em alta</string>
 </resources>

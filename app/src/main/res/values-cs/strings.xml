@@ -5760,4 +5760,6 @@
     <string name="spot_canvas_first_keywords">spotify canvas smyčka video klip neoficiální</string>
     <string name="spot_canvas_offer_title">Zobrazovat Canvas ze Spotify?</string>
     <string name="spot_canvas_offer_text">Prism umí přehrát krátké smyčkové video, které Spotify ke skladbě zobrazuje, pokud ho má. Je to neoficiální a využívá to tvé přihlášení do Spotify. U všech ostatních skladeb se zobrazí Prism Canvas. Později to můžeš změnit v Přehrávači, v části Canvas.</string>
+    <string name="section_new_episodes">Nové epizody</string>
+    <string name="podcast_top_shows">Nejoblíbenější pořady</string>
 </resources>

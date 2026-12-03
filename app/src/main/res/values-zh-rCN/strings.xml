@@ -5535,4 +5535,6 @@
     <string name="spot_canvas_first_keywords">spotify canvas 循环 视频 短片 非官方 动态封面</string>
     <string name="spot_canvas_offer_title">显示 Spotify 的 Canvas？</string>
     <string name="spot_canvas_offer_text">Prism 可以播放 Spotify 随歌曲显示的短循环视频（如果有）。这是非官方的，并使用你的 Spotify 登录。其他歌曲显示 Prism Canvas。你之后可以在播放器的 Canvas 下更改。</string>
+    <string name="section_new_episodes">新单集</string>
+    <string name="podcast_top_shows">热门节目</string>
 </resources>

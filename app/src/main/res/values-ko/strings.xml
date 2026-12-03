@@ -5535,4 +5535,6 @@
     <string name="spot_canvas_first_keywords">spotify canvas 캔버스 스포티파이 반복 영상 동영상 클립 비공식</string>
     <string name="spot_canvas_offer_title">Spotify의 Canvas를 보여줄까요?</string>
     <string name="spot_canvas_offer_text">Spotify가 노래와 함께 보여주는 짧은 반복 영상이 있으면 Prism에서 재생할 수 있어요. 비공식이며 Spotify 로그인을 사용해요. 그 밖의 노래는 Prism Canvas가 보여줘요. 나중에 플레이어의 Canvas에서 바꿀 수 있어요.</string>
+    <string name="section_new_episodes">새 에피소드</string>
+    <string name="podcast_top_shows">인기 프로그램</string>
 </resources>

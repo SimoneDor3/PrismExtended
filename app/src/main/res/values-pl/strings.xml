@@ -5760,4 +5760,6 @@
     <string name="spot_canvas_first_keywords">spotify canvas pętla zapętlony wideo film klip nieoficjalne</string>
     <string name="spot_canvas_offer_title">Pokazywać Canvas ze Spotify?</string>
     <string name="spot_canvas_offer_text">Prism może odtwarzać krótki zapętlony film, który Spotify pokazuje przy utworze, jeśli go ma. To funkcja nieoficjalna, korzysta z twojego logowania do Spotify. Przy pozostałych utworach pokazuje się Prism Canvas. Możesz to później zmienić w Odtwarzacz, w sekcji Canvas.</string>
+    <string name="section_new_episodes">Nowe odcinki</string>
+    <string name="podcast_top_shows">Najpopularniejsze programy</string>
 </resources>

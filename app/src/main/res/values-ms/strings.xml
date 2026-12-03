@@ -5535,4 +5535,6 @@
     <string name="spot_canvas_first_keywords">spotify canvas gelung video klip tidak rasmi</string>
     <string name="spot_canvas_offer_title">Tunjukkan Canvas Spotify?</string>
     <string name="spot_canvas_offer_text">Prism boleh memainkan video ringkas berulang yang Spotify tunjukkan bersama lagu, jika ada. Ini tidak rasmi dan menggunakan log masuk Spotify anda. Prism Canvas dipaparkan untuk semua lagu lain. Anda boleh mengubahnya kemudian dalam Pemain, di bawah Canvas.</string>
+    <string name="section_new_episodes">Episod baharu</string>
+    <string name="podcast_top_shows">Rancangan teratas</string>
 </resources>

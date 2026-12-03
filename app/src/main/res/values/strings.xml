@@ -5661,4 +5661,6 @@
     <string name="spot_canvas_first_keywords">spotify canvas loop video clip unofficial</string>
     <string name="spot_canvas_offer_title">Show Spotify\'s canvas?</string>
     <string name="spot_canvas_offer_text">Prism can play the short looping video Spotify shows with a song, where it has one. This is unofficial and uses your Spotify sign-in. Prism Canvas shows for every other song. You can change this later in Player, under Canvas.</string>
+    <string name="section_new_episodes">New episodes</string>
+    <string name="podcast_top_shows">Top shows</string>
 </resources>

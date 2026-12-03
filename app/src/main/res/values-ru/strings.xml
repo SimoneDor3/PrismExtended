@@ -5760,4 +5760,6 @@
     <string name="spot_canvas_first_keywords">spotify canvas цикл петля видео клип неофициально</string>
     <string name="spot_canvas_offer_title">Показывать Canvas из Spotify?</string>
     <string name="spot_canvas_offer_text">Prism может воспроизводить короткое зацикленное видео, которое Spotify показывает с треком, если оно есть. Это неофициально и использует твой вход в Spotify. Для всех остальных треков показывается Prism Canvas. Это можно изменить позже в разделе Плеер, в группе Canvas.</string>
+    <string name="section_new_episodes">Новые выпуски</string>
+    <string name="podcast_top_shows">Популярные подкасты</string>
 </resources>

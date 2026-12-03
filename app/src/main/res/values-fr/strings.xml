@@ -5685,4 +5685,6 @@
     <string name="spot_canvas_first_keywords">spotify canvas boucle vidéo clip non officiel pochette animée</string>
     <string name="spot_canvas_offer_title">Afficher le canvas de Spotify ?</string>
     <string name="spot_canvas_offer_text">Prism peut lire la courte vidéo en boucle que Spotify affiche avec un titre, quand il en a une. C’est non officiel et cela utilise votre connexion Spotify. Prism Canvas s’affiche pour tous les autres titres. Vous pouvez le modifier plus tard dans Lecteur, sous Canvas.</string>
+    <string name="section_new_episodes">Nouveaux épisodes</string>
+    <string name="podcast_top_shows">Émissions les plus populaires</string>
 </resources>

@@ -5535,4 +5535,6 @@
     <string name="spot_canvas_first_keywords">spotify canvas loop video klip tidak resmi</string>
     <string name="spot_canvas_offer_title">Tampilkan canvas Spotify?</string>
     <string name="spot_canvas_offer_text">Prism bisa memutar video pendek berulang yang ditampilkan Spotify untuk sebuah lagu, jika ada. Ini tidak resmi dan memakai login Spotify-mu. Prism Canvas tampil untuk semua lagu lainnya. Kamu bisa mengubahnya nanti di Pemutar, di bagian Canvas.</string>
+    <string name="section_new_episodes">Episode baru</string>
+    <string name="podcast_top_shows">Acara teratas</string>
 </resources>

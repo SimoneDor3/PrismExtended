@@ -5535,4 +5535,6 @@
     <string name="spot_canvas_first_keywords">spotify canvas lặp video clip không chính thức ảnh bìa động</string>
     <string name="spot_canvas_offer_title">Hiển thị Canvas của Spotify?</string>
     <string name="spot_canvas_offer_text">Prism có thể phát video ngắn lặp lại mà Spotify hiển thị cùng bài hát, nếu có. Tính năng này không chính thức và dùng phiên đăng nhập Spotify của bạn. Prism Canvas hiển thị cho mọi bài khác. Bạn có thể đổi sau trong Trình phát, mục Canvas.</string>
+    <string name="section_new_episodes">Tập mới</string>
+    <string name="podcast_top_shows">Chương trình hàng đầu</string>
 </resources>

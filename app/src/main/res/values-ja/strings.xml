@@ -5535,4 +5535,6 @@
     <string name="spot_canvas_first_keywords">spotify canvas キャンバス ループ 動画 ビデオ 非公式</string>
     <string name="spot_canvas_offer_title">Spotify の Canvas を表示しますか？</string>
     <string name="spot_canvas_offer_text">Spotify が曲に用意している短いループ動画があれば、Prism で再生できます。非公式の機能で、Spotify のログイン情報を使います。それ以外の曲には Prism Canvas が表示されます。あとから「プレーヤー」の「Canvas」で変更できます。</string>
+    <string name="section_new_episodes">新着エピソード</string>
+    <string name="podcast_top_shows">人気の番組</string>
 </resources>

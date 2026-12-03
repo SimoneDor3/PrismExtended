@@ -5610,4 +5610,6 @@
     <string name="spot_canvas_first_keywords">spotify canvas döngü video klip resmî değil hareketli kapak</string>
     <string name="spot_canvas_offer_title">Spotify\'ın Canvas\'ı gösterilsin mi?</string>
     <string name="spot_canvas_offer_text">Prism, Spotify\'ın bir şarkıyla gösterdiği kısa döngü videosunu, varsa oynatabilir. Bu resmî değildir ve Spotify girişini kullanır. Diğer tüm şarkılarda Prism Canvas görünür. Bunu sonra Oynatıcı ayarlarında, Canvas altında değiştirebilirsin.</string>
+    <string name="section_new_episodes">Yeni bölümler</string>
+    <string name="podcast_top_shows">Popüler programlar</string>
 </resources>

@@ -5610,4 +5610,6 @@
     <string name="spot_canvas_first_keywords">spotify canvas লুপ ভিডিও ক্লিপ অনানুষ্ঠানিক ক্যানভাস</string>
     <string name="spot_canvas_offer_title">Spotify-এর Canvas দেখাবেন?</string>
     <string name="spot_canvas_offer_text">Spotify কোনো গানের সঙ্গে যে ছোট লুপ ভিডিও দেখায়, থাকলে Prism তা চালাতে পারে। এটি অনানুষ্ঠানিক এবং আপনার Spotify সাইন ইন ব্যবহার করে। বাকি সব গানে Prism Canvas দেখায়। পরে এটি প্লেয়ারে, Canvas-এর নিচে বদলাতে পারবেন।</string>
+    <string name="section_new_episodes">নতুন পর্ব</string>
+    <string name="podcast_top_shows">শীর্ষ শো</string>
 </resources>

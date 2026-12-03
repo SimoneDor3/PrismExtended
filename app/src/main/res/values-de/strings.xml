@@ -5610,4 +5610,6 @@
     <string name="spot_canvas_first_keywords">spotify canvas schleife video clip inoffiziell</string>
     <string name="spot_canvas_offer_title">Spotifys Canvas zeigen?</string>
     <string name="spot_canvas_offer_text">Prism kann die kurze Videoschleife abspielen, die Spotify zu einem Song zeigt, wenn es eine hat. Das ist inoffiziell und nutzt deine Spotify-Anmeldung. Für alle anderen Songs erscheint Prism Canvas. Du kannst das später unter Player bei Canvas ändern.</string>
+    <string name="section_new_episodes">Neue Folgen</string>
+    <string name="podcast_top_shows">Beliebteste Sendungen</string>
 </resources>

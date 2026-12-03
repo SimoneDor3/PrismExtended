@@ -5610,4 +5610,6 @@
     <string name="spot_canvas_first_keywords">spotify canvas loop video klipp inofficiell</string>
     <string name="spot_canvas_offer_title">Visa Spotifys canvas?</string>
     <string name="spot_canvas_offer_text">Prism kan spela den korta videon i loop som Spotify visar med en låt, där den finns. Det här är inofficiellt och använder din Spotify-inloggning. Prism Canvas visas för alla andra låtar. Du kan ändra det senare i Spelare, under Canvas.</string>
+    <string name="section_new_episodes">Nya avsnitt</string>
+    <string name="podcast_top_shows">Populäraste poddarna</string>
 </resources>

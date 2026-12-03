@@ -5610,4 +5610,6 @@
     <string name="spot_canvas_first_keywords">spotify canvas تکرار ویدیو کلیپ غیررسمی کاور متحرک</string>
     <string name="spot_canvas_offer_title">Canvas در Spotify نشان داده شود؟</string>
     <string name="spot_canvas_offer_text">Prism می‌تواند ویدیوی کوتاه تکرارشونده‌ای را که Spotify همراه یک آهنگ نشان می‌دهد، در صورت وجود پخش کند. این قابلیت غیررسمی است و از ورود شما به Spotify استفاده می‌کند. برای بقیهٔ آهنگ‌ها Prism Canvas نشان داده می‌شود. بعداً می‌توانید آن را در پخش‌کننده، زیر Canvas تغییر دهید.</string>
+    <string name="section_new_episodes">قسمت‌های جدید</string>
+    <string name="podcast_top_shows">برترین برنامه‌ها</string>
 </resources>

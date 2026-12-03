@@ -5610,4 +5610,6 @@
     <string name="spot_canvas_first_keywords">spotify canvas लूप वीडियो क्लिप अनौपचारिक एनिमेटेड कवर</string>
     <string name="spot_canvas_offer_title">Spotify का canvas दिखाएं?</string>
     <string name="spot_canvas_offer_text">Prism वह छोटा लूप वाला वीडियो चला सकता है जो Spotify किसी गाने के साथ दिखाता है, जहाँ वह उपलब्ध है। यह अनौपचारिक है और आपके Spotify साइन इन का इस्तेमाल करता है। बाकी सभी गानों के लिए Prism Canvas दिखता है। आप इसे बाद में प्लेयर में, Canvas के नीचे बदल सकते हैं।</string>
+    <string name="section_new_episodes">नए एपिसोड</string>
+    <string name="podcast_top_shows">टॉप शो</string>
 </resources>

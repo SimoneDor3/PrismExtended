@@ -5610,4 +5610,6 @@
     <string name="spot_canvas_first_keywords">spotify canvas hurok videó klip nem hivatalos</string>
     <string name="spot_canvas_offer_title">Megjelenjen a Spotify canvasa?</string>
     <string name="spot_canvas_offer_text">A Prism le tudja játszani azt a rövid, ismétlődő videót, amelyet a Spotify egy dalhoz mutat, ha van neki. Ez nem hivatalos, és a Spotify-bejelentkezésedet használja. Minden más dalnál a Prism Canvas jelenik meg. Ezt később módosíthatod a Lejátszó oldal Canvas csoportjában.</string>
+    <string name="section_new_episodes">Új epizódok</string>
+    <string name="podcast_top_shows">Legnépszerűbb műsorok</string>
 </resources>

@@ -5685,4 +5685,6 @@
     <string name="spot_canvas_first_keywords">spotify canvas bucle video clip no oficial</string>
     <string name="spot_canvas_offer_title">¿Mostrar el canvas de Spotify?</string>
     <string name="spot_canvas_offer_text">Prism puede reproducir el video corto en bucle que Spotify muestra con una canción, si lo tiene. No es oficial y usa tu inicio de sesión de Spotify. Prism Canvas se muestra para todas las demás canciones. Puedes cambiarlo después en Reproductor, en Canvas.</string>
+    <string name="section_new_episodes">Episodios nuevos</string>
+    <string name="podcast_top_shows">Programas más populares</string>
 </resources>

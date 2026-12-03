@@ -5685,4 +5685,6 @@
     <string name="spot_canvas_first_keywords">spotify canvas לופ סרטון קליפ לא רשמי</string>
     <string name="spot_canvas_offer_title">להציג את ה-Canvas של Spotify?</string>
     <string name="spot_canvas_offer_text">Prism יכול לנגן את הסרטון הקצר והחוזר ש-Spotify מציג עם שיר, אם יש לו כזה. זה לא רשמי ומשתמש בכניסה שלך ל-Spotify. לכל שאר השירים מוצג Prism Canvas. אפשר לשנות זאת אחר כך ב-נגן, תחת Canvas.</string>
+    <string name="section_new_episodes">פרקים חדשים</string>
+    <string name="podcast_top_shows">התוכניות המובילות</string>
 </resources>

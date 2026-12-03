@@ -5685,4 +5685,6 @@
     <string name="spot_canvas_first_keywords">spotify canvas buclă videoclip clip neoficial</string>
     <string name="spot_canvas_offer_title">Arăți canvas-ul Spotify?</string>
     <string name="spot_canvas_offer_text">Prism poate reda scurtul videoclip în buclă pe care Spotify îl arată cu o melodie, dacă are unul. Este neoficial și folosește conectarea ta la Spotify. Prism Canvas apare pentru toate celelalte melodii. Poți schimba asta mai târziu în Player, la Canvas.</string>
+    <string name="section_new_episodes">Episoade noi</string>
+    <string name="podcast_top_shows">Cele mai populare emisiuni</string>
 </resources>

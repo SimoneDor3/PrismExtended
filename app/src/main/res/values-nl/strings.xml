@@ -5610,4 +5610,6 @@
     <string name="spot_canvas_first_keywords">spotify canvas lus video clip onofficieel</string>
     <string name="spot_canvas_offer_title">Canvas van Spotify tonen?</string>
     <string name="spot_canvas_offer_text">Prism kan de korte lusvideo afspelen die Spotify bij een nummer toont, als die er is. Dit is onofficieel en gebruikt je Spotify-inlog. Prism Canvas toont zich bij alle andere nummers. Je kunt dit later wijzigen bij Speler, onder Canvas.</string>
+    <string name="section_new_episodes">Nieuwe afleveringen</string>
+    <string name="podcast_top_shows">Populairste shows</string>
 </resources>

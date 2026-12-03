@@ -5610,4 +5610,6 @@
     <string name="spot_canvas_first_keywords">spotify canvas επανάληψη βίντεο κλιπ ανεπίσημο</string>
     <string name="spot_canvas_offer_title">Να εμφανίζεται το canvas του Spotify;</string>
     <string name="spot_canvas_offer_text">Το Prism μπορεί να παίζει το μικρό βίντεο σε επανάληψη που δείχνει το Spotify με ένα τραγούδι, όπου υπάρχει. Είναι ανεπίσημο και χρησιμοποιεί τη σύνδεσή σου στο Spotify. Για όλα τα άλλα τραγούδια εμφανίζεται το Prism Canvas. Μπορείς να το αλλάξεις αργότερα στην Οθόνη αναπαραγωγής, στο Canvas.</string>
+    <string name="section_new_episodes">Νέα επεισόδια</string>
+    <string name="podcast_top_shows">Κορυφαίες εκπομπές</string>
 </resources>

@@ -5760,4 +5760,6 @@
     <string name="spot_canvas_first_keywords">spotify canvas цикл відео кліп неофіційний анімована обкладинка</string>
     <string name="spot_canvas_offer_title">Показувати Canvas зі Spotify?</string>
     <string name="spot_canvas_offer_text">Prism може відтворювати короткий відеоцикл, який Spotify показує разом із піснею, якщо він є. Це неофіційно й використовує твій вхід у Spotify. Для всіх інших пісень показується Prism Canvas. Змінити це можна пізніше в розділі Плеєр, у групі Canvas.</string>
+    <string name="section_new_episodes">Нові епізоди</string>
+    <string name="podcast_top_shows">Популярні шоу</string>
 </resources>

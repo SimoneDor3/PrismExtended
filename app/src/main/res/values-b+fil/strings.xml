@@ -5610,4 +5610,6 @@
     <string name="spot_canvas_first_keywords">spotify canvas loop video clip hindi opisyal</string>
     <string name="spot_canvas_offer_title">Ipakita ang Canvas ng Spotify?</string>
     <string name="spot_canvas_offer_text">Maipe-play ng Prism ang maikling looping na video na ipinapakita ng Spotify kasama ng isang kanta, kung mayroon ito. Hindi ito opisyal at ginagamit nito ang Spotify sign-in mo. Prism Canvas ang lalabas sa lahat ng ibang kanta. Mababago mo ito mamaya sa Player, sa ilalim ng Canvas.</string>
+    <string name="section_new_episodes">Mga bagong episode</string>
+    <string name="podcast_top_shows">Mga nangungunang show</string>
 </resources>

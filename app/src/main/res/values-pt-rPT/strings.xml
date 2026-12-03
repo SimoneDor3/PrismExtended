@@ -5685,4 +5685,6 @@
     <string name="spot_canvas_first_keywords">spotify canvas ciclo vídeo clipe não oficial</string>
     <string name="spot_canvas_offer_title">Mostrar o canvas do Spotify?</string>
     <string name="spot_canvas_offer_text">O Prism pode reproduzir o pequeno vídeo em ciclo que o Spotify mostra com uma música, quando existe. Isto não é oficial e usa o teu início de sessão no Spotify. O Prism Canvas aparece em todas as outras músicas. Podes mudar isto mais tarde em Leitor, em Canvas.</string>
+    <string name="section_new_episodes">Novos episódios</string>
+    <string name="podcast_top_shows">Programas mais populares</string>
 </resources>

@@ -5535,4 +5535,6 @@
     <string name="spot_canvas_first_keywords">spotify canvas วนซ้ำ วิดีโอ คลิป ไม่เป็นทางการ</string>
     <string name="spot_canvas_offer_title">แสดง Canvas ของ Spotify ไหม</string>
     <string name="spot_canvas_offer_text">Prism เล่นวิดีโอสั้นที่เล่นวนซึ่ง Spotify แสดงกับเพลงได้ ถ้าเพลงนั้นมี สิ่งนี้ไม่เป็นทางการและใช้การลงชื่อเข้าใช้ Spotify ของคุณ เพลงอื่นทั้งหมดจะแสดง Prism Canvas คุณเปลี่ยนได้ภายหลังที่ เพลเยอร์ ในหัวข้อ Canvas</string>
+    <string name="section_new_episodes">ตอนใหม่</string>
+    <string name="podcast_top_shows">รายการยอดนิยม</string>
 </resources>

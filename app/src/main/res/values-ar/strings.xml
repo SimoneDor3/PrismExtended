@@ -5910,4 +5910,6 @@
     <string name="spot_canvas_first_keywords">spotify canvas كانفاس حلقة فيديو مقطع غير رسمي</string>
     <string name="spot_canvas_offer_title">عرض Canvas من Spotify؟</string>
     <string name="spot_canvas_offer_text">يمكن لـ Prism تشغيل الفيديو القصير المتكرر الذي يعرضه Spotify مع أغنية ما، إن وُجد. هذا غير رسمي ويستخدم تسجيل دخولك إلى Spotify. ويظهر Prism Canvas لكل الأغاني الأخرى. يمكنك تغيير ذلك لاحقًا في المشغّل، ضمن Canvas.</string>
+    <string name="section_new_episodes">حلقات جديدة</string>
+    <string name="podcast_top_shows">أبرز البرامج</string>
 </resources>
