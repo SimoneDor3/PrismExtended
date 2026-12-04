@@ -104,8 +104,8 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-      - uses: android-actions/setup-android@v3
-        if: steps.version.outputs.ok == 'true'
+      # No Android setup step: ubuntu-latest has the SDK (ANDROID_HOME) with licences accepted, and Gradle fetches
+      # any platform it lacks. android-actions/setup-android@v3 failed asking sdkmanager for the retired "tools".
       - uses: gradle/actions/setup-gradle@v4
         if: steps.version.outputs.ok == 'true'
 
