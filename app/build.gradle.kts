@@ -47,6 +47,15 @@ android {
         buildConfigField("String", "LASTFM_API_KEY", "\"${localProps.getProperty("lastfm.apiKey", "")}\"")
         // Scrobbling (1.7.8) signs its requests with the API account's shared secret; without one it isn't offered.
         buildConfigField("String", "LASTFM_SECRET", "\"${localProps.getProperty("lastfm.secret", "")}\"")
+        // Fork releases (fork-release.yml): `-PforkRelease=n` makes this <upstream>.<n>, and the code upstream × 100 + n,
+        // so the n-th fork build of an upstream version is newer than it and older than the next upstream version.
+        (project.findProperty("forkRelease") as String?)?.toInt()?.let { n ->
+            require(n in 1..99) { "forkRelease must be 1..99, was $n" }
+            versionName = "$versionName.$n"
+            versionCode = versionCode!! * 100 + n
+        }
+        // Where Settings → About looks for a newer Prism: `-PupdateRepo=owner/name` (fork releases point at the fork).
+        buildConfigField("String", "UPDATE_REPO", "\"${project.findProperty("updateRepo") ?: "Yigder/Prism"}\"")
     }
 
     // Releases are signed with the key in keystore.properties (gitignored, with the .jks beside it).
