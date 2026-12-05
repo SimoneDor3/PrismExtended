@@ -120,8 +120,9 @@ jobs:
         id: tests
         if: steps.version.outputs.ok == 'true'
         # HotSpot's C2 compiler can crash the test JVM on Robolectric's SQLiteOpenHelper on Windows (seen on JDK 21).
+        # "quiet" keeps it from printing the command on stdout, which AGP reads when it asks jlink for the Java version.
         env:
-          JAVA_TOOL_OPTIONS: "-XX:CompileCommand=exclude,android/database/sqlite/SQLiteOpenHelper.*"
+          JAVA_TOOL_OPTIONS: "-XX:CompileCommand=quiet -XX:CompileCommand=exclude,android/database/sqlite/SQLiteOpenHelper.*"
         run: |
           python -m unittest discover tools/fork-release > tests.log 2>&1 \
             && { ./gradlew testDebugUnitTest >> tests.log 2>&1 || ./gradlew testDebugUnitTest >> tests.log 2>&1; } \
