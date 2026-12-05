@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Status | proposed |
-| Date | 2026-12-04 |
+| Status | accepted |
+| Date | 2026-12-05 |
 | Answers | - |
 | Supersedes | - |
 | Source | - |
