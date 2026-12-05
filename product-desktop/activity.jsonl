@@ -86,3 +86,5 @@
 {"t": "2026-12-04T22:06:55+01:00", "kind": "build", "text": "Built #26 the fork's release channel: PR SimoneDor3/PrismExtended#30 (updater repo property, fork versions, daily fork-release workflow, strings.xml settler)", "command": "/chef:start continue"}
 {"t": "2026-12-05T22:26:14+01:00", "kind": "build", "text": "Fork release channel live: v1.8.9.1 published; #26 closed", "command": "/chef:start continue"}
 {"t": "2026-12-05T22:27:55+01:00", "kind": "decision", "text": "D-025 accepted: The one-time switch to fork releases is done by hand"}
+{"t": "2026-12-05T22:36:02+01:00", "kind": "decision", "text": "D-026 accepted: The sync bundle v3 format"}
+{"t": "2026-12-05T22:36:28+01:00", "kind": "discovery", "text": "Wayfinder: sync bundle v3 format settled (D-026)", "command": "/mattpocock-skills:wayfinder"}

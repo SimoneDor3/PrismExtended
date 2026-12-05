@@ -27,3 +27,17 @@ _Avoid_: sync (that word belongs to phone–PC sync), rebase
 **Capability flag**:
 What a peer announces in the Handoff handshake to say it supports a feature, such as `sync=3` for two-way sync; decided instead of comparing version numbers.
 _Avoid_: version check, min version
+
+### Sync
+
+**Sync bundle**:
+What one device sends another in a two-way sync: its changes since the last sync with that device, each with its change time; the first sync sends everything.
+_Avoid_: backup, Bring (Bring is the one-way phone-to-TV transfer)
+
+**Change time**:
+When an item was last added, edited or removed, by the clock of the device where it happened; the newer change time wins.
+_Avoid_: timestamp, updatedAt
+
+**Tombstone**:
+The record that an item was removed, kept so the removal reaches the other device; never deleted.
+_Avoid_: deletion flag, soft delete
