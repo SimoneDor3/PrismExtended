@@ -183,10 +183,16 @@ object Widgets {
                 val url = s.song?.let { com.prism.music.data.PlaylistCovers.artOf(it) }
                 val manager = AppWidgetManager.getInstance(app) ?: return@withLock
                 fun draw(a: Art?) = placed(app).forEach { (style, ids) ->
-                    // Widgets left as designed share one update; each with settings of its own (1.7.7) gets its own.
-                    val (plain, own) = ids.partition { WidgetOptionsStore.get(app, it).isDefault }
-                    if (plain.isNotEmpty()) runCatching { manager.updateAppWidget(plain.toIntArray(), views(app, style, s, a)) }
-                    own.forEach { id -> runCatching { manager.updateAppWidget(id, views(app, style, s, a, WidgetOptionsStore.get(app, id))) } }
+                    ids.forEach { id ->
+                        val options = runCatching { manager.getAppWidgetOptions(id) }.getOrNull()
+                        val w = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) ?: 0
+                        val h = options?.let {
+                            it.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).takeIf { v -> v > 0 }
+                                ?: it.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
+                        } ?: 0
+                        val scale = buttonScale(style, w, h)
+                        runCatching { manager.updateAppWidget(id, views(app, style, s, a, WidgetOptionsStore.get(app, id), scale)) }
+                    }
                 }
                 if (art?.url != url) {
                     // A new song shows at once, its cover once it's loaded (#217: the widget waited for the cover, and
@@ -216,7 +222,88 @@ object Widgets {
         return views(app, style, s, a, o)
     }
 
-    private fun views(context: Context, style: WidgetStyle, s: State, art: Art?, o: WidgetOptions = WidgetOptions()): RemoteViews {
+    /**
+     * Button size scale factor for a widget resized to [widthDp] × [heightDp] (#645).
+     * Stays 1f at or below the style's base size (or when the launcher reports 0), and grows smoothly up to 1.65f as the
+     * widget gets larger so buttons don't look tiny on tall or wide widgets.
+     */
+    internal fun buttonScale(style: WidgetStyle, widthDp: Int, heightDp: Int): Float {
+        if (widthDp <= 0 && heightDp <= 0) return 1f
+        val baseW = when (style) {
+            WidgetStyle.COVER, WidgetStyle.DISC -> 110f
+            else -> 250f
+        }
+        val baseH = when (style) {
+            WidgetStyle.SPOTIFY, WidgetStyle.YTMUSIC, WidgetStyle.STRIP -> 60f
+            else -> 110f
+        }
+        val sx = if (widthDp > 0) widthDp / baseW else 1f
+        val sy = if (heightDp > 0) heightDp / baseH else 1f
+        val ratio = when (style) {
+            WidgetStyle.COVER, WidgetStyle.DISC -> minOf(sx, sy)
+            else -> if (sx < 1f) minOf(sx, sy) else sy
+        }
+        return (1f + (ratio - 1f).coerceAtLeast(0f) * 0.55f).coerceIn(1f, 1.65f)
+    }
+
+    /** Scales a widget's playback buttons proportionally on Android 12+ when resized larger than its base size (#645). */
+    @androidx.annotation.RequiresApi(31)
+    internal fun applyButtonScale(context: Context, v: RemoteViews, style: WidgetStyle, scale: Float) {
+        if (scale <= 1.01f) return
+        val unit = android.util.TypedValue.COMPLEX_UNIT_DIP
+        val dm = context.resources.displayMetrics
+        fun pad(id: Int, dp: Float) {
+            val px = android.util.TypedValue.applyDimension(unit, dp * scale, dm).toInt()
+            v.setViewPadding(id, px, px, px, px)
+        }
+        fun square(id: Int, dp: Float, padDp: Float) {
+            v.setViewLayoutWidth(id, dp * scale, unit)
+            v.setViewLayoutHeight(id, dp * scale, unit)
+            pad(id, padDp)
+        }
+        fun tall(id: Int, dp: Float, padDp: Float) {
+            v.setViewLayoutHeight(id, dp * scale, unit)
+            pad(id, padDp)
+        }
+        when (style) {
+            WidgetStyle.PRISM -> {
+                v.setViewLayoutHeight(R.id.widget_controls, 54f * scale, unit)
+                square(R.id.widget_play, 52f, 15f)
+                tall(R.id.widget_prev, 40f, 7f)
+                tall(R.id.widget_next, 40f, 7f)
+                tall(R.id.widget_like, 40f, 9f)
+                tall(R.id.widget_logo, 40f, 9f)
+            }
+            WidgetStyle.APPLE -> {
+                v.setViewLayoutHeight(R.id.widget_controls, 40f * scale, unit)
+                tall(R.id.widget_play, 40f, 5f)
+                tall(R.id.widget_prev, 40f, 7f)
+                tall(R.id.widget_next, 40f, 7f)
+                tall(R.id.widget_like, 40f, 10f)
+            }
+            WidgetStyle.SPOTIFY -> {
+                square(R.id.widget_play, 38f, 9f)
+                square(R.id.widget_prev, 36f, 6f)
+                square(R.id.widget_next, 36f, 6f)
+                square(R.id.widget_like, 36f, 8f)
+            }
+            WidgetStyle.YTMUSIC -> {
+                square(R.id.widget_play, 42f, 5f)
+                square(R.id.widget_prev, 38f, 7f)
+                square(R.id.widget_next, 38f, 7f)
+                square(R.id.widget_like, 38f, 9f)
+            }
+            WidgetStyle.COVER -> square(R.id.widget_play, 44f, 10f)
+            WidgetStyle.DISC -> square(R.id.widget_play, 44f, 11f)
+            WidgetStyle.STRIP -> {
+                square(R.id.widget_play, 44f, 10f)
+                square(R.id.widget_prev, 44f, 9f)
+                square(R.id.widget_next, 44f, 9f)
+            }
+        }
+    }
+
+    private fun views(context: Context, style: WidgetStyle, s: State, art: Art?, o: WidgetOptions = WidgetOptions(), scale: Float = 1f): RemoteViews {
         val v = RemoteViews(context.packageName, style.layout)
         // As the version picked to play in its place (#328).
         val song = s.song?.let { com.prism.music.data.SongVersions.shownOf(it) }
@@ -278,6 +365,7 @@ object Widgets {
         v.setOnClickPendingIntent(R.id.widget_open, open)
         v.setOnClickPendingIntent(R.id.widget_art, open)
         if (style == WidgetStyle.PRISM) v.setOnClickPendingIntent(R.id.widget_logo, open)
+        if (scale > 1.01f && Build.VERSION.SDK_INT >= 31) applyButtonScale(context, v, style, scale)
         if (!o.isDefault) applyOptions(v, style, o, art)
         return v
     }

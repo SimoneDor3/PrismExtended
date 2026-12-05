@@ -717,6 +717,15 @@ interface LyricsSearchDao {
 
 data class LyricsText(val songId: String, val content: String)
 
+/** What each song's saved lyrics are at, without reading them (I122): how many rows, and the newest one's time. */
+@Dao
+interface LyricsStampDao {
+    @Query("SELECT songId, COUNT(*) AS rowCount, MAX(fetchedAt) AS latest FROM lyrics WHERE content != '' GROUP BY songId")
+    suspend fun all(): List<LyricsStamp>
+}
+
+data class LyricsStamp(val songId: String, val rowCount: Int, val latest: Long)
+
 @Dao
 interface MetaDao {
     @Query("SELECT * FROM genres WHERE `key` = :key")
@@ -790,6 +799,7 @@ abstract class PrismDatabase : RoomDatabase() {
     abstract fun plays(): PlayEventDao
     abstract fun lyrics(): LyricsDao
     abstract fun lyricsSearch(): LyricsSearchDao
+    abstract fun lyricsStamps(): LyricsStampDao
     abstract fun meta(): MetaDao
     abstract fun heatmaps(): HeatmapDao
     abstract fun romanized(): RomanizedDao

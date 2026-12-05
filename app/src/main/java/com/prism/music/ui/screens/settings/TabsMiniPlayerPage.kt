@@ -153,6 +153,7 @@ fun TabsMiniPlayerPage(bottomPadding: Dp, find: String? = null, showBack: Boolea
         Triple(tr(R.string.tabs), tabs.joinToString(" · ") { name(it) }, d.navTabs.joinToString(" · ") { it.label }),
         Triple(tr(R.string.open_prism_on), start.label, d.startTab.label),
         Triple(tr(R.string.mini_player), s.miniPlayerStyle.label, d.miniPlayerStyle.label),
+        Triple(tr(R.string.larger_cover), onOff(s.view.miniLargeCover), onOff(d.view.miniLargeCover)),
         Triple(tr(R.string.joined_to_the_tab_bar), onOff(s.miniPlayerJoined), onOff(d.miniPlayerJoined)),
         Triple(tr(R.string.mini_player_buttons), miniButtonsText(buttons), miniButtonsText(buttonsDefault)),
         Triple(tr(R.string.progress), s.miniProgress.label, d.miniProgress.label),
@@ -227,6 +228,11 @@ internal fun TabsMiniPlayerMiniRows() {
     val buttons = miniButtonsToMerged(s.miniPrevButton, s.view.miniPlayButton, s.miniSkipButtons)
     val buttonsDefault = miniButtonsToMerged(d.miniPrevButton, d.view.miniPlayButton, d.miniSkipButtons)
     ChoiceRow(tr(R.string.style), MiniPlayerStyle.entries, s.miniPlayerStyle, { it.label }, changed = s.miniPlayerStyle != d.miniPlayerStyle) { prefs.setMiniPlayerStyle(it) }
+    // #601 (1.8.9): a slightly larger album cover on the Card mini player.
+    if (s.miniPlayerStyle == MiniPlayerStyle.CARD) SwitchRow(
+        tr(R.string.larger_cover), s.view.miniLargeCover, info = tr(R.string.larger_cover_info),
+        changed = s.view.miniLargeCover != d.view.miniLargeCover,
+    ) { prefs.setMiniLargeCover(it) }
     if (s.navStyle == NavBarStyle.FLOATING) SwitchRow(
         tr(R.string.joined_to_the_tab_bar), s.miniPlayerJoined, info = tr(R.string.the_mini_player_sits_on_top),
         changed = s.miniPlayerJoined != d.miniPlayerJoined,
@@ -238,7 +244,7 @@ internal fun TabsMiniPlayerMiniRows() {
             ShowOption(MiniButton.PLAY_PAUSE.label, MiniButton.PLAY_PAUSE in buttons) { prefs.setMiniPlayButton(it) },
             ShowOption(MiniButton.NEXT.label, MiniButton.NEXT in buttons) { prefs.setMiniSkipButtons(it) },
         ),
-        info = listOf(R.string.swiping_right_goes_back_too, R.string.swiping_left_skips_too, R.string.the_player_and_your_phone_s_controls_still_have_it).joinToString(" · ") { tr(it) },
+        info = infoWords(tr(R.string.swiping_right_goes_back_too), tr(R.string.swiping_left_skips_too), sentenceEnd(tr(R.string.the_player_and_your_phone_s_controls_still_have_it))),
         changed = buttons != buttonsDefault,
     )
     ChoiceRow(tr(R.string.progress), MiniProgress.entries, s.miniProgress, { it.label }, changed = s.miniProgress != d.miniProgress) { prefs.setMiniProgress(it) }
@@ -353,7 +359,7 @@ val tabsMiniPlayerLookKeys: List<String> = listOf(
     "tab_icon_tint", "tab_line_hidden",
     "nav_style", "nav_labels", "nav_hide_on_scroll", "nav_tabs", "start_tab", "mini_player_style", "mini_skip_buttons",
     "mini_prev_button", "mini_play_button", "mini_progress", "mini_progress_color", "mini_fill_strength", "ui_density", "title_size", "card_size", "hide_status_bar", "hide_status_bar_player",
-    "tab_names", "nav_bar_size", "nav_bar_fill", "mini_player_joined", "mini_cover_color",
+    "tab_names", "nav_bar_size", "nav_bar_fill", "mini_player_joined", "mini_cover_color", "mini_large_cover",
 )
 
 /** Old group titles → this page's group keys (a group's key is its title): the old Screen group's switches are Pages' Status bar. */
@@ -386,6 +392,8 @@ val tabsMiniPlayerIndex: List<SettingEntry> by lazy {
         SettingEntry(page, tabs, tabs, tr(R.string.tab_bar_order_home_search_library)),
         SettingEntry(page, tabs, tr(R.string.open_prism_on), tr(R.string.start_tab_first_screen)),
         SettingEntry(page, mini, tr(R.string.style), tr(R.string.style_card_slim_pill)),
+        SettingEntry(page, mini, tr(R.string.larger_cover), tr(R.string.larger_cover_keywords),
+            needs = Needs(tr(R.string.larger_cover_needs)) { it.miniPlayerStyle == MiniPlayerStyle.CARD }),
         SettingEntry(page, mini, tr(R.string.joined_to_the_tab_bar), tr(R.string.mini_player_merged_tab_bar_one),
             needs = Needs(tr(R.string.mini_player_joined_needs)) { it.navStyle == NavBarStyle.FLOATING }),
         SettingEntry(page, mini, buttons, tr(R.string.back_skip) + " " + tr(R.string.play_pause) + " " + tr(R.string.skip_forward)),

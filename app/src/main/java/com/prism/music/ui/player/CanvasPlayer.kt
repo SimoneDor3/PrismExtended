@@ -93,12 +93,14 @@ fun CanvasPlayer(
     val player = held.player
     // Where the picture sits in the view now: for a loop from a music video, by the scene playing (each has its own crop).
     val placed = remember { floatArrayOf(Float.NaN, 0f, 0f, 0f) }
+    var placedBars by remember { mutableStateOf<com.prism.music.data.canvas.Bars?>(null) }
     val place: (TextureView) -> Unit = { tv ->
         val loop = clip.canvas.clip
+        val bars = loop?.bars ?: com.prism.music.data.canvas.Bars.NONE
         val x = loop?.let { it.cropAt(it.startMs + player.currentPosition.coerceAtLeast(0)) } ?: 0.5f
         // Only when something changed: this runs for every frame of a loop with scenes.
-        if (placed[0] != x || placed[1] != clip.aspect || placed[2] != tv.width.toFloat() || placed[3] != tv.height.toFloat()) {
-            placed[0] = x; placed[1] = clip.aspect; placed[2] = tv.width.toFloat(); placed[3] = tv.height.toFloat()
+        if (placed[0] != x || placed[1] != clip.aspect || placed[2] != tv.width.toFloat() || placed[3] != tv.height.toFloat() || placedBars != bars) {
+            placed[0] = x; placed[1] = clip.aspect; placed[2] = tv.width.toFloat(); placed[3] = tv.height.toFloat(); placedBars = bars
             tv.cropTo(clip.aspect, loop, x)
         }
     }
@@ -230,7 +232,10 @@ fun CanvasPlayer(
                 player.setVideoTextureView(this)
                 val delegate = surfaceTextureListener
                 surfaceTextureListener = object : TextureView.SurfaceTextureListener {
-                    override fun onSurfaceTextureAvailable(s: SurfaceTexture, w: Int, h: Int) { delegate?.onSurfaceTextureAvailable(s, w, h) }
+                    override fun onSurfaceTextureAvailable(s: SurfaceTexture, w: Int, h: Int) {
+                        delegate?.onSurfaceTextureAvailable(s, w, h)
+                        place(this@apply)
+                    }
                     override fun onSurfaceTextureSizeChanged(s: SurfaceTexture, w: Int, h: Int) {
                         delegate?.onSurfaceTextureSizeChanged(s, w, h)
                         place(this@apply)
@@ -249,6 +254,9 @@ fun CanvasPlayer(
                         // The loop's first frame is on screen: keep it as a picture, once, for the restarts to come.
                         if (restart.frameDrawn() && still == null) still = firstFrameOf(this@apply, clip.aspect)
                     }
+                }
+                addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob ->
+                    if (r - l != or - ol || b - t != ob - ot) place(this)
                 }
             }
             texture = tv

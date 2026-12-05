@@ -158,7 +158,7 @@ fun rememberArtPalette(url: String?): ArtPalette? {
     // afresh: checking `value != null` here kept the previous song's colors on Home (issue #3). The old colors
     // stay up until the new ones are ready, so nothing flashes.
     val palette by produceState(url?.let { synchronized(paletteCache) { paletteCache[it] } }, url) {
-        val u = url ?: return@produceState
+        val u = url ?: run { value = null; return@produceState }
         synchronized(paletteCache) { paletteCache[u] }?.let { value = it; return@produceState }
         value = withContext(Dispatchers.Default) {
             runCatching {

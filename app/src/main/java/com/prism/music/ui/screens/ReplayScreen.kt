@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -78,6 +79,7 @@ import com.prism.music.ui.components.Artwork
 import com.prism.music.ui.components.EmptyState
 import com.prism.music.ui.components.LoadingState
 import com.prism.music.ui.components.SectionHeader
+import com.prism.music.ui.components.SwipeToQueue
 import com.prism.music.ui.theme.LocalAppSettings
 import com.prism.music.ui.theme.LocalContainer
 import androidx.compose.runtime.ReadOnlyComposable
@@ -549,7 +551,9 @@ internal fun ReplayContent(
         val listed = allSongs ?: d.songs
         itemsIndexed(listed, key = { _, s -> s.songId }) { i, s ->
             val songs = remember(listed) { listed.map { it.toSong() } }
-            ReplaySongRow(i, s) { c.player.playTapped(songs, i, QueueSource(QueueKind.REPLAY, tr(R.string.replay_2))) }
+            SwipeToQueue(s.toSong()) {
+                ReplaySongRow(i, s) { c.player.playTapped(songs, i, QueueSource(QueueKind.REPLAY, tr(R.string.replay_2))) }
+            }
         }
         if (listed === d.songs && ReplaySections.hasMoreSongs(d.songs.size, d.songCount)) item(key = "show_all_songs") {
             Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
@@ -618,7 +622,7 @@ private fun HeroCard(d: ReplayData, period: Period, notYet: Boolean, loading: Bo
                     Artwork(top.thumbnail, Modifier.size(52.dp), RoundedCornerShape(10.dp), size = 226)
                     Spacer(Modifier.width(12.dp))
                     Column {
-                        Text(tr(R.string.your_1_song), color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.labelMedium)
+                        Text(com.prism.music.localDigits(tr(R.string.your_1_song)), color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.labelMedium)
                         Text(top.title, color = Color.White, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text("${minutes(top.ms)} · ${top.artistName}", color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.bodySmall, maxLines = 1)
                     }
@@ -683,7 +687,7 @@ fun Modifier.toggleListenUnit(): Modifier {
  */
 class ListenTotal(val value: Long, val unit: String, val text: (Long) -> String) {
     /** The whole thing on one line: "1,204 minutes" / "20h 4m". */
-    val full: String get() = (text(value) + " " + if (value == 1L && unit == "minutes") "minute" else unit).trim()
+    val full: String get() = (text(value) + " " + unit).trim()
 }
 
 @Composable
@@ -691,7 +695,11 @@ class ListenTotal(val value: Long, val unit: String, val text: (Long) -> String)
 fun listenTotal(ms: Long): ListenTotal =
     // Under an hour stays in minutes, so the hours view never shows "0h".
     if (LocalAppSettings.current.replayHours && ms >= 3_600_000) ListenTotal(ms / 60_000, "", ::hoursAndMinutes)
-    else ListenTotal(ms / 60_000, "minutes") { "%,d".format(it) }
+    else minutesTotal(ms)
+
+/** The total in minutes, the word in the listener's language (1.8.9: "minutes" was English in every language). */
+internal fun minutesTotal(ms: Long): ListenTotal =
+    (ms / 60_000).let { m -> ListenTotal(m, trp(R.plurals.minutes_word, m.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())) { "%,d".format(it) } }
 
 /** Replay's own colors, or the theme's when "Use theme colors" is on — always dark enough for white text. */
 @Composable
@@ -728,14 +736,16 @@ private fun Stat(value: String, label: String) {
 
 /** A song in one of Replay's lists: its place, cover, title, artist, time and plays. */
 @Composable
-private fun ReplaySongRow(i: Int, s: SongPlays, modifier: Modifier = Modifier, onClick: () -> Unit) {
+internal fun ReplaySongRow(i: Int, s: SongPlays, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val ui = com.prism.music.ui.theme.LocalUi.current
     Row(
         modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = ui.gap(6.dp)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            "${i + 1}", Modifier.width(36.dp), style = MaterialTheme.typography.titleLarge,
+            // I136 (#692): room for two digits, wider for more; never a second line.
+            "${i + 1}", Modifier.widthIn(min = 36.dp).padding(end = 6.dp), style = MaterialTheme.typography.titleLarge,
+            maxLines = 1, softWrap = false,
             color = if (i < 3) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Medium,
         )
         Artwork(s.thumbnail, Modifier.size(52.dp), ui.smallArt, size = 226)
@@ -851,7 +861,7 @@ internal object ClockGrid {
     fun hourLabel(hour: Int, is24: Boolean, locale: Locale = Locale.getDefault()): String {
         val pattern = runCatching { android.text.format.DateFormat.getBestDateTimePattern(locale, if (is24) "mH" else "ha") }.getOrNull()
             ?.takeIf { it.isNotBlank() } ?: if (is24) return "%02d:00".format(locale, hour) else "h a"
-        return java.time.LocalTime.of(hour, 0).format(java.time.format.DateTimeFormatter.ofPattern(pattern, locale))
+        return java.time.LocalTime.of(hour, 0).format(java.time.format.DateTimeFormatter.ofPattern(pattern, locale).withDecimalStyle(java.time.format.DecimalStyle.of(locale)))
     }
 
     /** A weekday's name ("Wednesday", or "Wed" with [style] SHORT). */
@@ -1152,7 +1162,11 @@ private fun HourSongs(period: Period, d: ClockData, hour: Int, is24: Boolean, lo
             else -> {
                 val queue = remember(list) { list.map { it.toSong() } }
                 val source = QueueSource(QueueKind.REPLAY, tr(R.string.replay_2))
-                list.forEachIndexed { i, s -> ReplaySongRow(i, s, Modifier.testTag(ReplayTags.CLOCK_SONG)) { c.player.playTapped(queue, i, source) } }
+                list.forEachIndexed { i, s ->
+                    SwipeToQueue(s.toSong()) {
+                        ReplaySongRow(i, s, Modifier.testTag(ReplayTags.CLOCK_SONG)) { c.player.playTapped(queue, i, source) }
+                    }
+                }
             }
         }
     }

@@ -211,6 +211,8 @@ internal fun SettingsRootContent(
             // faster than 60 Hz, as other pages leave out what a phone can't do; still shown while on, to turn it off.
             if (fastScreen || settings.behavior.smoothScrolling) SwitchRow(
                 tr(R.string.smooth_scrolling), settings.behavior.smoothScrolling,
+                // I145 (#688): Performance mode reads it as off; the switch stays as set, the row says it's paused.
+                value = if (settings.performanceMode && settings.behavior.smoothScrolling) tr(R.string.paused) else null,
                 info = tr(R.string.smooth_scrolling_info),
                 onChange = onSmoothScrolling,
             )

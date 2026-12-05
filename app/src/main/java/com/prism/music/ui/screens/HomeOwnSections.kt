@@ -170,11 +170,19 @@ object OwnSections {
 }
 
 /**
- * A pinned album or playlist as one tile (1.8.3, D48, Reddit): its cover, name and kind, and a play button. Tapping
- * the tile opens its page; nothing is loaded until Play is tapped.
+ * A pinned album or playlist as one tile (1.8.3, D48, Reddit): its cover, name and kind, and Shuffle / Play buttons
+ * (#659, 1.8.9). Tapping the tile opens its page; nothing is loaded until Play or Shuffle is tapped.
  */
 @Composable
-fun PinnedTile(title: String, kind: String?, art: String?, onOpen: () -> Unit, onPlay: () -> Unit, modifier: Modifier = Modifier) {
+fun PinnedTile(
+    title: String,
+    kind: String?,
+    art: String?,
+    onOpen: () -> Unit,
+    onPlay: () -> Unit,
+    modifier: Modifier = Modifier,
+    onShuffle: (() -> Unit)? = null,
+) {
     val ui = com.prism.music.ui.theme.LocalUi.current
     val scheme = MaterialTheme.colorScheme
     Row(
@@ -189,6 +197,13 @@ fun PinnedTile(title: String, kind: String?, art: String?, onOpen: () -> Unit, o
             if (kind != null) Text(kind, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1)
         }
         Spacer(Modifier.width(8.dp))
+        if (onShuffle != null) {
+            Box(
+                Modifier.size(44.dp).clip(CircleShape).background(scheme.secondaryContainer).clickable(onClick = onShuffle).testTag("pinTileShuffle"),
+                contentAlignment = Alignment.Center,
+            ) { Icon(PrismIcons.Shuffle, tr(R.string.shuffle_2, title), Modifier.size(20.dp), tint = scheme.onSecondaryContainer) }
+            Spacer(Modifier.width(8.dp))
+        }
         Box(
             Modifier.size(48.dp).clip(CircleShape).background(scheme.primary).clickable(onClick = onPlay).testTag("pinTilePlay"),
             contentAlignment = Alignment.Center,

@@ -123,7 +123,7 @@
     <string name="your_background_photos_go_in_the">A háttérfotóid bekerülnek a fájlba</string>
     <string name="include_its_font">Betűtípus hozzáadása</string>
     <string name="only_if_the_font_s_license">Csak ha a betűtípus licence engedi a megosztást</string>
-    <string name="it_looks_just_like_yours_now">Most pontosan úgy néz ki, mint a tiéd. </string>
+    <string name="it_looks_just_like_yours_now">"Most pontosan úgy néz ki, mint a tiéd. "</string>
     <string name="a_look_only_changes_how_prism">Egy arculat csak a Prism megjelenését változtatja meg, mást nem, és a Visszavonás visszaállítja a tiédet.</string>
     <string name="saved_to_your_looks">Elmentve az arculataid közé</string>
     <string name="use_it">Használom</string>
@@ -343,7 +343,7 @@
     <string name="gentle_motion">Finom mozgás</string>
     <string name="color_fields_drift_waves_roll_and">Színmezők sodródnak, hullámok gördülnek, fodrok terjednek, lassan</string>
     <string name="reset_all_to_ambient">Mind visszaállítása Hangulatra</string>
-    <string name="prism_backup">Prism biztonsági mentés </string>
+    <string name="prism_backup">"Prism biztonsági mentés "</string>
     <string name="t_1f_gb" formatted="false">%.1f GB</string>
     <string name="t_0f_mb" formatted="false">%.0f MB</string>
     <string name="backup_failed">A biztonsági mentés sikertelen: %1$s</string>
@@ -351,7 +351,7 @@
     <string name="back_up_prism">A Prism biztonsági mentése</string>
     <string name="pick_what_goes_into_the_file">Válaszd ki, mi kerüljön a fájlba.</string>
     <string name="about_2">Kb. %1$s.</string>
-    <string name="keep_it_private_it_can_sign"> Tartsd titokban: a nevedben be tud jelentkezni.</string>
+    <string name="keep_it_private_it_can_sign">" Tartsd titokban: a nevedben be tud jelentkezni."</string>
     <string name="choose_where">Hely kiválasztása</string>
     <string name="backing_up">Mentés…</string>
     <string name="restore_this_backup">Visszaállítod ezt a biztonsági mentést?</string>
@@ -507,7 +507,7 @@
     <string name="couldn_t_move_it_here_open">Nem sikerült ide áthelyezni. Nyisd meg újra a lejátszási listát, és próbáld újra</string>
     <string name="couldn_t_move_it">Nem sikerült áthelyezni: %1$s</string>
     <string name="mix_2">Mix</string>
-    <string name="as_it_was_when_you_last"> · ahogy legutóbb megnyitottad</string>
+    <string name="as_it_was_when_you_last">" · ahogy legutóbb megnyitottad"</string>
     <string name="search_in_album">Keresés az albumban</string>
     <string name="search_in">Keresés itt: %1$s</string>
     <string name="group_by_genre">Csoportosítás műfaj szerint</string>
@@ -516,7 +516,7 @@
     <string name="add_songs_from_any_song_s">Adj hozzá dalokat bármely dal menüjéből (⋯ vagy hosszú nyomás) → Hozzáadás lejátszási listához.</string>
     <string name="songs_you_add_will_show_up">A hozzáadott dalok itt jelennek meg.</string>
     <string name="sorting">Rendezés…</string>
-    <string name="loading_more"> · továbbiak betöltése…</string>
+    <string name="loading_more">" · továbbiak betöltése…"</string>
     <string name="other_versions">Más változatok</string>
     <string name="its_plays_count_towards_your_recommendations">A lejátszásai újra beleszámítanak az ajánlásaidba</string>
     <string name="this_album">Ez az album</string>
@@ -552,11 +552,11 @@
     <string name="recently_added">Nemrég hozzáadott</string>
     <string name="newest_first">Legújabb elöl</string>
     <string name="reverse_order">Fordított sorrend</string>
-    <string name="with_videos"> (%1$s videóval)</string>
-    <string name="downloading_3"> · %1$s letöltése folyamatban</string>
+    <string name="with_videos">" (%1$s videóval)"</string>
+    <string name="downloading_3">" · %1$s letöltése folyamatban"</string>
     <string name="lossless_from_your_phone_s_music">%1$s veszteségmentes a telefonod zenefájljaiból</string>
     <string name="lyrics_for_karaoke">Dalszöveg: %1$s · karaoke: %2$s</string>
-    <string name="getting_more"> · továbbiak lekérése…</string>
+    <string name="getting_more">" · továbbiak lekérése…"</string>
     <string name="downloading_4">%1$s letöltése…</string>
     <string name="failed">Sikertelen</string>
     <string name="waiting_for_wi_fi">Várakozás Wi-Fi-re</string>
@@ -575,7 +575,7 @@
     <string name="try_all_again">Összes újrapróbálása</string>
     <string name="delete_the_smart_downloads_added_they">Törlöd a hozzáadott %1$s okos letöltést? Később visszajöhetnek, ha az Okos letöltések bekapcsolva marad.</string>
     <string name="delete_the_saved_music_videos_the">Törlöd a %1$s mentett zenei videót? A dalok letöltve maradnak.</string>
-    <string name="your_lossless_files_stay_on_the"> A %1$s veszteségmentes fájlod a telefonon marad; csak a Letöltésekből tűnnek el.</string>
+    <string name="your_lossless_files_stay_on_the">" A %1$s veszteségmentes fájlod a telefonon marad; csak a Letöltésekből tűnnek el."</string>
     <string name="light">Fény</string>
     <string name="progress_and_play_the_playing_song">Folyamatjelző és Lejátszás, a szóló dal, kapcsolók</string>
     <string name="accent">Kiemelőszín</string>
@@ -875,7 +875,7 @@
     <string name="your_playlists_at_the_top_the">A lejátszási listáid felül, utánuk a csempék</string>
     <string name="the_tiles_at_the_top_your">A csempék felül, alattuk a lejátszási listáid</string>
     <string name="t_1f_mb_used" formatted="false">%.1f MB foglalt</string>
-    <string name="in_progress"> · %1$s folyamatban</string>
+    <string name="in_progress">" · %1$s folyamatban"</string>
     <string name="open_downloads">Letöltések megnyitása →</string>
     <string name="open_a_playlist_link">Lejátszási lista linkjének megnyitása</string>
     <string name="youtube_com_playlist_list">youtube.com/playlist?list=…</string>
@@ -1020,7 +1020,7 @@
     <string name="every_color_finds_its_way">Minden szín megleli az útját</string>
     <string name="we_follow_the_line_of_the">Követjük a hang vonalát</string>
     <string name="into_the_bright_of_the_day">Bele a nappal fényébe</string>
-    <string name="every">Minden </string>
+    <string name="every">"Minden "</string>
     <string name="paper_planes">Papírrepülők</string>
     <string name="slow_tide">Lassú dagály</string>
     <string name="made_for_you">Neked készült</string>
@@ -1085,8 +1085,8 @@
     <string name="on_the_line_above_the_progress">Bekapcsolva a folyamatjelző fölötti sor és a magával ragadó mód az itt választott stílusban, színekkel, vastagsággal és nagybetűkkel rajzolja a dalszöveget. Kikapcsolva a Prism saját megjelenését tartják.</string>
     <string name="moods_genres">Hangulatok és műfajok</string>
     <string name="best_fits_for_you_first">A hozzád legjobban illők elöl</string>
-    <string name="minimal_swipe_the_cover_for_the">Minimál: húzd el a borítót a következő vagy előző dalhoz, és koppints rá duplán az előre- vagy visszaugráshoz (Mozdulatok, lent). </string>
-    <string name="cover_tap_the_cover_for_the">Borító: koppints a borítóra a vezérlőkért; néhány másodperc után újra elrejtőznek. </string>
+    <string name="minimal_swipe_the_cover_for_the">"Minimál: húzd el a borítót a következő vagy előző dalhoz, és koppints rá duplán az előre- vagy visszaugráshoz (Mozdulatok, lent). "</string>
+    <string name="cover_tap_the_cover_for_the">"Borító: koppints a borítóra a vezérlőkért; néhány másodperc után újra elrejtőznek. "</string>
     <string name="tablets_and_phones_turned_sideways_keep">A táblagépek és az elforgatott telefonok megtartják az egymás melletti lejátszójukat.</string>
     <string name="layout">Elrendezés</string>
     <string name="tonearm">Hangkar</string>
@@ -1259,8 +1259,8 @@
     <string name="the_30_days_before">az előző 30 nap</string>
     <string name="this_time_yesterday">tegnap ilyenkor</string>
     <string name="the_same_time_last_week">a múlt hét ugyanezen időszaka</string>
-    <string name="rewind_2">Rewind · </string>
-    <string name="replay_4">Replay · </string>
+    <string name="rewind_2">"Rewind · "</string>
+    <string name="replay_4">"Replay · "</string>
     <string name="rewind_3">Rewind</string>
     <string name="my_prism">Az én Prismem %1$s · %2$s</string>
     <string name="share_this_slide">Dia megosztása</string>
@@ -1347,7 +1347,7 @@
     <string name="lossless_playback">Veszteségmentes lejátszás</string>
     <string name="lossless_playback_always_plays_the_best">A veszteségmentes lejátszás mindig a legjobb hangot játssza; kapcsold ki, ha minőséget szeretnél választani</string>
     <string name="lossless_playback_and_data_saver">Veszteségmentes lejátszás és Adattakarékos mód</string>
-    <string name="normalize_volume_or_crossfade_songs">Hangerő kiegyenlítése vagy Dalok áttűnése</string>
+    <string name="normalize_volume_or_crossfade_songs">Azonos hangerő minden dalnál vagy Dalok áttűnése</string>
     <string name="translate_lyrics">Dalszöveg fordítása</string>
     <string name="pick_a_romanize_lyrics_option_first">Előbb válassz egy latin betűs átírási lehetőséget</string>
     <string name="lyrics_in_the_car">Dalszöveg az autóban</string>
@@ -1697,11 +1697,11 @@
     <string name="data_saver">Adattakarékos mód</string>
     <string name="cellular_low_data">mobilhálózat kevés adat</string>
     <string name="sound">Hang</string>
-    <string name="normalize_volume">Hangerő kiegyenlítése</string>
+    <string name="normalize_volume">Azonos hangerő minden dalnál</string>
     <string name="loudness_lufs_level">hangosság lufs szint</string>
     <string name="level">Szint</string>
-    <string name="normalize_loudness_lufs_loud_quiet_broadcast">kiegyenlítés hangosság lufs hangos halk műsorszórás -14 -16 -23</string>
-    <string name="normalize_volume_level">Kiegyenlítési hangerőszint</string>
+    <string name="normalize_loudness_lufs_loud_quiet_broadcast">kiegyenlítés normalizálás hangerő hangosság lufs hangos halk műsorszórás -14 -16 -23</string>
+    <string name="normalize_volume_level">Hangerőszint</string>
     <string name="albums_as_they_are">Albumok úgy, ahogy vannak</string>
     <string name="album_mode_normalize_album_gain">album mód kiegyenlítés album gain</string>
     <string name="measure_songs_on_mobile_data">Dalok bemérése mobiladaton</string>
@@ -2004,7 +2004,6 @@
     <string name="playback_stops_for_a_moment">A lejátszás egy pillanatra leáll</string>
     <string name="your_launcher_may_take_a_moment">Az indítónak kis időbe telhet a frissülés.</string>
     <string name="your_font_3">Saját betűtípus…</string>
-    <string name="each_kind_of_picture_can_have">Minden képtípusnak saját formája lehet: dalok a listákban, albumok és lejátszási listák, előadók és a borító a lejátszóban. A zenei videók megtartják a lekerekített sarkukat.</string>
     <string name="outlined">Körvonalas</string>
     <string name="filled">Kitöltött</string>
     <string name="just_its_outline">Csak a körvonala</string>
@@ -2188,7 +2187,7 @@
     <string name="songs_you_ll_likely_play_ready">Dalok, amelyeket valószínűleg meghallgatsz, offline készen</string>
     <string name="one_space_for_music_on_your">Egyetlen hely a zenének a telefonodon: a streamelt dalok megmaradnak, így az újrajátszás azonnal indul és nem fogyaszt adatot, a valószínűleg következő dalaid pedig előre letöltődnek, apránként. Ha megtelik, azok a dalok adnak helyet, amelyekhez a legkevésbé valószínű, hogy visszatérsz. A telefonodon tanulja meg abból, amit hallgatsz, végighallgatsz, átugrasz és kedvelsz. Kikapcsolva csak a meghallgatott dalokat tartja meg.</string>
     <string name="space_to_use_2">Felhasználható hely: %1$s</string>
-    <string name="it_stops_when_storage_runs_low"> (leáll, ha kevés a tárhely)</string>
+    <string name="it_stops_when_storage_runs_low">" (leáll, ha kevés a tárhely)"</string>
     <string name="your_own_downloads_stay">A saját letöltéseid maradnak</string>
     <string name="removes_the_songs_it_downloaded_ahead">Eltávolítja az előre letöltött dalokat és a streamelésből megtartottakat.</string>
     <string name="downloaded_songs_keep_theirs">A letöltött dalok megtartják a sajátjukat</string>
@@ -2203,9 +2202,9 @@
     <string name="looked_up_as_each_song_starts">Minden dal indulásakor lekérve</string>
     <string name="only_once_you_open_the_lyrics">Csak amikor megnyitod a dalszöveget</string>
     <string name="off_prism_doesn_t_look_up">Kikapcsolva a Prism mobiladaton nem keres dalszöveget, amíg meg nem nyitod (a lejátszó dalszövegét, a magával ragadó módot vagy a forráslistát). A telefonon már elmentett dalszövegek továbbra is látszanak, és Wi-Fi-n semmi nem változik.</string>
-    <string name="saved_covers_play_either_way">A mentett borítók mindenképp szólnak</string>
-    <string name="otherwise_they_wait_for_wi_fi">Különben Wi-Fi-re várnak</string>
-    <string name="for_normalize_volume_and_crossfade_1">A Hangerő kiegyenlítéséhez és az Áttűnéshez, dalonként 1–4 MB</string>
+    <string name="saved_covers_play_either_way">A mentett borítók mindenképp szólnak.</string>
+    <string name="otherwise_they_wait_for_wi_fi">Kikapcsolva: Wi-Fi-re várnak.</string>
+    <string name="for_normalize_volume_and_crossfade_1">Az Azonos hangerő minden dalnál és az Áttűnés funkcióhoz, dalonként 1–4 MB</string>
     <string name="normalize_volume_and_crossfade_measure_each">Az Azonos hangerő és az Áttűnés minden dalt egyszer mér be: a hangosságát, hogyan kezdődik és végződik a zenéje, az ütemét. A telefonodon lévő dalokat onnan mérjük. Kikapcsolva a többi Wi-Fi-re vár.</string>
     <string name="a_few_mb_a_song">Dalonként néhány MB</string>
     <string name="sing_needs_each_song_whole_on">Az Énekléshez minden dalnak teljesen a telefonon kell lennie. Kikapcsolva Wi-Fi-re vár, hacsak a dal nincs letöltve vagy már végig nem szólt.</string>
@@ -2222,7 +2221,7 @@
     <string name="this_copy_of_prism_was_built">A Prism ezen példánya Last.fm nélkül készült.</string>
     <string name="opens_last_fm_to_let_prism">Megnyitja a Last.fm-et, hogy engedélyezd a Prism scrobblingját</string>
     <string name="connected_as">Csatlakozva, mint %1$s</string>
-    <string name="waiting_to_send"> · %1$s küldésre vár</string>
+    <string name="waiting_to_send">" · %1$s küldésre vár"</string>
     <string name="a_b_c_goes_to_last">Az „A, B és C” A-ként kerül a Last.fm-re</string>
     <string name="last_fm_matches_one_artist_per">A Last.fm dalonként egy előadót párosít; a vendégelőadós dalok gyakran csak akkor egyeznek, ha egyedül a fő előadójuk nevén küldjük őket.</string>
     <string name="liking_here_loves_it_on_last">Az itteni kedvelés Love a Last.fm-en</string>
@@ -2279,7 +2278,7 @@
     <string name="join_2">Csatlakozás</string>
     <string name="joining">Csatlakozás: %1$s…</string>
     <string name="friends_open_listen_together_in_prism">A barátaid nyissák meg a Közös hallgatást a Prismben ugyanazon a Wi-Fi-n, koppintsanak a munkamenetedre, és írják be ezt a kódot.</string>
-    <string name="not_showing_up_for_them_they">Nem jelenik meg nekik? Csatlakozhatnak ezzel: </string>
+    <string name="not_showing_up_for_them_they">"Nem jelenik meg nekik? Csatlakozhatnak ezzel: "</string>
     <string name="play_something_and_everyone_hears_it">Játssz le valamit, és mindenki hallja</string>
     <string name="everyone_in_the_session_hears_this">A munkamenetben mindenki ezt hallja</string>
     <string name="listening_2">Hallgatják (%1$s)</string>
@@ -2288,7 +2287,7 @@
     <string name="play_pause_and_skip_from_their">Lejátszás, szünet és ugrás az ő telefonjukról is. Dalokat mindig hozzáadhatnak.</string>
     <string name="end_session">Munkamenet befejezése</string>
     <string name="s_session">%1$s munkamenete</string>
-    <string name="listening_3"> · %1$s hallgatja</string>
+    <string name="listening_3">" · %1$s hallgatja"</string>
     <string name="play_here_too">Lejátszás itt is</string>
     <string name="the_same_music_plays_on_this">Ugyanaz a zene szól ezen a telefonon, %1$s telefonjával szinkronban. Kikapcsolva: csak dalokat adsz a lejátszási sorához.</string>
     <string name="out_of_step">Nincs szinkronban</string>
@@ -2354,10 +2353,10 @@
     <string name="phone_speaker">Telefon hangszórója</string>
     <string name="bluetooth">Bluetooth</string>
     <string name="wired">Vezetékes</string>
-    <string name="playing"> · Szól</string>
+    <string name="playing">" · Szól"</string>
     <string name="prism_devices">Prism-eszközök</string>
     <string name="bring_here">Áthozás ide</string>
-    <string name="connecting"> · Csatlakozás…</string>
+    <string name="connecting">" · Csatlakozás…"</string>
     <string name="none_found_they_show_here_when">Nem található. Akkor jelennek meg itt, ha ezen a Wi-Fi-n vannak Google Casttal (Chromecast, Google TV) vagy DLNA / UPnP-vel (gyakran médiamegosztásnak hívják).</string>
     <string name="translation_unavailable_right_now_prism_will">A fordítás most nem érhető el. A Prism egy idő múlva újra megpróbálja.</string>
     <string name="open_lyrics">Dalszöveg megnyitása</string>
@@ -2370,7 +2369,7 @@
     <string name="no_lyrics_for_this_track">Ehhez a számhoz nincs dalszöveg</string>
     <string name="change_lyrics_source">Dalszöveg forrásának módosítása</string>
     <string name="lyrics_from">Dalszöveg forrása: %1$s</string>
-    <string name="karaoke"> · Karaoke</string>
+    <string name="karaoke">" · Karaoke"</string>
     <string name="downloading_japanese_kanji_readings">Japán kandzsiolvasatok letöltése… %1$s%%</string>
     <string name="couldn_t_download_the_japanese_kanji">Nem sikerült letölteni a japán kandzsiolvasatokat. Koppints az újrapróbáláshoz</string>
     <string name="better_romaji_for_japanese_tap_to">Jobb romaji japánhoz: koppints az olvasati adatok letöltéséhez (13 MB)</string>
@@ -2384,7 +2383,7 @@
     <string name="time_synced_lines">Időzített sorok</string>
     <string name="plain_text">Sima szöveg</string>
     <string name="not_available_for_this_song">Ehhez a dalhoz nem érhető el</string>
-    <string name="censored"> · Cenzúrázott</string>
+    <string name="censored">" · Cenzúrázott"</string>
     <string name="search_with_another_title">Keresés más címmel</string>
     <string name="looking_up">Keresés: „%1$s”</string>
     <string name="when_the_lyrics_are_listed_under">Ha a dalszöveg más néven szerepel</string>
@@ -2417,17 +2416,17 @@
     <string name="source">Forrás</string>
     <string name="video_id">Videóazonosító</string>
     <string name="stream">Stream</string>
-    <string name="t_2f_mb" formatted="false"> · %.2f MB</string>
+    <string name="t_2f_mb" formatted="false">" · %.2f MB"</string>
     <string name="format">Formátum</string>
     <string name="hz_ch">%1$s Hz · %2$s cs.</string>
     <string name="output">Kimenet</string>
     <string name="hz">%1$s @ %2$s Hz</string>
-    <string name="offload"> · offload</string>
+    <string name="offload">" · offload"</string>
     <string name="device">Eszköz</string>
     <string name="spatializer">Térhatás</string>
     <string name="t_1f_lufs" formatted="false">%.1f LUFS</string>
     <string name="t_1f_db_youtube" formatted="false">%.1f dB (YouTube)</string>
-    <string name="gain_1f_db" formatted="false"> · erősítés %.1f dB</string>
+    <string name="gain_1f_db" formatted="false">" · erősítés %.1f dB"</string>
     <string name="effects">Effektek</string>
     <string name="buffer">Puffer</string>
     <string name="t_1f_s_d_kbps_est" formatted="false">%.1f mp · kb. %d kbps</string>
@@ -2642,7 +2641,7 @@
     <string name="settings_playback_sound">Beállítások → Lejátszás, és Beállítások → Hang és minőség.</string>
     <string name="speed_pitch_slowed_sped_up_or">Sebesség és hangmagasság: lassított, gyorsított vagy bármilyen hangnem, a lejátszó ⋯ menüjéből</string>
     <string name="how_songs_cross_in_a_crossfade">Hogyan érnek össze a dalok áttűnéskor, jel ott, ahol a következő belép, és áttűnő borítók</string>
-    <string name="normalize_volume_s_level_and_albums">A Hangerő kiegyenlítésének szintje, és albumok úgy, ahogy vannak</string>
+    <string name="normalize_volume_s_level_and_albums">Azonos hangerő minden dalnál: a szintje, és albumok úgy, ahogy vannak</string>
     <string name="your_own_equalizer_presets_shared_as">Saját hangszínszabályzó-készletek, kódként megosztva, egy az autóhoz és egy a fülhallgatódhoz</string>
     <string name="fades_for_the_sleep_timer_and">Halkítás az elalváskapcsolóhoz, a szünethez és a lejátszáshoz</string>
     <string name="liked_how_prism_1_6_looked">Tetszett, ahogy a Prism 1.6 kinézett? Visszatért, választhatóan.</string>
@@ -2702,7 +2701,7 @@
     <string name="sort">Rendezés</string>
     <string name="no_matches">Nincs egyezés</string>
     <string name="nothing_in_matches">Itt semmi sem felel meg ennek: %1$s – „%2$s”</string>
-    <string name="yet_more_songs_are_still_loading"> egyelőre — még töltődnek dalok.</string>
+    <string name="yet_more_songs_are_still_loading">" egyelőre — még töltődnek dalok."</string>
     <string name="no_songs">Nincsenek dalok: %1$s</string>
     <string name="nothing_here_yet">Itt még nincs semmi</string>
     <string name="start_radio">Rádió indítása</string>
@@ -2828,7 +2827,7 @@
     <string name="ones_that_aren_t_connected_yet">Amelyek még nincsenek csatlakoztatva</string>
     <string name="one_moment">Egy pillanat…</string>
     <string name="move_the_music_there">A zene áthelyezése oda</string>
-    <string name="pairs_the_first_time"> · első alkalommal párosít</string>
+    <string name="pairs_the_first_time">" · első alkalommal párosít"</string>
     <string name="stop_casting">Átküldés leállítása</string>
     <string name="the_music_pauses_pick_this_phone">A zene szünetel; válaszd ezt a telefont, hogy itt folytasd</string>
     <string name="looking_on_this_wi_fi">Keresés ezen a Wi-Fi-n…</string>
@@ -2898,10 +2897,10 @@
     <string name="couldn_t_start">Nem sikerült elindítani: %1$s</string>
     <string name="point_at_a_prism_look_s">Irányítsd egy Prism-arculat kódjára</string>
     <string name="hosting_code">Házigazda · kód: %1$s</string>
-    <string name="t_1_listening"> · 1 hallgató</string>
+    <string name="t_1_listening">" · 1 hallgató"</string>
     <string name="with">Vele: %1$s</string>
-    <string name="adding_songs"> · dalok hozzáadása</string>
-    <string name="out_of_step_2"> · nincs szinkronban</string>
+    <string name="adding_songs">" · dalok hozzáadása"</string>
+    <string name="out_of_step_2">" · nincs szinkronban"</string>
     <string name="open_listen_together">Közös hallgatás megnyitása</string>
     <string name="connected_to_last_fm_as">Csatlakozva a Last.fm-hez, mint %1$s</string>
     <string name="last_fm_didn_t_connect_try">A Last.fm nem csatlakozott. Próbáld újra a Beállításokból.</string>
@@ -2948,7 +2947,7 @@
     <string name="wouldn_t_play">nem akart elindulni</string>
     <string name="min">%1$s perc</string>
     <string name="downloaded_2">%1$s letöltve</string>
-    <string name="pages_2">%1$s oldal: </string>
+    <string name="pages_2">"%1$s oldal: "</string>
     <string name="offline">%1$s offline</string>
     <string name="copy_2">%1$s másolat</string>
     <string name="hr">%1$s óra</string>
@@ -2959,7 +2958,7 @@
     <string name="light_2">%1$s fény</string>
     <string name="dp">%1$s dp</string>
     <string name="kbps">%1$s %2$s kbps</string>
-    <string name="by"> – %1$s</string>
+    <string name="by">" – %1$s"</string>
     <string name="kbps_2">%1$s kbps</string>
     <string name="itag">itag %1$s</string>
     <string name="client">kliens %1$s</string>
@@ -3551,6 +3550,10 @@
         <item quantity="one">lejátszás</item>
         <item quantity="other">lejátszás</item>
     </plurals>
+    <plurals name="minutes_word">
+        <item quantity="one">perc</item>
+        <item quantity="other">perc</item>
+    </plurals>
     <plurals name="songs_word">
         <item quantity="one">dal</item>
         <item quantity="other">dal</item>
@@ -3580,8 +3583,8 @@
         <item quantity="other">Dalszöveg lekérése %s fájlhoz…</item>
     </plurals>
     <plurals name="n_playlists_couldn_t_be_read">
-        <item quantity="one"> (%s lejátszási listát nem sikerült beolvasni)</item>
-        <item quantity="other"> (%s lejátszási listát nem sikerült beolvasni)</item>
+        <item quantity="one">" (%s lejátszási listát nem sikerült beolvasni)"</item>
+        <item quantity="other">" (%s lejátszási listát nem sikerült beolvasni)"</item>
     </plurals>
     <plurals name="taste_match_n_songs">
         <item quantity="one">%1$s%% ízlésegyezés · %2$s dal</item>
@@ -3790,6 +3793,10 @@
         <item quantity="one">Egy dal letöltése</item>
         <item quantity="other">%s dal letöltése</item>
     </plurals>
+    <plurals name="removing_n_downloads">
+        <item quantity="one">Egy letöltés eltávolítása</item>
+        <item quantity="other">%s letöltés eltávolítása</item>
+    </plurals>
     <string name="kind_song">Dal</string>
     <string name="kind_video">Videó</string>
     <string name="kind_album">Album</string>
@@ -3890,8 +3897,8 @@
     <string name="lyrics_earlier">%1$s · dalszöveg korábban</string>
     <string name="lyrics_later">%1$s · dalszöveg később</string>
     <plurals name="on_n_screens">
-        <item quantity="one"> %s képernyőn</item>
-        <item quantity="other"> %s képernyőn</item>
+        <item quantity="one">" %s képernyőn"</item>
+        <item quantity="other">" %s képernyőn"</item>
     </plurals>
     <string name="on_discord">A Discordon</string>
     <string name="it_didn_t_load">nem töltődött be</string>
@@ -3917,7 +3924,7 @@
     <string name="off_a_page_changes_at_once">Kikapcsolva az oldal azonnal vált, így egy koppintás nem érheti az eltűnőt.</string>
     <string name="fades_between_screens_keywords">animáció átmenet áttűnés képernyő oldal lap</string>
     <string name="hide_status_bar_on_the_player">Csak a lejátszón rejtse el</string>
-    <string name="only_while_the_player_its_lyrics">Csak amíg a lejátszó, a dalszöveg vagy a sor nyitva van</string>
+    <string name="only_while_the_player_its_lyrics">Rejtve a lejátszón: csak amíg a lejátszó, a dalszöveg vagy a sor nyitva van.</string>
     <string name="volume_bar_like_the_progress_bar">Hangerősáv, mint a folyamatjelző</string>
     <string name="same_style_and_thickness">A folyamatjelző stílusa és vastagsága</string>
     <string name="handle_at_the_top">Fogantyú felül</string>
@@ -4248,7 +4255,7 @@
     <string name="own_files_keywords">mp3 aac m4a ogg opus helyi saját fájlok zenefájlok telefonon lévő zene stream helyett</string>
     <string name="x_from_your_file">%1$s, a fájlodból</string>
     <string name="n_from_your_own_song_files">%1$s a saját zenefájljaidból</string>
-    <string name="your_own_song_files_stay"> A %1$s saját zenefájlod is a telefonon marad.</string>
+    <string name="your_own_song_files_stay">" A %1$s saját zenefájlod is a telefonon marad."</string>
     <string name="mini_player_s_play_pause">A minilejátszó Lejátszás/szünet gombja</string>
     <string name="play_pause_button">Lejátszás/szünet gomb</string>
     <string name="the_player_and_your_phone_s_controls_still_have_it">A lejátszón és a telefonod vezérlőin továbbra is megvan</string>
@@ -5375,7 +5382,10 @@
     <string name="ms_new">Új mérföldkő</string>
     <string name="ms_and_more">(+%1$d további)</string>
     <string name="ms_song_plays">%2$d alkalommal játszottad le: %1$s</string>
-    <string name="ms_hours">%1$d óra zene</string>
+    <plurals name="ms_hours">
+        <item quantity="one">%1$d óra zene</item>
+        <item quantity="other">%1$d óra zene</item>
+    </plurals>
     <string name="ms_songs">%1$d különböző dal</string>
     <string name="ms_streak">%1$d nap egymás után</string>
     <string name="ms_top_artist">%2$d legjobb előadód: %1$s</string>
@@ -5428,7 +5438,7 @@
     <string name="canvas_lyrics_keywords">dalszöveg sor szavak teljes képernyő vezérlők elrejtve karaoke</string>
     <!-- 1.8.7 It just plays -->
     <string name="smooth_scrolling">Simább görgetés</string>
-    <string name="smooth_scrolling_info">Kéri a képernyőtől a legmagasabb frissítési gyakoriságot, amíg a Prism nyitva van. A görgetés simábbnak látszik a 90 vagy 120 Hz-es képernyőkön, és több akkumulátort használ. 60 Hz-es képernyőn semmi nem változik.</string>
+    <string name="smooth_scrolling_info">Kéri a képernyőtől a legmagasabb frissítési gyakoriságot, amíg a Prism nyitva van. A görgetés simábbnak látszik a 90 vagy 120 Hz-es képernyőkön, és több akkumulátort használ. 60 Hz-es képernyőn semmi nem változik. A Teljesítmény mód és az akkumulátorkímélő mód kikapcsolja, amíg be vannak kapcsolva.</string>
     <string name="smooth_scrolling_keywords">120 hz 90 hz fps frissítési gyakoriság képfrissítés görgetés sima képernyő gyors</string>
     <string name="saved_copy_plays_its_format">A telefonra mentett másolat abban a formátumban szól, amelyben mentették: %1$s</string>
     <string name="premium_held_back_by_mobile_quality">A Premium legjobb minőségét a mobiladat-minőséged korlátozza (%1$s); Wi-Fin lejátssza</string>
@@ -5897,6 +5907,103 @@
     <string name="screen_stays_on">Bekapcsolva marad</string>
     <string name="screen_sideways_full">A fekvő videók kitöltik</string>
     <string name="screen_sideways_in_player">A fekvő videók a lejátszóban maradnak</string>
+    <!-- 1.8.9 -->
+    <string name="tour_189_lyrics_title">Dalszöveg, mindenkitől</string>
+    <string name="tour_189_lyrics_about">Egy dalnak csak egyszerű szövege van, vagy a szinkron elcsúszott? Szinkronizáld magad.</string>
+    <string name="tour_189_lyrics_point_1">„%1$s” a dalszöveg menüjében: koppints minden sor elején</string>
+    <string name="tour_189_lyrics_point_2">Aztán told az összeset korábbra vagy későbbre, vagy javíts ki egy sort</string>
+    <string name="tour_189_lyrics_point_3">„%1$s”, hogy a következő ember is megkapja. Mindig előbb rákérdez</string>
+    <string name="tour_189_lyrics_point_4">„%1$s”, ha egy dal szövege nincs ütemben</string>
+    <string name="tour_189_lyrics_coach">Nyisd meg a dalszöveget, aztán ⋯ és „%1$s”.</string>
+    <string name="tour_189_also_about">Javítások a jelentéseitek alapján, és pár dolog, amit kértetek.</string>
+    <string name="tour_189_also_drag">Húzd a dalokat bárhová a lejátszási sorban; a szélénél tartva görget</string>
+    <string name="tour_189_also_shuffle">„%1$s”: marad a kevert sorrend, vagy újrakeverés</string>
+    <string name="tour_189_also_episodes">Az Epizódok későbbre átrendezhető, és az epizódok eltávolíthatók</string>
+    <string name="tour_189_also_widget">A widget gombjai megnőnek, ha nagyobbra veszed a widgetet</string>
+    <plurals name="your_n_artists">
+        <item quantity="one">A te %d előadód</item>
+        <item quantity="other">A te %d előadód</item>
+    </plurals>
+    <string name="tv_ambient_style">Nyugalmi képernyő stílusa</string>
+    <string name="tv_ambient_cover">Borító és dalszöveg</string>
+    <string name="tv_ambient_black">Fekete</string>
+    <string name="tv_ambient_black_info">A képernyő teljesen feketére vált, miközben a zene tovább szól. OLED tévékhez vagy sötét szobába.</string>
+    <string name="spot_mobile_data">Mobiladaton is</string>
+    <string name="spot_mobile_data_info">A Spotify lejátszási listáid és kedvelt dalaid naponta egyszeri újraolvasása mobiladaton is, Wi-Fi-re várakozás nélkül.</string>
+    <string name="played_tap_title">Koppintás lejátszott dalra keverés közben</string>
+    <string name="played_tap_new_shuffle">Új keverés ettől a daltól</string>
+    <string name="played_tap_keep_order">Sorrend megtartása</string>
+    <string name="played_tap_info">Új keverés ettől a daltól: a dal megszólal, a többi pedig új sorrendben követi. Sorrend megtartása: a dal újra megszólal, és a kevert sorrend onnan folytatódik.</string>
+    <string name="played_tap_keywords">keverés lejátszott újra újrakeverés koppintás sorrend előző előzmények</string>
+    <string name="canvas_loops_from_videos">Hurkok zenei videókból</string>
+    <string name="sync_these_lyrics">Dalszöveg szinkronizálása</string>
+    <string name="synced_by_you">Te szinkronizáltad</string>
+    <string name="lyrics_you_synced_on_this_phone">Ezen a telefonon általad szinkronizált dalszöveg</string>
+    <string name="sync_lyrics_title">Dalszöveg szinkronizálása</string>
+    <string name="sync_lyrics_tap_hint">Indítsd el a dalt, és koppints minden sor elején</string>
+    <string name="sync_lyrics_tap_line">Koppints, amikor ez a sor kezdődik</string>
+    <string name="sync_lyrics_tap_last">Utolsó sor megjelölése</string>
+    <string name="sync_lyrics_progress">%1$d / %2$d sor</string>
+    <string name="sync_lyrics_review">Átnézés</string>
+    <string name="sync_lyrics_adjust_existing">Igazítás</string>
+    <string name="sync_lyrics_re_tap">Koppintás újra</string>
+    <string name="sync_lyrics_nudge_all">Összes sor eltolása</string>
+    <string name="sync_lyrics_nudge_by">Eltolva: %1$s</string>
+    <string name="sync_lyrics_tap_line_to_adjust">Koppints egy sorra az időzítése módosításához</string>
+    <string name="sync_lyrics_stamp_now">Beállítás a mostani időre</string>
+    <string name="sync_lyrics_play_line">Lejátszás ettől a sortól</string>
+    <string name="sync_lyrics_restart">Dal újrakezdése</string>
+    <string name="sync_lyrics_rewind">Vissza 5 másodpercet</string>
+    <string name="sync_lyrics_forward">Előre 5 másodpercet</string>
+    <string name="sync_lyrics_saved">Szinkronizált dalszöveg mentve</string>
+    <string name="sync_lyrics_save_failed">Nem sikerült menteni</string>
+    <plurals name="sync_lyrics_untimed_lines">
+        <item quantity="one">%1$d sor még nincs időzítve</item>
+        <item quantity="other">%1$d sor még nincs időzítve</item>
+    </plurals>
+    <string name="sync_lyrics_discard_title">Elveted az időzítéseket?</string>
+    <string name="sync_lyrics_discard">Elvetés</string>
+    <string name="sync_lyrics_keep_timing">Időzítés folytatása</string>
+    <string name="share_to_lrclib">Megosztás az LRCLIB-en</string>
+    <string name="report_wrong_lyrics">Hibás dalszöveg jelentése</string>
+    <string name="lrclib_share_saved_note">Mentve ezen a telefonon. Megosztod ezt a szinkronizált dalszöveget az LRCLIB-en, hogy mások is megkapják?</string>
+    <string name="lrclib_share_intro">Csak az alábbi mezők kerülnek az LRCLIB-hez. Nincs fiók, semmi rólad.</string>
+    <string name="lrclib_share_what_sent">Amit elküldünk</string>
+    <string name="lrclib_field_title">Cím</string>
+    <string name="lrclib_field_artist">Előadó</string>
+    <string name="lrclib_field_album">Album</string>
+    <string name="lrclib_field_length">Hossz</string>
+    <string name="lrclib_field_length_sec">%1$d mp</string>
+    <string name="lrclib_field_synced">Szinkronizált dalszöveg</string>
+    <string name="lrclib_field_plain">Egyszerű dalszöveg</string>
+    <string name="lrclib_missing_info">Ennél a dalnál hiányzik a cím, az előadó vagy a hossz, ezért nem osztható meg az LRCLIB-en.</string>
+    <string name="lrclib_requesting">Felkészülés a küldésre…</string>
+    <string name="lrclib_solving">Az LRCLIB ellenőrzésének megoldása…</string>
+    <string name="lrclib_solving_tries">Az LRCLIB ellenőrzésének megoldása… %1$s próbálkozás</string>
+    <string name="lrclib_publishing">Küldés az LRCLIB-hez…</string>
+    <string name="lrclib_shared">Megosztva az LRCLIB-en</string>
+    <string name="lrclib_share_failed">Nem sikerült megosztani az LRCLIB-en</string>
+    <string name="lrclib_share_failed_kept">A szinkronizált dalszöveged továbbra is mentve van ezen a telefonon.</string>
+    <string name="turn_off_translation">Fordítás kikapcsolása</string>
+    <string name="clear_kept_copies">Megtartott másolatok törlése</string>
+    <string name="clear_kept_copies_title">Törlöd a megtartott lejátszásilista-másolatokat?</string>
+    <string name="clear_kept_copies_body">Eltávolítja a YouTube Musicból a Prismbe másolt elemeket: %1$s. A YouTube Music lejátszási listáidhoz nem nyúl.</string>
+    <string name="cleared_kept_copies">Eltávolítva: %1$s</string>
+    <string name="collection_older_copy">Nem sikerült betölteni a legfrissebbet. Ez a megtartott másolat, ekkorról: %1$s.</string>
+    <string name="songs_covers_shape_info">Dalok a listákban és a lejátszási sorban. A zenei videó megtartja lekerekített sarkait.</string>
+    <string name="albums_covers_shape_info">Albumok és lejátszási listák, bárhol jelennek meg a borítóik.</string>
+    <string name="artists_pictures_shape_info">Előadók, bárhol jelennek meg a képeik.</string>
+    <string name="show_only_the_translation">Csak a fordítás megjelenítése</string>
+    <string name="show_only_the_translation_info">A lejátszó dalszövegében minden eredeti sort a fordítására cserél. A fordítás nélküli sorok változatlanok maradnak.</string>
+    <string name="sleep_timer_hours">Óra</string>
+    <string name="sleep_timer_minutes">Perc</string>
+    <string name="sleep_timer_increase">Növelés</string>
+    <string name="sleep_timer_decrease">Csökkentés</string>
+    <string name="mini_player_large_cover">Nagyobb borító a minilejátszóban</string>
+    <string name="larger_cover">Nagyobb borító</string>
+    <string name="larger_cover_info">Kicsit nagyobb albumborító a Kártya stílusú minilejátszóban.</string>
+    <string name="larger_cover_keywords">minilejátszó mini lejátszó nagyobb nagyítás borító borítókép albumborító kártya cover</string>
+    <string name="larger_cover_needs">Kártya stílus</string>
     <string name="section_new_episodes">Új epizódok</string>
     <string name="podcast_top_shows">Legnépszerűbb műsorok</string>
 </resources>

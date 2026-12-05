@@ -465,6 +465,8 @@ class TourTest {
             com.prism.music.ui.Routes.SETTINGS, com.prism.music.ui.Routes.SEARCH, com.prism.music.ui.Routes.CATALOGUE,
             com.prism.music.ui.Routes.BRING_HISTORY, com.prism.music.ui.Routes.LIBRARY, com.prism.music.ui.Routes.librarySearch(),
             com.prism.music.ui.Routes.REPLAY,
+            // 1.8.9's headline: Home, then the coach opens the player on its Lyrics button.
+            com.prism.music.ui.Routes.HOME,
         )
         for (route in Tour.steps.mapNotNull { it.showMe }) {
             if (route.startsWith("settings/")) {

@@ -438,7 +438,7 @@ fun HomeScreen(bottomPadding: androidx.compose.ui.unit.Dp) {
         if (!online) value = runCatching { c.yourMusic.offlinePicks() }.getOrDefault(emptyList())
     }
 
-    val onSong: (SongItem) -> Unit = { c.player.playSingle(it.song) }
+    val onSong: (SongItem) -> Unit = { c.player.playTappedSingle(it.song) }
     val openItem: (BrowseItem) -> Unit = { nav.open(it, onSong) }
 
     val list = rememberLazyListState()
@@ -540,19 +540,21 @@ fun HomeScreen(bottomPadding: androidx.compose.ui.unit.Dp) {
                         }
                         // Your own (1.7.6): a pinned album, playlist, artist or mix, or a rule over your listening.
                         else -> if (cfg.tile && OwnSections.canTile(cfg.key)) {
-                            // A pin as one tile (1.8.3, D48): opens its page; Play loads and plays it.
+                            // A pin as one tile (1.8.3, D48; Shuffle #659, 1.8.9): opens its page; Play / Shuffle loads and plays it.
                             val scope = androidx.compose.runtime.rememberCoroutineScope()
                             val context = androidx.compose.ui.platform.LocalContext.current
+                            fun startTile(shuffle: Boolean) {
+                                scope.launch {
+                                    val songs = OwnSections.songs(c, cfg.key).filter(offline)
+                                    if (songs.isEmpty()) android.widget.Toast.makeText(context, tr(R.string.couldn_t_load, cfg.titled()), android.widget.Toast.LENGTH_SHORT).show()
+                                    else c.player.playQueue(songs, 0, QueueSource(QueueKind.OTHER, cfg.titled()), shuffle = shuffle)
+                                }
+                            }
                             PinnedTile(
                                 cfg.titled(), OwnSections.kindOf(cfg.key), cfg.art,
                                 onOpen = { OwnSections.pageOf(cfg.key)?.let { nav.go(it) } },
-                                onPlay = {
-                                    scope.launch {
-                                        val songs = OwnSections.songs(c, cfg.key).filter(offline)
-                                        if (songs.isEmpty()) android.widget.Toast.makeText(context, tr(R.string.couldn_t_load, cfg.titled()), android.widget.Toast.LENGTH_SHORT).show()
-                                        else c.player.playQueue(songs, 0, QueueSource(QueueKind.OTHER, cfg.titled()))
-                                    }
-                                },
+                                onPlay = { startTile(shuffle = false) },
+                                onShuffle = { startTile(shuffle = true) },
                                 modifier = Modifier.testTag("pinTile:${cfg.key}"),
                             )
                         } else if (OwnSections.isOwn(cfg.key)) {
@@ -934,9 +936,9 @@ private fun GreetingSection(cfg: HomeSectionConfig, recent: List<Song>) {
                         s.isLocal && s.album?.title != null -> {
                             val songs = c.localMusic.tracks.value.map { it.song }.filter { it.album?.title == s.album.title && it.primaryArtist == s.primaryArtist }
                             if (songs.size > 1) c.player.playQueue(songs, songs.indexOfFirst { it.id == s.id }.coerceAtLeast(0), com.prism.music.playback.QueueSource(com.prism.music.playback.QueueKind.ALBUM, s.album.title))
-                            else c.player.playSingle(s)
+                            else c.player.playTappedSingle(s)
                         }
-                        else -> c.player.playSingle(s)
+                        else -> c.player.playTappedSingle(s)
                     }
                 })
             }
@@ -1279,13 +1281,16 @@ private suspend fun loadYearSoFar(
     YearSoFar(now, plays.totalMs(start, now), bars, top.first, top.second, graph, counted)
 }
 
+/** Test seam: overrides the clock used by [ReplaySection] when non-null (e.g. to test December Rewind vs Replay). */
+internal var homeReplayNow: (() -> Long)? = null
+
 /**
  * Home's Replay section: the Replay card (in December, once it's open, the Rewind's), then for a month's first week last
  * month's recap card under it (1.8.5). The recap stands on its own: in early January the year so far may be too short
  * for the Replay card, but December's recap still shows. [now] is the clock (tests set it).
  */
 @Composable
-internal fun ReplaySection(cfg: HomeSectionConfig, recap: RecapCardState, now: Long = System.currentTimeMillis()) {
+internal fun ReplaySection(cfg: HomeSectionConfig, recap: RecapCardState, now: Long = homeReplayNow?.invoke() ?: System.currentTimeMillis()) {
     val c = LocalContainer.current
     val nav = LocalNavigator.current
     Column {
@@ -1311,9 +1316,9 @@ private fun ReplayTeaser(cfg: HomeSectionConfig, now: Long) {
     val ms = soFar.ms
     if (ms < 60_000) return
     val total = listenTotal(ms)
-    val year = remember { Calendar.getInstance().apply { timeInMillis = now }.get(Calendar.YEAR) }
+    val year = remember(now) { Calendar.getInstance().apply { timeInMillis = now }.get(Calendar.YEAR) }
     // Through December (once this year's Rewind has opened), the teaser is the Rewind's own card and opens its story.
-    val rewind = remember { Calendar.getInstance().apply { timeInMillis = now }.get(Calendar.MONTH) == Calendar.DECEMBER && c.rewind.isOpen(year, now) }
+    val rewind = remember(now, year) { Calendar.getInstance().apply { timeInMillis = now }.get(Calendar.MONTH) == Calendar.DECEMBER && c.rewind.isOpen(year, now) }
     val ui = com.prism.music.ui.theme.LocalUi.current
     // Spotlight (the default) is the big card below; the other styles show the year so far as a few cards or rows:
     // the time listened, the top song and the top artist, each opening Replay.
@@ -1355,10 +1360,37 @@ private fun ReplayTeaser(cfg: HomeSectionConfig, now: Long) {
         ) { nav.go(Routes.REPLAY) }
         return
     }
+    RewindHomeCard(
+        year = year,
+        totalFull = total.full,
+        onClick = {
+            c.rewindRequest.value = year
+            nav.go(Routes.REPLAY)
+        },
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = ui.gap(16.dp)),
+    )
+}
+
+/**
+ * December's Rewind teaser card on Home. Unlike the non-December [ReplayCard], no month bars are drawn on the trailing
+ * edge, so the headline and subtitle use the full card width and wrap cleanly on narrow phones.
+ */
+@Composable
+internal fun RewindHomeCard(
+    year: Int,
+    totalFull: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    onHeadlineLayout: (androidx.compose.ui.text.TextLayoutResult) -> Unit = {},
+    onSubtitleLayout: (androidx.compose.ui.text.TextLayoutResult) -> Unit = {},
+) {
+    val ui = com.prism.music.ui.theme.LocalUi.current
+    val dark = com.prism.music.ui.theme.LocalIsDark.current
+    val scheme = MaterialTheme.colorScheme
     val hues = com.prism.music.ui.theme.PrismTokens.spectrumColors(dark).map { it.second }
     val wash = if (dark) 0.16f else 0.10f
     Box(
-        Modifier.padding(horizontal = 16.dp, vertical = ui.gap(16.dp)).fillMaxWidth().height(156.dp)
+        modifier.fillMaxWidth().heightIn(min = 156.dp)
             .pane(ui.card).border(0.7.dp, com.prism.music.ui.components.glassEdge(), ui.card)
             .drawBehind {
                 // Light through a prism landing on the card: three soft pools of color fanning from the top-right corner.
@@ -1370,41 +1402,31 @@ private fun ReplayTeaser(cfg: HomeSectionConfig, now: Long) {
                     )
                 }
             }
-            .clickable {
-                if (rewind) c.rewindRequest.value = year
-                nav.go(Routes.REPLAY)
-            }
+            .clickable(onClick = onClick)
             .padding(22.dp),
     ) {
-        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth(0.68f)) {
-            com.prism.music.ui.components.Eyebrow(if (rewind) tr(R.string.rewind, year) else tr(R.string.replay, year))
+        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth()) {
+            com.prism.music.ui.components.Eyebrow(tr(R.string.rewind, year), Modifier.padding(end = 32.dp))
             Box(Modifier.padding(top = 6.dp, bottom = 8.dp).size(28.dp, 2.dp).clip(CircleShape).background(com.prism.music.ui.theme.PrismTokens.spectrum(dark)))
             val big = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.ExtraLight)
-            if (rewind) Text(tr(R.string.your_year_in_music), style = big, color = scheme.onSurface, maxLines = 1)
-            else Text(total.full, Modifier.toggleListenUnit(), style = big, color = scheme.onSurface, maxLines = 1)
             Text(
-                (if (rewind) tr(R.string.your_top_songs_and_artists_your, total.full) else tr(R.string.your_top_songs_artists_and_genres)),
-                color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, maxLines = 2,
+                tr(R.string.your_year_in_music),
+                style = big,
+                color = scheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                onTextLayout = onHeadlineLayout,
+            )
+            Text(
+                tr(R.string.your_top_songs_and_artists_your, totalFull),
+                color = scheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+                onTextLayout = onSubtitleLayout,
             )
         }
-        // The year by month: one slim bar for each month so far, in hue order, the current one fully lit.
-        if (months.size >= 2 && !rewind) {
-            val most = months.max().coerceAtLeast(1L)
-            androidx.compose.foundation.Canvas(Modifier.align(Alignment.BottomEnd).size(width = (months.size * 7).dp, height = 54.dp)) {
-                val w = 3.dp.toPx()
-                val step = size.width / months.size
-                months.forEachIndexed { i, ms ->
-                    val h = (size.height * (ms.toFloat() / most)).coerceAtLeast(w)
-                    val col = hues[(i * (hues.size - 1)) / 11]
-                    val x = step * i + (step - w) / 2
-                    drawRoundRect(
-                        col.copy(alpha = if (i == months.lastIndex) 0.95f else 0.5f),
-                        topLeft = Offset(x, size.height - h), size = androidx.compose.ui.geometry.Size(w, h),
-                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(w / 2),
-                    )
-                }
-            }
-        } else Icon(PrismIcons.Play, null, tint = scheme.onSurface, modifier = Modifier.align(Alignment.TopEnd))
+        Icon(PrismIcons.Play, null, tint = scheme.onSurface, modifier = Modifier.align(Alignment.TopEnd))
     }
 }
 

@@ -128,7 +128,7 @@ internal fun infoWords(vararg parts: String?): String? =
         }.ifBlank { null }
     }
 
-private fun sentenceEnd(p: String): String {
+internal fun sentenceEnd(p: String): String {
     val last = p.last()
     if (!Character.isLetterOrDigit(last) && last != ')' && last != '"' && last != '”') return p
     val script = Character.UnicodeScript.of(last.code)
@@ -347,13 +347,13 @@ internal fun PlayerCoverAnimationRow() {
  * apply to them, where they show among them. Animated covers have their own switch on the page and are not placed here.
  */
 @Composable
-private fun CanvasOptions() {
+internal fun CanvasOptions() {
     val s = LocalAppSettings.current
     val prefs = LocalContainer.current.settings
     val c = s.behavior.canvas
     val kinds = CanvasKinds.shown(s)
     SwitchRow(
-        tr(R.string.canvas), kinds.videos, info = tr(R.string.canvas_use_videos_info), changed = ch("canvas_use_videos"),
+        tr(R.string.canvas_loops_from_videos), kinds.videos, info = tr(R.string.canvas_use_videos_info), changed = ch("canvas_use_videos"),
     ) { prefs.setCanvasKinds(covers = kinds.covers, videos = it) }
     // 1.8.7.6 (owner, 2026-11-16): Spotify's own canvas first, for those signed in to Spotify with the session sign-in
     // (hidden otherwise), whatever Canvas and "Animated covers" say: it works with both off. Its loops follow the
@@ -714,7 +714,7 @@ val playerIndex: List<SettingEntry> by lazy {
         listOf(
             // Layout
             SettingEntry(page, g.layout, tr(R.string.layout), tr(R.string.player_layout_standard_cover_lyrics_minimal)),
-            SettingEntry(page, g.layout, tr(R.string.tonearm), tr(R.string.vinyl_record_turntable_arm_needle), needs = turnOn(tr(R.string.vinyl_layout)) { it.player.layout == PlayerLayout.VINYL }),
+            SettingEntry(page, g.layout, tr(R.string.tonearm), tr(R.string.vinyl_record_turntable_arm_needle) + " " + tr(R.string.tonearm_classic) + " " + tr(R.string.tonearm_turntable), needs = turnOn(tr(R.string.vinyl_layout)) { it.player.layout == PlayerLayout.VINYL }),
             SettingEntry(page, g.layout, tr(R.string.background), tr(R.string.player_blur_cover_color) + " " + tr(R.string.cover_gradient) + " " + tr(R.string.look)),
             SettingEntry(page, g.layout, tr(R.string.show_background), needs = bg(R.string.blurred_cover, PlayerBackground.BLUR, PlayerBackground.APPEARANCE)),
             SettingEntry(page, g.layout, tr(R.string.gradient_depth), tr(R.string.gradient_depth_info), needs = bg(R.string.cover_gradient, PlayerBackground.GRADIENT)),
@@ -768,7 +768,11 @@ val playerIndex: List<SettingEntry> by lazy {
             SettingEntry(page, g.cover, tr(R.string.animated_covers), tr(R.string.canvas_motion_video_cover) + " " + tr(R.string.animated_cover)),
             SettingEntry(
                 page, g.cover, tr(R.string.canvas),
-                tr(R.string.canvas_keywords) + " " + tr(R.string.canvas_use_videos) + " " + tr(R.string.canvas_use_videos_keywords) + " " + tr(R.string.music_videos_label),
+                tr(R.string.canvas_keywords) + " " + tr(R.string.canvas_loops_from_videos) + " " + tr(R.string.canvas_use_videos) + " " + tr(R.string.canvas_use_videos_keywords) + " " + tr(R.string.music_videos_label),
+            ),
+            SettingEntry(
+                page, g.cover, tr(R.string.canvas_loops_from_videos),
+                tr(R.string.canvas) + " " + tr(R.string.canvas_use_videos) + " " + tr(R.string.canvas_use_videos_keywords) + " " + tr(R.string.music_videos_label),
             ),
             // 1.8.7.6: only while signed in to Spotify with the session sign-in.
             SettingEntry(

@@ -123,7 +123,7 @@
     <string name="your_background_photos_go_in_the">Твои фоновые фото попадут в файл</string>
     <string name="include_its_font">Добавить шрифт</string>
     <string name="only_if_the_font_s_license">Только если лицензия шрифта разрешает им делиться</string>
-    <string name="it_looks_just_like_yours_now">Он выглядит точно как твой сейчас. </string>
+    <string name="it_looks_just_like_yours_now">"Он выглядит точно как твой сейчас. "</string>
     <string name="a_look_only_changes_how_prism">Стиль меняет только внешний вид Prism, больше ничего, а «Отменить» вернёт твой.</string>
     <string name="saved_to_your_looks">Сохранено в твоих стилях</string>
     <string name="use_it">Использовать</string>
@@ -343,7 +343,7 @@
     <string name="gentle_motion">Плавное движение</string>
     <string name="color_fields_drift_waves_roll_and">Цветные пятна плывут, волны катятся, круги расходятся — медленно</string>
     <string name="reset_all_to_ambient">Сбросить всё на «Атмосферный»</string>
-    <string name="prism_backup">Резервная копия Prism </string>
+    <string name="prism_backup">"Резервная копия Prism "</string>
     <string name="t_1f_gb" formatted="false">%.1f GB</string>
     <string name="t_0f_mb" formatted="false">%.0f MB</string>
     <string name="backup_failed">Не удалось создать копию: %1$s</string>
@@ -351,7 +351,7 @@
     <string name="back_up_prism">Резервная копия Prism</string>
     <string name="pick_what_goes_into_the_file">Выбери, что войдёт в файл.</string>
     <string name="about_2">Около %1$s.</string>
-    <string name="keep_it_private_it_can_sign"> Никому её не показывай: с ней можно войти от твоего имени.</string>
+    <string name="keep_it_private_it_can_sign">" Никому её не показывай: с ней можно войти от твоего имени."</string>
     <string name="choose_where">Выбрать место</string>
     <string name="backing_up">Создаём копию…</string>
     <string name="restore_this_backup">Восстановить эту копию?</string>
@@ -507,7 +507,7 @@
     <string name="couldn_t_move_it_here_open">Не удалось переместить сюда. Открой плейлист снова и повтори</string>
     <string name="couldn_t_move_it">Не удалось переместить: %1$s</string>
     <string name="mix_2">Микс</string>
-    <string name="as_it_was_when_you_last"> · как при последнем открытии</string>
+    <string name="as_it_was_when_you_last">" · как при последнем открытии"</string>
     <string name="search_in_album">Поиск в альбоме</string>
     <string name="search_in">Поиск в «%1$s»</string>
     <string name="group_by_genre">Группировать по жанрам</string>
@@ -516,7 +516,7 @@
     <string name="add_songs_from_any_song_s">Добавляй песни из меню любой песни (⋯ или долгое нажатие) → Добавить в плейлист.</string>
     <string name="songs_you_add_will_show_up">Добавленные песни появятся здесь.</string>
     <string name="sorting">Сортировка…</string>
-    <string name="loading_more"> · загружаем ещё…</string>
+    <string name="loading_more">" · загружаем ещё…"</string>
     <string name="other_versions">Другие версии</string>
     <string name="its_plays_count_towards_your_recommendations">Прослушивания снова учитываются в твоих рекомендациях</string>
     <string name="this_album">Этот альбом</string>
@@ -552,11 +552,11 @@
     <string name="recently_added">Недавно добавленные</string>
     <string name="newest_first">Сначала новые</string>
     <string name="reverse_order">Обратный порядок</string>
-    <string name="with_videos"> (%1$s с видео)</string>
-    <string name="downloading_3"> · скачивается: %1$s</string>
+    <string name="with_videos">" (%1$s с видео)"</string>
+    <string name="downloading_3">" · скачивается: %1$s"</string>
     <string name="lossless_from_your_phone_s_music">%1$s без потерь из музыкальных файлов телефона</string>
     <string name="lyrics_for_karaoke">Тексты: %1$s · караоке: %2$s</string>
-    <string name="getting_more"> · получаем ещё…</string>
+    <string name="getting_more">" · получаем ещё…"</string>
     <string name="downloading_4">Скачиваем %1$s…</string>
     <string name="failed">Ошибка</string>
     <string name="waiting_for_wi_fi">Ждём Wi-Fi</string>
@@ -575,7 +575,7 @@
     <string name="try_all_again">Повторить все</string>
     <string name="delete_the_smart_downloads_added_they">Удалить добавленные умные загрузки (%1$s)? Они могут вернуться позже, если умные загрузки останутся включены.</string>
     <string name="delete_the_saved_music_videos_the">Удалить сохранённые клипы (%1$s)? Песни останутся скачанными.</string>
-    <string name="your_lossless_files_stay_on_the"> Твои файлы без потерь (%1$s) останутся на телефоне, просто исчезнут из «Скачанного».</string>
+    <string name="your_lossless_files_stay_on_the">" Твои файлы без потерь (%1$s) останутся на телефоне, просто исчезнут из «Скачанного»."</string>
     <string name="light">Свет</string>
     <string name="progress_and_play_the_playing_song">Прогресс и «Играть», текущая песня, переключатели</string>
     <string name="accent">Акцент</string>
@@ -875,7 +875,7 @@
     <string name="your_playlists_at_the_top_the">Твои плейлисты вверху, плитки после них</string>
     <string name="the_tiles_at_the_top_your">Плитки вверху, твои плейлисты ниже</string>
     <string name="t_1f_mb_used" formatted="false">Занято %.1f MB</string>
-    <string name="in_progress"> · в процессе: %1$s</string>
+    <string name="in_progress">" · в процессе: %1$s"</string>
     <string name="open_downloads">Открыть скачанное →</string>
     <string name="open_a_playlist_link">Открыть ссылку на плейлист</string>
     <string name="youtube_com_playlist_list">youtube.com/playlist?list=…</string>
@@ -1020,7 +1020,7 @@
     <string name="every_color_finds_its_way">Каждый цвет находит свой путь</string>
     <string name="we_follow_the_line_of_the">Мы идём по линии звука</string>
     <string name="into_the_bright_of_the_day">В самый яркий свет дня</string>
-    <string name="every">Каждый </string>
+    <string name="every">"Каждый "</string>
     <string name="paper_planes">Paper Planes</string>
     <string name="slow_tide">Slow Tide</string>
     <string name="made_for_you">Специально для тебя</string>
@@ -1085,8 +1085,8 @@
     <string name="on_the_line_above_the_progress">Если включено, строка над полосой прогресса и режим погружения показывают текст в выбранном здесь стиле, цветах, насыщенности и регистре. Если выключено, у них остаётся собственный вид Prism.</string>
     <string name="moods_genres">Настроения и жанры</string>
     <string name="best_fits_for_you_first">Сначала то, что тебе больше подходит</string>
-    <string name="minimal_swipe_the_cover_for_the">«Минимальный»: проведи по обложке для следующей или предыдущей песни и нажми на неё дважды, чтобы перемотать вперёд или назад (Жесты, ниже). </string>
-    <string name="cover_tap_the_cover_for_the">«Обложка»: нажми на обложку, чтобы показать кнопки управления; через несколько секунд они снова спрячутся. </string>
+    <string name="minimal_swipe_the_cover_for_the">"«Минимальный»: проведи по обложке для следующей или предыдущей песни и нажми на неё дважды, чтобы перемотать вперёд или назад (Жесты, ниже). "</string>
+    <string name="cover_tap_the_cover_for_the">"«Обложка»: нажми на обложку, чтобы показать кнопки управления; через несколько секунд они снова спрячутся. "</string>
     <string name="tablets_and_phones_turned_sideways_keep">На планшетах и повёрнутых телефонах плеер остаётся двухколоночным.</string>
     <string name="layout">Макет</string>
     <string name="tonearm">Тонарм</string>
@@ -1259,8 +1259,8 @@
     <string name="the_30_days_before">предыдущие 30 дней</string>
     <string name="this_time_yesterday">вчера в это же время</string>
     <string name="the_same_time_last_week">то же время на прошлой неделе</string>
-    <string name="rewind_2">Rewind · </string>
-    <string name="replay_4">Replay · </string>
+    <string name="rewind_2">"Rewind · "</string>
+    <string name="replay_4">"Replay · "</string>
     <string name="rewind_3">Rewind</string>
     <string name="my_prism">Мой Prism %1$s · %2$s</string>
     <string name="share_this_slide">Поделиться этим слайдом</string>
@@ -1347,7 +1347,7 @@
     <string name="lossless_playback">Воспроизведение без потерь</string>
     <string name="lossless_playback_always_plays_the_best">Воспроизведение без потерь всегда включает лучшее качество; выключи его, чтобы выбрать качество</string>
     <string name="lossless_playback_and_data_saver">«Воспроизведение без потерь» и «Экономия трафика»</string>
-    <string name="normalize_volume_or_crossfade_songs">«Выравнивание громкости» или «Плавный переход между песнями»</string>
+    <string name="normalize_volume_or_crossfade_songs">«Одинаковая громкость для всех песен» или «Плавный переход между песнями»</string>
     <string name="translate_lyrics">Переводить текст</string>
     <string name="pick_a_romanize_lyrics_option_first">Сначала выбери вариант «Текст латиницей»</string>
     <string name="lyrics_in_the_car">Текст в машине</string>
@@ -1697,11 +1697,11 @@
     <string name="data_saver">Экономия трафика</string>
     <string name="cellular_low_data">мобильная сеть мало трафика</string>
     <string name="sound">Звук</string>
-    <string name="normalize_volume">Выравнивание громкости</string>
+    <string name="normalize_volume">Одинаковая громкость для всех песен</string>
     <string name="loudness_lufs_level">громкость lufs уровень</string>
     <string name="level">Уровень</string>
-    <string name="normalize_loudness_lufs_loud_quiet_broadcast">выравнивание громкость lufs громко тихо вещание -14 -16 -23</string>
-    <string name="normalize_volume_level">Уровень выравнивания громкости</string>
+    <string name="normalize_loudness_lufs_loud_quiet_broadcast">выравнивание нормализация громкость lufs громко тихо вещание -14 -16 -23</string>
+    <string name="normalize_volume_level">Уровень громкости</string>
     <string name="albums_as_they_are">Альбомы как есть</string>
     <string name="album_mode_normalize_album_gain">режим альбома выравнивание усиление альбома album gain</string>
     <string name="measure_songs_on_mobile_data">Анализировать песни через мобильный интернет</string>
@@ -2004,7 +2004,6 @@
     <string name="playback_stops_for_a_moment">Воспроизведение ненадолго остановится</string>
     <string name="your_launcher_may_take_a_moment">Лаунчеру может понадобиться немного времени на обновление.</string>
     <string name="your_font_3">Твой шрифт…</string>
-    <string name="each_kind_of_picture_can_have">У каждого вида картинок может быть своя форма: песни в списках, альбомы и плейлисты, исполнители и обложка в плеере. У клипов углы остаются скруглёнными.</string>
     <string name="outlined">Контурная</string>
     <string name="filled">Заполненная</string>
     <string name="just_its_outline">Только контур</string>
@@ -2188,7 +2187,7 @@
     <string name="songs_you_ll_likely_play_ready">Песни, которые ты, скорее всего, включишь, — готовы для офлайна</string>
     <string name="one_space_for_music_on_your">Одно место для музыки на телефоне: песни, которые ты слушаешь онлайн, остаются, поэтому повторное прослушивание начинается сразу и без трафика, а песни, которые ты скорее всего включишь следующими, понемногу скачиваются заранее. Когда место заканчивается, освобождают его песни, к которым ты вряд ли вернёшься. Всё это изучается на твоём телефоне — по тому, что ты слушаешь, дослушиваешь, пропускаешь и лайкаешь. Если выключено, сохраняются только прослушанные песни.</string>
     <string name="space_to_use_2">Сколько места использовать: %1$s</string>
-    <string name="it_stops_when_storage_runs_low"> (останавливается, когда памяти мало)</string>
+    <string name="it_stops_when_storage_runs_low">" (останавливается, когда памяти мало)"</string>
     <string name="your_own_downloads_stay">Твоё скачанное останется</string>
     <string name="removes_the_songs_it_downloaded_ahead">Удаляет песни, скачанные заранее, и сохранённые при прослушивании онлайн.</string>
     <string name="downloaded_songs_keep_theirs">У скачанных песен она сохраняется</string>
@@ -2203,9 +2202,9 @@
     <string name="looked_up_as_each_song_starts">Ищется, когда начинается каждая песня</string>
     <string name="only_once_you_open_the_lyrics">Только когда ты открываешь текст</string>
     <string name="off_prism_doesn_t_look_up">Если выключено, Prism не ищет тексты через мобильный интернет, пока ты их не откроешь (текст в плеере, режим погружения или список источников). Уже сохранённые на телефоне тексты показываются, а на Wi-Fi ничего не меняется.</string>
-    <string name="saved_covers_play_either_way">Сохранённые обложки играют в любом случае</string>
-    <string name="otherwise_they_wait_for_wi_fi">Иначе ждут Wi-Fi</string>
-    <string name="for_normalize_volume_and_crossfade_1">Для выравнивания громкости и плавного перехода, 1–4 MB на песню</string>
+    <string name="saved_covers_play_either_way">Сохранённые обложки играют в любом случае.</string>
+    <string name="otherwise_they_wait_for_wi_fi">Выкл.: они ждут Wi-Fi.</string>
+    <string name="for_normalize_volume_and_crossfade_1">Для функций «Одинаковая громкость для всех песен» и плавного перехода, 1–4 MB на песню</string>
     <string name="normalize_volume_and_crossfade_measure_each">Одинаковая громкость и плавный переход один раз измеряют каждую песню: громкость, как начинается и заканчивается музыка, бит. Песни на телефоне измеряются оттуда. Если выключено, остальные ждут Wi-Fi.</string>
     <string name="a_few_mb_a_song">Несколько MB на песню</string>
     <string name="sing_needs_each_song_whole_on">«Подпевай» нужна каждая песня целиком на телефоне. Если выключено, он ждёт Wi-Fi, если песня не скачана и не была прослушана до конца.</string>
@@ -2222,7 +2221,7 @@
     <string name="this_copy_of_prism_was_built">Эта сборка Prism собрана без Last.fm.</string>
     <string name="opens_last_fm_to_let_prism">Открывает Last.fm, чтобы разрешить Prism скробблинг</string>
     <string name="connected_as">Подключено как %1$s</string>
-    <string name="waiting_to_send"> · ждут отправки: %1$s</string>
+    <string name="waiting_to_send">" · ждут отправки: %1$s"</string>
     <string name="a_b_c_goes_to_last">«A, B и C» уходит в Last.fm как A</string>
     <string name="last_fm_matches_one_artist_per">Last.fm сопоставляет одного исполнителя на песню; песня с гостями часто не распознаётся, пока не отправлена только с основным исполнителем.</string>
     <string name="liking_here_loves_it_on_last">Лайк здесь — Love в Last.fm</string>
@@ -2279,7 +2278,7 @@
     <string name="join_2">Подключиться</string>
     <string name="joining">Подключаемся: %1$s…</string>
     <string name="friends_open_listen_together_in_prism">Друзья открывают «Слушать вместе» в Prism в той же сети Wi-Fi, нажимают на твой сеанс и вводят этот код.</string>
-    <string name="not_showing_up_for_them_they">Сеанс у них не появляется? Можно подключиться по адресу </string>
+    <string name="not_showing_up_for_them_they">"Сеанс у них не появляется? Можно подключиться по адресу "</string>
     <string name="play_something_and_everyone_hears_it">Включи что-нибудь — и это услышат все</string>
     <string name="everyone_in_the_session_hears_this">Это слышат все в сеансе</string>
     <string name="listening_2">Слушают (%1$s)</string>
@@ -2288,7 +2287,7 @@
     <string name="play_pause_and_skip_from_their">Включать, ставить на паузу и переключать со своих телефонов. Добавлять песни они могут всегда.</string>
     <string name="end_session">Завершить сеанс</string>
     <string name="s_session">Сеанс: %1$s</string>
-    <string name="listening_3"> · слушают: %1$s</string>
+    <string name="listening_3">" · слушают: %1$s"</string>
     <string name="play_here_too">Играть и здесь</string>
     <string name="the_same_music_plays_on_this">На этом телефоне играет та же музыка, синхронно с %1$s. Выкл.: только добавлять песни в их очередь.</string>
     <string name="out_of_step">Рассинхронизация</string>
@@ -2354,10 +2353,10 @@
     <string name="phone_speaker">Динамик телефона</string>
     <string name="bluetooth">Bluetooth</string>
     <string name="wired">Проводные</string>
-    <string name="playing"> · Играет</string>
+    <string name="playing">" · Играет"</string>
     <string name="prism_devices">Устройства Prism</string>
     <string name="bring_here">Забрать сюда</string>
-    <string name="connecting"> · Подключение…</string>
+    <string name="connecting">" · Подключение…"</string>
     <string name="none_found_they_show_here_when">Ничего не найдено. Устройства появятся здесь, если они в этой сети Wi-Fi и поддерживают Google Cast (Chromecast, Google TV) или DLNA / UPnP (часто это называется «общий доступ к медиа»).</string>
     <string name="translation_unavailable_right_now_prism_will">Перевод сейчас недоступен. Prism попробует ещё раз чуть позже.</string>
     <string name="open_lyrics">Открыть текст</string>
@@ -2370,7 +2369,7 @@
     <string name="no_lyrics_for_this_track">Для этого трека нет текста</string>
     <string name="change_lyrics_source">Сменить источник текста</string>
     <string name="lyrics_from">Текст: %1$s</string>
-    <string name="karaoke"> · Караоке</string>
+    <string name="karaoke">" · Караоке"</string>
     <string name="downloading_japanese_kanji_readings">Скачиваем чтения японских кандзи… %1$s%%</string>
     <string name="couldn_t_download_the_japanese_kanji">Не удалось скачать чтения японских кандзи. Нажми, чтобы повторить</string>
     <string name="better_romaji_for_japanese_tap_to">Более точное ромадзи для японского: нажми, чтобы скачать данные чтений (13 MB)</string>
@@ -2384,7 +2383,7 @@
     <string name="time_synced_lines">Синхронизация по строкам</string>
     <string name="plain_text">Обычный текст</string>
     <string name="not_available_for_this_song">Недоступно для этой песни</string>
-    <string name="censored"> · С цензурой</string>
+    <string name="censored">" · С цензурой"</string>
     <string name="search_with_another_title">Искать по другому названию</string>
     <string name="looking_up">Ищем «%1$s»</string>
     <string name="when_the_lyrics_are_listed_under">Если текст указан под другим названием</string>
@@ -2417,17 +2416,17 @@
     <string name="source">Источник</string>
     <string name="video_id">ID видео</string>
     <string name="stream">Поток</string>
-    <string name="t_2f_mb" formatted="false"> · %.2f MB</string>
+    <string name="t_2f_mb" formatted="false">" · %.2f MB"</string>
     <string name="format">Формат</string>
     <string name="hz_ch">%1$s Hz · %2$s кан.</string>
     <string name="output">Выход</string>
     <string name="hz">%1$s @ %2$s Hz</string>
-    <string name="offload"> · offload</string>
+    <string name="offload">" · offload"</string>
     <string name="device">Устройство</string>
     <string name="spatializer">Спатиалайзер</string>
     <string name="t_1f_lufs" formatted="false">%.1f LUFS</string>
     <string name="t_1f_db_youtube" formatted="false">%.1f dB (YouTube)</string>
-    <string name="gain_1f_db" formatted="false"> · усиление %.1f dB</string>
+    <string name="gain_1f_db" formatted="false">" · усиление %.1f dB"</string>
     <string name="effects">Эффекты</string>
     <string name="buffer">Буфер</string>
     <string name="t_1f_s_d_kbps_est" formatted="false">%.1f с · ~%d kbps</string>
@@ -2642,7 +2641,7 @@
     <string name="settings_playback_sound">Настройки → Воспроизведение и Настройки → Звук и качество.</string>
     <string name="speed_pitch_slowed_sped_up_or">Скорость и тональность: замедленно, ускоренно или любая тональность — в меню ⋯ плеера</string>
     <string name="how_songs_cross_in_a_crossfade">Как песни пересекаются при плавном переходе, метка, где вступает следующая, и смешивающиеся обложки</string>
-    <string name="normalize_volume_s_level_and_albums">Уровень выравнивания громкости и альбомы как есть</string>
+    <string name="normalize_volume_s_level_and_albums">Одинаковая громкость: её уровень и альбомы как есть</string>
     <string name="your_own_equalizer_presets_shared_as">Свои пресеты эквалайзера, которыми можно делиться кодами, — один для машины, другой для наушников</string>
     <string name="fades_for_the_sleep_timer_and">Затухание для таймера сна, паузы и воспроизведения</string>
     <string name="liked_how_prism_1_6_looked">Нравился вид Prism 1.6? Он вернулся — как вариант на выбор.</string>
@@ -2702,7 +2701,7 @@
     <string name="sort">Сортировка</string>
     <string name="no_matches">Нет совпадений</string>
     <string name="nothing_in_matches">В «%1$s» ничего не найдено по запросу «%2$s»</string>
-    <string name="yet_more_songs_are_still_loading"> — пока: остальные песни ещё загружаются.</string>
+    <string name="yet_more_songs_are_still_loading">" — пока: остальные песни ещё загружаются."</string>
     <string name="no_songs">Нет песен: %1$s</string>
     <string name="nothing_here_yet">Здесь пока ничего нет</string>
     <string name="start_radio">Включить радио</string>
@@ -2828,7 +2827,7 @@
     <string name="ones_that_aren_t_connected_yet">Те, что ещё не подключены</string>
     <string name="one_moment">Минутку…</string>
     <string name="move_the_music_there">Перенести музыку туда</string>
-    <string name="pairs_the_first_time"> · в первый раз нужно связать</string>
+    <string name="pairs_the_first_time">" · в первый раз нужно связать"</string>
     <string name="stop_casting">Остановить трансляцию</string>
     <string name="the_music_pauses_pick_this_phone">Музыка встанет на паузу; выбери этот телефон, чтобы продолжить здесь</string>
     <string name="looking_on_this_wi_fi">Ищем в этой сети Wi-Fi…</string>
@@ -2898,10 +2897,10 @@
     <string name="couldn_t_start">Не удалось запустить %1$s</string>
     <string name="point_at_a_prism_look_s">Наведи камеру на код стиля Prism</string>
     <string name="hosting_code">Ты организатор · код %1$s</string>
-    <string name="t_1_listening"> · 1 слушатель</string>
+    <string name="t_1_listening">" · 1 слушатель"</string>
     <string name="with">С %1$s</string>
-    <string name="adding_songs"> · добавляет песни</string>
-    <string name="out_of_step_2"> · рассинхронизация</string>
+    <string name="adding_songs">" · добавляет песни"</string>
+    <string name="out_of_step_2">" · рассинхронизация"</string>
     <string name="open_listen_together">Открыть «Слушать вместе»</string>
     <string name="connected_to_last_fm_as">Подключено к Last.fm как %1$s</string>
     <string name="last_fm_didn_t_connect_try">Не удалось подключить Last.fm. Попробуй ещё раз в настройках.</string>
@@ -2948,7 +2947,7 @@
     <string name="wouldn_t_play">не воспроизводится</string>
     <string name="min">%1$s мин</string>
     <string name="downloaded_2">Скачано: %1$s</string>
-    <string name="pages_2">Страниц: %1$s: </string>
+    <string name="pages_2">"Страниц: %1$s: "</string>
     <string name="offline">%1$s офлайн</string>
     <string name="copy_2">Копия: %1$s</string>
     <string name="hr">%1$s ч</string>
@@ -2959,7 +2958,7 @@
     <string name="light_2">Свет: %1$s</string>
     <string name="dp">%1$s dp</string>
     <string name="kbps">%1$s %2$s kbps</string>
-    <string name="by"> — %1$s</string>
+    <string name="by">" — %1$s"</string>
     <string name="kbps_2">%1$s kbps</string>
     <string name="itag">itag %1$s</string>
     <string name="client">клиент %1$s</string>
@@ -3597,6 +3596,12 @@
         <item quantity="many">прослушиваний</item>
         <item quantity="other">прослушивания</item>
     </plurals>
+    <plurals name="minutes_word">
+        <item quantity="one">минута</item>
+        <item quantity="few">минуты</item>
+        <item quantity="many">минут</item>
+        <item quantity="other">минуты</item>
+    </plurals>
     <plurals name="songs_word">
         <item quantity="one">песня</item>
         <item quantity="few">песни</item>
@@ -3640,10 +3645,10 @@
         <item quantity="other">Ищем тексты для %s файла…</item>
     </plurals>
     <plurals name="n_playlists_couldn_t_be_read">
-        <item quantity="one"> (не удалось прочитать %s плейлист)</item>
-        <item quantity="few"> (не удалось прочитать %s плейлиста)</item>
-        <item quantity="many"> (не удалось прочитать %s плейлистов)</item>
-        <item quantity="other"> (не удалось прочитать %s плейлиста)</item>
+        <item quantity="one">" (не удалось прочитать %s плейлист)"</item>
+        <item quantity="few">" (не удалось прочитать %s плейлиста)"</item>
+        <item quantity="many">" (не удалось прочитать %s плейлистов)"</item>
+        <item quantity="other">" (не удалось прочитать %s плейлиста)"</item>
     </plurals>
     <plurals name="taste_match_n_songs">
         <item quantity="one">Совпадение вкусов %1$s%% · %2$s песня</item>
@@ -3888,6 +3893,12 @@
         <item quantity="many">Скачивается %s песен</item>
         <item quantity="other">Скачивается %s песни</item>
     </plurals>
+    <plurals name="removing_n_downloads">
+        <item quantity="one">Удаляется %s загрузка</item>
+        <item quantity="few">Удаляются %s загрузки</item>
+        <item quantity="many">Удаляется %s загрузок</item>
+        <item quantity="other">Удаляется %s загрузки</item>
+    </plurals>
     <string name="kind_song">Песня</string>
     <string name="kind_video">Видео</string>
     <string name="kind_album">Альбом</string>
@@ -3990,10 +4001,10 @@
     <string name="lyrics_earlier">%1$s · текст раньше</string>
     <string name="lyrics_later">%1$s · текст позже</string>
     <plurals name="on_n_screens">
-        <item quantity="one"> на %s экране</item>
-        <item quantity="few"> на %s экранах</item>
-        <item quantity="many"> на %s экранах</item>
-        <item quantity="other"> на %s экрана</item>
+        <item quantity="one">" на %s экране"</item>
+        <item quantity="few">" на %s экранах"</item>
+        <item quantity="many">" на %s экранах"</item>
+        <item quantity="other">" на %s экрана"</item>
     </plurals>
     <string name="on_discord">В Discord</string>
     <string name="it_didn_t_load">не загрузилось</string>
@@ -4019,7 +4030,7 @@
     <string name="off_a_page_changes_at_once">Если выключить, страница меняется сразу и нажатие не попадёт на исчезающую.</string>
     <string name="fades_between_screens_keywords">анимация переход затухание экран страница вкладка</string>
     <string name="hide_status_bar_on_the_player">Скрывать только в плеере</string>
-    <string name="only_while_the_player_its_lyrics">Только пока открыт плеер, его текст или очередь</string>
+    <string name="only_while_the_player_its_lyrics">Скрыта в плеере: только пока открыт плеер, его текст или очередь.</string>
     <string name="volume_bar_like_the_progress_bar">Полоса громкости как полоса прогресса</string>
     <string name="same_style_and_thickness">Стиль и толщина полосы прогресса</string>
     <string name="handle_at_the_top">Ручка сверху</string>
@@ -4350,7 +4361,7 @@
     <string name="own_files_keywords">mp3 aac m4a ogg opus локальные мои свои файлы музыка вместо потока</string>
     <string name="x_from_your_file">%1$s, из твоего файла</string>
     <string name="n_from_your_own_song_files">%1$s из твоих файлов песен</string>
-    <string name="your_own_song_files_stay"> Твои собственные файлы песен (%1$s) тоже остаются на телефоне.</string>
+    <string name="your_own_song_files_stay">" Твои собственные файлы песен (%1$s) тоже остаются на телефоне."</string>
     <string name="mini_player_s_play_pause">«Играть/пауза» в мини-плеере</string>
     <string name="play_pause_button">Кнопка «Играть/пауза»</string>
     <string name="the_player_and_your_phone_s_controls_still_have_it">В плеере и в элементах управления телефона она остаётся</string>
@@ -5527,7 +5538,12 @@
     <string name="ms_new">Новое</string>
     <string name="ms_and_more">(ещё %1$d)</string>
     <string name="ms_song_plays">%1$s: прослушано %2$d раз</string>
-    <string name="ms_hours">Часов музыки: %1$d</string>
+    <plurals name="ms_hours">
+        <item quantity="one">Часов музыки: %1$d</item>
+        <item quantity="few">Часов музыки: %1$d</item>
+        <item quantity="many">Часов музыки: %1$d</item>
+        <item quantity="other">Часов музыки: %1$d</item>
+    </plurals>
     <string name="ms_songs">Разных песен: %1$d</string>
     <string name="ms_streak">Дней подряд: %1$d</string>
     <string name="ms_top_artist">%1$s — твой главный исполнитель %2$d года</string>
@@ -5580,7 +5596,7 @@
     <string name="canvas_lyrics_keywords">текст песни строка слова во весь экран кнопки скрыты караоке</string>
     <!-- 1.8.7 It just plays -->
     <string name="smooth_scrolling">Плавная прокрутка</string>
-    <string name="smooth_scrolling_info">Запрашивает у экрана максимальную частоту обновления, пока открыт Prism. Прокрутка выглядит плавнее на экранах с частотой 90 или 120 Гц, но батарея тратится быстрее. На экране 60 Гц ничего не меняется.</string>
+    <string name="smooth_scrolling_info">Запрашивает у экрана максимальную частоту обновления, пока открыт Prism. Прокрутка выглядит плавнее на экранах с частотой 90 или 120 Гц, но батарея тратится быстрее. На экране 60 Гц ничего не меняется. Режим производительности и режим энергосбережения отключают эту функцию, пока они включены.</string>
     <string name="smooth_scrolling_keywords">120 hz 90 hz fps частота обновления герц плавная прокрутка плавность экран дисплей быстрый кадры</string>
     <string name="saved_copy_plays_its_format">Играет копия, сохранённая на телефоне, в том формате, в котором она сохранена: %1$s</string>
     <string name="premium_held_back_by_mobile_quality">Лучшее качество Premium ограничено качеством мобильного интернета (%1$s); по Wi-Fi оно играет</string>
@@ -6067,6 +6083,107 @@
     <string name="screen_stays_on">Не гаснет</string>
     <string name="screen_sideways_full">Горизонтальное видео занимает его целиком</string>
     <string name="screen_sideways_in_player">Горизонтальное видео остаётся в плеере</string>
+    <!-- 1.8.9 -->
+    <string name="tour_189_lyrics_title">Тексты от всех</string>
+    <string name="tour_189_lyrics_about">У песни только простой текст или синхронизация не попадает? Синхронизируй сам.</string>
+    <string name="tour_189_lyrics_point_1">«%1$s» в меню текста: нажимай в начале каждой строки</string>
+    <string name="tour_189_lyrics_point_2">Потом сдвинь все строки раньше или позже или поправь одну</string>
+    <string name="tour_189_lyrics_point_3">«%1$s», чтобы текст достался и следующим. Всегда сначала спрашивает</string>
+    <string name="tour_189_lyrics_point_4">«%1$s», если текст песни расходится с музыкой</string>
+    <string name="tour_189_lyrics_coach">Открой текст, затем ⋯ и «%1$s».</string>
+    <string name="tour_189_also_about">Исправления по вашим сообщениям и кое-что из того, что вы просили.</string>
+    <string name="tour_189_also_drag">Перетаскивай песни в любое место очереди: она прокручивается, если держать их у края</string>
+    <string name="tour_189_also_shuffle">«%1$s»: сохранить перемешанный порядок или перемешать заново</string>
+    <string name="tour_189_also_episodes">«Выпуски на потом» можно переставлять, а выпуски убирать</string>
+    <string name="tour_189_also_widget">Кнопки виджета растут, когда увеличиваешь виджет</string>
+    <plurals name="your_n_artists">
+        <item quantity="one">Твой %d исполнитель</item>
+        <item quantity="few">Твои %d исполнителя</item>
+        <item quantity="many">Твои %d исполнителей</item>
+        <item quantity="other">Твои %d исполнителя</item>
+    </plurals>
+    <string name="tv_ambient_style">Вид фонового экрана</string>
+    <string name="tv_ambient_cover">Обложка и текст</string>
+    <string name="tv_ambient_black">Чёрный</string>
+    <string name="tv_ambient_black_info">Экран становится полностью чёрным, а музыка продолжает играть. Для OLED-телевизоров или тёмной комнаты.</string>
+    <string name="spot_mobile_data">И через мобильный интернет</string>
+    <string name="spot_mobile_data_info">Перечитывать плейлисты Spotify и понравившиеся раз в день и через мобильный интернет, не дожидаясь Wi-Fi.</string>
+    <string name="played_tap_title">Нажатие на сыгранную песню при перемешивании</string>
+    <string name="played_tap_new_shuffle">Перемешать заново с неё</string>
+    <string name="played_tap_keep_order">Сохранить порядок</string>
+    <string name="played_tap_info">Перемешать заново с неё: песня играет, а все остальные идут за ней в новом порядке. Сохранить порядок: песня играет снова, и перемешанный порядок продолжается с этого места.</string>
+    <string name="played_tap_keywords">перемешать сыгранные снова заново нажатие порядок предыдущие история</string>
+    <string name="canvas_loops_from_videos">Петли из клипов</string>
+    <string name="sync_these_lyrics">Синхронизировать этот текст</string>
+    <string name="synced_by_you">Синхронизировано тобой</string>
+    <string name="lyrics_you_synced_on_this_phone">Текст, который ты синхронизировал на этом телефоне</string>
+    <string name="sync_lyrics_title">Синхронизация текста</string>
+    <string name="sync_lyrics_tap_hint">Включи песню и нажимай в начале каждой строки</string>
+    <string name="sync_lyrics_tap_line">Нажми, когда начнётся эта строка</string>
+    <string name="sync_lyrics_tap_last">Отметить последнюю строку</string>
+    <string name="sync_lyrics_progress">Строки: %1$d из %2$d</string>
+    <string name="sync_lyrics_review">Проверить</string>
+    <string name="sync_lyrics_adjust_existing">Подправить</string>
+    <string name="sync_lyrics_re_tap">Отметить заново</string>
+    <string name="sync_lyrics_nudge_all">Сдвинуть все строки</string>
+    <string name="sync_lyrics_nudge_by">Сдвиг: %1$s</string>
+    <string name="sync_lyrics_tap_line_to_adjust">Нажми на строку, чтобы изменить её время</string>
+    <string name="sync_lyrics_stamp_now">Поставить текущее время</string>
+    <string name="sync_lyrics_play_line">Играть с этой строки</string>
+    <string name="sync_lyrics_restart">Начать песню сначала</string>
+    <string name="sync_lyrics_rewind">Назад на 5 секунд</string>
+    <string name="sync_lyrics_forward">Вперёд на 5 секунд</string>
+    <string name="sync_lyrics_saved">Синхронизированный текст сохранён</string>
+    <string name="sync_lyrics_save_failed">Не удалось сохранить</string>
+    <plurals name="sync_lyrics_untimed_lines">
+        <item quantity="one">%1$d строка ещё без времени</item>
+        <item quantity="few">%1$d строки ещё без времени</item>
+        <item quantity="many">%1$d строк ещё без времени</item>
+        <item quantity="other">%1$d строки ещё без времени</item>
+    </plurals>
+    <string name="sync_lyrics_discard_title">Отменить расставленное время?</string>
+    <string name="sync_lyrics_discard">Отменить</string>
+    <string name="sync_lyrics_keep_timing">Продолжить</string>
+    <string name="share_to_lrclib">Поделиться в LRCLIB</string>
+    <string name="report_wrong_lyrics">Сообщить о неверном тексте</string>
+    <string name="lrclib_share_saved_note">Сохранено на этом телефоне. Поделиться синхронизированным текстом в LRCLIB, чтобы он достался и другим?</string>
+    <string name="lrclib_share_intro">В LRCLIB отправляются только поля ниже. Без аккаунта и без данных о тебе.</string>
+    <string name="lrclib_share_what_sent">Что будет отправлено</string>
+    <string name="lrclib_field_title">Название</string>
+    <string name="lrclib_field_artist">Исполнитель</string>
+    <string name="lrclib_field_album">Альбом</string>
+    <string name="lrclib_field_length">Длительность</string>
+    <string name="lrclib_field_length_sec">%1$d с</string>
+    <string name="lrclib_field_synced">Синхронизированный текст</string>
+    <string name="lrclib_field_plain">Простой текст</string>
+    <string name="lrclib_missing_info">У этой песни нет названия, исполнителя или длительности, поэтому поделиться в LRCLIB нельзя.</string>
+    <string name="lrclib_requesting">Готовим отправку…</string>
+    <string name="lrclib_solving">Проходим проверку LRCLIB…</string>
+    <string name="lrclib_solving_tries">Проходим проверку LRCLIB… попыток: %1$s</string>
+    <string name="lrclib_publishing">Отправляем в LRCLIB…</string>
+    <string name="lrclib_shared">Отправлено в LRCLIB</string>
+    <string name="lrclib_share_failed">Не удалось поделиться в LRCLIB</string>
+    <string name="lrclib_share_failed_kept">Твой синхронизированный текст всё ещё сохранён на этом телефоне.</string>
+    <string name="turn_off_translation">Выключить перевод</string>
+    <string name="clear_kept_copies">Удалить сохранённые копии</string>
+    <string name="clear_kept_copies_title">Удалить сохранённые копии плейлистов?</string>
+    <string name="clear_kept_copies_body">Из Prism будут удалены копии из YouTube Music: %1$s. Твои плейлисты в YouTube Music не изменятся.</string>
+    <string name="cleared_kept_copies">Удалено: %1$s</string>
+    <string name="collection_older_copy">Не удалось загрузить свежую версию. Это копия, сохранённая %1$s.</string>
+    <string name="songs_covers_shape_info">Песни в списках и очереди. У клипа остаются скруглённые углы.</string>
+    <string name="albums_covers_shape_info">Альбомы и плейлисты, везде, где видны их обложки.</string>
+    <string name="artists_pictures_shape_info">Исполнители, везде, где видны их фото.</string>
+    <string name="show_only_the_translation">Показывать только перевод</string>
+    <string name="show_only_the_translation_info">Заменяет каждую исходную строку текста в плеере её переводом. Строки без перевода остаются без изменений.</string>
+    <string name="sleep_timer_hours">Часы</string>
+    <string name="sleep_timer_minutes">Минуты</string>
+    <string name="sleep_timer_increase">Увеличить</string>
+    <string name="sleep_timer_decrease">Уменьшить</string>
+    <string name="mini_player_large_cover">Крупная обложка в мини-плеере</string>
+    <string name="larger_cover">Крупная обложка</string>
+    <string name="larger_cover_info">Обложка альбома чуть крупнее в мини-плеере со стилем «Карточка».</string>
+    <string name="larger_cover_keywords">мини-плеер мини плеер крупнее больше увеличить обложка картинка альбом карточка mini player cover</string>
+    <string name="larger_cover_needs">Стиль «Карточка»</string>
     <string name="section_new_episodes">Новые выпуски</string>
     <string name="podcast_top_shows">Популярные подкасты</string>
 </resources>

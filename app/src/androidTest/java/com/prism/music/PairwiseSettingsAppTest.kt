@@ -107,7 +107,10 @@ class PairwiseSettingsAppTest {
     private fun assertOn(what: String, song: Song, device: UiDevice) {
         val exo = PlaybackServices.playerForTest ?: error("no player")
         val skip = PlaybackServices.skipFadeForTest
-        assertTrue("$what: still blending 12 s on", waitFor(12_000) { onMain { skip?.active != true }.takeIf { it } } == true)
+        // 1.8.9: the rules end every blend by their limit (12.5 s), and an ending near it can start at 12 s and take up to
+        // 350 ms: waiting only 12 s counted right endings as failures (a clean in-step hand-over at 12.011 s on mid).
+        val limit = com.prism.music.playback.SkipFadeRules.LIMIT_MS
+        assertTrue("$what: still blending past the ${limit / 1000.0} s limit", waitFor(limit + 500) { onMain { skip?.active != true }.takeIf { it } } == true)
         assertEquals("$what: the song Prism says", song.id, onMain { c.player.currentSong.value?.id })
         assertEquals("$what: the song the player has", song.id, onMain { exo.currentMediaItem?.mediaId })
         assertEquals("$what: one player at full volume", 1f, onMain { exo.volume })
