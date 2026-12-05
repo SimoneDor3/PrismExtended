@@ -88,3 +88,5 @@
 {"t": "2026-12-05T22:27:55+01:00", "kind": "decision", "text": "D-025 accepted: The one-time switch to fork releases is done by hand"}
 {"t": "2026-12-05T22:36:02+01:00", "kind": "decision", "text": "D-026 accepted: The sync bundle v3 format"}
 {"t": "2026-12-05T22:36:28+01:00", "kind": "discovery", "text": "Wayfinder: sync bundle v3 format settled (D-026)", "command": "/mattpocock-skills:wayfinder"}
+{"t": "2026-12-05T22:41:59+01:00", "kind": "decision", "text": "D-027 accepted: Which settings sync between phone and PC"}
+{"t": "2026-12-05T22:42:11+01:00", "kind": "discovery", "text": "Wayfinder: settings that sync settled (D-027)", "command": "/mattpocock-skills:wayfinder"}

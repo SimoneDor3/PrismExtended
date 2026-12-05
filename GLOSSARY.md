@@ -41,3 +41,7 @@ _Avoid_: timestamp, updatedAt
 **Tombstone**:
 The record that an item was removed, kept so the removal reaches the other device; never deleted.
 _Avoid_: deletion flag, soft delete
+
+**Device-only setting**:
+A setting that never leaves the device it was set on, because it depends on that device: its screen, its network, its hardware or its files. Every other setting syncs.
+_Avoid_: local setting (local means the listener's own song files), private setting
