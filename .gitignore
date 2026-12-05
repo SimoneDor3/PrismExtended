@@ -14,3 +14,7 @@ captures/
 keystore.properties
 CLAUDE.md
 graphify-out/
+
+# Prism Desktop (desktop/): build output, and the pinned binaries (mpv, yt-dlp) fetched into vendor/
+desktop/target/
+desktop/vendor/

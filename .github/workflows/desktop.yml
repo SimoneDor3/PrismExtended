@@ -1,0 +1,40 @@
+name: Desktop
+
+on:
+  push:
+    branches: [main, feat/desktop-app]
+    paths: ["desktop/**", ".github/workflows/desktop.yml"]
+  pull_request:
+    paths: ["desktop/**", ".github/workflows/desktop.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      # rustup 1.28+ doesn't install a pinned toolchain on its own: install what rust-toolchain.toml
+      # names and make it the default, so rust-cache's key (rustc -vV, run from the repo root) sees it.
+      - run: |
+          rustup toolchain install
+          rustup default ((rustup show active-toolchain) -split ' ')[0]
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop
+          save-if: ${{ github.event_name == 'push' }}
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked

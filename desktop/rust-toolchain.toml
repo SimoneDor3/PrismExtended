@@ -1,0 +1,4 @@
+# D-022: exactly 1.100.1 (Rune itself pins 1.99.1); bumps are deliberate, in their own commit.
+[toolchain]
+channel = "1.100.1"
+components = ["clippy", "rustfmt"]

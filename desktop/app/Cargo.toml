@@ -1,0 +1,10 @@
+[package]
+name = "prism-desktop"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+prism_core = { path = "../core" }
+rune.workspace = true

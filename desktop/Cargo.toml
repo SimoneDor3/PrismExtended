@@ -1,0 +1,25 @@
+[workspace]
+resolver = "3"
+members = ["core", "app"]
+
+[workspace.package]
+edition = "2024"
+license = "GPL-3.0-or-later"
+
+[workspace.dependencies]
+# D-001, D-022: Rune's dev tip on S0.1's day (2026-12-05), by full hash. Bump only at a milestone
+# boundary or for a D-013 fix, in its own commit, with every test and approved render rerun.
+rune = { git = "https://github.com/anomalyco/rune", rev = "065f833de2739ab2bb814b2b0f71930d1e0b9d33" }
+
+# Rune builds on patched copies of these crates (its own [patch.crates-io], vendor/*); an app that
+# builds Rune patches them too, from the same commit.
+[patch.crates-io]
+wgpu-hal = { git = "https://github.com/anomalyco/rune", rev = "065f833de2739ab2bb814b2b0f71930d1e0b9d33" }
+naga = { git = "https://github.com/anomalyco/rune", rev = "065f833de2739ab2bb814b2b0f71930d1e0b9d33" }
+winit = { git = "https://github.com/anomalyco/rune", rev = "065f833de2739ab2bb814b2b0f71930d1e0b9d33" }
+sctk-adwaita = { git = "https://github.com/anomalyco/rune", rev = "065f833de2739ab2bb814b2b0f71930d1e0b9d33" }
+parley_engine = { git = "https://github.com/anomalyco/rune", rev = "065f833de2739ab2bb814b2b0f71930d1e0b9d33" }
+accesskit_windows = { git = "https://github.com/anomalyco/rune", rev = "065f833de2739ab2bb814b2b0f71930d1e0b9d33" }
+accesskit_atspi_common = { git = "https://github.com/anomalyco/rune", rev = "065f833de2739ab2bb814b2b0f71930d1e0b9d33" }
+accesskit_unix = { git = "https://github.com/anomalyco/rune", rev = "065f833de2739ab2bb814b2b0f71930d1e0b9d33" }
+accesskit_macos = { git = "https://github.com/anomalyco/rune", rev = "065f833de2739ab2bb814b2b0f71930d1e0b9d33" }
