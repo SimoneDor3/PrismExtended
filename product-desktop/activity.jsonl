@@ -90,3 +90,5 @@
 {"t": "2026-12-05T22:36:28+01:00", "kind": "discovery", "text": "Wayfinder: sync bundle v3 format settled (D-026)", "command": "/mattpocock-skills:wayfinder"}
 {"t": "2026-12-05T22:41:59+01:00", "kind": "decision", "text": "D-027 accepted: Which settings sync between phone and PC"}
 {"t": "2026-12-05T22:42:11+01:00", "kind": "discovery", "text": "Wayfinder: settings that sync settled (D-027)", "command": "/mattpocock-skills:wayfinder"}
+{"t": "2026-12-05T22:46:27+01:00", "kind": "decision", "text": "D-028 accepted: How parity fixtures pin the randomness in mixes and shuffle"}
+{"t": "2026-12-05T22:46:46+01:00", "kind": "discovery", "text": "Wayfinder: parity randomness settled (D-028); map has no open tickets", "command": "/mattpocock-skills:wayfinder"}

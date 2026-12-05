@@ -45,3 +45,9 @@ _Avoid_: deletion flag, soft delete
 **Device-only setting**:
 A setting that never leaves the device it was set on, because it depends on that device: its screen, its network, its hardware or its files. Every other setting syncs.
 _Avoid_: local setting (local means the listener's own song files), private setting
+
+### Testing
+
+**Parity fixture**:
+A shared test case, made by running Android's own code on fixed inputs (a history, a date, a time zone), that Prism Desktop must reproduce: exactly for mixes and radio, by the same rules for shuffle.
+_Avoid_: golden file, snapshot
