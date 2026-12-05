@@ -31,9 +31,16 @@ jobs:
   release:
     # Never on copies of this repository.
     if: github.repository == 'SimoneDor3/PrismExtended'
-    runs-on: ubuntu-latest
-    timeout-minutes: 120
+    # Windows, like the machine Prism is developed and tested on: on Linux the lock screen's pixel tests differ by a
+    # font's worth of pixels, and the test classes run in another order (ReplaySectionsTest's first-test-in-a-JVM case).
+    runs-on: windows-latest
+    timeout-minutes: 150
+    defaults:
+      run:
+        shell: bash
     steps:
+      # Keep the repository's LF line endings (Windows runners default to CRLF): settle_strings.py reads git's markers.
+      - run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
         with:
           ref: main
@@ -82,7 +89,7 @@ jobs:
           cat merge.log
           conflicted=$(git diff --name-only --diff-filter=U)
           others=$(echo "$conflicted" | grep -v '/strings\.xml$' || true)
-          if [ -z "$others" ] && python3 tools/fork-release/settle_strings.py $conflicted >> merge.log 2>&1; then
+          if [ -z "$others" ] && python tools/fork-release/settle_strings.py $conflicted >> merge.log 2>&1; then
             git add $conflicted && git commit --no-edit >> merge.log
             echo "ok=true" >> "$GITHUB_OUTPUT"
           else
@@ -112,8 +119,11 @@ jobs:
       - name: Unit tests (one rerun)
         id: tests
         if: steps.version.outputs.ok == 'true'
+        # HotSpot's C2 compiler can crash the test JVM on Robolectric's SQLiteOpenHelper on Windows (seen on JDK 21).
+        env:
+          JAVA_TOOL_OPTIONS: "-XX:CompileCommand=exclude,android/database/sqlite/SQLiteOpenHelper.*"
         run: |
-          python3 -m unittest discover tools/fork-release > tests.log 2>&1 \
+          python -m unittest discover tools/fork-release > tests.log 2>&1 \
             && { ./gradlew testDebugUnitTest >> tests.log 2>&1 || ./gradlew testDebugUnitTest >> tests.log 2>&1; } \
             && echo "ok=true" >> "$GITHUB_OUTPUT" || echo "ok=false" >> "$GITHUB_OUTPUT"
           tail -40 tests.log
