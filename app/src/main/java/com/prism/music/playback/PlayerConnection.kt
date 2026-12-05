@@ -31,7 +31,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-data class QueueEntry(val index: Int, val song: Song, val uid: String)
+data class QueueEntry(val index: Int, val song: Song, val uid: String, /** I111: a copy the listener queued. */ val queuedMark: Boolean = false)
 
 /** Repeat's next state, the player's and the lock screen's (1.8.3, D47) alike: off → all → one → off. */
 fun nextRepeatMode(mode: Int): Int = when (mode) {
@@ -550,7 +550,7 @@ class PlayerConnection(private val context: Context, private val c: AppContainer
         val ahead = playOrder(p).let { o -> o.drop(o.indexOf(playing) + 1) }
         // What the listener lined up with Play next stays next; so does a next song that's about to start (its stream
         // is ready, and a crossfade may be under way).
-        val queued = ahead.takeWhile { p.getMediaItemAt(it).mediaId in c.queue.userQueued.value }.size
+        val queued = ahead.takeWhile(p.queuedTest(c.queue.userQueued.value, ahead)).size
         val soon = p.duration > 0 && p.duration - p.currentPosition < SOON_MS
         p.setShuffleOrder(order.scattered((at until at + items.size).toList(), playing, keep = queued + if (soon) 1 else 0))
     }
@@ -629,7 +629,7 @@ class PlayerConnection(private val context: Context, private val c: AppContainer
         if (queued.isEmpty()) return emptyList()
         val order = playOrder(p)
         val ahead = order.drop(order.indexOf(p.currentMediaItemIndex) + 1)
-        return QueueEdit.keptForNewList(ahead) { p.getMediaItemAt(it).mediaId in queued }.mapNotNull { p.getMediaItemAt(it).toSong() }
+        return QueueEdit.keptForNewList(ahead, p.queuedTest(queued, ahead)).mapNotNull { p.getMediaItemAt(it).toSong() }
     }
 
     /** [start] on the player, after the service's fade-out when it makes one; later commands are held until it has run. */
@@ -793,7 +793,12 @@ class PlayerConnection(private val context: Context, private val c: AppContainer
         val p = player
         val keeps = c.settings.current.behavior.tapSong == com.prism.music.data.prefs.TapSong.KEEPS_THE_QUEUE
         // Nothing playing (or the player not up yet): there's no queue to keep, so the list plays as it always did.
-        if (song == null || !keeps || p == null || p.mediaItemCount == 0 || heldForQueue != null) { playQueue(songs, index, source); return }
+        if (song == null || !keeps || p == null || p.mediaItemCount == 0 || heldForQueue != null) {
+            // I96 (1.8.9): with "Keep the order", a song already played of the list playing shuffled just plays again.
+            val played = song?.let { playedAgain(it, source) }
+            if (played != null) skipTo(played) else playQueue(songs, index, source)
+            return
+        }
         val allowed = playable(listOf(song)) ?: return
         if (p.currentMediaItem?.mediaId == song.id) {
             if (!p.isPlaying) { if (p.playbackState == Player.STATE_IDLE) p.prepare(); p.play() }
@@ -805,13 +810,26 @@ class PlayerConnection(private val context: Context, private val c: AppContainer
         if (next != C.INDEX_UNSET) skipTo(next)
     }
 
+    /**
+     * I96: the queue index of [song] among the songs already played, when a tap on it keeps the shuffled order ("Keep the
+     * order", [source] is the list playing and it's shuffled); null when the tap should start the list as ever.
+     */
+    private fun playedAgain(song: Song, source: QueueSource): Int? {
+        val p = player ?: return null
+        if (c.settings.current.behavior.playedTap != com.prism.music.data.prefs.PlayedTap.KEEP_ORDER) return null
+        if (heldForQueue != null || !p.shuffleModeEnabled || !sameList(c.queue.source.value, source)) return null
+        val order = playOrder(p)
+        val now = order.indexOf(p.currentMediaItemIndex)
+        return order.take(now.coerceAtLeast(0)).lastOrNull { p.getMediaItemAt(it).mediaId == song.id }
+    }
+
     fun playNext(song: Song) = playNext(listOf(song), null)
 
     fun addToQueue(song: Song) = addToQueue(listOf(song), null)
 
     /** Songs the listener adds go in at [at]; autoplay's suggestions (after them) move along. */
     private fun insertQueued(p: ExoPlayer, at: Int, songs: List<Song>) {
-        p.addMediaItems(at, songs.map { it.toMediaItem() })
+        p.addMediaItems(at, songs.map { it.toMediaItem().withQueuedMark(true) })
         val auto = c.queue.autoplayStart.value
         if (auto >= at) c.queue.autoplayStart.value = auto + songs.size
         c.queue.userQueued.value = c.queue.userQueued.value + songs.map { it.id }
@@ -858,6 +876,7 @@ class PlayerConnection(private val context: Context, private val c: AppContainer
         val ids = songs.map { it.id }
         if (aheadIds.take(ids.size) == ids) {
             c.queue.userQueued.value = c.queue.userQueued.value + ids
+            ahead.take(ids.size).forEach { markIfCopied(p, it) }
             return
         }
         QueueEdit.copiesMovingUp(aheadIds, ids).map { ahead[it] }.sortedDescending().forEach { removeAt(it) }
@@ -881,7 +900,8 @@ class PlayerConnection(private val context: Context, private val c: AppContainer
                 val nextInOrder = c.settings.current.behavior.addToQueue == com.prism.music.data.prefs.AddToQueue.NEXT_IN_ORDER
                 // Q1: the song the add plays straight after (the listener's last queued song coming next, else the playing one).
                 val after = if (!nextInOrder) cur else playOrder(p).let { o ->
-                    QueueEdit.nextInOrderAfter(o.drop(o.indexOf(cur) + 1), cur) { p.getMediaItemAt(it).mediaId in c.queue.userQueued.value }
+                    val ahead = o.drop(o.indexOf(cur) + 1)
+                    QueueEdit.nextInOrderAfter(ahead, cur, p.queuedTest(c.queue.userQueued.value, ahead))
                 }
                 val at = when {
                     // Q1 (1.8.8.5): next, after the listener's own songs that come next, in the order added.
@@ -891,7 +911,8 @@ class PlayerConnection(private val context: Context, private val c: AppContainer
                     // Already into autoplay's songs: after anything else queued, before the next suggestion.
                     else -> {
                         var i = cur + 1
-                        while (i < p.mediaItemCount && p.getMediaItemAt(i).mediaId in c.queue.userQueued.value) i++
+                        val mine = p.queuedTest(c.queue.userQueued.value, (cur + 1 until p.mediaItemCount).toList())
+                        while (i < p.mediaItemCount && mine(i)) i++
                         i
                     }
                 }
@@ -1060,12 +1081,17 @@ class PlayerConnection(private val context: Context, private val c: AppContainer
         if (p.shuffleModeEnabled) (p.shuffleOrder as? HistoryShuffleOrder)?.let {
             val order = playOrder(p)
             val played = order.indexOf(index).let { at -> at >= 0 && at < order.indexOf(p.currentMediaItemIndex) }
-            p.setShuffleOrder(if (played) HistoryShuffleOrder.shuffled(p.mediaItemCount, index) { p.currentMediaItemIndex } else it.playingNext(p.currentMediaItemIndex, index))
+            // I96 (1.8.9): with "Keep the order", a played song just plays again and the order goes on from there.
+            if (!played) p.setShuffleOrder(it.playingNext(p.currentMediaItemIndex, index))
+            else if (c.settings.current.behavior.playedTap == com.prism.music.data.prefs.PlayedTap.NEW_SHUFFLE) {
+                p.setShuffleOrder(HistoryShuffleOrder.shuffled(p.mediaItemCount, index) { p.currentMediaItemIndex })
+            }
         }
         // Q1 (1.8.8.5): with "Next, in the order added", the listener's queued songs between the playing song and the one
         // tapped follow it, in their order, instead of being left behind.
         else if (c.settings.current.behavior.addToQueue == com.prism.music.data.prefs.AddToQueue.NEXT_IN_ORDER) {
-            val carry = QueueEdit.carriedOnJump(p.currentMediaItemIndex, index) { p.getMediaItemAt(it).mediaId in c.queue.userQueued.value }
+            val ahead = (p.currentMediaItemIndex + 1 until p.mediaItemCount).toList()
+            val carry = QueueEdit.carriedOnJump(p.currentMediaItemIndex, index, p.queuedTest(c.queue.userQueued.value, ahead))
             for (k in carry.asReversed()) {
                 // Out from before the tapped song, in straight after it (which moves one place up each time).
                 p.moveMediaItem(k, index)
@@ -1081,6 +1107,13 @@ class PlayerConnection(private val context: Context, private val c: AppContainer
         p.play()
     }
     fun removeAt(index: Int) = withPlayer {
+        // N1: a stale index (the web remote, a held skip-blend queue) is a no-op, as removeMediaItem's own was before 1.8.9.
+        if (index !in 0 until it.mediaItemCount) return@withPlayer
+        // I111 review: an added copy taken out takes its song out of "Next in queue" too (unless another added copy of
+        // it is still to come: N2, a played one's mark doesn't count), or the list's own copy of it would show there in
+        // its place.
+        val gone = it.getMediaItemAt(index)
+        if (gone.queuedMark && !copyComing(it, index)) c.queue.userQueued.value = c.queue.userQueued.value - gone.mediaId
         it.removeMediaItem(index)
         val auto = c.queue.autoplayStart.value
         if (auto > index) c.queue.autoplayStart.value = auto - 1
@@ -1116,6 +1149,8 @@ class PlayerConnection(private val context: Context, private val c: AppContainer
                 // the list and its place in the play order is set below.
                 val at = if (shuffled) index.coerceAtMost(q.mediaItemCount) else now.getOrNull(spot) ?: q.mediaItemCount
                 q.addMediaItem(at, item)
+                // I111 review: an added copy put back is the listener's again.
+                if (item.queuedMark) c.queue.userQueued.value = c.queue.userQueued.value + item.mediaId
                 val auto = c.queue.autoplayStart.value
                 // Back among the songs it was with: before autoplay's suggestions, or one of them.
                 if (auto >= 0 && (auto > at || auto == at && !wasAuto)) c.queue.autoplayStart.value = auto + 1
@@ -1147,12 +1182,49 @@ class PlayerConnection(private val context: Context, private val c: AppContainer
         c.queue.autoplayStart.value = plan.autoplayStart
     }
 
+    /** Whether an added copy of the song at [index] other than itself is still to come. */
+    private fun copyComing(p: ExoPlayer, index: Int): Boolean {
+        val id = p.getMediaItemAt(index).mediaId
+        val order = playOrder(p)
+        return order.drop(order.indexOf(p.currentMediaItemIndex) + 1).any { i ->
+            i != index && p.getMediaItemAt(i).let { it.mediaId == id && it.queuedMark }
+        }
+    }
+
+    /** I111: a song made "queued" where another copy of it is coming too needs the mark, or it would read as the list's. */
+    private fun markIfCopied(p: ExoPlayer, index: Int) {
+        val item = p.getMediaItemAt(index)
+        if (!item.queuedMark && index != p.currentMediaItemIndex && copyAhead(p, index)) p.replaceKeepingOrder(index, item.withQueuedMark(true))
+    }
+
+    /** N4: another copy of the song at [index], marked or not, is still to come (the id alone can't tell the two apart). */
+    private fun copyAhead(p: ExoPlayer, index: Int): Boolean {
+        val id = p.getMediaItemAt(index).mediaId
+        val order = playOrder(p)
+        return order.drop(order.indexOf(p.currentMediaItemIndex) + 1).any { i -> i != index && p.getMediaItemAt(i).mediaId == id }
+    }
+
+    /** I113 (1.8.9): the song at [index], dragged across "Next in queue"'s edge, joins it ([on]) or leaves it. */
+    fun setQueued(index: Int, on: Boolean) = withPlayer { p ->
+        if (index !in 0 until p.mediaItemCount || index == p.currentMediaItemIndex) return@withPlayer
+        val item = p.getMediaItemAt(index)
+        if (on) {
+            c.queue.userQueued.value = c.queue.userQueued.value + item.mediaId
+            markIfCopied(p, index)
+        } else {
+            if (item.queuedMark) p.replaceKeepingOrder(index, item.withQueuedMark(false))
+            // Another added copy still coming keeps the id: this one reads as the list's beside it.
+            if (!copyComing(p, index)) c.queue.userQueued.value = c.queue.userQueued.value - item.mediaId
+        }
+    }
+
     /** The songs at [indices] play straight after the current one, in the order they're in now. */
     fun moveNext(indices: Collection<Int>) = withPlayer { p ->
         val cur = p.currentMediaItemIndex
         val picked = inPlayOrder(p, indices).filter { it != cur }
         if (picked.isEmpty()) return@withPlayer
         c.queue.userQueued.value = c.queue.userQueued.value + picked.map { p.getMediaItemAt(it).mediaId }
+        picked.forEach { markIfCopied(p, it) }
         if (p.shuffleModeEnabled) {
             // Each one straight after the current song, last first, so they end up in their order.
             picked.asReversed().forEach { moveInPlayOrder(it, cur, after = true) }
@@ -1399,6 +1471,9 @@ class PlayerConnection(private val context: Context, private val c: AppContainer
 
     // ------------------------------------------------------------ State mirroring
 
+    /** A test's player has no service to say it changed. */
+    internal fun refreshForTest() = refresh()
+
     private fun refresh() {
         val p = player ?: return
         val item = p.currentMediaItem
@@ -1422,7 +1497,7 @@ class PlayerConnection(private val context: Context, private val c: AppContainer
         _queue.value = (0 until p.mediaItemCount).mapNotNull { i ->
             val mi: MediaItem = p.getMediaItemAt(i)
             val n = seen.merge(mi.mediaId, 1, Int::plus) ?: 1
-            mi.toSong()?.let { QueueEntry(i, it, "${mi.mediaId}#$n") }
+            mi.toSong()?.let { QueueEntry(i, it, "${mi.mediaId}#$n", mi.queuedMark) }
         }
         _upNext.value = buildList {
             val tl = p.currentTimeline

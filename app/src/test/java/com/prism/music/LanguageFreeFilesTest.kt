@@ -48,7 +48,7 @@ class LanguageFreeFilesTest {
     // A settings store made here keeps reading on its scope until that ends: ended after each test, so it can't hold
     // the one per-process store for later classes (SolidColorBackdropTest's backup restore never came round).
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    @After fun back() { Locale.setDefault(before); scope.cancel() }
+    @After fun back() { Locale.setDefault(before); scope.cancel(); Strings.resources = null }
 
     private val languages = listOf("en-US", "de-DE", "ar", "ar-EG", "fa-IR", "tr-TR", "ja-JP", "zh-CN", "hi-IN")
     private fun <T> inEach(block: (String) -> T): Map<String, T> = languages.associateWith { tag ->

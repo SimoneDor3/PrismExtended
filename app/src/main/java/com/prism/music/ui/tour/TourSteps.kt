@@ -58,8 +58,10 @@ enum class TourTopic(val icon: ImageVector) {
 /**
  * What's new's "Show me" with the coach (1.8.8): the place opens with the hole on [anchor] and [caption] beside it; the
  * step is done when [done] says so (never, by default: the person looks, then taps "Back to what's new").
+ * [openPlayer] (1.8.9): the control is in the player, which opens over the place (nothing playing: no player, and the
+ * card's text says where it is).
  */
-class ShowMeCoach(val anchor: TourAnchor, val caption: String, val done: (TourState) -> Boolean = { false })
+class ShowMeCoach(val anchor: TourAnchor, val caption: String, val done: (TourState) -> Boolean = { false }, val openPlayer: Boolean = false)
 
 /**
  * One page of Prism's tour.
@@ -137,6 +139,8 @@ private const val V1_8_7_6 = 67
 const val V1_8_8 = 68
 /** Prism 1.8.8.5 (build 70; 69 went to the 1.8.8.1 fix): your queue, your way, and a tidier Library. */
 const val V1_8_8_5 = 70
+/** Prism 1.8.9 (build 71): lyrics, from everyone (sync them yourself, share them to LRCLIB). */
+const val V1_8_9 = 71
 
     /**
      * 1.8.8's headline card (`tour_188_mix_*`) is worded from what Mix ships (2026-11-22, in all languages). Its Show me
@@ -151,7 +155,7 @@ const val V1_8_8_5 = 70
         V1_7 to "1.7", V1_7_2 to "1.7.2", V1_7_3 to "1.7.3", V1_7_4 to "1.7.4", V1_7_5 to "1.7.5", V1_7_6 to "1.7.6",
         V1_7_7 to "1.7.7", V1_7_8 to "1.7.8", V1_7_9 to "1.7.9", V1_7_9_2 to "1.7.9.2", V1_8_0 to "1.8.0", V1_8_1 to "1.8.1",
         V1_8_2 to "1.8.2", V1_8_3 to "1.8.3", V1_8_4 to "1.8.4", V1_8_5 to "1.8.5", V1_8_6 to "1.8.6", V1_8_7 to "1.8.7",
-        V1_8_7_5 to "1.8.7.5", V1_8_7_6 to "1.8.7.6", V1_8_8 to "1.8.8", V1_8_8_5 to "1.8.8.5",
+        V1_8_7_5 to "1.8.7.5", V1_8_7_6 to "1.8.7.6", V1_8_8 to "1.8.8", V1_8_8_5 to "1.8.8.5", V1_8_9 to "1.8.9",
     )
 
     /**
@@ -944,6 +948,34 @@ const val V1_8_8_5 = 70
         ),
         // 1.8.8, the first release under the two-card rule (plan-tour.md §3 C, D8): the headline, whose Show me uses the
         // coach, then "Also new"; four points each at most.
+        // 1.8.9: lyrics you sync yourself and share (headline, Show me on the player's Lyrics button), then the rest.
+        TourStep(
+            V1_8_9, PrismIcons.Lyrics, tr(R.string.tour_189_lyrics_title),
+            tr(R.string.tour_189_lyrics_about),
+            listOf(
+                tr(R.string.tour_189_lyrics_point_1, tr(R.string.sync_these_lyrics)),
+                tr(R.string.tour_189_lyrics_point_2),
+                tr(R.string.tour_189_lyrics_point_3, tr(R.string.share_to_lrclib)),
+                tr(R.string.tour_189_lyrics_point_4, tr(R.string.report_wrong_lyrics)),
+            ),
+            listOf(PrismIcons.Sync, PrismIcons.Upload),
+            showMe = Routes.HOME,
+            topic = TourTopic.PLAYING,
+            coach = ShowMeCoach(TourAnchor.PLAYER_LYRICS, tr(R.string.tour_189_lyrics_coach, tr(R.string.sync_these_lyrics)), openPlayer = true),
+        ),
+        TourStep(
+            V1_8_9, PrismIcons.Check, tr(R.string.also_new),
+            tr(R.string.tour_189_also_about),
+            listOf(
+                tr(R.string.tour_189_also_drag),
+                tr(R.string.tour_189_also_shuffle, tr(R.string.played_tap_title)),
+                tr(R.string.tour_189_also_episodes),
+                tr(R.string.tour_189_also_widget),
+            ),
+            listOf(PrismIcons.Queue, PrismIcons.Library),
+            support = true,
+            topic = TourTopic.PLAYING,
+        ),
         // 1.8.8.5: the queue (headline, Show me on Add to queue), then the Library's smaller things.
         TourStep(
             V1_8_8_5, PrismIcons.Queue, tr(R.string.tour_1885_queue_title),

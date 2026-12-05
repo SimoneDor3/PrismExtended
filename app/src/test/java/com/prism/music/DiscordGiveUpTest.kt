@@ -94,6 +94,30 @@ class DiscordGiveUpTest {
         assertEquals(DiscordPresence.State.OFF, p.state.value)
     }
 
+    /**
+     * 1.8.9 (I101, #597's diagnostics had no Discord line at all): each try, the failure and the giving up go into the
+     * playback diagnostics, and the session token never does.
+     */
+    @Test fun eachTryAndTheGivingUpAreInTheDiagnosticsWithoutTheToken() {
+        val log = java.io.File(context.filesDir, "diagnostics/audio.log")
+        log.delete()
+        com.prism.music.playback.AudioDiagnostics.init(context)
+        com.prism.music.playback.AudioDiagnostics.setEnabled(true) { "test" }
+        try {
+            val p = presence("ws://127.0.0.1:${deadPort()}/")
+            waitFor(p, DiscordPresence.State.FAILED)
+            val until = System.currentTimeMillis() + 5_000
+            while (!(log.takeIf { it.exists() }?.readText().orEmpty().contains("gave up")) && System.currentTimeMillis() < until) Thread.sleep(20)
+            val lines = log.readText().lines().filter { "[discord]" in it }
+            assertEquals(lines.joinToString("\n"), 3, lines.count { "connecting (try" in it })
+            assertEquals(lines.joinToString("\n"), 3, lines.count { "connection failed: " in it })
+            assertTrue(lines.joinToString("\n"), lines.last().contains("gave up after 3 tries"))
+            assertTrue("the token is never written", lines.none { "test-token" in it })
+        } finally {
+            com.prism.music.playback.AudioDiagnostics.setEnabled(false) { "" }
+        }
+    }
+
     @Test fun theFailedLinesSayTheirReason() {
         assertEquals(tr(R.string.discord_failed_code, 4000), discordValue(true, true, DiscordPresence.State.FAILED, null, DiscordPresence.Failure(closeCode = 4000)))
         assertEquals(tr(R.string.discord_failed_http, 429), discordValue(true, true, DiscordPresence.State.FAILED, null, DiscordPresence.Failure(httpCode = 429)))

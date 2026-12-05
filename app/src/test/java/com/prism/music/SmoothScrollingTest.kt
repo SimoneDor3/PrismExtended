@@ -221,4 +221,33 @@ class SmoothScrollingTest {
         prefs.setSmoothScrolling(true)
         compose.waitUntil(10_000) { rowCount() == 1 }
     }
+
+    @Test fun infoMentionsPerformanceModeAndBatterySaver() {
+        val text = RuntimeEnvironment.getApplication().getString(R.string.smooth_scrolling_info)
+        assertTrue("keeps existing explanation", text.contains("fastest refresh rate"))
+        assertTrue("mentions Performance mode: $text", text.contains("Performance mode"))
+        assertTrue("mentions battery saver: $text", text.contains("battery saver", ignoreCase = true))
+    }
+
+    @Test fun rowShowsPausedWhilePerformanceModeIsOn() {
+        prefs.setSmoothScrolling(true)
+        prefs.setPerformanceMode(true)
+        compose.waitUntil(10_000) { stored.behavior.smoothScrolling && stored.performanceMode }
+        showRoot(fastScreen = true)
+        val paused = RuntimeEnvironment.getApplication().getString(R.string.paused)
+        compose.onNode(
+            hasTestTag(SettingsTags.ROW_SWITCH) and hasAnyDescendant(hasText(title)) and hasAnyDescendant(hasText(paused)),
+            useUnmergedTree = true,
+        ).assertExists()
+
+        prefs.setPerformanceMode(false)
+        compose.waitUntil(10_000) { !stored.performanceMode }
+        compose.waitForIdle()
+        assertTrue(
+            compose.onAllNodes(
+                hasTestTag(SettingsTags.ROW_SWITCH) and hasAnyDescendant(hasText(title)) and hasAnyDescendant(hasText(paused)),
+                useUnmergedTree = true,
+            ).fetchSemanticsNodes().isEmpty(),
+        )
+    }
 }

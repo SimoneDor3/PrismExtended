@@ -123,7 +123,7 @@
     <string name="your_background_photos_go_in_the">As tuas fotos de fundo vão no ficheiro</string>
     <string name="include_its_font">Incluir o tipo de letra</string>
     <string name="only_if_the_font_s_license">Só se a licença do tipo de letra permitir partilhá-lo</string>
-    <string name="it_looks_just_like_yours_now">Agora fica igual ao teu. </string>
+    <string name="it_looks_just_like_yours_now">"Agora fica igual ao teu. "</string>
     <string name="a_look_only_changes_how_prism">Um Visual só muda o aspeto do Prism, mais nada, e Anular repõe o teu.</string>
     <string name="saved_to_your_looks">Guardado nos teus Visuais</string>
     <string name="use_it">Usar</string>
@@ -343,7 +343,7 @@
     <string name="gentle_motion">Movimento suave</string>
     <string name="color_fields_drift_waves_roll_and">Campos de cor deslizam, ondas rolam e ondulações espalham-se, devagar</string>
     <string name="reset_all_to_ambient">Repor tudo para Ambiente</string>
-    <string name="prism_backup">Cópia do Prism </string>
+    <string name="prism_backup">"Cópia do Prism "</string>
     <string name="t_1f_gb" formatted="false">%.1f GB</string>
     <string name="t_0f_mb" formatted="false">%.0f MB</string>
     <string name="backup_failed">A cópia de segurança falhou: %1$s</string>
@@ -351,7 +351,7 @@
     <string name="back_up_prism">Fazer cópia de segurança do Prism</string>
     <string name="pick_what_goes_into_the_file">Escolhe o que vai no ficheiro.</string>
     <string name="about_2">Cerca de %1$s.</string>
-    <string name="keep_it_private_it_can_sign"> Guarda-o em privado: pode iniciar sessão como tu.</string>
+    <string name="keep_it_private_it_can_sign">" Guarda-o em privado: pode iniciar sessão como tu."</string>
     <string name="choose_where">Escolher onde</string>
     <string name="backing_up">A fazer cópia de segurança…</string>
     <string name="restore_this_backup">Restaurar esta cópia de segurança?</string>
@@ -507,7 +507,7 @@
     <string name="couldn_t_move_it_here_open">Não foi possível movê-la para aqui. Abre a playlist de novo e tenta outra vez</string>
     <string name="couldn_t_move_it">Não foi possível movê-la: %1$s</string>
     <string name="mix_2">Mix</string>
-    <string name="as_it_was_when_you_last"> · como estava da última vez que a abriste</string>
+    <string name="as_it_was_when_you_last">" · como estava da última vez que a abriste"</string>
     <string name="search_in_album">Pesquisar no álbum</string>
     <string name="search_in">Pesquisar em %1$s</string>
     <string name="group_by_genre">Agrupar por género</string>
@@ -516,7 +516,7 @@
     <string name="add_songs_from_any_song_s">Adiciona músicas a partir do menu de qualquer música (⋯ ou manter premido) → Adicionar à playlist.</string>
     <string name="songs_you_add_will_show_up">As músicas que adicionares aparecem aqui.</string>
     <string name="sorting">A ordenar…</string>
-    <string name="loading_more"> · a carregar mais…</string>
+    <string name="loading_more">" · a carregar mais…"</string>
     <string name="other_versions">Outras versões</string>
     <string name="its_plays_count_towards_your_recommendations">As reproduções voltam a contar para as tuas recomendações</string>
     <string name="this_album">Este álbum</string>
@@ -552,11 +552,11 @@
     <string name="recently_added">Adicionadas recentemente</string>
     <string name="newest_first">Mais recentes primeiro</string>
     <string name="reverse_order">Ordem inversa</string>
-    <string name="with_videos"> (%1$s com vídeos)</string>
-    <string name="downloading_3"> · %1$s a transferir</string>
+    <string name="with_videos">" (%1$s com vídeos)"</string>
+    <string name="downloading_3">" · %1$s a transferir"</string>
     <string name="lossless_from_your_phone_s_music">%1$s sem perdas dos ficheiros de música do teu telemóvel</string>
     <string name="lyrics_for_karaoke">Letra para %1$s · %2$s em karaoke</string>
-    <string name="getting_more"> · a obter mais…</string>
+    <string name="getting_more">" · a obter mais…"</string>
     <string name="downloading_4">A transferir %1$s…</string>
     <string name="failed">Falhou</string>
     <string name="waiting_for_wi_fi">À espera de Wi-Fi</string>
@@ -575,7 +575,7 @@
     <string name="try_all_again">Tentar tudo de novo</string>
     <string name="delete_the_smart_downloads_added_they">Eliminar as %1$s Transferências inteligentes adicionadas? Podem voltar mais tarde se as Transferências inteligentes continuarem ativadas.</string>
     <string name="delete_the_saved_music_videos_the">Eliminar os %1$s vídeos de música guardados? As músicas continuam transferidas.</string>
-    <string name="your_lossless_files_stay_on_the"> Os teus %1$s ficheiros sem perdas ficam no telemóvel; só saem das Transferências.</string>
+    <string name="your_lossless_files_stay_on_the">" Os teus %1$s ficheiros sem perdas ficam no telemóvel; só saem das Transferências."</string>
     <string name="light">Luz</string>
     <string name="progress_and_play_the_playing_song">Progresso e Reproduzir, a música a tocar, interruptores</string>
     <string name="accent">Destaque</string>
@@ -875,7 +875,7 @@
     <string name="your_playlists_at_the_top_the">As tuas playlists no topo, os mosaicos depois</string>
     <string name="the_tiles_at_the_top_your">Os mosaicos no topo, as tuas playlists abaixo</string>
     <string name="t_1f_mb_used" formatted="false">%.1f MB usados</string>
-    <string name="in_progress"> · %1$s em curso</string>
+    <string name="in_progress">" · %1$s em curso"</string>
     <string name="open_downloads">Abrir transferências →</string>
     <string name="open_a_playlist_link">Abrir o link de uma playlist</string>
     <string name="youtube_com_playlist_list">youtube.com/playlist?list=…</string>
@@ -1020,7 +1020,7 @@
     <string name="every_color_finds_its_way">Every color finds its way</string>
     <string name="we_follow_the_line_of_the">We follow the line of the sound</string>
     <string name="into_the_bright_of_the_day">Into the bright of the day</string>
-    <string name="every">Every </string>
+    <string name="every">"Every "</string>
     <string name="paper_planes">Paper Planes</string>
     <string name="slow_tide">Slow Tide</string>
     <string name="made_for_you">Feito para ti</string>
@@ -1085,8 +1085,8 @@
     <string name="on_the_line_above_the_progress">Ativado, a linha por cima da barra de progresso e o modo imersivo mostram a letra com o estilo, as cores, a espessura e as maiúsculas escolhidos aqui. Desativado, mantêm o aspeto próprio do Prism.</string>
     <string name="moods_genres">Estados de espírito e géneros</string>
     <string name="best_fits_for_you_first">Os que mais combinam contigo primeiro</string>
-    <string name="minimal_swipe_the_cover_for_the">Minimalista: desliza a capa para a música seguinte ou anterior e toca duas vezes para avançar ou recuar (Gestos, abaixo). </string>
-    <string name="cover_tap_the_cover_for_the">Capa: toca na capa para veres os controlos; voltam a esconder-se ao fim de alguns segundos. </string>
+    <string name="minimal_swipe_the_cover_for_the">"Minimalista: desliza a capa para a música seguinte ou anterior e toca duas vezes para avançar ou recuar (Gestos, abaixo). "</string>
+    <string name="cover_tap_the_cover_for_the">"Capa: toca na capa para veres os controlos; voltam a esconder-se ao fim de alguns segundos. "</string>
     <string name="tablets_and_phones_turned_sideways_keep">Os tablets e os telemóveis na horizontal mantêm o leitor lado a lado.</string>
     <string name="layout">Esquema</string>
     <string name="tonearm">Braço do gira-discos</string>
@@ -1259,8 +1259,8 @@
     <string name="the_30_days_before">os 30 dias anteriores</string>
     <string name="this_time_yesterday">ontem a esta hora</string>
     <string name="the_same_time_last_week">o mesmo período da semana passada</string>
-    <string name="rewind_2">Rewind · </string>
-    <string name="replay_4">Replay · </string>
+    <string name="rewind_2">"Rewind · "</string>
+    <string name="replay_4">"Replay · "</string>
     <string name="rewind_3">Rewind</string>
     <string name="my_prism">O meu Prism %1$s · %2$s</string>
     <string name="share_this_slide">Partilhar este diapositivo</string>
@@ -1347,7 +1347,7 @@
     <string name="lossless_playback">Reprodução sem perdas</string>
     <string name="lossless_playback_always_plays_the_best">A Reprodução sem perdas toca sempre o melhor áudio; desativa-a para escolheres uma qualidade</string>
     <string name="lossless_playback_and_data_saver">Reprodução sem perdas e Poupança de dados</string>
-    <string name="normalize_volume_or_crossfade_songs">Normalizar o volume ou Crossfade entre músicas</string>
+    <string name="normalize_volume_or_crossfade_songs">O mesmo volume para todas as músicas ou Crossfade entre músicas</string>
     <string name="translate_lyrics">Traduzir a letra</string>
     <string name="pick_a_romanize_lyrics_option_first">Escolhe primeiro uma opção de Romanizar a letra</string>
     <string name="lyrics_in_the_car">Letra no carro</string>
@@ -1697,11 +1697,11 @@
     <string name="data_saver">Poupança de dados</string>
     <string name="cellular_low_data">dados móveis poucos dados</string>
     <string name="sound">Som</string>
-    <string name="normalize_volume">Normalizar o volume</string>
+    <string name="normalize_volume">O mesmo volume para todas as músicas</string>
     <string name="loudness_lufs_level">volume lufs nível</string>
     <string name="level">Nível</string>
-    <string name="normalize_loudness_lufs_loud_quiet_broadcast">normalizar volume lufs alto baixo transmissão -14 -16 -23</string>
-    <string name="normalize_volume_level">Nível de normalização do volume</string>
+    <string name="normalize_loudness_lufs_loud_quiet_broadcast">normalizar volume intensidade sonoridade lufs alto baixo transmissão -14 -16 -23</string>
+    <string name="normalize_volume_level">Nível de volume</string>
     <string name="albums_as_they_are">Álbuns tal como são</string>
     <string name="album_mode_normalize_album_gain">modo álbum normalizar ganho do álbum</string>
     <string name="measure_songs_on_mobile_data">Medir músicas com dados móveis</string>
@@ -2004,7 +2004,6 @@
     <string name="playback_stops_for_a_moment">A reprodução para por um momento</string>
     <string name="your_launcher_may_take_a_moment">O teu launcher pode demorar um pouco a atualizar.</string>
     <string name="your_font_3">O teu tipo de letra…</string>
-    <string name="each_kind_of_picture_can_have">Cada tipo de imagem pode ter a sua própria forma: músicas em listas, álbuns e playlists, artistas e a capa no leitor. Um vídeo de música mantém os cantos arredondados.</string>
     <string name="outlined">Contornado</string>
     <string name="filled">Preenchido</string>
     <string name="just_its_outline">Só o contorno</string>
@@ -2188,7 +2187,7 @@
     <string name="songs_you_ll_likely_play_ready">Músicas que provavelmente vais ouvir, prontas offline</string>
     <string name="one_space_for_music_on_your">Um só espaço para música no teu telemóvel: as músicas que ouves em streaming ficam, para começarem logo e não gastarem dados, e as que mais provavelmente vais ouvir a seguir são transferidas antecipadamente, um pouco de cada vez. Quando está cheio, as músicas a que menos provavelmente vais voltar dão lugar. Aprendido no teu telemóvel a partir do que ouves, terminas, saltas e gostas. Desativado, só guarda as músicas que ouviste.</string>
     <string name="space_to_use_2">Espaço a usar: %1$s</string>
-    <string name="it_stops_when_storage_runs_low"> (para quando o armazenamento estiver a acabar)</string>
+    <string name="it_stops_when_storage_runs_low">" (para quando o armazenamento estiver a acabar)"</string>
     <string name="your_own_downloads_stay">As tuas transferências ficam</string>
     <string name="removes_the_songs_it_downloaded_ahead">Remove as músicas transferidas antecipadamente e as guardadas do streaming.</string>
     <string name="downloaded_songs_keep_theirs">As músicas transferidas mantêm as delas</string>
@@ -2203,9 +2202,9 @@
     <string name="looked_up_as_each_song_starts">Procuradas quando cada música começa</string>
     <string name="only_once_you_open_the_lyrics">Só quando abres a letra</string>
     <string name="off_prism_doesn_t_look_up">Desativado, o Prism não procura letras com dados móveis até as abrires (a letra do leitor, o Modo imersivo ou a lista de fontes). As letras já guardadas no telemóvel continuam a aparecer e, em Wi-Fi, nada muda.</string>
-    <string name="saved_covers_play_either_way">As capas guardadas tocam de qualquer forma</string>
-    <string name="otherwise_they_wait_for_wi_fi">Caso contrário, esperam pelo Wi-Fi</string>
-    <string name="for_normalize_volume_and_crossfade_1">Para Normalizar o volume e Crossfade, 1–4 MB por música</string>
+    <string name="saved_covers_play_either_way">As capas guardadas tocam de qualquer forma.</string>
+    <string name="otherwise_they_wait_for_wi_fi">Desativado: esperam pelo Wi-Fi.</string>
+    <string name="for_normalize_volume_and_crossfade_1">Para O mesmo volume para todas as músicas e Crossfade, 1–4 MB por música</string>
     <string name="normalize_volume_and_crossfade_measure_each">O mesmo volume e Crossfade medem cada música uma vez: o volume, como a música começa e acaba, a batida. As músicas no teu telemóvel são medidas a partir daí. Desativado, as restantes esperam pelo Wi-Fi.</string>
     <string name="a_few_mb_a_song">Alguns MB por música</string>
     <string name="sing_needs_each_song_whole_on">O Cantar precisa de cada música inteira no telemóvel. Desativado, espera pelo Wi-Fi, a não ser que a música esteja transferida ou já tenha sido ouvida até ao fim.</string>
@@ -2222,7 +2221,7 @@
     <string name="this_copy_of_prism_was_built">Esta cópia do Prism foi compilada sem o Last.fm.</string>
     <string name="opens_last_fm_to_let_prism">Abre o Last.fm para deixar o Prism fazer scrobble</string>
     <string name="connected_as">Ligado como %1$s</string>
-    <string name="waiting_to_send"> · %1$s à espera de envio</string>
+    <string name="waiting_to_send">" · %1$s à espera de envio"</string>
     <string name="a_b_c_goes_to_last">\"A, B e C\" vai para o Last.fm como A</string>
     <string name="last_fm_matches_one_artist_per">O Last.fm associa um artista por música; uma música com convidados muitas vezes só é reconhecida quando é enviada só com o artista principal.</string>
     <string name="liking_here_loves_it_on_last">Pôr gosto aqui dá Love no Last.fm</string>
@@ -2279,7 +2278,7 @@
     <string name="join_2">Entrar</string>
     <string name="joining">A entrar em %1$s…</string>
     <string name="friends_open_listen_together_in_prism">Os amigos abrem Ouvir em conjunto no Prism na mesma rede Wi-Fi, tocam na tua sessão e introduzem este código.</string>
-    <string name="not_showing_up_for_them_they">Não aparece para eles? Podem entrar com </string>
+    <string name="not_showing_up_for_them_they">"Não aparece para eles? Podem entrar com "</string>
     <string name="play_something_and_everyone_hears_it">Reproduz algo e todos o ouvem</string>
     <string name="everyone_in_the_session_hears_this">Todos na sessão ouvem isto</string>
     <string name="listening_2">A ouvir (%1$s)</string>
@@ -2288,7 +2287,7 @@
     <string name="play_pause_and_skip_from_their">Reproduzir, pausar e saltar também a partir dos telemóveis deles. Podem sempre adicionar músicas.</string>
     <string name="end_session">Terminar sessão</string>
     <string name="s_session">Sessão de %1$s</string>
-    <string name="listening_3"> · %1$s a ouvir</string>
+    <string name="listening_3">" · %1$s a ouvir"</string>
     <string name="play_here_too">Reproduzir também aqui</string>
     <string name="the_same_music_plays_on_this">A mesma música toca neste telemóvel, em sincronia com o de %1$s. Desativado: só adicionas músicas à fila.</string>
     <string name="out_of_step">Fora de sincronia</string>
@@ -2354,10 +2353,10 @@
     <string name="phone_speaker">Altifalante do telemóvel</string>
     <string name="bluetooth">Bluetooth</string>
     <string name="wired">Com fios</string>
-    <string name="playing"> · A tocar</string>
+    <string name="playing">" · A tocar"</string>
     <string name="prism_devices">Dispositivos Prism</string>
     <string name="bring_here">Trazer para aqui</string>
-    <string name="connecting"> · A ligar…</string>
+    <string name="connecting">" · A ligar…"</string>
     <string name="none_found_they_show_here_when">Nenhum encontrado. Aparecem aqui quando estão nesta rede Wi-Fi com Google Cast (Chromecast, Google TV) ou DLNA / UPnP (muitas vezes chamado partilha multimédia).</string>
     <string name="translation_unavailable_right_now_prism_will">Tradução indisponível de momento. O Prism vai tentar de novo daqui a pouco.</string>
     <string name="open_lyrics">Abrir a letra</string>
@@ -2370,7 +2369,7 @@
     <string name="no_lyrics_for_this_track">Não há letra para esta faixa</string>
     <string name="change_lyrics_source">Mudar a fonte da letra</string>
     <string name="lyrics_from">Letra de %1$s</string>
-    <string name="karaoke"> · Karaoke</string>
+    <string name="karaoke">" · Karaoke"</string>
     <string name="downloading_japanese_kanji_readings">A transferir leituras de kanji japonês… %1$s%%</string>
     <string name="couldn_t_download_the_japanese_kanji">Não foi possível transferir as leituras de kanji japonês. Toca para tentar de novo</string>
     <string name="better_romaji_for_japanese_tap_to">Melhor romaji para japonês: toca para transferir os dados de leitura (13 MB)</string>
@@ -2384,7 +2383,7 @@
     <string name="time_synced_lines">Linhas sincronizadas</string>
     <string name="plain_text">Texto simples</string>
     <string name="not_available_for_this_song">Indisponível para esta música</string>
-    <string name="censored"> · Censurada</string>
+    <string name="censored">" · Censurada"</string>
     <string name="search_with_another_title">Pesquisar com outro título</string>
     <string name="looking_up">A procurar \"%1$s\"</string>
     <string name="when_the_lyrics_are_listed_under">Quando a letra está registada com outro nome</string>
@@ -2417,17 +2416,17 @@
     <string name="source">Fonte</string>
     <string name="video_id">ID do vídeo</string>
     <string name="stream">Stream</string>
-    <string name="t_2f_mb" formatted="false"> · %.2f MB</string>
+    <string name="t_2f_mb" formatted="false">" · %.2f MB"</string>
     <string name="format">Formato</string>
     <string name="hz_ch">%1$s Hz · %2$s canais</string>
     <string name="output">Saída</string>
     <string name="hz">%1$s @ %2$s Hz</string>
-    <string name="offload"> · offload</string>
+    <string name="offload">" · offload"</string>
     <string name="device">Dispositivo</string>
     <string name="spatializer">Espacializador</string>
     <string name="t_1f_lufs" formatted="false">%.1f LUFS</string>
     <string name="t_1f_db_youtube" formatted="false">%.1f dB (YouTube)</string>
-    <string name="gain_1f_db" formatted="false"> · ganho %.1f dB</string>
+    <string name="gain_1f_db" formatted="false">" · ganho %.1f dB"</string>
     <string name="effects">Efeitos</string>
     <string name="buffer">Buffer</string>
     <string name="t_1f_s_d_kbps_est" formatted="false">%.1f s · %d kbps est.</string>
@@ -2642,7 +2641,7 @@
     <string name="settings_playback_sound">Definições → Reprodução, e Definições → Som e qualidade.</string>
     <string name="speed_pitch_slowed_sped_up_or">Velocidade e tom: lento, acelerado ou qualquer tom, no ⋯ do leitor</string>
     <string name="how_songs_cross_in_a_crossfade">Como as músicas se cruzam num crossfade, uma marca onde entra a seguinte e capas que se fundem</string>
-    <string name="normalize_volume_s_level_and_albums">O nível de Normalizar o volume, e álbuns mantidos como são</string>
+    <string name="normalize_volume_s_level_and_albums">O mesmo volume: o nível, e álbuns mantidos como são</string>
     <string name="your_own_equalizer_presets_shared_as">As tuas próprias predefinições de equalizador, partilhadas como códigos, uma para o carro e outra para os auriculares</string>
     <string name="fades_for_the_sleep_timer_and">Desvanecimentos para o temporizador e para pausar e reproduzir</string>
     <string name="liked_how_prism_1_6_looked">Gostavas do aspeto do Prism 1.6? Está de volta, como opção.</string>
@@ -2702,7 +2701,7 @@
     <string name="sort">Ordenar</string>
     <string name="no_matches">Sem correspondências</string>
     <string name="nothing_in_matches">Nada em %1$s corresponde a \"%2$s\"</string>
-    <string name="yet_more_songs_are_still_loading"> por agora — ainda estão a carregar mais músicas.</string>
+    <string name="yet_more_songs_are_still_loading">" por agora — ainda estão a carregar mais músicas."</string>
     <string name="no_songs">Sem músicas de %1$s</string>
     <string name="nothing_here_yet">Ainda não há nada aqui</string>
     <string name="start_radio">Iniciar rádio</string>
@@ -2828,7 +2827,7 @@
     <string name="ones_that_aren_t_connected_yet">Os que ainda não estão ligados</string>
     <string name="one_moment">Um momento…</string>
     <string name="move_the_music_there">Passar a música para lá</string>
-    <string name="pairs_the_first_time"> · emparelha da primeira vez</string>
+    <string name="pairs_the_first_time">" · emparelha da primeira vez"</string>
     <string name="stop_casting">Parar de transmitir</string>
     <string name="the_music_pauses_pick_this_phone">A música pausa; escolhe este telemóvel para continuares aqui</string>
     <string name="looking_on_this_wi_fi">A procurar nesta rede Wi-Fi…</string>
@@ -2898,10 +2897,10 @@
     <string name="couldn_t_start">Não foi possível iniciar %1$s</string>
     <string name="point_at_a_prism_look_s">Aponta para o código de um Visual do Prism</string>
     <string name="hosting_code">Anfitrião · código %1$s</string>
-    <string name="t_1_listening"> · 1 a ouvir</string>
+    <string name="t_1_listening">" · 1 a ouvir"</string>
     <string name="with">Com %1$s</string>
-    <string name="adding_songs"> · a adicionar músicas</string>
-    <string name="out_of_step_2"> · fora de sincronia</string>
+    <string name="adding_songs">" · a adicionar músicas"</string>
+    <string name="out_of_step_2">" · fora de sincronia"</string>
     <string name="open_listen_together">Abrir Ouvir em conjunto</string>
     <string name="connected_to_last_fm_as">Ligado ao Last.fm como %1$s</string>
     <string name="last_fm_didn_t_connect_try">O Last.fm não ligou. Tenta de novo a partir das Definições.</string>
@@ -2948,7 +2947,7 @@
     <string name="wouldn_t_play">não tocou</string>
     <string name="min">%1$s min</string>
     <string name="downloaded_2">%1$s transferidas</string>
-    <string name="pages_2">%1$s páginas: </string>
+    <string name="pages_2">"%1$s páginas: "</string>
     <string name="offline">%1$s offline</string>
     <string name="copy_2">%1$s cópia</string>
     <string name="hr">%1$s h</string>
@@ -2959,7 +2958,7 @@
     <string name="light_2">Luz %1$s</string>
     <string name="dp">%1$s dp</string>
     <string name="kbps">%1$s %2$s kbps</string>
-    <string name="by"> de %1$s</string>
+    <string name="by">" de %1$s"</string>
     <string name="kbps_2">%1$s kbps</string>
     <string name="itag">itag %1$s</string>
     <string name="client">cliente %1$s</string>
@@ -3574,6 +3573,11 @@
         <item quantity="many">reproduções</item>
         <item quantity="other">reproduções</item>
     </plurals>
+    <plurals name="minutes_word">
+        <item quantity="one">minuto</item>
+        <item quantity="many">minutos</item>
+        <item quantity="other">minutos</item>
+    </plurals>
     <plurals name="songs_word">
         <item quantity="one">música</item>
         <item quantity="many">músicas</item>
@@ -3610,9 +3614,9 @@
         <item quantity="other">A obter letras para %s ficheiros…</item>
     </plurals>
     <plurals name="n_playlists_couldn_t_be_read">
-        <item quantity="one"> (não foi possível ler %s playlist)</item>
-        <item quantity="many"> (não foi possível ler %s de playlists)</item>
-        <item quantity="other"> (não foi possível ler %s playlists)</item>
+        <item quantity="one">" (não foi possível ler %s playlist)"</item>
+        <item quantity="many">" (não foi possível ler %s de playlists)"</item>
+        <item quantity="other">" (não foi possível ler %s playlists)"</item>
     </plurals>
     <plurals name="taste_match_n_songs">
         <item quantity="one">%1$s%% de afinidade · %2$s música</item>
@@ -3839,6 +3843,11 @@
         <item quantity="many">A transferir %s de músicas</item>
         <item quantity="other">A transferir %s músicas</item>
     </plurals>
+    <plurals name="removing_n_downloads">
+        <item quantity="one">A remover uma transferência</item>
+        <item quantity="many">A remover %s de transferências</item>
+        <item quantity="other">A remover %s transferências</item>
+    </plurals>
     <string name="kind_song">Música</string>
     <string name="kind_video">Vídeo</string>
     <string name="kind_album">Álbum</string>
@@ -3940,9 +3949,9 @@
     <string name="lyrics_earlier">%1$s · letra adiantada</string>
     <string name="lyrics_later">%1$s · letra atrasada</string>
     <plurals name="on_n_screens">
-        <item quantity="one"> em %s ecrã</item>
-        <item quantity="many"> em %s de ecrãs</item>
-        <item quantity="other"> em %s ecrãs</item>
+        <item quantity="one">" em %s ecrã"</item>
+        <item quantity="many">" em %s de ecrãs"</item>
+        <item quantity="other">" em %s ecrãs"</item>
     </plurals>
     <string name="on_discord">No Discord</string>
     <string name="it_didn_t_load">não carregou</string>
@@ -3968,7 +3977,7 @@
     <string name="off_a_page_changes_at_once">Desligado, a página muda de imediato, por isso um toque não cai na que está a desaparecer.</string>
     <string name="fades_between_screens_keywords">animação transição esbater ecrã página separador</string>
     <string name="hide_status_bar_on_the_player">Ocultar só no leitor</string>
-    <string name="only_while_the_player_its_lyrics">Só com o leitor, a letra ou a fila abertos</string>
+    <string name="only_while_the_player_its_lyrics">Oculta no leitor: só com o leitor, a letra ou a fila abertos.</string>
     <string name="volume_bar_like_the_progress_bar">Barra de volume igual à de progresso</string>
     <string name="same_style_and_thickness">O estilo e a espessura da barra de progresso</string>
     <string name="handle_at_the_top">Pega no topo</string>
@@ -4299,7 +4308,7 @@
     <string name="own_files_keywords">mp3 aac m4a ogg opus locais meus próprios ficheiros música em vez do streaming</string>
     <string name="x_from_your_file">%1$s, do teu ficheiro</string>
     <string name="n_from_your_own_song_files">%1$s dos teus ficheiros de música</string>
-    <string name="your_own_song_files_stay"> Os teus %1$s ficheiros de música também ficam no telemóvel.</string>
+    <string name="your_own_song_files_stay">" Os teus %1$s ficheiros de música também ficam no telemóvel."</string>
     <string name="mini_player_s_play_pause">Reproduzir/pausar no minileitor</string>
     <string name="play_pause_button">Botão Reproduzir/pausar</string>
     <string name="the_player_and_your_phone_s_controls_still_have_it">O leitor e os controlos do telemóvel continuam a tê-lo</string>
@@ -5451,7 +5460,11 @@
     <string name="ms_new">Novo marco</string>
     <string name="ms_and_more">(+%1$d mais)</string>
     <string name="ms_song_plays">Ouviste %1$s %2$d vezes</string>
-    <string name="ms_hours">%1$d horas de música</string>
+    <plurals name="ms_hours">
+        <item quantity="one">%1$d horas de música</item>
+        <item quantity="many">%1$d horas de música</item>
+        <item quantity="other">%1$d horas de música</item>
+    </plurals>
     <string name="ms_songs">%1$d músicas diferentes</string>
     <string name="ms_streak">%1$d dias seguidos</string>
     <string name="ms_top_artist">%1$s é o teu artista mais ouvido de %2$d</string>
@@ -5504,7 +5517,7 @@
     <string name="canvas_lyrics_keywords">letra linha palavras ecrã inteiro controlos ocultos karaoke</string>
     <!-- 1.8.7 It just plays -->
     <string name="smooth_scrolling">Deslocação mais suave</string>
-    <string name="smooth_scrolling_info">Pede ao ecrã a taxa de atualização mais alta enquanto o Prism está aberto. A deslocação fica mais suave em ecrãs de 90 ou 120 Hz e gasta mais bateria. Nada muda num ecrã de 60 Hz.</string>
+    <string name="smooth_scrolling_info">Pede ao ecrã a taxa de atualização mais alta enquanto o Prism está aberto. A deslocação fica mais suave em ecrãs de 90 ou 120 Hz e gasta mais bateria. Nada muda num ecrã de 60 Hz. O Modo de desempenho e a Poupança de bateria desativam-na enquanto estiverem ativos.</string>
     <string name="smooth_scrolling_keywords">120 hz 90 hz fps taxa de atualização deslocação suave fluida ecrã rápida</string>
     <string name="saved_copy_plays_its_format">A cópia guardada neste telemóvel é reproduzida no formato em que foi guardada: %1$s</string>
     <string name="premium_held_back_by_mobile_quality">O melhor do Premium está limitado pela qualidade dos seus dados móveis (%1$s); em Wi-Fi é reproduzido</string>
@@ -5982,6 +5995,105 @@
     <string name="screen_stays_on">Fica ligado</string>
     <string name="screen_sideways_full">Vídeos na horizontal ocupam-no</string>
     <string name="screen_sideways_in_player">Vídeos na horizontal ficam no leitor</string>
+    <!-- 1.8.9 -->
+    <string name="tour_189_lyrics_title">Letras, feitas por todos</string>
+    <string name="tour_189_lyrics_about">Uma música só tem letra em texto simples, ou a sincronizada está desacertada? Sincroniza-a tu.</string>
+    <string name="tour_189_lyrics_point_1">%1$s no menu da letra: toca quando cada linha começar</string>
+    <string name="tour_189_lyrics_point_2">Depois adianta ou atrasa todas, ou corrige uma só linha</string>
+    <string name="tour_189_lyrics_point_3">%1$s, para a próxima pessoa também a ter. Pergunta sempre primeiro</string>
+    <string name="tour_189_lyrics_point_4">%1$s quando a letra de uma música está desacertada</string>
+    <string name="tour_189_lyrics_coach">Abre a letra, depois ⋯ e %1$s.</string>
+    <string name="tour_189_also_about">Correções a partir dos teus relatos e algumas coisas que pediste.</string>
+    <string name="tour_189_also_drag">Arrasta músicas para qualquer lugar da fila; ela desloca-se quando as seguras na margem</string>
+    <string name="tour_189_also_shuffle">%1$s: manter a ordem aleatória ou voltar a baralhar</string>
+    <string name="tour_189_also_episodes">Os Episódios para mais tarde podem ser reorganizados e podes retirar episódios</string>
+    <string name="tour_189_also_widget">Os botões do widget crescem quando aumentas o widget</string>
+    <plurals name="your_n_artists">
+        <item quantity="one">O teu %d artista</item>
+        <item quantity="many">Os teus %d artistas</item>
+        <item quantity="other">Os teus %d artistas</item>
+    </plurals>
+    <string name="tv_ambient_style">Ecrã de descanso</string>
+    <string name="tv_ambient_cover">Capa e letra</string>
+    <string name="tv_ambient_black">Preto</string>
+    <string name="tv_ambient_black_info">Deixa o ecrã totalmente preto enquanto a música continua a tocar, para televisores OLED ou uma sala escura.</string>
+    <string name="spot_mobile_data">Também com dados móveis</string>
+    <string name="spot_mobile_data_info">Voltar a ler as tuas playlists do Spotify e as Músicas de que gostaste uma vez por dia também com dados móveis, sem esperar pelo Wi-Fi.</string>
+    <string name="played_tap_title">Tocar numa música já ouvida em modo aleatório</string>
+    <string name="played_tap_new_shuffle">Novo aleatório a partir dela</string>
+    <string name="played_tap_keep_order">Manter a ordem</string>
+    <string name="played_tap_info">Novo aleatório a partir dela: a música toca e todas as outras seguem-se numa nova ordem. Manter a ordem: a música toca outra vez e a ordem aleatória continua a partir daí.</string>
+    <string name="played_tap_keywords">aleatório ouvida outra vez baralhar toque ordem anterior histórico</string>
+    <string name="canvas_loops_from_videos">Ciclos de vídeos de música</string>
+    <string name="sync_these_lyrics">Sincronizar esta letra</string>
+    <string name="synced_by_you">Sincronizada por ti</string>
+    <string name="lyrics_you_synced_on_this_phone">Letra que sincronizaste neste telemóvel</string>
+    <string name="sync_lyrics_title">Sincronizar letra</string>
+    <string name="sync_lyrics_tap_hint">Reproduz a música e toca quando cada linha começar</string>
+    <string name="sync_lyrics_tap_line">Toca quando esta linha começar</string>
+    <string name="sync_lyrics_tap_last">Marcar última linha</string>
+    <string name="sync_lyrics_progress">%1$d de %2$d linhas</string>
+    <string name="sync_lyrics_review">Rever</string>
+    <string name="sync_lyrics_adjust_existing">Ajustar</string>
+    <string name="sync_lyrics_re_tap">Marcar de novo</string>
+    <string name="sync_lyrics_nudge_all">Deslocar todas as linhas</string>
+    <string name="sync_lyrics_nudge_by">Deslocado %1$s</string>
+    <string name="sync_lyrics_tap_line_to_adjust">Toca em qualquer linha para ajustar o tempo</string>
+    <string name="sync_lyrics_stamp_now">Definir para agora</string>
+    <string name="sync_lyrics_play_line">Reproduzir a partir desta linha</string>
+    <string name="sync_lyrics_restart">Recomeçar música</string>
+    <string name="sync_lyrics_rewind">Recuar 5 segundos</string>
+    <string name="sync_lyrics_forward">Avançar 5 segundos</string>
+    <string name="sync_lyrics_saved">Letra sincronizada guardada</string>
+    <string name="sync_lyrics_save_failed">Não foi possível guardar</string>
+    <plurals name="sync_lyrics_untimed_lines">
+        <item quantity="one">%1$d linha ainda sem tempo</item>
+        <item quantity="many">%1$d linhas ainda sem tempo</item>
+        <item quantity="other">%1$d linhas ainda sem tempo</item>
+    </plurals>
+    <string name="sync_lyrics_discard_title">Descartar os teus tempos?</string>
+    <string name="sync_lyrics_discard">Descartar</string>
+    <string name="sync_lyrics_keep_timing">Continuar a marcar</string>
+    <string name="share_to_lrclib">Partilhar no LRCLIB</string>
+    <string name="report_wrong_lyrics">Comunicar letra errada</string>
+    <string name="lrclib_share_saved_note">Guardada neste telemóvel. Partilhar esta letra sincronizada no LRCLIB para que outros também a tenham?</string>
+    <string name="lrclib_share_intro">Só os campos abaixo são enviados para o LRCLIB. Sem conta, nada sobre ti.</string>
+    <string name="lrclib_share_what_sent">O que vai ser enviado</string>
+    <string name="lrclib_field_title">Título</string>
+    <string name="lrclib_field_artist">Artista</string>
+    <string name="lrclib_field_album">Álbum</string>
+    <string name="lrclib_field_length">Duração</string>
+    <string name="lrclib_field_length_sec">%1$d s</string>
+    <string name="lrclib_field_synced">Letra sincronizada</string>
+    <string name="lrclib_field_plain">Letra em texto simples</string>
+    <string name="lrclib_missing_info">Falta o título, o artista ou a duração a esta música, por isso não pode ser partilhada no LRCLIB.</string>
+    <string name="lrclib_requesting">A preparar o envio…</string>
+    <string name="lrclib_solving">A resolver a verificação do LRCLIB…</string>
+    <string name="lrclib_solving_tries">A resolver a verificação do LRCLIB… %1$s tentativas</string>
+    <string name="lrclib_publishing">A enviar para o LRCLIB…</string>
+    <string name="lrclib_shared">Partilhada no LRCLIB</string>
+    <string name="lrclib_share_failed">Não foi possível partilhar no LRCLIB</string>
+    <string name="lrclib_share_failed_kept">A tua letra sincronizada continua guardada neste telemóvel.</string>
+    <string name="turn_off_translation">Desativar tradução</string>
+    <string name="clear_kept_copies">Limpar cópias guardadas</string>
+    <string name="clear_kept_copies_title">Limpar as cópias de playlists guardadas?</string>
+    <string name="clear_kept_copies_body">Remove do Prism %1$s com cópia do YouTube Music. As tuas playlists do YouTube Music não são alteradas.</string>
+    <string name="cleared_kept_copies">Removido: %1$s</string>
+    <string name="collection_older_copy">Não foi possível carregar a versão mais recente. Esta é a cópia guardada %1$s.</string>
+    <string name="songs_covers_shape_info">Músicas nas listas e na fila. Um vídeo de música mantém os cantos arredondados.</string>
+    <string name="albums_covers_shape_info">Álbuns e playlists, onde quer que as capas apareçam.</string>
+    <string name="artists_pictures_shape_info">Artistas, onde quer que as fotografias apareçam.</string>
+    <string name="show_only_the_translation">Mostrar apenas a tradução</string>
+    <string name="show_only_the_translation_info">Substitui cada linha original na letra do leitor pela sua tradução. As linhas sem tradução mantêm-se como estão.</string>
+    <string name="sleep_timer_hours">Horas</string>
+    <string name="sleep_timer_minutes">Minutos</string>
+    <string name="sleep_timer_increase">Aumentar</string>
+    <string name="sleep_timer_decrease">Diminuir</string>
+    <string name="mini_player_large_cover">Capa maior no minileitor</string>
+    <string name="larger_cover">Capa maior</string>
+    <string name="larger_cover_info">Uma capa do álbum um pouco maior no minileitor com o estilo Cartão.</string>
+    <string name="larger_cover_keywords">minileitor mini leitor mini player maior aumentar capa arte imagem álbum cartão cover</string>
+    <string name="larger_cover_needs">Estilo Cartão</string>
     <string name="section_new_episodes">Novos episódios</string>
     <string name="podcast_top_shows">Programas mais populares</string>
 </resources>

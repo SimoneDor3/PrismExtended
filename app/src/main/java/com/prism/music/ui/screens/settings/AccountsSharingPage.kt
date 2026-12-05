@@ -469,7 +469,9 @@ private fun SpotifyConnectSheet(reconnect: Boolean, onDismiss: () -> Unit) {
  */
 @Composable
 private fun SpotifyFeatureRows(session: Boolean) {
-    val spotify = LocalContainer.current.spotify
+    val c = LocalContainer.current
+    val s = LocalAppSettings.current
+    val spotify = c.spotify
     val o by spotify.options.collectAsState()
     val scope = rememberCoroutineScope()
     var dryRun by remember { mutableStateOf<String?>(null) }
@@ -534,6 +536,10 @@ private fun SpotifyFeatureRows(session: Boolean) {
             dismissButton = { PrismTextButton(onClick = { dryRun = null }) { Text(tr(R.string.cancel)) } },
         )
     }
+    SwitchRow(
+        tr(R.string.spot_mobile_data), s.behavior.spotifyMobileData,
+        info = tr(R.string.spot_mobile_data_info),
+    ) { c.settings.setSpotifyMobileData(it) }
 }
 
 /**
@@ -628,6 +634,7 @@ val accountsSharingIndex: List<SettingEntry> by lazy {
         SettingEntry(page, spotify, tr(R.string.spot_playlists), spot + " " + tr(R.string.spot_playlists_sub)),
         SettingEntry(page, spotify, tr(R.string.spot_keep_in_step), spot + " " + tr(R.string.spot_keep_in_step_sub)),
         SettingEntry(page, spotify, tr(R.string.spot_likes), spot + " " + tr(R.string.spot_likes_sub)),
+        SettingEntry(page, spotify, tr(R.string.spot_mobile_data), spot + " " + tr(R.string.spot_mobile_data_info)),
         SettingEntry(page, spotify, tr(R.string.cn_disconnect_spotify), spot + " " + tr(R.string.spot_connected_as, "").trim()),
         // 1.8.7.5: the Connect sheet's two ways, and the card connected by the sign-in on Spotify's page (read only).
         SettingEntry(page, spotify, tr(R.string.spot_session_choose_title), spot + " " + session, shown = spotify + ": " + tr(R.string.spot_session_choose_title)),

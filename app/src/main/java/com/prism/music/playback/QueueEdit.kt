@@ -110,6 +110,45 @@ object QueueEdit {
     fun carriedOnJump(current: Int, target: Int, isQueued: (Int) -> Boolean): List<Int> =
         if (target <= current) emptyList() else (current + 1 until target).filter(isQueued)
 
+    /**
+     * I111 (1.8.9): whether a queue item is one the listener lined up ("Next in queue"). [queued] holds song ids, so a
+     * second copy of a song the list already has coming used to make the list's own copy count as added too: one tap on
+     * Add to queue showed two rows under "Next in queue", and the next add went after the list's copy. An added copy
+     * carries a mark; where one is coming ([markedAhead]: their ids), the unmarked ones are the list's.
+     */
+    fun queuedByListener(id: String, marked: Boolean, queued: Set<String>, markedAhead: Set<String>): Boolean =
+        id in queued && (marked || id !in markedAhead)
+
+    /**
+     * What letting go of a dragged queue row does (I113, 1.8.9). [target]: the song whose place it takes, null when the
+     * order stays; [after]: moved down (shuffled, it then goes after [target] in the play order, else before it).
+     * [queued]: set when it crossed between "Next in queue" and what the list had coming; null when it didn't.
+     */
+    class Drop<T>(val target: T?, val after: Boolean, val queued: Boolean?)
+
+    /**
+     * [slots]: the rows being dragged among, as the player has them, with a null where the "Next from" heading stands
+     * (only with headings on). [queuedCount]: how many of them are under "Next in queue" (0: nothing to cross). With the
+     * heading a song crosses when it passes it (even if the order stays the same); without, when it passes the last of
+     * the queued songs' places. Null: nothing changed.
+     */
+    fun <T : Any> dropped(slots: List<T?>, drag: QueueDrag, queuedCount: Int, uid: (T?) -> String): Drop<T>? {
+        val shown = QueueDrag.shown(slots, drag, uid)
+        val before = slots.filterNotNull()
+        val now = shown.filterNotNull()
+        val from = before.indexOfFirst { uid(it) == drag.uid }
+        val to = now.indexOfFirst { uid(it) == drag.uid }
+        if (from < 0 || to < 0) return null
+        val queued = if (queuedCount <= 0) null else {
+            val was = from < queuedCount
+            val isNow = if (null in slots) shown.indexOfFirst { uid(it) == drag.uid } < shown.indexOf(null) else to < queuedCount
+            isNow.takeIf { it != was }
+        }
+        val target = if (to == from) null else before[to]
+        if (target == null && queued == null) return null
+        return Drop(target, after = to > from, queued = queued)
+    }
+
     /** The queue's sections, which between them list the songs in exactly the order they play. */
     class Sections<T>(val queued: List<T>, val upcoming: List<T>, val autoplay: List<T>)
 

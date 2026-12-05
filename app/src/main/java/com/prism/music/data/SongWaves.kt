@@ -70,6 +70,17 @@ class SongWaves(context: Context) {
         const val POINTS = 100
 
         /**
+         * Calm placeholder outline shown while a song hasn't been scanned yet (#635): keeps the waveform bar's height
+         * and shape from the first moment instead of jumping from a plain line when the scan finishes.
+         */
+        val CALM: FloatArray = FloatArray(POINTS) { i ->
+            val t = i.toFloat() / (POINTS - 1)
+            val swell = kotlin.math.sin(t * kotlin.math.PI).toFloat()
+            val ripple = 0.5f + 0.5f * kotlin.math.sin(i * 0.45).toFloat()
+            (0.16f + 0.16f * swell + 0.08f * ripple * swell).coerceIn(0.12f, 0.42f)
+        }
+
+        /**
          * [pcm]'s outline: the loudness (RMS) of each of [POINTS] equal slices, on a gentle curve (square root) so quiet
          * passages still show, scaled so the loudest slice is 1.
          */

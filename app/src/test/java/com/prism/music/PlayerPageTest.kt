@@ -471,13 +471,13 @@ class PlayerPageTest {
         // Canvas's sheet with only Animated covers on: its switch (off) and, for the covers, "Move in battery saver" (#550).
         tap("Canvas")
         sheetOpen()
-        assertEquals(listOf("Canvas", "Move in battery saver"), sheetRows().keys.toList())
-        assertEquals(SettingsTags.ROW_SWITCH, sheetRows().getValue("Canvas").config[SemanticsProperties.TestTag])
+        assertEquals(listOf("Loops from music videos", "Move in battery saver"), sheetRows().keys.toList())
+        assertEquals(SettingsTags.ROW_SWITCH, sheetRows().getValue("Loops from music videos").config[SemanticsProperties.TestTag])
 
         // Canvas on: the loops' rows come, and "When a song has both" (both are on).
-        tapInSheet("Canvas")
+        tapInSheet("Loops from music videos")
         until("canvas on") { it.behavior.canvas.enabled && it.behavior.canvas.covers && it.behavior.canvas.useVideos }
-        assertEquals(listOf("Canvas", "Use mobile data", "When a song has both", "Lighter loops", "Where it shows", "Move in battery saver"), sheetRows().keys.toList())
+        assertEquals(listOf("Loops from music videos", "Use mobile data", "When a song has both", "Lighter loops", "Where it shows", "Move in battery saver"), sheetRows().keys.toList())
         assertEquals("On the cover", sheetRows().getValue("Where it shows").config[SettingsRowValue])
         // Two choices, no Off: the two switches are what turn things off.
         val inWhere = androidx.compose.ui.test.hasAnyAncestor(SettingsTags.rowTypes.map { hasTestTag(it) }.reduce { a, b -> a or b } and hasAnyDescendant(hasText("Where it shows")))
@@ -509,9 +509,9 @@ class PlayerPageTest {
         assertTrue("Lighter loops" in sheetRows() && "Where it shows" in sheetRows() && "Keep controls showing" in sheetRows() && "Keep lyrics showing" in sheetRows())
 
         // Canvas off too, the last one: Canvas as a whole is off, and what the rows hold is kept.
-        tapInSheet("Canvas")
+        tapInSheet("Loops from music videos")
         until("all off") { !it.behavior.canvas.enabled }
-        assertEquals(listOf("Canvas"), sheetRows().keys.toList())
+        assertEquals(listOf("Loops from music videos"), sheetRows().keys.toList())
         assertTrue(stored.behavior.canvas.useVideos && stored.behavior.canvas.lighter && stored.behavior.canvas.fillsBackground)
         closeSheet()
         assertEquals("Off", rows().getValue("Canvas").config[SettingsRowValue])
@@ -542,12 +542,12 @@ class PlayerPageTest {
         tap("Canvas")
         sheetOpen()
         // Only Animated covers on (Prism as it comes): Canvas's switch, then Spotify's (off); no mobile-data row yet.
-        assertEquals(listOf("Canvas", title, "Move in battery saver"), sheetRows().keys.toList())
+        assertEquals(listOf("Loops from music videos", title, "Move in battery saver"), sheetRows().keys.toList())
         assertEquals(SettingsTags.ROW_SWITCH, sheetRows().getValue(title).config[SemanticsProperties.TestTag])
         assertFalse(stored.behavior.canvas.spotifyFirst)
         tapInSheet(title)
         until("spotify first on, the offer answered") { it.behavior.canvas.spotifyFirst && it.behavior.canvas.spotifyOffered }
-        assertEquals(listOf("Canvas", title, "Use mobile data", "Move in battery saver"), sheetRows().keys.toList())
+        assertEquals(listOf("Loops from music videos", title, "Use mobile data", "Move in battery saver"), sheetRows().keys.toList())
         assertTrue(sheetRows().getValue(title).config[SettingsRowChanged])
         closeSheet()
         assertTrue("the Canvas row says something changed in its sheet", rows().getValue("Canvas").config[SettingsRowChanged])
@@ -561,7 +561,7 @@ class PlayerPageTest {
             tap("Canvas")
             sheetOpen()
             val keys = sheetRows().keys.toList()
-            assertEquals("covers $covers, videos $videos: $keys", listOf("Canvas", title, "Use mobile data"), keys.take(3))
+            assertEquals("covers $covers, videos $videos: $keys", listOf("Loops from music videos", title, "Use mobile data"), keys.take(3))
             assertTrue(stored.behavior.canvas.spotifyFirst)
             tapInSheet(title)
             until("off") { !it.behavior.canvas.spotifyFirst }

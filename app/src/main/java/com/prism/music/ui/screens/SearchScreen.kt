@@ -115,12 +115,21 @@ internal object RecentSearches {
     fun read(context: Context): List<String> = history(context).getString("q", "")!!.split("\n").filter { it.isNotBlank() }
 }
 
+/** Bumped when the Search tab is tapped again while already on Search (#648), so the search field focuses and opens the keyboard. */
+internal object SearchTabRetap {
+    var count by androidx.compose.runtime.mutableIntStateOf(0)
+        private set
+    fun trigger() { count++ }
+    internal fun reset() { count = 0 }
+}
+
 @Composable
 fun SearchScreen(bottomPadding: Dp) {
     val c = LocalContainer.current
     val nav = LocalNavigator.current
     val context = LocalContext.current
     val focus = LocalFocusManager.current
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val focusRequester = remember { FocusRequester() }
     var query by rememberSaveable { mutableStateOf("") }
     // What the results are for: follows the typing, a moment after it pauses.
@@ -175,6 +184,14 @@ fun SearchScreen(bottomPadding: Dp) {
         if (c.settings.current.searchKeyboard && query.isBlank()) {
             delay(250) // after the tab's own transition, or the keyboard can come up and drop again
             runCatching { focusRequester.requestFocus() }
+        }
+    }
+    // #648: tapping the Search tab again while already on Search focuses the box and opens the keyboard.
+    val initialRetap = remember { SearchTabRetap.count }
+    LaunchedEffect(SearchTabRetap.count) {
+        if (SearchTabRetap.count != initialRetap) {
+            runCatching { focusRequester.requestFocus() }
+            keyboard?.show()
         }
     }
     LaunchedEffect(query) {
@@ -273,12 +290,7 @@ fun SearchScreen(bottomPadding: Dp) {
     @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
     val imeUp = WindowInsets.isImeVisible
     val windowFocused = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
-    var imeWasUp by remember { mutableStateOf(false) }
-    LaunchedEffect(imeUp, focused, windowFocused) {
-        val step = SearchKeyboard.step(focused, imeUp, imeWasUp, windowFocused)
-        imeWasUp = step.imeWasUp
-        if (step.showResults) focus.clearFocus()
-    }
+    KeyboardShowsResults(focused, imeUp, windowFocused) { focus.clearFocus() }
 
     val ui = com.prism.music.ui.theme.LocalUi.current
     Column(Modifier.fillMaxSize()) {

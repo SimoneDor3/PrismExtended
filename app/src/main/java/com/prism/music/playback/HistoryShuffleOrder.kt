@@ -138,7 +138,9 @@ class HistoryShuffleOrder(private val order: IntArray, private val current: () -
 @OptIn(UnstableApi::class)
 fun ExoPlayer.replaceKeepingOrder(index: Int, item: MediaItem) {
     val before = shuffleOrder as? HistoryShuffleOrder
-    replaceMediaItem(index, item)
+    // I111: another form of a song the listener queued is still the one they queued.
+    val keep = getMediaItemAt(index).queuedMark && item.mediaMetadata.extras?.containsKey(EXTRA_QUEUED) != true
+    replaceMediaItem(index, if (keep) item.withQueuedMark(true) else item)
     val after = shuffleOrder as? HistoryShuffleOrder ?: return
     if (before != null && before.length == mediaItemCount && !after.sameOrderAs(before)) setShuffleOrder(before)
 }

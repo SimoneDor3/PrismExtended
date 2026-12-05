@@ -182,7 +182,7 @@ private fun ArtistContent(opened: ArtistOpened, bottomPadding: Dp) {
     val nav = LocalNavigator.current
     val scope = rememberCoroutineScope()
     val context = androidx.compose.ui.platform.LocalContext.current
-    val onSong: (SongItem) -> Unit = { c.player.playSingle(it.song) }
+    val onSong: (SongItem) -> Unit = { c.player.playTappedSingle(it.song) }
     // Without a network (1.8.2): what's on the phone plays and opens; the rest is dimmed, as on album pages.
     val online by c.network.online.collectAsState()
     val offline = !online || opened.kept
@@ -799,7 +799,7 @@ private fun ArtistYouPanel(you: com.prism.music.data.ArtistYou) {
                 Modifier.fillMaxWidth().clickable {
                     scope.launch {
                         val song = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { c.db.songs().getAll(listOf(you.topSongId)).firstOrNull()?.toSong() }
-                        if (song != null) c.player.playSingle(song)
+                        if (song != null) c.player.playTappedSingle(song)
                     }
                 },
             )
@@ -995,7 +995,7 @@ fun BrowseScreen(id: String, params: String?, title: String, bottomPadding: Dp) 
             })
         }.filter { it.items.isNotEmpty() }
     }
-    val onSong: (SongItem) -> Unit = { c.player.playSingle(it.song) }
+    val onSong: (SongItem) -> Unit = { c.player.playTappedSingle(it.song) }
     var sort by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(ReleaseSort.NEWEST) }
     com.prism.music.ui.components.SubPage(title.ifBlank { tr(R.string.browse) }, bottomPadding) {
         when (val s = load.state) {

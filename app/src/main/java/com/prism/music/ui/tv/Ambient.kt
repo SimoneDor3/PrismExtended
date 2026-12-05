@@ -159,7 +159,7 @@ fun AmbientHost(onTv: Boolean, content: (@Composable () -> Unit)? = null) {
     if (shown) {
         val ambient: @Composable () -> Unit = {
             TvTheme(settings) {
-                AmbientNow(c, Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { Idle.touched() } })
+                AmbientNow(c, Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { Idle.touched() } }, black = onTv && settings.tv.ambientBlack)
             }
         }
         // A phone: a window of its own over all of Prism (Back or a tap brings Prism back). A TV: drawn over the
@@ -175,7 +175,11 @@ fun AmbientHost(onTv: Boolean, content: (@Composable () -> Unit)? = null) {
 
 /** What the ambient screen shows now: the song, the line being sung (when it has lyrics), the time, drifting. */
 @Composable
-fun AmbientNow(c: AppContainer, modifier: Modifier = Modifier) {
+fun AmbientNow(c: AppContainer, modifier: Modifier = Modifier, black: Boolean = false) {
+    if (black) {
+        TvAmbientScreen(TvNow("", "", null, null, 0f, "", "", true), null, "", modifier, black = true)
+        return
+    }
     val now = rememberTvNow(c)
     val song by c.player.currentSong.collectAsState()
     val clock by produceState(System.currentTimeMillis()) { while (true) { value = System.currentTimeMillis(); delay(CHECK_MS * 2) } }

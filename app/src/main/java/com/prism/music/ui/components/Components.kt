@@ -55,7 +55,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,6 +70,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.Shape
@@ -267,6 +270,7 @@ fun SongRowLayout(
     position: Int? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val lightPage = scheme.background.luminance() > 0.5f
     val ui = com.prism.music.ui.theme.LocalUi.current
     val art = ui.songArt
     // #328: shown as the version picked to play in its place, if any.
@@ -328,7 +332,8 @@ fun SongRowLayout(
         }
         if (playing) PlayingBars(
             Modifier.padding(start = 8.dp).size(13.dp, 14.dp).then(if (pageMark != null) Modifier.testTag("pageColorBars") else Modifier),
-            color = pageMark ?: Color.White, spectrum = pageMark == null,
+            // I142 (#695): on a light page white bars all but vanish: dark ones, and the spectrum in deeper tones.
+            color = pageMark ?: songRowBarColor(lightPage, scheme.onSurface), spectrum = pageMark == null, deep = lightPage,
         )
         if (pick == null) IconButton(onClick = onMore) { Icon(PrismIcons.More, tr(R.string.more), Modifier.size(20.dp), tint = scheme.ink3) }
         else Box(Modifier.size(48.dp).testTag("pick"), contentAlignment = Alignment.Center) {
@@ -365,9 +370,9 @@ internal const val LIST_STRIPE_ALPHA = 0.06f
  * instead of [color]. Still with reduced motion, and while the music is paused ([playing], #302: they bounced on).
  */
 @Composable
-fun PlayingBars(modifier: Modifier = Modifier, color: Color = Color.White, spectrum: Boolean = false, playing: Boolean = LocalMusicPlaying.current()) {
+fun PlayingBars(modifier: Modifier = Modifier, color: Color = Color.White, spectrum: Boolean = false, playing: Boolean = LocalMusicPlaying.current(), deep: Boolean = false) {
     val still = com.prism.music.ui.theme.LocalUi.current.reduceMotion || !playing
-    val colors = if (spectrum && !com.prism.music.ui.theme.PrismTokens.white) listOf(Color(0xFFFF6B5E), Color(0xFF3DDC97), Color(0xFF7C8CFF)) else listOf(color, color, color)
+    val colors = playingBarColors(color, spectrum && !com.prism.music.ui.theme.PrismTokens.white, deep)
     // With reduced motion there's no animation running at all (it used to tick every frame and just not show it); nor
     // while the full player hides the list it's in, nor while the song is paused.
     val hidden = LocalHiddenByPlayer.current()
@@ -388,6 +393,16 @@ fun PlayingBars(modifier: Modifier = Modifier, color: Color = Color.White, spect
         }
     }
 }
+
+/** The three bars' colors: [color] for each, or the spectrum's three hues (I142: deeper on a light page, over 3:1 on white). */
+internal fun playingBarColors(color: Color, spectrum: Boolean, deep: Boolean): List<Color> = when {
+    !spectrum -> listOf(color, color, color)
+    deep -> listOf(Color(0xFFC62828), Color(0xFF00796B), Color(0xFF3949AB))
+    else -> listOf(Color(0xFFFF6B5E), Color(0xFF3DDC97), Color(0xFF7C8CFF))
+}
+
+/** The color a song row's bars take without a page color: white on a dark page, the page's ink on a light one (I142). */
+internal fun songRowBarColor(lightPage: Boolean, onSurface: Color): Color = if (lightPage) onSurface else Color.White
 
 private val STILL_BARS: List<androidx.compose.runtime.State<Float>> = listOf(0.6f, 1f, 0.75f).map { androidx.compose.runtime.mutableFloatStateOf(it) }
 
@@ -559,7 +574,13 @@ fun EmptyState(icon: ImageVector, title: String, body: String, modifier: Modifie
 
 @Composable
 fun MarqueeText(text: String, modifier: Modifier = Modifier, style: androidx.compose.ui.text.TextStyle, color: Color = Color.Unspecified) {
-    Text(text, modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 2500), style = style, color = color, maxLines = 1)
+    Text(
+        text,
+        modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 2500),
+        style = com.prism.music.ui.player.marqueeTextStyle(text, style),
+        color = color,
+        maxLines = 1,
+    )
 }
 
 /** A search pill for filtering a list in place ("Search in playlist"), as you type. [container] defaults to the theme's. */
@@ -596,6 +617,24 @@ fun SearchField(query: String, hint: String, onChange: (String) -> Unit, modifie
 // ---------------------------------------------------------------- Sheets
 
 /**
+ * How many sheets and dialogs of Prism's own are up: each one's window takes the focus and the keyboard from the screen
+ * under it, which Search must not read as "the keyboard was put away" (see KeyboardShowsResults).
+ */
+object OpenWindows {
+    var count by mutableIntStateOf(0)
+        internal set
+}
+
+/** Counts the calling sheet or dialog in [OpenWindows] while it's in the composition. */
+@Composable
+internal fun CountsAsOpenWindow() {
+    DisposableEffect(Unit) {
+        OpenWindows.count++
+        onDispose { OpenWindows.count-- }
+    }
+}
+
+/**
  * A bottom sheet that always lets go. Material's sheet could be left half-dismissed (blocking the
  * screen) when flicked or tapped away while it was still opening; this watches where the sheet
  * actually lands and finishes the dismissal itself, exactly once. [content] gets a `close { … }`
@@ -610,6 +649,7 @@ fun PrismSheet(
     dragHandle: (@Composable () -> Unit)? = { androidx.compose.material3.BottomSheetDefaults.DragHandle() },
     content: @Composable androidx.compose.foundation.layout.ColumnScope.(close: (then: () -> Unit) -> Unit) -> Unit,
 ) {
+    CountsAsOpenWindow()
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     val dismiss by androidx.compose.runtime.rememberUpdatedState(onDismiss)
@@ -873,7 +913,12 @@ fun PlaylistPicker(songs: List<Song>, what: String, onDismiss: () -> Unit) {
         return
     }
     // A smart playlist (1.8.3) takes what its rules find, nothing added by hand.
-    val mine = prismLists.filter { it.smart == null }.map { it.item() } +
+    // #653: kept copies brought over from YouTube Music aren't shown a second time while the original is in the account.
+    val accountProfile by c.account.profile.collectAsState()
+    val shadowedCopies = remember(accountProfile, playlists, signedIn) {
+        com.prism.music.data.PrismAccount.shadowedCopies(accountProfile?.brought.orEmpty(), playlists.mapTo(HashSet()) { it.id }, signedIn)
+    }
+    val mine = prismLists.filter { it.smart == null && it.id !in shadowedCopies }.map { it.item() } +
         (if (signedIn) playlists.filterIsInstance<PlaylistItem>().filter { !it.id.startsWith("LM") && !it.isMix } else emptyList())
     val shown = if (query.isBlank()) mine else mine.filter { it.title.contains(query.trim(), ignoreCase = true) }
     // #246 (1.8.1): the playlists that already have it, from what's on the phone (Prism playlists, the kept copies of
@@ -900,8 +945,10 @@ fun PlaylistPicker(songs: List<Song>, what: String, onDismiss: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(20.dp),
             )
             // #401: a fast fling's leftover at the list's end stays with the list (it pushed the sheet past its top).
+            // Reddit 2026-11-28 (1.8.8.5): the list gives up height before "Add to N playlists" does, so the button
+            // stays on screen on a phone that isn't tall (it was pushed below the edge with many playlists).
             androidx.compose.foundation.lazy.LazyColumn(
-                Modifier.heightIn(max = 440.dp).nestedScroll(KeepUpwardScroll).testTag("playlistPickerList"),
+                Modifier.weight(1f, fill = false).heightIn(max = 440.dp).nestedScroll(KeepUpwardScroll).testTag("playlistPickerList"),
             ) {
                 items(shown, key = { it.id }) { p ->
                     val has = holds[p.id] ?: 0
@@ -1083,6 +1130,7 @@ internal fun addedMessage(result: com.prism.music.data.innertube.YouTubeMusic.Pl
 /** Name a new playlist: a YouTube Music one (and who can open it), or with [local] a Prism one kept on this phone. */
 @Composable
 fun NewPlaylistDialog(onDismiss: () -> Unit, local: Boolean = false, onCreate: (name: String, privacy: String) -> Unit) {
+    CountsAsOpenWindow()
     var name by remember { mutableStateOf("") }
     var privacy by remember { mutableStateOf("PRIVATE") }
     AlertDialog(

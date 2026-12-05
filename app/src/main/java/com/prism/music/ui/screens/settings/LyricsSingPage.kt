@@ -143,6 +143,7 @@ val lyricsSingIndex: List<SettingEntry> by lazy {
             SettingEntry(page, g.color, tr(R.string.background_vocals), tr(R.string.backing_vocals_size_ad_libs)),
             // Language and translations
             SettingEntry(page, g.language, tr(R.string.translate_into), tr(R.string.translation_language) + " " + tr(R.string.translate_lyrics)),
+            SettingEntry(page, g.language, tr(R.string.show_only_the_translation), tr(R.string.translate_lyrics) + " " + tr(R.string.translation_language), needs = translate),
             SettingEntry(
                 page, g.language, tr(R.string.romanize_lyrics),
                 listOf(R.string.romanization_romaji_pinyin_latin_letters_transli, R.string.romanize_my_own_language_too, R.string.romanization_native_script).joinToString(" ") { tr(it) },
@@ -341,6 +342,7 @@ internal fun lyricsSingChanges(s: AppSettings, d: AppSettings): List<String> = b
     line(R.string.background_vocals, lsBackingText(p.backingSize), lsBackingText(q.backingSize))
     // Language and translations
     line(R.string.translate_into, translateLabel(translateToMerged(s.lyrics.translate, s.lyrics.translateTo)), translateLabel(translateToMerged(d.lyrics.translate, d.lyrics.translateTo)))
+    line(R.string.show_only_the_translation, lsOnOff(s.lyrics.translateOnly), lsOnOff(d.lyrics.translateOnly))
     line(R.string.romanize_lyrics, romanizeLabel(romanizeToMerged(s.romanize, s.romanizeAll)), romanizeLabel(romanizeToMerged(d.romanize, d.romanizeAll)))
     line(R.string.translation_place, p.extraPlace.label, q.extraPlace.label)
     line(R.string.translation_size, lsPercent(p.extraSize), lsPercent(q.extraSize))
@@ -369,6 +371,7 @@ internal fun resetLyricsSing(prefs: SettingsRepository, d: AppSettings) {
     prefs.setLyricsFont(d.lyrics.font)
     prefs.setLyricsTranslate(d.lyrics.translate)
     prefs.setLyricsTranslateTo(d.lyrics.translateTo)
+    prefs.setLyricsTranslateOnly(d.lyrics.translateOnly)
     prefs.setRomanize(d.romanize)
     prefs.setRomanizeAll(d.romanizeAll)
     prefs.setPreferSynced(d.preferSynced)

@@ -106,12 +106,12 @@ fun pendingTour(context: Context, returning: Boolean): TourPlan? = whatsNewPlan(
  * what's new" ([BackToWhatsNew]) is shown while this is set.
  */
 object WhatsNewReturn {
-    class Pending internal constructor(val plan: TourPlan, internal val from: String?, internal val run: CoachRun?)
+    class Pending internal constructor(val plan: TourPlan, internal val from: String?, internal val run: CoachRun?, val hasMore: Boolean = true)
 
     var pending by mutableStateOf<Pending?>(null)
         private set
 
-    internal fun arm(plan: TourPlan, from: String?, run: CoachRun?) { pending = Pending(plan, from, run) }
+    internal fun arm(plan: TourPlan, from: String?, run: CoachRun?, hasMore: Boolean = true) { pending = Pending(plan, from, run, hasMore) }
 
     fun clear() { pending = null }
 }
@@ -130,18 +130,18 @@ internal fun whatsNewShowMe(plan: TourPlan, page: Int, step: TourStep, here: Str
     val coach = step.coach
     val run = if (coach != null && !tv) {
         Coach.start(
-            listOf(CoachStep(coach.anchor, coach.caption, coach.done, prep = { setPlayerOpen(false); go(route) })),
+            listOf(CoachStep(coach.anchor, coach.caption, coach.done, prep = { setPlayerOpen(false); go(route); if (coach.openPlayer) setPlayerOpen(true) })),
             label = tr(R.string.whats_new),
         )
     } else null
     if (run == null) open(route)
-    WhatsNewReturn.arm(plan.at(page + 1), here, run)
+    WhatsNewReturn.arm(plan.at(page + 1), here, run, hasMore = page + 1 < plan.pages)
 }
 
 /**
  * The chip "Back to what's new", top left, after a "Show me": it puts back the page the person was on and opens What's
- * new at the next card ([onReturn]). It goes on its own when the person goes back to that page themselves. Nothing is
- * drawn (or watched) otherwise.
+ * new at the next card ([onReturn]). When the person presses Back to return to [Pending.from] with more cards left
+ * (I105), What's new reopens at the next card automatically. Nothing is drawn (or watched) otherwise.
  */
 @Composable
 fun BackToWhatsNew(modifier: Modifier = Modifier, onReturn: (TourPlan) -> Unit) {
@@ -151,7 +151,11 @@ fun BackToWhatsNew(modifier: Modifier = Modifier, onReturn: (TourPlan) -> Unit) 
     var left by remember(p) { mutableStateOf(false) }
     LaunchedEffect(p, entry?.id) {
         val id = entry?.id ?: return@LaunchedEffect
-        if (id != p.from) left = true else if (left) WhatsNewReturn.clear()
+        if (id != p.from) left = true else if (left) {
+            WhatsNewReturn.clear()
+            p.run?.let { if (Coach.run === it) Coach.skip() }
+            if (p.hasMore) onReturn(p.plan)
+        }
     }
     val scheme = MaterialTheme.colorScheme
     Box(modifier.fillMaxSize()) {

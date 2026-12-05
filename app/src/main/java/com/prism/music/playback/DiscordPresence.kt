@@ -219,6 +219,7 @@ class DiscordPresence(
         val token = prefs.getString("token", null)
         if (!enabled || token.isNullOrBlank()) return
         _state.value = State.CONNECTING
+        AudioDiagnostics.log("discord", "connecting (try ${failures + 1} of $MAX_TRIES)")
         val req = Request.Builder().url(gatewayUrl).build()
         socket = http.newWebSocket(req, Listener(token))
     }
@@ -226,6 +227,7 @@ class DiscordPresence(
     /** Stops trying and says why (#597); a new song, Try again or turning presence back on starts over. */
     private fun giveUp(why: Failure) {
         Log.w("PrismDiscord", "gave up after $failures tries: $why")
+        AudioDiagnostics.log("discord", "gave up after $failures tries: $why")
         stop()
         _failure.value = why
         _state.value = State.FAILED
@@ -265,6 +267,7 @@ class DiscordPresence(
                     retries = 0
                     failures = 0
                     _state.value = State.CONNECTED
+                    AudioDiagnostics.log("discord", "connected: presence on")
                     val user = msg["d"]?.jsonObject?.get("user")?.jsonObject
                     (user?.get("global_name")?.jsonPrimitive?.contentOrNull ?: user?.get("username")?.jsonPrimitive?.contentOrNull)?.let {
                         userName.value = it
@@ -272,13 +275,18 @@ class DiscordPresence(
                     }
                     sendPresence()
                 }
-                7, 9 -> retry() // Discord asks for a reconnect / the session is no longer valid.
+                7, 9 -> { AudioDiagnostics.log("discord", "Discord asked to reconnect (op ${msg["op"]})"); retry() } // Discord asks for a reconnect / the session is no longer valid.
             }
         }
 
-        override fun onClosed(webSocket: WebSocket, code: Int, reason: String) = closed(webSocket, code, null)
+        override fun onClosed(webSocket: WebSocket, code: Int, reason: String) = run {
+            if (webSocket === socket) AudioDiagnostics.log("discord", "closed by Discord: code $code${reason.take(80).let { if (it.isBlank()) "" else " ($it)" }}")
+            closed(webSocket, code, null)
+        }
         override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
             Log.w("PrismDiscord", "gateway failed: $t (HTTP ${response?.code})")
+            // #597: the exception's class and the HTTP code only (never the token, never a message that may carry one).
+            if (webSocket === socket) AudioDiagnostics.log("discord", "connection failed: ${t.javaClass.simpleName} (HTTP ${response?.code ?: "-"})")
             closed(webSocket, -1, response?.code)
         }
 
