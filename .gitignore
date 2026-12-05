@@ -18,3 +18,6 @@ graphify-out/
 # Prism Desktop (desktop/): build output, and the pinned binaries (mpv, yt-dlp) fetched into vendor/
 desktop/target/
 desktop/vendor/
+
+# Chef's build notes (plan, reviews, per-setting lists) are kept, unlike Android's build/ output
+!product-desktop/build/

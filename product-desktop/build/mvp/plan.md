@@ -1,0 +1,257 @@
+# Build plan: mvp
+
+**In plain words (for the owner)**
+
+1. Prism Desktop is a whole new app, so it gets built in **8 milestones** (M0 to M7). After each one you can run something real on your PC.
+2. **The first milestone (M0) is a set of short experiments, not features.** They check that the five risky parts work on Windows before we build on them: Rune drawing Prism's look, mpv playing sound, yt-dlp finding streams fast enough, ytmapi-rs reading your account, and the PC speaking your phone's secure Wi-Fi link. M0 also takes a picture of each approved mockup once, so every screen can be checked against it later.
+3. **The first real feature (M1) is "your phone signs the PC in".** The PC pairs with your phone and gets your account and your Prism history. Your current phone app already supports this, because the PC can introduce itself the way a Prism TV does, so **no Android update is needed yet**.
+4. **M2 makes it usable for listening**: search, pages, library, the player, the queue and the media keys. **M3** adds word-by-word lyrics, **M4** the full Home and the sound settings, **M5** podcasts.
+5. **M6 is two-way sync.** This is the only milestone that changes the Android app: the phone learns to receive from the PC and to keep track of when each item changed.
+6. **M7 is the MVP check**: the side-by-side screen comparison and your 7 days of daily use.
+7. **Every slice that changes a screen gets an independent design and accessibility review.** The reviewer compares the PC's screen with your approved mockup and flags anything that drifts.
+8. **Some decisions need your word before certain milestones start.** They are listed at the end of Risks, each with my recommendation.
+9. **One count to confirm:** the MVP feature files hold **46** acceptance criteria, not 49 (F-003: 6, F-004: 4, F-005: 9, F-006: 6, F-007: 6, F-008: 8, F-009: 7). All 46 are mapped below.
+
+## Slices
+
+### Milestone map
+
+This will not fit in one session. Roughly 50 slices, about 25 to 35 build sessions in total. Each milestone can be merged and shown on its own.
+
+| # | Milestone | What you see running | Main features | Android change? |
+|---|---|---|---|---|
+| M0 | Foundations and spikes | Welcome page drawn by Rune next to its mockup; a song playing from the command line; phone sees "Prism · <PC>" in Devices | groundwork, F-009 crypto | one Kotlin test only (generates test vectors) |
+| **M1** | **Your phone signs the PC in** (J-01) | Real phone pairs by code or QR, "Sign the PC in" works, first-sync progress, your history and playlists in the PC's database | F-009 AC-001, F-003 AC-001/006, F-009 AC-006 (receive side) | **none** (the PC introduces itself as a TV) |
+| M2 | Listen | Search, album/artist/playlist pages, library, player, queue, radio, media keys, Home v0 with YouTube Music shelves; a portable zip | F-003, F-004, F-005 (most), F-008 AC-003 | none |
+| M3 | Lyrics | Word-by-word lyrics in the six styles, Immersive | F-006 | parity-fixture Kotlin tests only |
+| M4 | Home and sound | Full Home, Made for you mixes, Customize Home, Settings, Sound/EQ/crossfade, sleep timer | F-008, F-005 AC-006/007 | parity-fixture Kotlin tests only |
+| M5 | Podcasts | Podcasts page, discovery, RSS, new episodes, show pages, resume | F-007, F-008 AC-006 | none (reads the podcast branch) |
+| M6 | Two-way sync | Change on either device; it shows on the other within minutes, no button | F-009 rest, F-008 AC-008, F-007 AC-005, F-003 AC-003/005 (sync part) | **yes** |
+| M7 | MVP acceptance | Side-by-side screen sheet; the 7-day trial | success measures 1 to 3 | – |
+
+**Build first: M0, then M1.** M1 tests the most unusual dependency (interop with the existing phone protocol) using only Android code that has already shipped. It also gives every later milestone real account data to record test fixtures from.
+
+### Where the code lives (keep it lazy)
+
+```
+desktop/                         Cargo workspace (D-004)
+  Cargo.toml                     workspace; [patch.crates-io] for Rune at the pinned rev (D-001)
+  rust-toolchain.toml            stable, x86_64-pc-windows-msvc
+  core/   (lib prism_core)       everything without UI; tests run without GPU or mpv
+    src/db.rs  schema.sql        rusqlite; every synced row has changed_at + deleted (tombstone)
+    src/link/{crypto,wire,peer,mdns}.rs
+    src/sync/{bundle,merge}.rs
+    src/ytm.rs                   ytmapi-rs wrapper (+ raw InnerTube calls for gaps)
+    src/stream.rs                yt-dlp runner
+    src/player/{queue,mpv,sound}.rs
+    src/lyrics/{mod,match,sources/*}.rs
+    src/palette.rs  src/prefs.rs src/secrets.rs
+    src/home/{sections,mixes}.rs
+    src/podcasts/{rss,guard,directory,episodes}.rs
+    tests/fixtures/{ytm,lyrics,rss,directory,link,sync,parity}/
+  app/    (bin prism-desktop)    Rune UI
+    src/main.rs  theme.rs  widgets.rs
+    src/screens/{welcome,pair,first_sync,home,customize_home,player,immersive,search,
+                 album,artist,playlist,library,podcasts,podcast_discover,show,settings}.rs
+    tests/render.rs              headless render: PNG + element tree + Tab-order trace per screen/state
+    tests/renders/               output of render.rs (approved snapshots committed)
+    tests/mockups/               reference PNGs of the approved mockups (from S0.6), committed
+  scripts/fetch-deps.ps1         pinned mpv-2.dll / yt-dlp.exe (+ JS runtime if needed), SHA-256 checked
+  scripts/render-mockups.ps1     approved j0*.html mockups to PNG at 1280x800 (S0.6)
+  scripts/compare-page.ps1       builds a local side-by-side HTML page: Rune render | mockup (S0.6)
+  scripts/package.ps1            portable zip
+```
+
+- **Two crates only.** `core` stays testable on CI without a GPU or libmpv. `app` holds the UI.
+- **The one abstraction:** a small `Audio` trait (an mpv implementation plus a test fake), because about 10 ACs check mpv settings and timing.
+- **Binaries are not committed.** `desktop/vendor/` is gitignored and filled by `fetch-deps.ps1`. The side-by-side page is generated and gitignored.
+- **Shared Kotlin/Rust fixtures** live in `desktop/core/tests/fixtures/{link,sync,parity}`. Kotlin tests read and write them through `../desktop/...` (the Gradle test working dir is `app/`).
+- **The sync format change (M6)** gets an ADR in `docs/adr/`, following the repo convention (CLAUDE.md, `docs/agents/domain.md`).
+
+### How a slice is checked
+
+Format: **ID: name.** Goal · ACs · files · tests (CT = cargo test, HR = headless render: element-tree snapshot plus PNG next to the mockup, CL = clippy -D warnings plus rustfmt check) · depends on.
+
+Every slice must pass CL, the slices it depends on must be green, and Android `./gradlew testDebugUnitTest` must stay green whenever Kotlin is touched.
+
+**[UI]** marks a slice that changes a screen. Its REVIEW step includes the **UI reviewer** (see Crew). The input is:
+- the slice's HR output (PNG, element tree, Tab-order trace);
+- the matching mockup PNGs from `app/tests/mockups/`;
+- the side-by-side page from `compare-page.ps1`;
+- `design/<screen>.md` and `design/system.md`.
+
+The findings go back to BUILD.
+
+### M0: Foundations and spikes
+- **S0.1: Workspace skeleton.** `desktop/` workspace, two crates, toolchain, rustfmt/clippy config, a Windows CI job (`.github/workflows/desktop.yml`), `.gitignore` for `desktop/vendor`, `target`. ACs: none. Tests: CT/CL on empty crates. Depends on: nothing.
+- **S0.6: Mockup reference PNGs and the side-by-side page** (once per screen; rerun only when a mockup changes).
+  - **Capture:** `scripts/render-mockups.ps1` uses a headless browser (driven through ECC `browser-qa` / Playwright, or Edge in headless mode, which ships with Windows). The viewport is **1280×800 at device scale 1**, the same size as the Rune window and headless render. It opens each `product-desktop/design/j0*.html`, selects every screen and state named in the screen `.md` files (the `#anchor` in each Mockup field, plus the state switches the mockup offers), and waits for fonts.
+  - **Output:** `app/tests/mockups/<screen>-<state>[-dark|-light].png` and an `index.json` mapping each PNG to its `design/<screen>.md`. `design/system.html` is captured too, as `system.png`.
+  - **Compare page:** `scripts/compare-page.ps1` writes a local HTML page that puts each `renders/<screen>-<state>.png` beside its mockup PNG at 1:1. The UI reviewer opens it with `browser-qa`.
+  - **Notes:** where a state can't be reached in the HTML, add a `data-state` hook to the mockup without changing its look (Q11).
+  - ACs: none (enables UI review and S7.1). Tests: the script runs on CI, and the PNG count equals the number of states listed in the screen `.md` files. Depends on S0.1.
+- **S0.2: Rune spike [UI].** Welcome screen (`design/welcome.md`) as the first real screen; render harness in `app/tests/render.rs` (PNG + element tree + Tab-order trace). ACs: none (enables all HR). Tests: HR of Welcome against `mockups/welcome.png`. Depends on S0.1, S0.6.
+- **S0.3: Audio spike.** `core/src/stream.rs`, `core/src/player/mpv.rs`, `scripts/fetch-deps.ps1`; the timing numbers are written into the slice notes. Tests: CT plays a local test `.opus` file through mpv; yt-dlp resolve time measured (ignored test, run by hand). Depends on S0.1.
+- **S0.4: ytmapi-rs spike.** `core/src/ytm.rs`; record about 20 responses from the owner's account into `fixtures/ytm/` with cookies stripped. Tests: CT parses recorded library and search. Depends on S0.1.
+- **S0.5: Link crypto, wire and mDNS.** `core/src/link/*`; Kotlin `app/src/test/.../connect/LinkVectorsTest.kt` writes `fixtures/link/vectors.json`. ACs: F-009 AC-001 (protocol part). Tests: CT byte-equality with the Kotlin vectors (X25519, HKDF, proof, Passkey commit/opens, SealedChannel seal/open, transcript string); manual check that the phone lists the PC. Depends on S0.1.
+
+### M1: Your phone signs the PC in (J-01)
+- **S1.1: Local database, ready for sync.** `core/src/db.rs`, `schema.sql`: songs, likes, plays, Prism playlists, folders, saved albums, starred artists, prefs key-value, Home layout, lyrics, podcast shows and progress, downloads list. Every synced row has `changed_at` and `deleted`. `PRAGMA user_version` migrations, `secure_delete=ON`. ACs: groundwork for F-003 AC-003. Tests: CT create and migrate, idempotent. Depends on S0.1.
+- **S1.2: Link server and pairing (the PC shows the code).** Port of `HandoffPeer.serve` (handshake, pair, auth), `PairingCode` (a new code after every try), limits of 5 tries a minute per address and 20 for all (`PAIR_ASKS_PER_MINUTE*`), `LinkGate` caps (6 / 3), LAN-only accept, deadlines (15 s handshake, 180 s pairing). ACs: **F-009 AC-001**. Tests: CT Rust caller against Rust receiver in-process; wrong code refused and a new code issued; the 6th try in a minute refused; transcript matches the Kotlin vectors. Owner end to end in CP1. Depends on S0.5, S1.1.
+- **S1.3: Sign-in, account and sign-out.** Handle `sign_in` (filter to `SIGN_IN_KEYS`, cookie required); `core/src/secrets.rs` (Credential Manager); ytmapi-rs token; account name and picture; sign-out deletes the secret and account-scoped rows. ACs: **F-003 AC-001, AC-006**. Tests: CT with a fixture sign-in sent over the link; after sign-out, a scan of the data directory and the db/WAL bytes for the cookie value finds nothing. Depends on S1.2.
+- **S1.4: Bring receive (phone to PC, today's format).** Bring begin/chunk/got/end; size and SHA-256 checks; port of `Backup.readBring` (manifest, `bring/history.json`, `bring/prefs.json`, `files/library/prism.json`, `bring/look.txt`) with zip limits; merge in one transaction. ACs: **F-009 AC-006** (receive side); part of AC-003. Tests: CT on a fixture bundle produced by a Kotlin test with `Backup.writeBring`; link cut mid-way leaves the db unchanged; a corrupted hash is denied with the db unchanged. Depends on S1.1, S1.2.
+- **S1.5: UI shell plus the Pair and First sync screens [UI].** `app/src/theme.rs` (port of `ui/theme/Tokens.kt`, `Theme.kt`, `ColorMath.kt` basics, `WindowLayout.kt` breakpoints), rail, title bar, `screens/pair.rs` (code + QR `prism://pair?h&p&n&c&s=1` per `Handoff.pairingLink`; all pair.md states), `screens/first_sync.rs` (first-sync.md states, with the parts today's bundle carries). ACs: F-009 AC-001 (UI). Tests: HR of each state against `mockups/pair-*.png` and `first-sync-*.png`. UI review: `pair.md`, `first-sync.md`, `welcome.md`. Depends on S0.2, S1.2 to S1.4.
+
+### M2: Listen (J-02 player part, J-03)
+- **S2.1: Stream and engine.** yt-dlp runner (fixed args, id validated, headers handed to mpv, URL cache with expiry, pre-resolve the next song); engine on tokio; `Audio` trait plus fake. ACs: **F-005 AC-001**. Tests: CT plays a recorded stream from a local HTTP server; a timed headless run under 3 s with the fake resolver; the UI tick is never blocked during a 5 s fake resolve. Depends on S0.3.
+- **S2.2: Queue and radio.** Port of Android's queue rules (`playback/` queue code; `HandoffSnapshot.cleaned` shows the shuffle-order semantics), repeat one/all, play next, reorder, remove; radio from the watch playlist. ACs: **F-005 AC-004, AC-005**. Tests: CT unit tests; recorded radio responses. Depends on S2.1, S0.4.
+- **S2.3: Stream retry.** Port of 1.8.7 retry from `PlaybackService.kt` (same position, re-resolve on an expired URL, wait while offline, never skip). ACs: **F-005 AC-009**. Tests: CT local server that cuts the stream at 30 %; offline flag. Depends on S2.1.
+- **S2.4: Palette and colour scheme.** `core/src/palette.rs` (androidx Palette port), `schemeFromSeed`, `tonalScheme`, `neutralScheme`, `readableOn`. ACs: **F-005 AC-002** (logic). Tests: CT parity with the Kotlin output for 12 fixture covers (±1 per channel). Depends on S0.1.
+- **S2.5: Player and mini player [UI].** `screens/player.rs` (two panes; mesh/blur/your background; layouts Standard/Cover/Lyrics; `PlayerPrefs` options; Up next pane; keyboard; loading and reconnecting states; deferred buttons hidden), mini player 78 px. ACs: **F-005 AC-002** (render), **AC-003**. Tests: HR per option against `mockups/player-*.png`. UI review: `player.md` plus the mini player rule in `system.md`; deeper focus check on the shortcut map in player.md, and focus while media keys act from another app. Depends on S2.1 to S2.4.
+- **S2.6: Windows media keys and overlay.** SMTC via the `windows` crate using the HWND from Rune. ACs: **F-005 AC-008**. Tests: CT on the state mapping; the owner checks on Windows. Depends on S2.1, S0.2.
+- **S2.7: Search [UI].** Suggestions, recent searches (local), filters, grouped results; video results do nothing. ACs: **F-004 AC-001**. Tests: CT with recorded responses; HR against `mockups/search-*.png`. UI review: `search.md`. Depends on S0.4, S1.5.
+- **S2.8: Album, artist and playlist pages [UI].** Android's parts and order; play, shuffle, radio, add to playlist, pin to Home (written to the Home layout table), save/follow; a non-blocking load with an error and Try again. ACs: **F-004 AC-002, AC-003, AC-004**. Tests: HR against `mockups/{album,artist,playlist}-*.png` (element-tree order as listed from Android's screens); scripted input; CT with a delayed and a failing fake response while the UI tick stays alive. UI review: `album.md`, `artist.md`, `playlist.md`. Depends on S2.2, S2.7.
+- **S2.9: Library (read) [UI].** Tabs, list/grid, columns, folders, pins, starred artists, account and Prism items; deferred tiles hidden. ACs: **F-003 AC-002, AC-004**. Tests: CT with recorded responses; HR per option against `mockups/library-*.png`. UI review: `library.md`. Depends on S1.3, S1.4.
+- **S2.10: Library (write) [UI].** Make, rename, edit and delete playlists; like / not for me. Account playlists go through ytmapi-rs; every local change stamps `changed_at`; anonymous playlists and saved albums stay local. ACs: **F-003 AC-003, AC-005** (YouTube Music and local part). Tests: CT with recorded responses; CT on the local database; HR of the dialogs and menus. UI review: `library.md` plus the dialog and menu rules in `system.md`. Depends on S2.9.
+- **S2.11: Home v0 [UI].** Header, shortcut tiles (Liked, recent), YouTube Music shelves, hide videos / hide podcasts, offline state. ACs: **F-008 AC-003**. Tests: CT with recorded responses for signed-in and anonymous; HR against `mockups/home-*.png` for the parts present. UI review: `home.md` (partial: sections not yet built are expected missing). Depends on S0.4, S1.5.
+- **S2.12: Portable build.** `scripts/package.ps1`: exe, mpv-2.dll, yt-dlp (+ JS runtime if needed), fonts from `app/src/main/res/font/`, licences. ACs: none. Tests: script smoke test on CI. Depends on S2.1.
+
+### M3: Lyrics
+- **S3.1: Lyrics model, timing and local cache.** Port of `data/lyrics/Lyrics.kt` and `WordTiming.kt` formats; `lyrics` table. ACs: **F-006 AC-006**. Tests: CT a second play with the network off is served from the db. Depends on S1.1.
+- **S3.2a: Sources, part 1.** Better Lyrics, LyricsPlus, LRCLIB, YouTube Music/LyricFind, Genius; order and on/off from `LyricsSource` (`Settings.kt:56`) and `LyricSearch.kt`. ACs: **F-006 AC-002** (part). Tests: CT with recorded responses per source. Depends on S3.1.
+- **S3.2b: Sources, part 2.** BiniLyrics, QQ, NetEase, KuGou, Unison (QRC/KRC/YRC decoding). ACs: **F-006 AC-002**. Tests: as S3.2a. Depends on S3.2a.
+- **S3.3: Wrong-song checks.** Port of `SongMatch.kt` (1.8.7). ACs: **F-006 AC-003**. Tests: CT on mismatched fixtures plus Kotlin parity cases. Depends on S3.1.
+- **S3.4: Lyrics rendering [UI].** Six `LyricsStyle`s and their options; per-word highlight driven by mpv `time-pos` plus interpolation; weight axis. ACs: **F-006 AC-001, AC-004**. Tests: HR at fixed positions (the word lit at t is correct within 100 ms); HR per style. UI review: `player.md` lyrics pane and the lyrics type rules in `system.md`. Depends on S2.5, S3.2a.
+- **S3.5: Immersive [UI].** ACs: **F-006 AC-005**. Tests: HR against `mockups/immersive*.png`. UI review: `immersive.md`. Depends on S3.4.
+
+### M4: Home and sound (J-02 Home, J-05)
+- **S4.1: Home sections model.** `HomeSections.initial`/`defaults`, `HomePrefs` (`Settings.kt:503`, `:1403` onwards), Replay and Downloads hidden (D-007), holiday seasons, pins. ACs: **F-008 AC-001, AC-007**. Tests: CT with fixed dates. Depends on S2.11.
+- **S4.2a: Mixes, part 1.** Daily Mixes, time-of-day mix, On Repeat, Forgotten favorites (`data/foryou/MadeForYou.kt`, `MixMaker.kt`, `YourMusic.kt`, `Variety.kt`, `Exclusions.kt`). ACs: **F-008 AC-002** (part). Tests: CT parity with the Kotlin output on a fixture history (fixed clock and seed). Depends on S1.4.
+- **S4.2b: Mixes, part 2.** Release Radar, New to you, Deep cuts, On this day, holiday mixes (`ReleaseRadar.kt`, `Discover.kt`). ACs: **F-008 AC-002**. Tests: as S4.2a. Depends on S4.2a.
+- **S4.3: Full Home screen and options [UI].** Header greeting/picture/height, shortcut tiles, recent and pinned playlist tiles, Continue line, Podcasts and Customize buttons, EXPANDED layout. ACs: **F-008 AC-001** (render), **AC-005**. Tests: HR per option against `mockups/home-*.png`, dark and light. UI review: `home.md`. Depends on S4.1, S4.2a.
+- **S4.4: Customize Home [UI].** Show/hide, drag reorder, rename, restyle, pin; kept after restart. ACs: **F-008 AC-004**. Tests: scripted input, restart, then the element tree; HR against `mockups/customize-home-*.png`. UI review: `customize-home.md`; deeper check that sections can be reordered from the keyboard without dragging. Depends on S4.3.
+- **S4.5: Sound and sleep timer.** `SoundPrefs` through mpv: crossfade and curve (two handles), normalisation, speed, pitch, skip silence for episodes, pause fade, EQ (port of `playback/ParametricEq.kt` to an lavfi chain); sleep timer fade then stop. ACs: **F-005 AC-006, AC-007**. Tests: CT asserts the `af`/property strings on the fake; a 2 s timer test; the owner listens. Depends on S2.1.
+- **S4.6: Settings [UI].** List and detail; groups; search index; "This PC only" notes; Devices; Account; the UI for every option the ACs touch. ACs: supports F-003 AC-004, F-005 AC-003/006, F-006 AC-004, F-008 AC-005. Tests: HR against `mockups/settings-*.png`; keyboard and focus trace. UI review: `settings.md`; deeper check of searching settings and keyboard movement between the list and the page. Depends on S4.5.
+
+### M5: Podcasts (J-04). Needs Q1 answered.
+- **S5.1: RSS and RssGuard.** Port of `data/podcast/RssFeed.kt`, `RssGuard.kt`, `RssPodcasts.kt`. ACs: **F-007 AC-002**. Tests: CT with a good feed and a refused feed (private address, oversize, bad scheme). Depends on S1.1.
+- **S5.2: Apple directory.** Port of the branch's `PodcastDirectory.kt`. ACs: **F-007 AC-003**. Tests: CT with recorded responses for one country. Depends on S0.1.
+- **S5.3: New episodes.** 14 days, played ones left out, newest first, RSS shows plus YouTube Music followed shows; the Home section. ACs: **F-007 AC-004, F-008 AC-006**. Tests: CT with fixture feeds and fixed dates. Depends on S5.1, S4.1.
+- **S5.4: Podcasts, Discover and Show screens; episode playback [UI].** Speed, ±10 s, skip silence, resume (port of `data/EpisodeProgress.kt`). ACs: **F-007 AC-001, AC-006**, AC-005 (local part). Tests: HR against `mockups/{podcasts,podcast-discover,show}-*.png` and the player's episode controls; CT on mpv settings. UI review: `podcasts.md`, `podcast-discover.md`, `show.md`, `player.md` (episode controls). Depends on S5.1 to S5.3, S4.5.
+
+### M6: Two-way sync (Android side included)
+- **S6.1: Sync bundle v3 spec and shared fixtures.** ADR in `docs/adr/`: the bring format plus per-item `changedAt` and tombstones for likes, playlists, folders, saved albums, starred artists, history, podcast shows and progress, Home layout, the allowlisted settings, and the downloads list. `fixtures/sync/{a,b,expected}`. ACs: groundwork. Tests: the fixtures parse in both languages. Depends on S1.4.
+- **S6.2: Rust merge.** Newest wins per item, removals included; device-only keys never sent or applied. ACs: **F-009 AC-003, AC-004; F-008 AC-008; F-007 AC-005; F-003 AC-003, AC-005** (sync part). Tests: CT on the fixture states. Depends on S6.1.
+- **S6.3: Android change times.** Room migration (`sync_changes` table: kind, key, changedAt, deleted); hooks in the library, the `PrismLibrary` file, the prefs in `BringOver.PREFS`, the Settings allowlist, `EpisodeProgress`, `RssPodcasts`, the Home layout. ACs: **F-009 AC-007** (part). Tests: new Robolectric tests; the existing suite stays green. Depends on S6.1.
+- **S6.4: Android merge.** Kotlin merge under the same rules (extends `BringOver.merge` without breaking TV Bring). ACs: **F-009 AC-003** (Kotlin), **AC-007**. Tests: a Kotlin test on the same fixtures gives the same `expected`. Depends on S6.3.
+- **S6.5: Sync exchange protocol.** New sealed messages: both sides send their bundle (reusing the chunk/hash scheme in `BringTransfer.kt`), both check, only then does each merge; merges are idempotent so a retry converges. Android accepts a PC peer for sync (a `pc`/desktop flag; see Q2) and can be the caller. ACs: **F-009 AC-006, AC-007; F-008 AC-008**. Tests: CT and Kotlin tests for a cut link and a corrupted bundle on each side (nothing changes); a Rust-to-Rust two-peer test. Depends on S6.2, S6.4.
+- **S6.6: Downloads list [UI].** The phone exports its download index; the PC stores and shows it (see Q5: a count on first sync and in Settings → Devices). ACs: **F-009 AC-005**. Tests: CT sync test; no audio is transferred; HR of the Devices row. UI review: `settings.md` (Devices), `first-sync.md`. Depends on S6.5.
+- **S6.7: Auto sync [UI].** mDNS discovery of the paired phone; sync on start and every 5 min; backoff; status in Settings → Devices ("Synced 2 min ago", Forget this phone); the Android side syncs when the app opens. ACs: **F-009 AC-002**. Tests: CT two local peers with a fast clock; HR of the Devices page states. UI review: `settings.md` (Devices page). Depends on S6.5.
+- **S6.8: First sync, every part [UI].** Home, looks, podcasts and the downloads list on the first-sync screen; the done, error and empty states. ACs: J-01 complete. Tests: HR against `mockups/first-sync-*.png`. UI review: `first-sync.md`. Depends on S6.5.
+
+### M7: MVP acceptance
+- **S7.1: Render parity sheet [UI].** The compare page covers every screen and state: Rune PNG beside the mockup PNG from S0.6 (and the Android screenshot from `docs/screenshots/` where one exists). The UI reviewer goes over all screens at once, looking for inconsistencies between them; then you sign off (measure 3).
+- **S7.2: The 7-day daily-use trial** (measure 1), with fixes as slices. Fix slices that touch a screen are [UI] too.
+
+### AC coverage (46 of 46)
+
+| AC | Slices | AC | Slices |
+|---|---|---|---|
+| F-003 AC-001 | S1.3 (+S1.2) | F-006 AC-001 | S3.4 |
+| F-003 AC-002 | S2.9 | F-006 AC-002 | S3.2a, S3.2b |
+| F-003 AC-003 | S2.10, S6.2 | F-006 AC-003 | S3.3 |
+| F-003 AC-004 | S2.9 (+S4.6) | F-006 AC-004 | S3.4 |
+| F-003 AC-005 | S2.10, S6.2, S6.5 | F-006 AC-005 | S3.5 |
+| F-003 AC-006 | S1.3 | F-006 AC-006 | S3.1 |
+| F-004 AC-001 | S2.7 | F-007 AC-001 | S5.4 |
+| F-004 AC-002 | S2.8 | F-007 AC-002 | S5.1 |
+| F-004 AC-003 | S2.8 (pin shown by S4.3) | F-007 AC-003 | S5.2 |
+| F-004 AC-004 | S2.8 | F-007 AC-004 | S5.3 |
+| F-005 AC-001 | S2.1 | F-007 AC-005 | S5.4, S6.2 |
+| F-005 AC-002 | S2.4, S2.5 | F-007 AC-006 | S5.4 |
+| F-005 AC-003 | S2.5 | F-008 AC-001 | S4.1, S4.3 |
+| F-005 AC-004 | S2.2 | F-008 AC-002 | S4.2a, S4.2b |
+| F-005 AC-005 | S2.2 | F-008 AC-003 | S2.11 |
+| F-005 AC-006 | S4.5 | F-008 AC-004 | S4.4 |
+| F-005 AC-007 | S4.5 | F-008 AC-005 | S4.3 |
+| F-005 AC-008 | S2.6 | F-008 AC-006 | S5.3 |
+| F-005 AC-009 | S2.3 | F-008 AC-007 | S4.1 |
+| F-009 AC-001 | S0.5, S1.2, S1.5 | F-008 AC-008 | S6.2, S6.5 |
+| F-009 AC-002 | S6.7 | F-009 AC-005 | S6.6 |
+| F-009 AC-003 | S6.2, S6.4 | F-009 AC-006 | S1.4, S6.5 |
+| F-009 AC-004 | S6.2 | F-009 AC-007 | S6.3, S6.4, S6.5 |
+
+### Owner checkpoints
+
+- **CP0** after M0: spike results, the Welcome render beside its mockup, go/no-go.
+- **CP1** after M1: the real phone pairs and signs the PC in.
+- **CP2** after M2: a portable zip for daily music.
+- **CP3** after M3: lyrics.
+- **CP4** after M4: Home, mixes, sound.
+- **CP5** after M5: podcasts.
+- **CP6** after M6: two-way sync, measure 2.
+- **CP7** after M7: the screen sheet sign-off (measure 3) and 7 days of use (measure 1).
+
+## Risks
+
+### Spikes to run first (M0)
+
+| Spike | What it proves | Kill / adjust signal |
+|---|---|---|
+| **S0.2 Rune** | At the pinned rev: a 1280x800 window; Outfit variable font with a 200 to 700 weight axis; corners; GPU blur/glass; colour mesh; network images; scrolling carousels; text input; drag to reorder; **headless render to PNG + element tree**, including focus order after scripted Tab presses; raw HWND (needed for Windows media controls) | Missing blur, variable weight or headless render means we need your word (Q3) |
+| **S0.3 Audio** | libmpv linked on MSVC (mpv-2.dll + an import lib made from mpv.def; `libmpv2` crate or `-sys`). Time from click to sound with yt-dlp vs the 3 s budget (F-005 AC-001). Whether current yt-dlp needs a **JavaScript runtime (Deno)** for YouTube, which recent versions do (adds tens of MB to ship). lavfi filters: `equalizer`, `rubberband`, `silenceremove`, volume ramps. Crossfade via **two mpv handles**, since mpv has no native cross-file crossfade. Set `ytdl=no` so mpv does not call yt-dlp a second time | Over 3 s: pre-resolve the next songs and cache stream URLs until they expire |
+| **S0.4 ytmapi-rs** | `BrowserToken` from the phone's `cookie` value; tests against recorded JSON; no-account mode; endpoint coverage. Likely gaps: Home feed shelves, Quick picks, Speed dial, maybe like/"not for me". Gaps get filled from Android's `data/innertube/InnerTube.kt` and `YouTubeMusic.kt` | Large gaps go into the M2 estimate |
+| **S0.5 Link** | Port of `connect/LinkCrypto.kt` (X25519, HKDF-SHA256 with zero salt as default, HMAC proofs, Passkey 20 rounds, AES-GCM with a counter IV in bytes 4 to 11). Port of `HandoffProtocol.kt` (JSON lines, `"t"` discriminator, `e:`+Base64 sealed lines, 16 KB plain / 4 MB sealed line limits). Kotlin test vectors byte-equal. mDNS advertising of `_prismconnect._tcp` with TXT `id`, `v=2`, `tv=1`, `a=` IPv4s (`mdns-sd`); the real phone lists the PC | Vectors not matching blocks M1 |
+| **S0.6 Mockup PNGs** | Each approved mockup state captures cleanly at 1280x800 with the right fonts and icons; the compare page opens in `browser-qa` | If a state can't be selected in the HTML, add a `data-state` hook to the mockup, without changing how it looks (Q11) |
+
+### Other risks
+
+- **The PC says it is a TV (`tv=1`).** The phone only sends sign-in and Bring to `tv` peers: `HandoffPeer.request` lines 291 to 299 and `Handoff.answerLinkPair` line 292. The `tv` bit is also part of the key transcript (`HandoffPeer.transcript`). The catch: the phone may then offer "play on TV" (Follow) to the PC. The PC answers `Denied` (F-013 is later). See Q2.
+- **Bring today only adds** (`data/BringOver.kt`: "a like on either side is a like"). It has no change times and no removals. D-006 needs both, so M6 adds per-item change times on Android: a Room migration plus hooks in every writer. This is the largest Android change and is reviewed by the database reviewer.
+- **Settings have no change times.** They are a single DataStore (`data/prefs/Settings.kt` `forBackup`/`fromBackup`). Settings sync uses an **allowlist** (looks, listening, Home), never the sign-in keys. Device-only options stay out.
+- **Matching Android exactly** (mixes, palette, lyric matching): this is only checkable through Kotlin-generated parity fixtures with a fixed clock and seed. The Android rules contain randomness; we fix seeds, or for shuffle compare rules rather than exact sequences.
+- **Palette:** Android uses `androidx.palette` (`ui/player/CoverGradient.kt`, `ui/components/Frosted.kt`). Port the quantizer and targets (Apache-2.0, compatible with GPL).
+- **Normalisation** needs YouTube's loudness value. Check whether ytmapi-rs or yt-dlp exposes it; if not, port it from InnerTube's player response.
+- **The podcast branch is not in this working tree.** It exists only as `origin/feat/podcast-new-episodes-and-discovery` (`PodcastDirectory.kt` is not under `app/src/main`). See Q1.
+- **Phone reachability for auto-sync:** the phone's server runs only while it is "available for handoff" (`Handoff.setAvailable`) and while the app process is alive. See Q4.
+- **The session secret** must not stay on disk after sign-out (F-003 AC-006). Keep it in Windows Credential Manager (`keyring`), never in SQLite.
+- **Network inputs** (RSS, bundles, lyrics, the directory) are untrusted. Port `RssGuard`'s checks, the bundle size and unpacked limits (64 MB / 128 MB, from `Backup.kt`), and validate song ids against `[A-Za-z0-9_-]{11}` before calling yt-dlp (no shell).
+- **Mockup vs render drift is judged, not pixel-diffed.** HTML and Rune draw text and blur differently, so the UI reviewer flags visible drift (layout, spacing, colour, type, states) rather than pixel differences. The element-tree snapshots pin structure and order objectively.
+- **browser-qa only reaches the mockup side.** The app is native Rune, so no browser can drive it. The UI reviewer's evidence for the app is the headless render's PNG, element tree and Tab-order trace. `browser-qa` captures the mockups (S0.6) and opens the side-by-side compare page. Live interaction on the real window (hover, drag feel, media keys) is checked by the owner at checkpoints.
+
+### Open points that need the owner's word
+
+1. **The podcast branch** exists only as `origin/feat/podcast-new-episodes-and-discovery`; it is not in this tree. Should it be merged into main before M5, with the Android M6 work based on it? *Recommendation: yes, merge before M5.* The Rust port reads its code, and podcast sync needs its data model on the phone.
+2. **How the PC introduces itself to the phone.** For M1 to work with your current phone app, the PC must say it is a TV (`tv=1`). The side effect: the phone may offer "play on TV" to the PC, which the PC politely refuses. *Recommendation: say `tv=1` for M1, and add a "desktop" flag in the M6 Android update so the phone shows it as a computer.*
+3. **If the Rune spike falls short** (no GPU blur, no variable font weight, or no headless render at the pinned rev): bump the rev, build the missing piece ourselves, or reopen D-001? *Recommendation: decide at CP0 with the spike's findings; building small missing pieces is fine, reopening D-001 only if headless render is missing.*
+4. **The phone's side of auto-sync.** The phone answers only while Prism is open, or running with "available for handoff" on. Is "syncs when Prism is open on the phone, and every 5 min while it runs" enough? *Recommendation: yes. That matches AC-002 ("while both run") and adds no battery-hungry background job on the phone.*
+5. **Where the PC shows the phone's downloads list** (F-009 AC-005), while the Downloads page stays hidden until F-010 (D-007). *Recommendation: count it on first sync and in Settings → Devices ("12 downloads on Pixel 9"); the full list page comes with F-010.*
+6. **The account session stored in Windows Credential Manager**, never in Prism's files. *Recommendation: yes. This is how F-003 AC-006 ("not left on disk") can be checked.*
+7. **"Looks like Android" checks:** element-tree tests pin parts and order automatically, the UI reviewer judges visual drift, and pixel matching across two frameworks isn't possible. You approve each screen's PNG once; after that, tests flag any change. *Recommendation: yes, approval snapshots.*
+8. **Keeping yt-dlp current.** YouTube changes often break old yt-dlp versions. *Recommendation: the app runs yt-dlp's own signed self-update weekly, with Settings showing the version.* If current yt-dlp needs a JavaScript runtime (Deno), that ships too, about +40 to 80 MB.
+9. **Android release vehicle.** The M6 Android changes ship as a normal Prism update on their own branch and PR, merged before CP6. *Recommendation: yes.* The PC refuses two-way sync with an older phone and says "update Prism on your phone".
+10. **The AC count:** confirm 46 (the feature files) rather than 49.
+11. **Small hooks in the approved mockups**, only if S0.6 can't reach a state otherwise: may we add invisible `data-state` attributes to the `j0*.html` files? *Recommendation: yes; they don't change how anything looks.*
+
+## Crew
+
+Who builds mvp, on which model, and why. The owner approves this crew with the plan; a change
+to it after approval needs a new yes.
+
+| Role | Agent | Model | Why |
+|---|---|---|---|
+| Planner | planner | opus | Plans the slices and settles disagreements; this crosses Rust, Kotlin, protocol and design, so it needs depth |
+| Tester | tdd-guide | sonnet | Turns clear ACs and fixtures into tests; opus for S0.5, S1.2, S6.2, S6.5 (crypto vectors, merge semantics) |
+| Builder | builder | sonnet | Ports with parity fixtures and screens once patterns exist; opus for all of M0, S1.2 to S1.4, S2.1, S2.3, S4.5, S6.3 to S6.5 (unknown Rune API, FFI, concurrency, cross-language protocol) |
+| Security reviewer | security-reviewer | opus | Crypto, an account cookie and untrusted network input need depth; every slice, deepest on S0.5, S1.2 to S1.4, S2.1 (yt-dlp args), S3.2 (decoders), S5.1, S5.2, S6.5, S6.6 |
+| Code reviewer | ponytail-review | sonnet | Keeping the code simple is judgement, not depth; every slice |
+| Language reviewer | rust-reviewer | sonnet | Idiomatic Rust, errors, async; opus for S0.3/S2.1 (unsafe/FFI), S1.2, S6.5, S6.7 (tokio concurrency) |
+| UI reviewer | a11y-architect | opus | With design:design-critique, design:accessibility-review and browser-qa: built screens against the approved mockups, states and accessibility, on every [UI] slice (S0.2, S1.5, S2.5, S2.7 to S2.11, S3.4, S3.5, S4.3, S4.4, S4.6, S5.4, S6.6 to S6.8, S7.1, UI fixes in S7.2). Flags defects only; deeper focus checks on S2.5 (shortcuts, media keys), S4.4 (keyboard reorder), S4.6 (Settings search, list/page navigation). Visual PNG comparison needs the strongest image reasoning |
+| Build-fix | rust-build-resolver | sonnet | Compile and link errors; the libmpv link (S0.3) and Rune rev bumps are the likely calls |
+| Test coverage | pr-test-analyzer | sonnet | Coverage gaps against the ACs, at the end of each milestone |
+| Silent failures | silent-failure-hunter | sonnet | Swallowed errors in fallbacks: S2.1, S2.3, S2.8, S3.2a/b, S5.1, S6.5, S6.7 |
+| Database reviewer | database-reviewer | sonnet | Schema, transactions, migrations: S1.1, S1.4, S6.2; opus for S6.3 (Room migration on the live Android app) |
+| Android reviewer | kotlin-reviewer | sonnet | The Kotlin side: vector and fixture tests in S0.5, S1.4, S2.4, S3.3, S4.2a/b; opus for S6.3 to S6.5 (shipping Android sync changes, existing suite must stay green) |
+| Verify runner | general-purpose | haiku | Mechanical gate: rustfmt, clippy, cargo test, the Gradle unit tests when Kotlin changes; every slice |
+
+<!-- Sources relied on: product-desktop/{mvp,vision}.md, toolset.json, features/F-003..F-009, decisions/D-001..D-010, questions/Q-003, design/system.md + screen .md files + j01..j05 html; app/src/main/java/com/prism/music/connect/{Handoff,HandoffPeer,HandoffProtocol,LinkCrypto,BringTransfer}.kt, data/{Backup,BringOver,EpisodeProgress}.kt, data/prefs/Settings.kt, data/podcast/Rss*.kt, data/foryou/*, data/lyrics/*, playback/ParametricEq.kt, ui/theme/*; app/src/test/java/com/prism/music/connect/{LinkSecurityTest,BringTransferTest,HandoffTest}.kt -->
