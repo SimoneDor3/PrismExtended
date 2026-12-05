@@ -3,9 +3,9 @@ name: Desktop
 on:
   push:
     branches: [main, feat/desktop-app]
-    paths: ["desktop/**", ".github/workflows/desktop.yml"]
+    paths: ["desktop/**", "product-desktop/design/**", ".github/workflows/desktop.yml"]
   pull_request:
-    paths: ["desktop/**", ".github/workflows/desktop.yml"]
+    paths: ["desktop/**", "product-desktop/design/**", ".github/workflows/desktop.yml"]
   workflow_dispatch:
 
 permissions:
@@ -38,3 +38,12 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
+      # S0.6: every screen and state the design files name still captures, and the committed reference
+      # PNGs (app/tests/mockups) are the same set: a mockup that gained or lost a state needs a new capture.
+      - uses: actions/setup-node@v4 # the script needs Node 22+'s own WebSocket
+        with:
+          node-version: 24
+      - name: Mockup reference PNGs
+        run: |
+          node scripts/render-mockups.mjs --out "$env:RUNNER_TEMP/mockups"
+          node -e "const k = f => Object.keys(require(f)).sort().join(); if (k(process.argv[1]) !== k(process.argv[2])) { console.error('the mockups changed: run node desktop/scripts/render-mockups.mjs and commit app/tests/mockups'); process.exit(1) } if (require('fs').readdirSync('app/tests/mockups').filter(f => f.endsWith('.png')).length !== Object.keys(require(process.argv[2])).length) { console.error('app/tests/mockups holds PNGs index.json does not list, or misses some'); process.exit(1) }" "$env:RUNNER_TEMP/mockups/index.json" "$PWD/app/tests/mockups/index.json"

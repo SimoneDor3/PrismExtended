@@ -21,3 +21,4 @@ desktop/vendor/
 
 # Chef's build notes (plan, reviews, per-setting lists) are kept, unlike Android's build/ output
 !product-desktop/build/
+desktop/app/tests/compare.html

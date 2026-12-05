@@ -1,0 +1,654 @@
+{
+  "album-default-dark.png": {
+    "md": "design/album.md",
+    "mockup": "design/j03-find-and-play.html#album",
+    "state": "Default",
+    "theme": "dark"
+  },
+  "album-loading-dark.png": {
+    "md": "design/album.md",
+    "mockup": "design/j03-find-and-play.html#album",
+    "state": "Loading",
+    "theme": "dark"
+  },
+  "album-error-dark.png": {
+    "md": "design/album.md",
+    "mockup": "design/j03-find-and-play.html#album",
+    "state": "Error",
+    "theme": "dark"
+  },
+  "album-default-light.png": {
+    "md": "design/album.md",
+    "mockup": "design/j03-find-and-play.html#album",
+    "state": "Default",
+    "theme": "light"
+  },
+  "album-loading-light.png": {
+    "md": "design/album.md",
+    "mockup": "design/j03-find-and-play.html#album",
+    "state": "Loading",
+    "theme": "light"
+  },
+  "album-error-light.png": {
+    "md": "design/album.md",
+    "mockup": "design/j03-find-and-play.html#album",
+    "state": "Error",
+    "theme": "light"
+  },
+  "artist-default-dark.png": {
+    "md": "design/artist.md",
+    "mockup": "design/j03-find-and-play.html#artist",
+    "state": "Default",
+    "theme": "dark"
+  },
+  "artist-loading-dark.png": {
+    "md": "design/artist.md",
+    "mockup": "design/j03-find-and-play.html#artist",
+    "state": "Loading",
+    "theme": "dark"
+  },
+  "artist-offline-dark.png": {
+    "md": "design/artist.md",
+    "mockup": "design/j03-find-and-play.html#artist",
+    "state": "Offline",
+    "theme": "dark"
+  },
+  "artist-error-dark.png": {
+    "md": "design/artist.md",
+    "mockup": "design/j03-find-and-play.html#artist",
+    "state": "Error",
+    "theme": "dark"
+  },
+  "artist-default-light.png": {
+    "md": "design/artist.md",
+    "mockup": "design/j03-find-and-play.html#artist",
+    "state": "Default",
+    "theme": "light"
+  },
+  "artist-loading-light.png": {
+    "md": "design/artist.md",
+    "mockup": "design/j03-find-and-play.html#artist",
+    "state": "Loading",
+    "theme": "light"
+  },
+  "artist-offline-light.png": {
+    "md": "design/artist.md",
+    "mockup": "design/j03-find-and-play.html#artist",
+    "state": "Offline",
+    "theme": "light"
+  },
+  "artist-error-light.png": {
+    "md": "design/artist.md",
+    "mockup": "design/j03-find-and-play.html#artist",
+    "state": "Error",
+    "theme": "light"
+  },
+  "customize-home-editing-dark.png": {
+    "md": "design/customize-home.md",
+    "mockup": "design/j05-make-it-mine.html#customize",
+    "state": "Editing",
+    "theme": "dark"
+  },
+  "customize-home-hovering-a-section-dark.png": {
+    "md": "design/customize-home.md",
+    "mockup": "design/j05-make-it-mine.html#customize",
+    "state": "Hovering a section",
+    "theme": "dark"
+  },
+  "customize-home-section-picked-dark.png": {
+    "md": "design/customize-home.md",
+    "mockup": "design/j05-make-it-mine.html#customize",
+    "state": "Section picked",
+    "theme": "dark"
+  },
+  "customize-home-add-to-home-dark.png": {
+    "md": "design/customize-home.md",
+    "mockup": "design/j05-make-it-mine.html#customize",
+    "state": "Add to Home",
+    "theme": "dark"
+  },
+  "customize-home-editing-light.png": {
+    "md": "design/customize-home.md",
+    "mockup": "design/j05-make-it-mine.html#customize",
+    "state": "Editing",
+    "theme": "light"
+  },
+  "customize-home-hovering-a-section-light.png": {
+    "md": "design/customize-home.md",
+    "mockup": "design/j05-make-it-mine.html#customize",
+    "state": "Hovering a section",
+    "theme": "light"
+  },
+  "customize-home-section-picked-light.png": {
+    "md": "design/customize-home.md",
+    "mockup": "design/j05-make-it-mine.html#customize",
+    "state": "Section picked",
+    "theme": "light"
+  },
+  "customize-home-add-to-home-light.png": {
+    "md": "design/customize-home.md",
+    "mockup": "design/j05-make-it-mine.html#customize",
+    "state": "Add to Home",
+    "theme": "light"
+  },
+  "first-sync-bringing-dark.png": {
+    "md": "design/first-sync.md",
+    "mockup": "design/j01-first-run.html#sync",
+    "state": "Bringing",
+    "theme": "dark"
+  },
+  "first-sync-done-dark.png": {
+    "md": "design/first-sync.md",
+    "mockup": "design/j01-first-run.html#sync",
+    "state": "Done",
+    "theme": "dark"
+  },
+  "first-sync-dropped-dark.png": {
+    "md": "design/first-sync.md",
+    "mockup": "design/j01-first-run.html#sync",
+    "state": "Dropped",
+    "theme": "dark"
+  },
+  "first-sync-phone-is-new-dark.png": {
+    "md": "design/first-sync.md",
+    "mockup": "design/j01-first-run.html#sync",
+    "state": "Phone is new",
+    "theme": "dark"
+  },
+  "home-default-light.png": {
+    "md": "design/home.md",
+    "mockup": "design/j01-first-run.html#home",
+    "state": "Default",
+    "theme": "light"
+  },
+  "home-loading-light.png": {
+    "md": "design/home.md",
+    "mockup": "design/j01-first-run.html#home",
+    "state": "Loading",
+    "theme": "light"
+  },
+  "home-new-listener-light.png": {
+    "md": "design/home.md",
+    "mockup": "design/j01-first-run.html#home",
+    "state": "New listener",
+    "theme": "light"
+  },
+  "home-no-internet-light.png": {
+    "md": "design/home.md",
+    "mockup": "design/j01-first-run.html#home",
+    "state": "No internet",
+    "theme": "light"
+  },
+  "home-default-dark.png": {
+    "md": "design/home.md",
+    "mockup": "design/j01-first-run.html#home",
+    "state": "Default",
+    "theme": "dark"
+  },
+  "home-loading-dark.png": {
+    "md": "design/home.md",
+    "mockup": "design/j01-first-run.html#home",
+    "state": "Loading",
+    "theme": "dark"
+  },
+  "home-new-listener-dark.png": {
+    "md": "design/home.md",
+    "mockup": "design/j01-first-run.html#home",
+    "state": "New listener",
+    "theme": "dark"
+  },
+  "home-no-internet-dark.png": {
+    "md": "design/home.md",
+    "mockup": "design/j01-first-run.html#home",
+    "state": "No internet",
+    "theme": "dark"
+  },
+  "immersive-default-dark.png": {
+    "md": "design/immersive.md",
+    "mockup": "design/j02-daily-listening.html#immersive",
+    "state": "Default",
+    "theme": "dark"
+  },
+  "immersive-mouse-moved-dark.png": {
+    "md": "design/immersive.md",
+    "mockup": "design/j02-daily-listening.html#immersive",
+    "state": "Mouse moved",
+    "theme": "dark"
+  },
+  "immersive-no-lyrics-dark.png": {
+    "md": "design/immersive.md",
+    "mockup": "design/j02-daily-listening.html#immersive",
+    "state": "No lyrics",
+    "theme": "dark"
+  },
+  "library-default-dark.png": {
+    "md": "design/library.md",
+    "mockup": "design/j03-find-and-play.html#library",
+    "state": "Default",
+    "theme": "dark"
+  },
+  "library-loading-dark.png": {
+    "md": "design/library.md",
+    "mockup": "design/j03-find-and-play.html#library",
+    "state": "Loading",
+    "theme": "dark"
+  },
+  "library-nothing-yet-dark.png": {
+    "md": "design/library.md",
+    "mockup": "design/j03-find-and-play.html#library",
+    "state": "Nothing yet",
+    "theme": "dark"
+  },
+  "library-error-dark.png": {
+    "md": "design/library.md",
+    "mockup": "design/j03-find-and-play.html#library",
+    "state": "Error",
+    "theme": "dark"
+  },
+  "library-default-light.png": {
+    "md": "design/library.md",
+    "mockup": "design/j03-find-and-play.html#library",
+    "state": "Default",
+    "theme": "light"
+  },
+  "library-loading-light.png": {
+    "md": "design/library.md",
+    "mockup": "design/j03-find-and-play.html#library",
+    "state": "Loading",
+    "theme": "light"
+  },
+  "library-nothing-yet-light.png": {
+    "md": "design/library.md",
+    "mockup": "design/j03-find-and-play.html#library",
+    "state": "Nothing yet",
+    "theme": "light"
+  },
+  "library-error-light.png": {
+    "md": "design/library.md",
+    "mockup": "design/j03-find-and-play.html#library",
+    "state": "Error",
+    "theme": "light"
+  },
+  "pair-waiting-dark.png": {
+    "md": "design/pair.md",
+    "mockup": "design/j01-first-run.html#pair",
+    "state": "Waiting",
+    "theme": "dark"
+  },
+  "pair-phone-pairing-dark.png": {
+    "md": "design/pair.md",
+    "mockup": "design/j01-first-run.html#pair",
+    "state": "Phone pairing",
+    "theme": "dark"
+  },
+  "pair-paired-dark.png": {
+    "md": "design/pair.md",
+    "mockup": "design/j01-first-run.html#pair",
+    "state": "Paired",
+    "theme": "dark"
+  },
+  "pair-wrong-code-dark.png": {
+    "md": "design/pair.md",
+    "mockup": "design/j01-first-run.html#pair",
+    "state": "Wrong code",
+    "theme": "dark"
+  },
+  "pair-not-found-30-s-dark.png": {
+    "md": "design/pair.md",
+    "mockup": "design/j01-first-run.html#pair",
+    "state": "Not found (30 s)",
+    "theme": "dark"
+  },
+  "player-lyrics-dark.png": {
+    "md": "design/player.md",
+    "mockup": "design/j02-daily-listening.html#player",
+    "state": "Lyrics",
+    "theme": "dark"
+  },
+  "player-up-next-dark.png": {
+    "md": "design/player.md",
+    "mockup": "design/j02-daily-listening.html#player",
+    "state": "Up next",
+    "theme": "dark"
+  },
+  "player-loading-dark.png": {
+    "md": "design/player.md",
+    "mockup": "design/j02-daily-listening.html#player",
+    "state": "Loading",
+    "theme": "dark"
+  },
+  "player-no-lyrics-dark.png": {
+    "md": "design/player.md",
+    "mockup": "design/j02-daily-listening.html#player",
+    "state": "No lyrics",
+    "theme": "dark"
+  },
+  "player-reconnecting-dark.png": {
+    "md": "design/player.md",
+    "mockup": "design/j02-daily-listening.html#player",
+    "state": "Reconnecting",
+    "theme": "dark"
+  },
+  "playlist-default-dark.png": {
+    "md": "design/playlist.md",
+    "mockup": "design/j03-find-and-play.html#playlist",
+    "state": "Default",
+    "theme": "dark"
+  },
+  "playlist-new-playlist-dark.png": {
+    "md": "design/playlist.md",
+    "mockup": "design/j03-find-and-play.html#playlist",
+    "state": "New playlist",
+    "theme": "dark"
+  },
+  "playlist-loading-dark.png": {
+    "md": "design/playlist.md",
+    "mockup": "design/j03-find-and-play.html#playlist",
+    "state": "Loading",
+    "theme": "dark"
+  },
+  "playlist-default-light.png": {
+    "md": "design/playlist.md",
+    "mockup": "design/j03-find-and-play.html#playlist",
+    "state": "Default",
+    "theme": "light"
+  },
+  "playlist-new-playlist-light.png": {
+    "md": "design/playlist.md",
+    "mockup": "design/j03-find-and-play.html#playlist",
+    "state": "New playlist",
+    "theme": "light"
+  },
+  "playlist-loading-light.png": {
+    "md": "design/playlist.md",
+    "mockup": "design/j03-find-and-play.html#playlist",
+    "state": "Loading",
+    "theme": "light"
+  },
+  "podcast-discover-default-dark.png": {
+    "md": "design/podcast-discover.md",
+    "mockup": "design/j04-podcasts.html#genre",
+    "state": "Default",
+    "theme": "dark"
+  },
+  "podcast-discover-loading-dark.png": {
+    "md": "design/podcast-discover.md",
+    "mockup": "design/j04-podcasts.html#genre",
+    "state": "Loading",
+    "theme": "dark"
+  },
+  "podcast-discover-error-dark.png": {
+    "md": "design/podcast-discover.md",
+    "mockup": "design/j04-podcasts.html#genre",
+    "state": "Error",
+    "theme": "dark"
+  },
+  "podcast-discover-default-light.png": {
+    "md": "design/podcast-discover.md",
+    "mockup": "design/j04-podcasts.html#genre",
+    "state": "Default",
+    "theme": "light"
+  },
+  "podcast-discover-loading-light.png": {
+    "md": "design/podcast-discover.md",
+    "mockup": "design/j04-podcasts.html#genre",
+    "state": "Loading",
+    "theme": "light"
+  },
+  "podcast-discover-error-light.png": {
+    "md": "design/podcast-discover.md",
+    "mockup": "design/j04-podcasts.html#genre",
+    "state": "Error",
+    "theme": "light"
+  },
+  "podcasts-default-dark.png": {
+    "md": "design/podcasts.md",
+    "mockup": "design/j04-podcasts.html#podcasts",
+    "state": "Default",
+    "theme": "dark"
+  },
+  "podcasts-loading-dark.png": {
+    "md": "design/podcasts.md",
+    "mockup": "design/j04-podcasts.html#podcasts",
+    "state": "Loading",
+    "theme": "dark"
+  },
+  "podcasts-no-shows-yet-dark.png": {
+    "md": "design/podcasts.md",
+    "mockup": "design/j04-podcasts.html#podcasts",
+    "state": "No shows yet",
+    "theme": "dark"
+  },
+  "podcasts-directory-unreachable-dark.png": {
+    "md": "design/podcasts.md",
+    "mockup": "design/j04-podcasts.html#podcasts",
+    "state": "Directory unreachable",
+    "theme": "dark"
+  },
+  "podcasts-default-light.png": {
+    "md": "design/podcasts.md",
+    "mockup": "design/j04-podcasts.html#podcasts",
+    "state": "Default",
+    "theme": "light"
+  },
+  "podcasts-loading-light.png": {
+    "md": "design/podcasts.md",
+    "mockup": "design/j04-podcasts.html#podcasts",
+    "state": "Loading",
+    "theme": "light"
+  },
+  "podcasts-no-shows-yet-light.png": {
+    "md": "design/podcasts.md",
+    "mockup": "design/j04-podcasts.html#podcasts",
+    "state": "No shows yet",
+    "theme": "light"
+  },
+  "podcasts-directory-unreachable-light.png": {
+    "md": "design/podcasts.md",
+    "mockup": "design/j04-podcasts.html#podcasts",
+    "state": "Directory unreachable",
+    "theme": "light"
+  },
+  "search-landing-dark.png": {
+    "md": "design/search.md",
+    "mockup": "design/j03-find-and-play.html#search",
+    "state": "Landing",
+    "theme": "dark"
+  },
+  "search-typing-dark.png": {
+    "md": "design/search.md",
+    "mockup": "design/j03-find-and-play.html#search",
+    "state": "Typing",
+    "theme": "dark"
+  },
+  "search-results-dark.png": {
+    "md": "design/search.md",
+    "mockup": "design/j03-find-and-play.html#search",
+    "state": "Results",
+    "theme": "dark"
+  },
+  "search-loading-dark.png": {
+    "md": "design/search.md",
+    "mockup": "design/j03-find-and-play.html#search",
+    "state": "Loading",
+    "theme": "dark"
+  },
+  "search-no-results-dark.png": {
+    "md": "design/search.md",
+    "mockup": "design/j03-find-and-play.html#search",
+    "state": "No results",
+    "theme": "dark"
+  },
+  "search-error-dark.png": {
+    "md": "design/search.md",
+    "mockup": "design/j03-find-and-play.html#search",
+    "state": "Error",
+    "theme": "dark"
+  },
+  "search-landing-light.png": {
+    "md": "design/search.md",
+    "mockup": "design/j03-find-and-play.html#search",
+    "state": "Landing",
+    "theme": "light"
+  },
+  "search-typing-light.png": {
+    "md": "design/search.md",
+    "mockup": "design/j03-find-and-play.html#search",
+    "state": "Typing",
+    "theme": "light"
+  },
+  "search-results-light.png": {
+    "md": "design/search.md",
+    "mockup": "design/j03-find-and-play.html#search",
+    "state": "Results",
+    "theme": "light"
+  },
+  "search-loading-light.png": {
+    "md": "design/search.md",
+    "mockup": "design/j03-find-and-play.html#search",
+    "state": "Loading",
+    "theme": "light"
+  },
+  "search-no-results-light.png": {
+    "md": "design/search.md",
+    "mockup": "design/j03-find-and-play.html#search",
+    "state": "No results",
+    "theme": "light"
+  },
+  "search-error-light.png": {
+    "md": "design/search.md",
+    "mockup": "design/j03-find-and-play.html#search",
+    "state": "Error",
+    "theme": "light"
+  },
+  "settings-playback-sound-dark.png": {
+    "md": "design/settings.md",
+    "mockup": "design/j05-make-it-mine.html#settings",
+    "state": "Playback & sound",
+    "theme": "dark"
+  },
+  "settings-devices-dark.png": {
+    "md": "design/settings.md",
+    "mockup": "design/j05-make-it-mine.html#settings",
+    "state": "Devices",
+    "theme": "dark"
+  },
+  "settings-search-dark.png": {
+    "md": "design/settings.md",
+    "mockup": "design/j05-make-it-mine.html#settings",
+    "state": "Search",
+    "theme": "dark"
+  },
+  "settings-no-match-dark.png": {
+    "md": "design/settings.md",
+    "mockup": "design/j05-make-it-mine.html#settings",
+    "state": "No match",
+    "theme": "dark"
+  },
+  "settings-playback-sound-light.png": {
+    "md": "design/settings.md",
+    "mockup": "design/j05-make-it-mine.html#settings",
+    "state": "Playback & sound",
+    "theme": "light"
+  },
+  "settings-devices-light.png": {
+    "md": "design/settings.md",
+    "mockup": "design/j05-make-it-mine.html#settings",
+    "state": "Devices",
+    "theme": "light"
+  },
+  "settings-search-light.png": {
+    "md": "design/settings.md",
+    "mockup": "design/j05-make-it-mine.html#settings",
+    "state": "Search",
+    "theme": "light"
+  },
+  "settings-no-match-light.png": {
+    "md": "design/settings.md",
+    "mockup": "design/j05-make-it-mine.html#settings",
+    "state": "No match",
+    "theme": "light"
+  },
+  "show-default-dark.png": {
+    "md": "design/show.md",
+    "mockup": "design/j04-podcasts.html#show",
+    "state": "Default",
+    "theme": "dark"
+  },
+  "show-rss-show-dark.png": {
+    "md": "design/show.md",
+    "mockup": "design/j04-podcasts.html#show",
+    "state": "RSS show",
+    "theme": "dark"
+  },
+  "show-loading-dark.png": {
+    "md": "design/show.md",
+    "mockup": "design/j04-podcasts.html#show",
+    "state": "Loading",
+    "theme": "dark"
+  },
+  "show-couldn-t-check-dark.png": {
+    "md": "design/show.md",
+    "mockup": "design/j04-podcasts.html#show",
+    "state": "Couldn't check",
+    "theme": "dark"
+  },
+  "show-add-by-rss-dark.png": {
+    "md": "design/show.md",
+    "mockup": "design/j04-podcasts.html#show",
+    "state": "Add by RSS",
+    "theme": "dark"
+  },
+  "show-not-a-feed-dark.png": {
+    "md": "design/show.md",
+    "mockup": "design/j04-podcasts.html#show",
+    "state": "Not a feed",
+    "theme": "dark"
+  },
+  "show-default-light.png": {
+    "md": "design/show.md",
+    "mockup": "design/j04-podcasts.html#show",
+    "state": "Default",
+    "theme": "light"
+  },
+  "show-rss-show-light.png": {
+    "md": "design/show.md",
+    "mockup": "design/j04-podcasts.html#show",
+    "state": "RSS show",
+    "theme": "light"
+  },
+  "show-loading-light.png": {
+    "md": "design/show.md",
+    "mockup": "design/j04-podcasts.html#show",
+    "state": "Loading",
+    "theme": "light"
+  },
+  "show-couldn-t-check-light.png": {
+    "md": "design/show.md",
+    "mockup": "design/j04-podcasts.html#show",
+    "state": "Couldn't check",
+    "theme": "light"
+  },
+  "show-add-by-rss-light.png": {
+    "md": "design/show.md",
+    "mockup": "design/j04-podcasts.html#show",
+    "state": "Add by RSS",
+    "theme": "light"
+  },
+  "show-not-a-feed-light.png": {
+    "md": "design/show.md",
+    "mockup": "design/j04-podcasts.html#show",
+    "state": "Not a feed",
+    "theme": "light"
+  },
+  "system.png": {
+    "md": "design/system.md",
+    "mockup": "design/system.html"
+  },
+  "welcome-default-dark.png": {
+    "md": "design/welcome.md",
+    "mockup": "design/j01-first-run.html#welcome",
+    "state": "Default",
+    "theme": "dark"
+  }
+}
