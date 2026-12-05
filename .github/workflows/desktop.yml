@@ -37,6 +37,8 @@ jobs:
           save-if: ${{ github.event_name == 'push' }}
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Pinned runtime files (libmpv for the player tests)
+        run: ./scripts/fetch-deps.ps1
       - run: cargo test --workspace --locked
       # S0.6: every screen and state the design files name still captures, and the committed reference
       # PNGs (app/tests/mockups) are the same set: a mockup that gained or lost a state needs a new capture.

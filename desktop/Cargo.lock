@@ -2495,6 +2495,10 @@ dependencies = [
 [[package]]
 name = "prism_core"
 version = "0.1.0"
+dependencies = [
+ "libloading",
+ "serde_json",
+]
 
 [[package]]
 name = "proc-macro-crate"
