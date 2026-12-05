@@ -162,4 +162,16 @@ class IssueFixes1811Test {
         assertFalse(com.prism.music.data.UpdateChecker.isNewer("1.8.1", "1.8.1.1"))
         assertFalse(com.prism.music.data.UpdateChecker.isNewer("1.8.1.1", "1.8.1.1"))
     }
+
+    // Fork releases are <upstream>.<n> (D-024): newer than their upstream version, older than the next one.
+    @Test fun aForkReleaseCountsAsNewerThanItsUpstreamVersion() {
+        assertTrue(com.prism.music.data.UpdateChecker.isNewer("1.8.8.5.1", "1.8.8.5"))
+        assertTrue(com.prism.music.data.UpdateChecker.isNewer("1.8.8.6.1", "1.8.8.5.9"))
+        assertTrue(com.prism.music.data.UpdateChecker.isNewer("1.8.8.6", "1.8.8.5.9"))
+        assertFalse(com.prism.music.data.UpdateChecker.isNewer("1.8.8.5", "1.8.8.5.1"))
+    }
+
+    @Test fun updatesComeFromUpstreamUnlessTheBuildSaysOtherwise() {
+        assertEquals("Yigder/Prism", com.prism.music.data.UpdateChecker.REPO)
+    }
 }

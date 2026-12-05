@@ -24,11 +24,14 @@ import android.text.TextPaint
 import android.text.TextUtils
 import android.text.style.ForegroundColorSpan
 import androidx.annotation.OptIn
+import androidx.media3.common.C
 import androidx.media3.common.ForwardingSimpleBasePlayer
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
+import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.source.ForwardingTimeline
 import coil3.imageLoader
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
@@ -47,6 +50,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.text.BreakIterator
@@ -56,10 +60,11 @@ import java.util.Locale
  * What the media session (and so Android Auto, the notification, a watch) sees of the player: the real player,
  * except that
  * - while lyrics are showing, the current song's title and cover are swapped for the lyric;
+ * - during a skip-blend the chosen song is the current one from the press, as in Prism's own player ([follow], I92);
  * - while shuffle is on, the queue is listed in the order it will play ([PlayOrderTimeline]). The session's queue is
  *   the playlist in its stored order, so the car listed the songs unshuffled while the phone showed them shuffled, and
  *   a song picked there by its place landed on another. Seeks by place are turned back into the real ones.
- * The app itself talks to the real player and never sees either.
+ * The app itself talks to the real player and never sees any of these.
  */
 @OptIn(UnstableApi::class)
 class LyricsOverlayPlayer(player: Player) : ForwardingSimpleBasePlayer(player) {
@@ -125,11 +130,33 @@ class LyricsOverlayPlayer(player: Player) : ForwardingSimpleBasePlayer(player) {
         return super.handleSetPlayWhenReady(playWhenReady)
     }
 
+    private var skip: SkipFade? = null
+
+    /**
+     * I92: during [fade]'s blend the main player is still on the song left (silent by the end) and only moves at the
+     * blend's end, so the notification and lock screen showed the old song for about 6 s. The session is told the chosen
+     * one instead ([SkipFade.shown]); [onChange] after each re-read, for what else goes by the song shown.
+     */
+    fun follow(fade: SkipFade, onChange: () -> Unit = {}) {
+        skip = fade
+        fade.onShownChanged = { invalidateState(); onChange() }
+    }
+
     override fun handleSeek(mediaItemIndex: Int, positionMs: Long, seekCommand: Int): com.google.common.util.concurrent.ListenableFuture<*> {
         val order = shown
         val real = if (order != null && mediaItemIndex in order.indices) order[mediaItemIndex] else mediaItemIndex
+        // 1.8.8 "Blend when I skip": Next, Previous and a jump in the queue may be taken over (the song heard carries on).
+        if (skipHook?.invoke(real, seekCommand) == true) return com.google.common.util.concurrent.Futures.immediateVoidFuture()
+        // A seek within the song shown during a blend is in the chosen song, not the one the main player is still on.
+        val inSong = seekCommand == Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM || seekCommand == Player.COMMAND_SEEK_BACK || seekCommand == Player.COMMAND_SEEK_FORWARD
+        if (inSong && skip?.shown?.index == real && skip?.seekChosen { _, _ -> positionMs } == true) {
+            return com.google.common.util.concurrent.Futures.immediateVoidFuture()
+        }
         return super.handleSeek(real, positionMs, seekCommand)
     }
+
+    /** A skip to a place in the queue ([Player] command [seekCommand]); true when it was taken over ([SkipFade.press]). */
+    var skipHook: ((index: Int, seekCommand: Int) -> Boolean)? = null
 
     override fun getState(): State {
         var s = super.getState()
@@ -156,6 +183,7 @@ class LyricsOverlayPlayer(player: Player) : ForwardingSimpleBasePlayer(player) {
                     .build()
             }
         }
+        s = skipped(s)
         val o = overlay ?: return s
         val index = s.currentMediaItemIndex
         if (s.timeline.isEmpty || index !in 0 until s.timeline.windowCount) return s
@@ -168,6 +196,49 @@ class LyricsOverlayPlayer(player: Player) : ForwardingSimpleBasePlayer(player) {
             .apply { if (o.artwork != null) { setArtworkData(o.artwork, MediaMetadata.PICTURE_TYPE_FRONT_COVER); setArtworkUri(null) } }
             .build()
         return s.buildUpon().setPlaylist(s.timeline, s.currentTracks, meta).build()
+    }
+
+    /** [s] as a skip-blend has it: the chosen song current ([SkipFade.shown]), and no loading while the head plays on. */
+    private fun skipped(s: State): State {
+        val fade = skip ?: return s
+        val chosen = fade.shown
+        if (chosen == null) {
+            val index = s.currentMediaItemIndex
+            if (s.playbackState != Player.STATE_BUFFERING || !s.playWhenReady || index !in 0 until s.timeline.windowCount) return s
+            if (!fade.carries(s.timeline.getWindow(index, window).mediaItem.mediaId)) return s
+            return s.buildUpon().setPlaybackState(Player.STATE_READY).build()
+        }
+        val order = shown
+        val at = if (order != null) order.indexOf(chosen.index) else chosen.index
+        if (at !in 0 until s.timeline.windowCount) return s
+        val position = PositionSupplier { chosen.positionMs() }
+        return s.buildUpon()
+            .setPlaylist(ChosenTimeline(s.timeline, at, chosen.durationMs), Tracks.EMPTY, chosen.item.mediaMetadata)
+            .setCurrentMediaItemIndex(at)
+            .setContentPositionMs(position)
+            .setContentBufferedPositionMs(position)
+            .setTotalBufferedDurationMs(PositionSupplier.ZERO)
+            .build()
+    }
+
+    /** [timeline] with the length of the song at [at] filled in: the main player hasn't loaded it yet. */
+    private class ChosenTimeline(timeline: Timeline, private val at: Int, private val durationMs: Long) : ForwardingTimeline(timeline) {
+        override fun getWindow(windowIndex: Int, window: Timeline.Window, defaultPositionProjectionUs: Long): Timeline.Window {
+            super.getWindow(windowIndex, window, defaultPositionProjectionUs)
+            if (windowIndex == at && durationMs != C.TIME_UNSET) {
+                window.durationUs = durationMs * 1000
+                window.isSeekable = true
+                window.isDynamic = false
+                window.isPlaceholder = false
+            }
+            return window
+        }
+
+        override fun getPeriod(periodIndex: Int, period: Timeline.Period, setIds: Boolean): Timeline.Period {
+            super.getPeriod(periodIndex, period, setIds)
+            if (period.windowIndex == at && durationMs != C.TIME_UNSET) period.durationUs = durationMs * 1000
+            return period
+        }
     }
 
 }
@@ -514,10 +585,15 @@ class CarState(private val context: Context, private val scope: CoroutineScope, 
         registered = false
     }
 
+    /** One look at a time, in order: a slow first look finishing after a car's broadcast would undo what it said. */
+    private val looking = kotlinx.coroutines.sync.Mutex()
+
     fun update() {
         scope.launch {
-            val now = automotive || withContext(Dispatchers.IO) { carMode() || projecting() }
-            if (now != driving) { driving = now; onChange() }
+            looking.withLock {
+                val now = automotive || withContext(Dispatchers.IO) { carMode() || projecting() }
+                if (now != driving) { driving = now; onChange() }
+            }
         }
     }
 

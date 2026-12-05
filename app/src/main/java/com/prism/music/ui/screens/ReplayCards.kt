@@ -178,7 +178,7 @@ fun ReplayCard(style: ReplayCardStyle, d: ReplayCardData, art: Painter?, modifie
                 Eyebrow(tr(R.string.replay, d.year))
                 Box(Modifier.padding(top = 6.dp, bottom = 8.dp).size(28.dp, 2.dp).clip(CircleShape).background(PrismTokens.spectrum(dark)))
                 Text(d.total, style = big, color = scheme.onSurface, maxLines = 1)
-                Text(d.subtitle, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                Text(d.subtitle, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Column(Modifier.align(Alignment.BottomEnd), horizontalAlignment = Alignment.End) {
                 // #286: the last weeks or days say so; the year's months are the card's own.
@@ -193,7 +193,7 @@ fun ReplayCard(style: ReplayCardStyle, d: ReplayCardData, art: Painter?, modifie
             Column(Modifier.align(Alignment.BottomStart)) {
                 Eyebrow(tr(R.string.replay, d.year))
                 Text(d.total, style = big.copy(brush = PrismTokens.spectrum(dark)), maxLines = 1)
-                Text(d.subtitle, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
+                Text(d.subtitle, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             Icon(PrismIcons.ReplayFilled, null, Modifier.align(Alignment.TopEnd), tint = scheme.onSurface)
         }
@@ -236,7 +236,7 @@ fun ReplayCard(style: ReplayCardStyle, d: ReplayCardData, art: Painter?, modifie
                 }
                 Spacer(Modifier.width(16.dp))
                 Column(Modifier.weight(1f)) {
-                    Eyebrow(tr(R.string.replay_your_1, d.year), color = Color.White.copy(alpha = 0.75f))
+                    Eyebrow(com.prism.music.localDigits(tr(R.string.replay_your_1, "{y}")).replace("{y}", d.year.toString()), color = Color.White.copy(alpha = 0.75f))
                     Spacer(Modifier.height(4.dp))
                     Text(d.topSong ?: tr(R.string.your_year_so_far), style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     d.topSongArtist?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.78f), maxLines = 1) }

@@ -31,7 +31,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -377,6 +376,11 @@ internal fun LsLanguageRows(d: AppSettings) {
         changed = translate != translateToMerged(d.lyrics.translate, d.lyrics.translateTo), searchable = true,
         onPick = { code -> if (code == LS_TRANSLATE_OFF) prefs.setLyricsTranslate(false) else { prefs.setLyricsTranslateTo(code); prefs.setLyricsTranslate(true) } },
     )
+    if (s.lyrics.translate) SwitchRow(
+        tr(R.string.show_only_the_translation), s.lyrics.translateOnly,
+        info = tr(R.string.show_only_the_translation_info),
+        changed = s.lyrics.translateOnly != d.lyrics.translateOnly,
+    ) { prefs.setLyricsTranslateOnly(it) }
     val romanize = romanizeToMerged(s.romanize, s.romanizeAll)
     PickListRow(
         tr(R.string.romanize_lyrics), romanizeOptions(s.romanizeAll), romanize, ::romanizeLabel,
@@ -490,7 +494,7 @@ private fun LsSourceOrder(d: AppSettings) {
                 PrismSwitch(
                     on, { v -> if (src == LyricsSource.EMBEDDED) prefs.setEmbeddedLyrics(v) else prefs.setLyricsOff(if (v) s.lyrics.off - src else s.lyrics.off + src) },
                     enabled = !on || s.lyrics.order.count(s::lyricsSourceOn) > 1,
-                    modifier = Modifier.scale(0.8f).testTag("lyricsSing:source:" + src.name),
+                    drawnAt = 0.8f, modifier = Modifier.testTag("lyricsSing:source:" + src.name),
                 )
                 DragGrip(Modifier.dragHandle().padding(start = 2.dp), tr(R.string.drag, src.label))
             }
@@ -512,6 +516,10 @@ internal fun LsSingRows(d: AppSettings) {
     val runtime = ModelStore.Model.singRuntime()
     val model = ModelStore.Model.SING_MODEL
     var used by remember { mutableStateOf(c.sing.store.bytes()) }
+    // Reddit (1.8.8): the microphone under the open lyrics can go; Sing stays in the player's menu.
+    SwitchRow(
+        tr(R.string.ls_sing_button), s.lyrics.singButton, info = tr(R.string.ls_sing_button_info), changed = s.lyrics.singButton != d.lyrics.singButton,
+    ) { prefs.setLyricsSingButton(it) }
     if (runtime == null) {
         // Sing's full separation doesn't run on this phone's processor: the row says so, the why behind its ⓘ.
         LinkRow(tr(R.string.sing_s_voice_separation), value = tr(R.string.ls_sing_quick_way), info = tr(R.string.sing_doesn_t_run_on_this), enabled = false) {}

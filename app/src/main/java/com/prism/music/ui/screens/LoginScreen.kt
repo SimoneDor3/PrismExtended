@@ -266,6 +266,7 @@ fun DiscordLoginScreen(onBack: () -> Unit) {
     fun finish(token: String) {
         if (done || token.isBlank()) return
         done = true
+        com.prism.music.playback.AudioDiagnostics.log("discord", "signed in on Discord's page")
         c.discord.signIn(token)
         c.settings.setDiscordPresence(true)
         // The page's own copy goes; Prism keeps the session in its own storage (never in backups).
@@ -326,7 +327,11 @@ fun DiscordLoginScreen(onBack: () -> Unit) {
                             override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) { failed = null }
 
                             override fun onReceivedError(view: WebView, request: android.webkit.WebResourceRequest, error: android.webkit.WebResourceError) {
-                                if (request.isForMainFrame) failed = error.description?.toString().orEmpty()
+                                if (request.isForMainFrame) {
+                                    failed = error.description?.toString().orEmpty()
+                                    // #597: why the sign-in page didn't load (the error, never the address).
+                                    com.prism.music.playback.AudioDiagnostics.log("discord", "sign-in page didn't load: ${error.errorCode} $failed")
+                                }
                             }
 
                             override fun onReceivedHttpError(view: WebView, request: android.webkit.WebResourceRequest, response: android.webkit.WebResourceResponse) {
@@ -448,12 +453,10 @@ fun WelcomeScreen(onSignIn: () -> Unit, onAccount: () -> Unit, onSkip: () -> Uni
             Text(tr(R.string.app_name), color = Color.White, style = MaterialTheme.typography.displayLarge)
             Text(tr(R.string.your_music_refracted), color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.titleLarge)
             Spacer(Modifier.height(28.dp))
-            Feature(PrismIcons.Lyrics, tr(R.string.karaoke_lyrics_word_by_word_from))
-            Feature(PrismIcons.Mic, tr(R.string.sing_the_song_with_its_voice))
-            Feature(PrismIcons.StarFilled, tr(R.string.made_for_you_daily_mixes_release))
-            Feature(PrismIcons.Equalizer, tr(R.string.dj_mode_your_songs_mixed_in))
-            Feature(PrismIcons.Recognize, tr(R.string.name_the_song_playing_around_you))
-            Feature(PrismIcons.Replay, tr(R.string.rewind_your_year_in_music))
+            // 1.8.8 (plan-tour.md D4): three lines, not six. The old six stay in strings.xml, unused, until a clean-up.
+            Feature(PrismIcons.Play, tr(R.string.welcome_line_music))
+            Feature(PrismIcons.Lyrics, tr(R.string.welcome_line_lyrics))
+            Feature(PrismIcons.Palette, tr(R.string.welcome_line_looks))
             Spacer(Modifier.height(32.dp))
             // A Prism Account first: it's all on this phone, no sign-in anywhere. Google's for the YouTube Music library.
             PrismButton(onClick = onAccount, Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = RoundedCornerShape(18.dp)) {

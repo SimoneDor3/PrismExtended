@@ -136,13 +136,16 @@ internal fun cardColor(c: Color): Color {
 @Composable
 fun rememberLyricsLook(s: AppSettings, cover: String?): LyricsLook {
     val p = s.lyricsLook
+    // Resolve Color fills' spectrum fallback outside remember so a new song's cover spectrum updates the look (I60).
     val sung = lyricsFill(p.sungColor, p.sungCustom, cover)
+        ?: if (p.motionNow == LyricsMotion.FILL) PrismTokens.spectrum(true) else null
+    val sungSolid = sung.solid()
     val others = lyricsFill(p.otherColor, p.otherCustom, cover).solid()
     val extra = lyricsFill(p.extraColor, p.otherCustom, cover).solid()
     // The card's ground is there only when the lyrics page shows the cover's color behind it.
     val palette = if (p.onCard) com.prism.music.ui.components.rememberArtPalette(cover) else null
     val card = if (!p.onCard) null else cardColor(palette?.vibrant ?: palette?.dominant ?: MaterialTheme.colorScheme.primary)
-    return remember(p, sung, others, extra, card) { lyricsLookOf(p, sung, others, extra, card) }
+    return remember(p, sung, sungSolid, others, extra, card) { lyricsLookOf(p, sung, others, extra, card) }
 }
 
 /**
@@ -283,7 +286,7 @@ fun SungLine(
     val glowFill = SolidColor(look.sungSolid.copy(alpha = 0.85f))
     val bright = if (plan.kind == SungKind.GROW) st.copy(fontWeight = FontWeight(look.sungWeight)) else set
     val density = androidx.compose.ui.platform.LocalDensity.current
-    val glowStyle = remember(bright, density) {
+    val glowStyle = remember(bright, density, glowFill) {
         val px = with(density) { if (bright.fontSize.isSpecified) bright.fontSize.toPx() else 24.dp.toPx() }
         bright.copy(
             brush = glowFill, shadow = null,

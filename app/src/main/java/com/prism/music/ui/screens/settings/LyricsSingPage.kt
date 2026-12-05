@@ -35,7 +35,8 @@ private val page = SettingsPageId.LYRICS_SING
  * themselves are in `LyricsSingParts.kt`.
  *
  * Six groups: Style · Text · Color and effects · Language and translations · Sources and timing · Sing and music
- * files, under a pinned lyrics sample. Three of them sit at seven rows: the next setting here needs a sheet.
+ * files, under a pinned lyrics sample. Four of them sit at seven rows (Sing's since 1.8.8's "Show the Sing button"):
+ * the next setting here needs a sheet.
  */
 @Composable
 fun LyricsSingPage(bottomPadding: Dp, find: String? = null, showBack: Boolean = true, onSearch: (() -> Unit)? = null) {
@@ -142,6 +143,7 @@ val lyricsSingIndex: List<SettingEntry> by lazy {
             SettingEntry(page, g.color, tr(R.string.background_vocals), tr(R.string.backing_vocals_size_ad_libs)),
             // Language and translations
             SettingEntry(page, g.language, tr(R.string.translate_into), tr(R.string.translation_language) + " " + tr(R.string.translate_lyrics)),
+            SettingEntry(page, g.language, tr(R.string.show_only_the_translation), tr(R.string.translate_lyrics) + " " + tr(R.string.translation_language), needs = translate),
             SettingEntry(
                 page, g.language, tr(R.string.romanize_lyrics),
                 listOf(R.string.romanization_romaji_pinyin_latin_letters_transli, R.string.romanize_my_own_language_too, R.string.romanization_native_script).joinToString(" ") { tr(it) },
@@ -160,6 +162,7 @@ val lyricsSingIndex: List<SettingEntry> by lazy {
             SettingEntry(page, g.sources, tr(R.string.lyrics_source_button), tr(R.string.change_lyrics_source)),
             SettingEntry(page, g.sources, tr(R.string.ls_offset), tr(R.string.ls_offset_keywords)),
             // Sing and music files
+            SettingEntry(page, g.sing, tr(R.string.ls_sing_button), tr(R.string.ls_sing_button_keywords)),
             SettingEntry(page, g.sing, tr(R.string.sing_s_voice_separation), tr(R.string.karaoke_vocals_remove_instrumental_download_mode)),
             SettingEntry(page, g.sing, tr(R.string.get_songs_ready_while_sing_is), tr(R.string.karaoke_prepare_ahead_background_preload_vocals)),
             SettingEntry(page, g.sing, tr(R.string.room_for_sung_songs), tr(R.string.karaoke_storage_space)),
@@ -339,6 +342,7 @@ internal fun lyricsSingChanges(s: AppSettings, d: AppSettings): List<String> = b
     line(R.string.background_vocals, lsBackingText(p.backingSize), lsBackingText(q.backingSize))
     // Language and translations
     line(R.string.translate_into, translateLabel(translateToMerged(s.lyrics.translate, s.lyrics.translateTo)), translateLabel(translateToMerged(d.lyrics.translate, d.lyrics.translateTo)))
+    line(R.string.show_only_the_translation, lsOnOff(s.lyrics.translateOnly), lsOnOff(d.lyrics.translateOnly))
     line(R.string.romanize_lyrics, romanizeLabel(romanizeToMerged(s.romanize, s.romanizeAll)), romanizeLabel(romanizeToMerged(d.romanize, d.romanizeAll)))
     line(R.string.translation_place, p.extraPlace.label, q.extraPlace.label)
     line(R.string.translation_size, lsPercent(p.extraSize), lsPercent(q.extraSize))
@@ -352,6 +356,7 @@ internal fun lyricsSingChanges(s: AppSettings, d: AppSettings): List<String> = b
     line(R.string.lyrics_source_button, lsOnOff(s.lyrics.sourceButton), lsOnOff(d.lyrics.sourceButton))
     line(R.string.ls_offset, lyricsOffsetText(s.behavior.lyricsOffsetMs), lyricsOffsetText(d.behavior.lyricsOffsetMs))
     // Sing and music files
+    line(R.string.ls_sing_button, lsOnOff(s.lyrics.singButton), lsOnOff(d.lyrics.singButton))
     line(R.string.get_songs_ready_while_sing_is, lsOnOff(s.singAlwaysReady), lsOnOff(d.singAlwaysReady))
     line(R.string.room_for_sung_songs, lsSingRoomText(s.singCacheMb.toFloat().coerceAtMost(LS_SING_ROOM_TOP)), lsSingRoomText(d.singCacheMb.toFloat().coerceAtMost(LS_SING_ROOM_TOP)))
     line(R.string.ls_when_saving, saved(s), saved(d))
@@ -366,6 +371,7 @@ internal fun resetLyricsSing(prefs: SettingsRepository, d: AppSettings) {
     prefs.setLyricsFont(d.lyrics.font)
     prefs.setLyricsTranslate(d.lyrics.translate)
     prefs.setLyricsTranslateTo(d.lyrics.translateTo)
+    prefs.setLyricsTranslateOnly(d.lyrics.translateOnly)
     prefs.setRomanize(d.romanize)
     prefs.setRomanizeAll(d.romanizeAll)
     prefs.setPreferSynced(d.preferSynced)
@@ -375,6 +381,7 @@ internal fun resetLyricsSing(prefs: SettingsRepository, d: AppSettings) {
     prefs.setEmbeddedLyrics(d.behavior.embeddedLyrics)
     prefs.setLyricsSourceButton(d.lyrics.sourceButton)
     prefs.setLyricsOffsetMs(d.behavior.lyricsOffsetMs)
+    prefs.setLyricsSingButton(d.lyrics.singButton)
     prefs.setSingAlwaysReady(d.singAlwaysReady)
     prefs.setSingCacheMb(d.singCacheMb)
     prefs.setLyricsFileWords(d.lyrics.fileWords)

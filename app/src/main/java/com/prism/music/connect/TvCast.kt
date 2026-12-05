@@ -124,6 +124,11 @@ internal class TvCast(
 
     fun onMediaItemTransition(reason: Int) {
         val p = player() ?: return
+        // Same song swapped in place (e.g. cover fill or video → audio): update queue metadata if needed, don't seek the TV.
+        if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED && p.currentMediaItem?.mediaId == sentSong) {
+            sendSoon()
+            return
+        }
         lastCommandAt = SystemClock.elapsedRealtime()
         val natural = reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO || reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT
         // A song picked here starts where the phone starts it (a queue resumed mid-song); one played into, from the top.

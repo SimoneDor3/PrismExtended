@@ -26,8 +26,8 @@ android {
         applicationId = "com.prism.music"
         minSdk = 26
         targetSdk = 36
-        versionCode = 67
-        versionName = "1.8.7.6"
+        versionCode = 71
+        versionName = "1.8.9"
         vectorDrawables { useSupportLibrary = true }
         // The name under the launcher icon; a side-by-side build (below) is called "Prism Dev" so it can't be mistaken for Prism.
         manifestPlaceholders["appLabel"] = "@string/app_name"
@@ -47,6 +47,15 @@ android {
         buildConfigField("String", "LASTFM_API_KEY", "\"${localProps.getProperty("lastfm.apiKey", "")}\"")
         // Scrobbling (1.7.8) signs its requests with the API account's shared secret; without one it isn't offered.
         buildConfigField("String", "LASTFM_SECRET", "\"${localProps.getProperty("lastfm.secret", "")}\"")
+        // Fork releases (fork-release.yml): `-PforkRelease=n` makes this <upstream>.<n>, and the code upstream × 100 + n,
+        // so the n-th fork build of an upstream version is newer than it and older than the next upstream version.
+        (project.findProperty("forkRelease") as String?)?.toInt()?.let { n ->
+            require(n in 1..99) { "forkRelease must be 1..99, was $n" }
+            versionName = "$versionName.$n"
+            versionCode = versionCode!! * 100 + n
+        }
+        // Where Settings → About looks for a newer Prism: `-PupdateRepo=owner/name` (fork releases point at the fork).
+        buildConfigField("String", "UPDATE_REPO", "\"${project.findProperty("updateRepo") ?: "Yigder/Prism"}\"")
     }
 
     // Releases are signed with the key in keystore.properties (gitignored, with the .jks beside it).
@@ -298,6 +307,7 @@ dependencies {
     // the manifest piece is debug-only (it registers the empty activity tests draw in).
     testImplementation(composeBom)
     testImplementation("androidx.compose.ui:ui-test-junit4")
+    testImplementation("androidx.test.espresso:espresso-core:3.7.0")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
     // Renders the backgrounds to PNGs on the PC (BackdropRenderTest), with Robolectric's real graphics.
     testImplementation("org.robolectric:robolectric:4.14.1")
@@ -305,6 +315,9 @@ dependencies {
     // In-app tests (1.7.9, release-check PLAN.md): Compose UI tests on a device, all Apache-2.0, test-only.
     androidTestImplementation(composeBom)
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4-accessibility")
+    // 1.8.9 (I76): 3.7.0 drops reflection on InputManager.getInstance (removed in Android 17); ui-test still pulls 3.5.0.
+    androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0")
     androidTestImplementation("androidx.test:runner:1.7.0")
     androidTestImplementation("androidx.test:rules:1.7.0")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
@@ -749,6 +762,11 @@ androidComponents {
 tasks.withType<Test>().configureEach {
     // Conscrypt (the phone's TLS, made the JVM's default by Robolectric) reads InetAddress's internals for its handshake.
     jvmArgs("--add-opens=java.base/java.net=ALL-UNNAMED")
+    // 1.8.9 check run 1: with ~680 classes in one JVM, Robolectric's per-SDK class loaders and the render tests'
+    // bitmaps filled Gradle's default 512 MB test heap and three late tests failed with OutOfMemoryError (each passes
+    // alone). A larger heap plus a fresh JVM every 150 classes keeps a full run inside it.
+    maxHeapSize = "2g"
+    setForkEvery(150)
     // Unit tests that reach real services are @Category(LiveNetwork::class) (app/src/test/.../LiveNetwork.kt): left out
     // of normal runs; -Plive runs everything, -PliveOnly only them. -PnoNetwork sends the test JVM's HTTP(S) through a
     // dead proxy, which shows any test that reaches the network without the mark.

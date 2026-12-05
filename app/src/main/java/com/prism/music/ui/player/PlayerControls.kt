@@ -57,6 +57,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -98,6 +99,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -126,6 +129,9 @@ fun formatTime(ms: Long): String {
     val s = (ms.coerceAtLeast(0)) / 1000
     return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, (s % 3600) / 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
 }
+
+/** How near the mark (each side) a tap opens it ([ThinSlider]'s markTap). */
+internal val MARK_TAP_HALF = 12.dp
 
 /** A hairline capsule with no thumb that thickens under the finger. */
 @Composable
@@ -160,8 +166,20 @@ fun ThinSlider(
     shape: BlendShape? = null,
     /** Points (0–1) that give a haptic step when dragged across without a tick drawn (the shaped bar's start of the blend). */
     quietMarks: List<Float> = emptyList(),
+    /**
+     * A point (0–1) a tap on opens something (1.8.8, the crossfade mark: its transition): a tap within [MARK_TAP_HALF] of
+     * it calls [onMarkTap] in place of seeking. A drag from it, and a tap anywhere else, still seek. The bar runs left to
+     * right in either direction of text, and so does this point. [markTag] / [markLabel]: its node, for tests and
+     * TalkBack (whose double tap calls [onMarkTap] too).
+     */
+    markTap: Float? = null,
+    onMarkTap: (() -> Unit)? = null,
+    markTag: String? = null,
+    markLabel: String? = null,
 ) {
     var dragging by remember { mutableStateOf(false) }
+    val markTapNow by androidx.compose.runtime.rememberUpdatedState(markTap.takeIf { onMarkTap != null })
+    val onMarkTapNow by androidx.compose.runtime.rememberUpdatedState(onMarkTap)
     // The shaped bar's outline, kept between frames; only made once a shape is there.
     val outline = remember(shape != null) { if (shape != null) BlendBarPath() else null }
     // The strands' paths, rebuilt in place each frame rather than made anew.
@@ -193,22 +211,40 @@ fun ThinSlider(
                     val down = awaitFirstDown(requireUnconsumed = false)
                     dragging = true
                     last = -1f
+                    // On the mark: a tap there opens it; moved past the touch slop, it's a drag that seeks as ever.
+                    val onMark = markTapNow?.let { m -> kotlin.math.abs(down.position.x - m * size.width) <= MARK_TAP_HALF.toPx() } == true
+                    var moved = false
                     (down.position.x / size.width).coerceIn(0f, 1f).let { crossed(it); onChange(it) }
                     while (true) {
                         val event = awaitPointerEvent()
                         val p = event.changes.firstOrNull { it.id == down.id } ?: break
                         if (!p.pressed) { p.consume(); break }
+                        if (!moved && (p.position - down.position).getDistance() > viewConfiguration.touchSlop) moved = true
                         if (p.positionChanged()) {
                             (p.position.x / size.width).coerceIn(0f, 1f).let { crossed(it); onChange(it) }
                             p.consume()
                         }
                     }
                     dragging = false
-                    onFinished?.invoke()
+                    val tapped = onMarkTapNow
+                    if (onMark && !moved && tapped != null) tapped() else onFinished?.invoke()
                 }
             },
         contentAlignment = Alignment.Center,
     ) {
+        // The mark's node: no touch handling of its own (the bar's gesture above has them all), placed from the left
+        // as the bar's values are, not mirrored right to left.
+        val mark = markTap
+        if (mark != null && onMarkTap != null) Box(
+            Modifier.matchParentSize()
+                .layout { measurable, constraints ->
+                    val w = (MARK_TAP_HALF * 2).roundToPx()
+                    val p = measurable.measure(Constraints.fixed(w, constraints.maxHeight))
+                    layout(constraints.maxWidth, constraints.maxHeight) { p.place((constraints.maxWidth * mark).toInt() - w / 2, 0) }
+                }
+                .then(if (markTag != null) Modifier.testTag(markTag) else Modifier)
+                .semantics { onClick(markLabel) { onMarkTap(); true } },
+        )
         Canvas(Modifier.fillMaxWidth().height(height)) {
             val r = CornerRadius(size.height / 2f)
             val filled = size.width * value.coerceIn(0f, 1f)
@@ -370,6 +406,10 @@ private fun onDark(c: Color): Color {
 fun PlayheadScrubber(position: androidx.compose.runtime.State<Long>, durationMs: Long, centerLabel: @Composable BoxScope.() -> Unit = {}) =
     PlayerScrubber(position.value, durationMs, centerLabel)
 
+/** The waveform points to draw for [style]: the song's [scanned] outline, or a calm placeholder while scanning (#635). */
+internal fun waveformFor(style: ScrubberStyle, scanned: FloatArray?): FloatArray? =
+    if (style == ScrubberStyle.WAVE) scanned ?: com.prism.music.data.SongWaves.CALM else null
+
 /** Seek bar with elapsed / remaining under it and a centre label between them. */
 @Composable
 fun PlayerScrubber(positionMs: Long, durationMs: Long, centerLabel: @Composable BoxScope.() -> Unit = {}) {
@@ -413,12 +453,13 @@ fun PlayerScrubber(positionMs: Long, durationMs: Long, centerLabel: @Composable 
         ?.let { (it.startMs.toFloat() / duration).takeIf { f -> f in 0.01f..0.99f } }
     val times = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum")
     val fill = scrubberFill(settings.scrubberColor, current?.let { com.prism.music.data.PlaylistCovers.artOf(it) })
-    // Waveform: the song's outline from its scan (a plain bar until there is one).
+    // Waveform: the song's outline from its scan, or a calm placeholder while it's being scanned (#635).
     val waveStamp by c.waves.stamp.collectAsState()
-    val wave by androidx.compose.runtime.produceState<FloatArray?>(null, style, current?.id, waveStamp) {
+    val scannedWave by androidx.compose.runtime.produceState<FloatArray?>(null, style, current?.id, waveStamp) {
         val id = current?.id
         value = if (style != ScrubberStyle.WAVE || id == null) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { c.waves.get(id) }
     }
+    val wave = waveformFor(style, scannedWave)
     val waved = wave != null
     // Thickness (1.7.4): the style's own heights, scaled; the waveform keeps its room.
     val thick = if (waved) 1f else settings.scrubberThickness
@@ -437,6 +478,20 @@ fun PlayerScrubber(positionMs: Long, durationMs: Long, centerLabel: @Composable 
             lifecycle.framesWhileShown { ribbonPhase.floatValue += it }
         }
     }
+    // 1.8.8 Mix it yourself: while a playlist is the queue, the crossfade mark opens this pair's own transition (not on
+    // the TV). The queue is only read when the mark is tapped.
+    val queueSource by c.queue.source.collectAsState()
+    val transitionList = queueSource.takeIf { it.kind == com.prism.music.playback.QueueKind.PLAYLIST && !c.isTv }?.originId
+    var transitionOpen by remember { mutableStateOf<com.prism.music.ui.screens.TransitionPair?>(null) }
+    transitionOpen?.let { p -> com.prism.music.ui.screens.TransitionEditor(p) { transitionOpen = null } }
+    // The crossfade mark: a tap on it opens the transition into the next song (a drag from it still seeks).
+    val openTransition: (() -> Unit)? = if (blendMark != null && transitionList != null) ({
+        scrub = null
+        val q = pc.queue.value
+        val next = pc.upNext.value.firstOrNull()?.let { q.getOrNull(it)?.song }
+        val now = current
+        if (now != null && next != null && now.id != next.id) transitionOpen = com.prism.music.ui.screens.TransitionPair(transitionList, now, next)
+    }) else null
     Column(Modifier.fillMaxWidth()) {
         // Spectrum: a thin line, the played part in the split light (or the color picked for it).
         ThinSlider(
@@ -458,6 +513,10 @@ fun PlayerScrubber(positionMs: Long, durationMs: Long, centerLabel: @Composable 
             ribbons = if (style == ScrubberStyle.RIBBONS && !waved) ({ ribbonPhase.floatValue }) else null,
             shape = blendShape,
             quietMarks = if (blendShape?.fadesOut == true) remember(blendShape) { listOf(blendShape.outFrom) } else emptyList(),
+            markTap = blendMark.takeIf { openTransition != null },
+            onMarkTap = openTransition,
+            markTag = com.prism.music.ui.screens.TRANSITION_PLAYER_MARK_TAG,
+            markLabel = tr(R.string.transition_edit),
         )
         Box(Modifier.fillMaxWidth().offset(y = (-9).dp).heightIn(min = 16.dp)) {
             val elapsed = settings.player.times == com.prism.music.data.prefs.PlayerTimes.BOTH || settings.player.times == com.prism.music.data.prefs.PlayerTimes.ELAPSED
@@ -999,7 +1058,7 @@ private fun PlayerButtonGlyph(
     val song by pc.currentSong.collectAsState()
     val s = song ?: return
     when (b) {
-        PlayerButton.LYRICS -> BottomGlyph(if (lyricsOpen) PrismIcons.LyricsFilled else PrismIcons.Lyrics, if (lyricsOpen) tr(R.string.close_lyrics) else tr(R.string.lyrics), lyricsOpen, onToggleLyrics, width)
+        PlayerButton.LYRICS -> BottomGlyph(if (lyricsOpen) PrismIcons.LyricsFilled else PrismIcons.Lyrics, if (lyricsOpen) tr(R.string.close_lyrics) else tr(R.string.lyrics), lyricsOpen, onToggleLyrics, width, modifier = com.prism.music.ui.tour.TourAnchor.PLAYER_LYRICS.mark)
         // One Video toggle: on (marked) plays the music video; tapping again goes back to the song.
         PlayerButton.VIDEO -> PillSegment(
             PrismIcons.Video,
@@ -1035,7 +1094,7 @@ private fun PlayerButtonGlyph(
                 { if (d != null) c.downloads.remove(s.id) else c.downloads.download(s) }, width, enabled = !s.isLocal && !s.isLive,
             )
         }
-        PlayerButton.RADIO -> BottomGlyph(PrismIcons.Radio, tr(R.string.start_radio), false, { pc.playRadio(s) }, width, enabled = !s.isLocal)
+        PlayerButton.RADIO -> BottomGlyph(PrismIcons.Radio, tr(R.string.start_radio), false, { pc.playRadio(s, announce = true) }, width, enabled = !s.isLocal)
         // Songs faster or slower (1.7.4), and higher or lower (1.7.8): a tap opens Speed & pitch; the speed shows while it isn't 1×.
         PlayerButton.SPEED -> {
             val speed by pc.musicSpeed.collectAsState()
@@ -1167,10 +1226,10 @@ private fun PillSegment(
 }
 
 @Composable
-private fun BottomGlyph(icon: ImageVector, description: String, highlighted: Boolean, onClick: () -> Unit, width: Dp = 56.dp, enabled: Boolean = true) {
+private fun BottomGlyph(icon: ImageVector, description: String, highlighted: Boolean, onClick: () -> Unit, width: Dp = 56.dp, enabled: Boolean = true, modifier: Modifier = Modifier) {
     val haptics = rememberHaptics()
     Box(
-        Modifier.size(width = width, height = BOTTOM_ACTION_SIZE).clip(CircleShape)
+        modifier.size(width = width, height = BOTTOM_ACTION_SIZE).clip(CircleShape)
             .background(if (highlighted && enabled) Color.White.copy(alpha = 0.16f) else Color.Transparent)
             .semantics { selected = highlighted }
             .clickable(remember { MutableInteractionSource() }, indication = null, enabled = enabled) { haptics.tick(); onClick() },
@@ -1183,11 +1242,11 @@ private fun BottomGlyph(icon: ImageVector, description: String, highlighted: Boo
 
 /** A bare button beside the credits (like, menu): Spectrum keeps them out of discs; [active] (liked) in full white. */
 @Composable
-fun CircleGlyph(icon: ImageVector, description: String, active: Boolean = false, onClick: () -> Unit) {
+fun CircleGlyph(icon: ImageVector, description: String, active: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val ink by animateFloatAsState(if (active) 1f else 0.8f, label = "glyphInk")
     val haptics = rememberHaptics()
     Box(
-        Modifier.size(40.dp).clip(CircleShape).background(Color.White.copy(alpha = if (active) 0.22f else 0.13f)).border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape)
+        modifier.size(40.dp).clip(CircleShape).background(Color.White.copy(alpha = if (active) 0.22f else 0.13f)).border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape)
             .clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = description) { haptics.click(); onClick() },
         contentAlignment = Alignment.Center,
     ) {
@@ -1432,7 +1491,7 @@ internal fun DeviceRow(
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                subtitle + if (selected) tr(R.string.playing) else "",
+                deviceSubtitle(subtitle, selected, tr(R.string.playing)),
                 style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
@@ -1574,17 +1633,21 @@ fun artistLinkText(
     text: String,
     linked: List<com.prism.music.data.model.ArtistRef>,
     separate: Boolean,
+    color: Color = Color.White.copy(alpha = 0.6f),
     open: (com.prism.music.data.model.ArtistRef) -> Unit,
 ): androidx.compose.ui.text.AnnotatedString {
     val go by androidx.compose.runtime.rememberUpdatedState(open)
-    return remember(text, linked, separate) {
+    return remember(text, linked, separate, color) {
         val spans = if (separate) com.prism.music.ui.components.artistSpans(text, linked) else null
         if (spans == null) androidx.compose.ui.text.AnnotatedString(text)
         else androidx.compose.ui.text.buildAnnotatedString {
             append(text)
+            // #676 (1.8.9): keep the line's own color on clickable artist names instead of Material3's default
+            // colorScheme.primary, which can blend into a Color mesh backdrop.
+            val linkStyle = androidx.compose.ui.text.TextLinkStyles(style = androidx.compose.ui.text.SpanStyle(color = color))
             spans.forEach { (range, a) ->
                 addLink(
-                    androidx.compose.ui.text.LinkAnnotation.Clickable("artist:${a.id ?: a.name}") { go(a) },
+                    androidx.compose.ui.text.LinkAnnotation.Clickable("artist:${a.id ?: a.name}", styles = linkStyle) { go(a) },
                     range.first, range.last + 1,
                 )
             }
@@ -1592,15 +1655,51 @@ fun artistLinkText(
     }
 }
 
+/**
+ * #642 (1.8.9): Play on row subtitle ("Bluetooth · Playing"). Android XML strips the leading space from
+ * `<string name="playing"> · Playing</string>`, which ran the dot against the word ("Bluetooth· Playing").
+ */
+internal fun deviceSubtitle(subtitle: String, selected: Boolean, playingSuffix: String): String {
+    if (!selected) return subtitle
+    val suffix = playingSuffix.trimStart()
+    return if (suffix.isEmpty()) subtitle else "$subtitle $suffix"
+}
+
+/**
+ * Whether [text] contains right-to-left or cursive Arabic script (Arabic, Hebrew, Syriac, Thaana…).
+ * Negative heading `letterSpacing` (e.g. `headlineMedium`'s `-0.015.em`) shrinks the measured advance width of
+ * connected Arabic words like "البخت" below their rendered glyphs, clipping the last letter inside a marquee.
+ */
+internal fun hasRtlOrArabic(text: String): Boolean {
+    for (ch in text) {
+        val dir = Character.getDirectionality(ch)
+        if (dir == Character.DIRECTIONALITY_RIGHT_TO_LEFT || dir == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC) return true
+    }
+    return false
+}
+
+/** Style for single-line / marquee titles: keeps RTL/Arabic text unclipped with zero letter-spacing and content direction. */
+internal fun marqueeTextStyle(text: String, style: TextStyle): TextStyle =
+    if (hasRtlOrArabic(text)) style.copy(letterSpacing = 0.sp, textDirection = androidx.compose.ui.text.style.TextDirection.Content)
+    else style
+
+/** Measures a one-line text at its own height whatever room is left, and reports that height (a squeezed [Text] clips its last line). */
+private fun Modifier.fullHeightLine(): Modifier = layout { measurable, constraints ->
+    val p = measurable.measure(constraints.copy(minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity))
+    layout(p.width, p.height) { p.place(0, 0) }
+}
+
 /** [PlayerMarquee] for words that carry links (#289: each artist's name opens their page). */
 @Composable
 fun PlayerMarquee(text: androidx.compose.ui.text.AnnotatedString, style: TextStyle, color: Color, enabled: Boolean, modifier: Modifier = Modifier, delayMs: Int = 2500) {
     Text(
         text,
-        style = style,
+        style = marqueeTextStyle(text.text, style),
         color = color,
         maxLines = 1,
-        modifier = modifier.then(
+        // A line is never squeezed to what its neighbor leaves in a fixed-height row: the artist line lost its
+        // descenders ("Wegz" read "Weqz") under a title that came out taller than the room counted for it (1.8.9, A16).
+        modifier = modifier.fullHeightLine().then(
             if (enabled) Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = delayMs, repeatDelayMillis = 5000, velocity = 26.dp)
             else Modifier
         ),
@@ -1617,7 +1716,13 @@ fun qualityText(stats: com.prism.music.playback.NerdStats): String {
     val lossless = stats.source.startsWith("Lossless") ||
         listOf("flac", "alac", "wav", "pcm", "aiff", "raw").any { stats.codec.contains(it, true) }
     return when {
-        stats.source == "Downloaded" -> tr(R.string.downloaded)
+        stats.source == "Downloaded" -> {
+            val detail = when {
+                stats.streamBitrateKbps > 0 -> tr(R.string.kbps, codec, stats.streamBitrateKbps).trim()
+                else -> codec
+            }
+            if (detail.isNotBlank()) "${tr(R.string.downloaded)} · $detail" else tr(R.string.downloaded)
+        }
         // One of your own files (#314): "MP3 · 320 kbps, from your file".
         stats.source.startsWith(com.prism.music.data.local.OwnFiles.SOURCE + " · ") ->
             tr(R.string.x_from_your_file, stats.source.removePrefix(com.prism.music.data.local.OwnFiles.SOURCE + " · "))

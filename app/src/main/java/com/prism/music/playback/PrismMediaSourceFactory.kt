@@ -30,6 +30,8 @@ class PrismMediaSourceFactory(
     private val localAudio: ((MediaItem) -> Uri?)? = null,
     /** Live streams: prism://live/<id> resolved to the stream's HLS manifest. */
     liveDsf: DataSource.Factory? = null,
+    /** Limits how many periods may prepare ahead while casting with the phone's own sound off (I84). */
+    private val prepareGate: PrepareGate? = null,
 ) : MediaSource.Factory {
     private val extractors = DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true)
     private val audio = ProgressiveMediaSource.Factory(audioDsf, extractors).setLoadErrorHandlingPolicy(NoteVideoLegFailures(picture = false, DefaultLoadErrorHandlingPolicy()))
@@ -56,6 +58,11 @@ class PrismMediaSourceFactory(
     override fun getSupportedTypes(): IntArray = intArrayOf(C.CONTENT_TYPE_OTHER, C.CONTENT_TYPE_HLS)
 
     override fun createMediaSource(mediaItem: MediaItem): MediaSource {
+        val source = buildMediaSource(mediaItem)
+        return prepareGate?.wrap(source) ?: source
+    }
+
+    private fun buildMediaSource(mediaItem: MediaItem): MediaSource {
         if (live != null && mediaItem.localConfiguration?.uri?.authority == "live") {
             return live.createMediaSource(mediaItem.buildUpon().setMimeType(MimeTypes.APPLICATION_M3U8).setCustomCacheKey(null).build())
         }

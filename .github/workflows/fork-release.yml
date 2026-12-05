@@ -1,0 +1,197 @@
+# The fork's own Prism releases (D-024). Daily: when upstream (Yigder/Prism) has a release the fork
+# hasn't shipped yet, merge its tag into main, test, build signed and publish v<upstream>.<n>.
+# strings.xml conflicts are settled by tools/fork-release/settle_strings.py; any other conflict, or
+# tests that fail twice, publish nothing and open a pull request with the merge for the owner.
+name: Fork release
+
+on:
+  schedule:
+    - cron: "23 4 * * *"
+  workflow_dispatch:
+    inputs:
+      again:
+        description: "Publish main again (next .n) even if this upstream version already has a fork release"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: fork-release
+  cancel-in-progress: false
+
+env:
+  UPSTREAM: Yigder/Prism
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  release:
+    # Never on copies of this repository.
+    if: github.repository == 'SimoneDor3/PrismExtended'
+    # Windows, like the machine Prism is developed and tested on: on Linux the lock screen's pixel tests differ by a
+    # font's worth of pixels, and the test classes run in another order (ReplaySectionsTest's first-test-in-a-JVM case).
+    runs-on: windows-latest
+    timeout-minutes: 150
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # Keep the repository's LF line endings (Windows runners default to CRLF): settle_strings.py reads git's markers.
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: What to release
+        id: plan
+        run: |
+          tag=$(gh release view -R "$UPSTREAM" --json tagName -q .tagName)
+          # Only plain version tags go further (the name reaches the shell in later steps).
+          [[ "$tag" =~ ^v[0-9]+(\.[0-9]+)*$ ]] || { echo "::error::Unexpected upstream tag '$tag'"; exit 1; }
+          version=${tag#v}
+          shipped=$(gh release list -R "$GITHUB_REPOSITORY" --limit 200 --json tagName -q '.[].tagName' \
+            | grep -cE "^v${version//./\\.}\.[0-9]+$" || true)
+          echo "Upstream $tag; fork releases of it so far: $shipped"
+          if [ "$shipped" -gt 0 ] && [ "${{ inputs.again }}" != "true" ]; then
+            echo "Nothing to do."; echo "go=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "go=true" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "n=$((shipped + 1))" >> "$GITHUB_OUTPUT"
+
+      - name: Signing secrets are there
+        if: steps.plan.outputs.go == 'true'
+        env:
+          KS: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          SP: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          KA: ${{ secrets.RELEASE_KEY_ALIAS }}
+          KP: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        # Without them Gradle would quietly sign with the debug key, which phones on the fork's key refuse.
+        run: |
+          for v in KS SP KA KP; do [ -n "${!v}" ] || { echo "::error::Release signing secrets are missing"; exit 1; }; done
+
+      - name: Merge upstream ${{ steps.plan.outputs.tag }}
+        id: merge
+        if: steps.plan.outputs.go == 'true'
+        run: |
+          tag=${{ steps.plan.outputs.tag }}
+          git config user.name "github-actions[bot]"
+          git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
+          git fetch --no-tags "https://github.com/$UPSTREAM.git" "refs/tags/$tag:refs/upstream/$tag"
+          if git merge --no-ff --no-edit -m "Merge upstream $tag" "refs/upstream/$tag" > merge.log 2>&1; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"; cat merge.log; exit 0
+          fi
+          cat merge.log
+          conflicted=$(git diff --name-only --diff-filter=U)
+          others=$(echo "$conflicted" | grep -v '/strings\.xml$' || true)
+          if [ -z "$others" ] && python tools/fork-release/settle_strings.py $conflicted >> merge.log 2>&1; then
+            git add $conflicted && git commit --no-edit >> merge.log
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Not settled automatically:" >> merge.log; echo "$conflicted" >> merge.log
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Version matches upstream
+        id: version
+        if: steps.merge.outputs.ok == 'true'
+        run: |
+          built=$(sed -nE 's/^\s*versionName = "([^"]+)".*/\1/p' app/build.gradle.kts | head -1)
+          echo "build.gradle.kts says $built"
+          if [ "$built" = "${{ steps.plan.outputs.version }}" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"
+          else echo "versionName $built is not upstream's ${{ steps.plan.outputs.version }}" >> merge.log; echo "ok=false" >> "$GITHUB_OUTPUT"; fi
+
+      - uses: actions/setup-java@v4
+        if: steps.version.outputs.ok == 'true'
+        with:
+          distribution: temurin
+          java-version: "21"
+      # No Android setup step: ubuntu-latest has the SDK (ANDROID_HOME) with licences accepted, and Gradle fetches
+      # any platform it lacks. android-actions/setup-android@v3 failed asking sdkmanager for the retired "tools".
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.version.outputs.ok == 'true'
+
+      - name: Unit tests (failed ones rerun once)
+        id: tests
+        if: steps.version.outputs.ok == 'true'
+        # HotSpot's C2 compiler can crash the test JVM on Robolectric's SQLiteOpenHelper on Windows (seen on JDK 21).
+        # "quiet" keeps it from printing the command on stdout, which AGP reads when it asks jlink for the Java version.
+        env:
+          JAVA_TOOL_OPTIONS: "-XX:CompileCommand=quiet -XX:CompileCommand=exclude,android/database/sqlite/SQLiteOpenHelper.*"
+          # Temp files on the checkout's drive (D:), as on a one-drive PC: ReviewFixes1821Test drops the drive letter from
+          # a path under the temp folder, as a phone has none, and then looks for it on the current drive.
+          TMP: ${{ runner.temp }}
+          TEMP: ${{ runner.temp }}
+        # The rerun is of the failed tests only, alone: on the runner's slower machine a few timing tests time out on
+        # most full runs (a different few each time), so a second full run would rarely come back clean. A test that
+        # fails twice still stops the release, and so do more than 20 failures (that's a real break, not timing).
+        run: |
+          ok() {
+            python -m unittest discover tools/fork-release > tests.log 2>&1 || return 1
+            ./gradlew testDebugUnitTest >> tests.log 2>&1 && return 0
+            failed=$(python tools/fork-release/failed_tests.py)
+            n=$(printf '%s\n' "$failed" | grep -c . || true)
+            echo "== $n failed: rerunning them alone" >> tests.log; printf '%s\n' "$failed" >> tests.log
+            [ "$n" -gt 0 ] && [ "$n" -le 20 ] || return 1
+            ./gradlew testDebugUnitTest $(printf -- '--tests %s ' $failed) >> tests.log 2>&1
+          }
+          if ok; then echo "ok=true" >> "$GITHUB_OUTPUT"; else echo "ok=false" >> "$GITHUB_OUTPUT"; fi
+          tail -40 tests.log
+
+      - name: Build signed APK
+        if: steps.tests.outputs.ok == 'true'
+        env:
+          KS: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          SP: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          KA: ${{ secrets.RELEASE_KEY_ALIAS }}
+          KP: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          echo "$KS" | base64 -d > release.jks
+          printf 'storeFile=release.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$SP" "$KA" "$KP" > keystore.properties
+          ./gradlew assembleRelease -PforkRelease=${{ steps.plan.outputs.n }} -PupdateRepo="$GITHUB_REPOSITORY"
+          rm -f release.jks keystore.properties
+          cp app/build/outputs/apk/release/app-release.apk Prism.apk
+
+      - name: Publish
+        if: steps.tests.outputs.ok == 'true'
+        run: |
+          release=${{ steps.plan.outputs.version }}.${{ steps.plan.outputs.n }}
+          git push origin HEAD:main
+          gh release create "v$release" Prism.apk --target "$(git rev-parse HEAD)" \
+            --title "Prism $release (fork)" \
+            --notes "Upstream Prism ${{ steps.plan.outputs.tag }} ([its notes](https://github.com/$UPSTREAM/releases/tag/${{ steps.plan.outputs.tag }})), plus this fork's changes."
+
+      - name: Logs
+        if: always() && steps.plan.outputs.go == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: fork-release-logs
+          path: "*.log"
+          if-no-files-found: ignore
+
+      - name: Hand it to the owner
+        if: failure() || steps.merge.outputs.ok == 'false' || steps.version.outputs.ok == 'false' || steps.tests.outputs.ok == 'false'
+        run: |
+          tag=${{ steps.plan.outputs.tag }}
+          run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          {
+            echo "The fork release for upstream $tag stopped; nothing was published."
+            echo; echo "Run and full logs (artifact fork-release-logs): $run"
+            for f in merge.log tests.log; do [ -f "$f" ] && { echo; echo "<details><summary>$f (end)</summary>"; echo; echo '```'; tail -60 "$f"; echo '```'; echo "</details>"; }; done
+          } > body.md
+          branch="catch-up/$tag"
+          if [ -n "$tag" ] && [ -n "$(git diff --name-only --diff-filter=U)" ]; then
+            # Keep the unsettled merge as-is, markers included, for the owner to finish.
+            git add -A ':!*.log' ':!body.md' && git commit --no-edit -m "Merge upstream $tag (conflicts to settle)" || true
+          fi
+          pushed=false
+          if [ -n "$tag" ] && git rev-parse -q --verify "refs/upstream/$tag" > /dev/null; then
+            git push -f origin "HEAD:refs/heads/$branch" && pushed=true
+          fi
+          if $pushed && gh pr create --base main --head "$branch" --title "Catch up with upstream $tag" --body-file body.md; then exit 0; fi
+          gh issue create --title "Fork release stopped: upstream ${tag:-?}" --body-file body.md

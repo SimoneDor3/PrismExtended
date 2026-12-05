@@ -297,7 +297,11 @@ fun SliderRow(
         },
         below = {
             PrismSlider(
-                v, { v = it; dragging = true }, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp), enabled = enabled,
+                v, { v = it; dragging = true },
+                // TalkBack reads the row's name and its value as the row writes it ("Overlap, 8 s"), not a bare
+                // percentage (1.8.8 check).
+                Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp).semantics { contentDescription = title; stateDescription = shown },
+                enabled = enabled,
                 valueRange = range, steps = steps, onValueChangeFinished = { dragging = false; onSave(v); saves++ },
             )
         },
@@ -344,11 +348,14 @@ fun <T> ChoiceRow(
     )
 }
 
-/** The kit's chips, wrapping onto as many lines as they need. */
+/**
+ * The kit's chips, wrapping onto as many lines as they need. Lines 12 dp apart: a chip is 36 dp tall and its touch
+ * area 48, so any closer and one line took part of the other's (8 dp left 44, Compose's accessibility checks, 1.8.9).
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun KitChips(modifier: Modifier = Modifier, chips: @Composable () -> Unit) {
-    FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { chips() }
+    FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { chips() }
 }
 
 /**

@@ -1,6 +1,7 @@
 package com.prism.music.data
 
 import android.content.Context
+import com.prism.music.playback.SongShape
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.io.File
@@ -35,10 +36,27 @@ class SongWaves(context: Context) {
 
     fun has(id: String): Boolean = synchronized(memory) { id in memory } || file(id).isFile
 
-    /** Forgets song [id]'s outline (another version of it plays now). */
+    /** Forgets song [id]'s outline and shape (another version of it plays now). */
     fun forget(id: String) {
         synchronized(memory) { memory.remove(id) }
         runCatching { file(id).delete() }
+        runCatching { shapeFile(id).delete() }
+    }
+
+    private fun shapeFile(id: String) = File(dir, id.replace(Regex("[^A-Za-z0-9_-]"), "_") + ".shape${SongShape.VERSION}")
+
+    /**
+     * Song [id]'s shape for Automix (1.8.8: energy and bass a second at a time, [SongShape]), or null if it hasn't been
+     * scanned since shapes came in. Reads a file: off the main thread.
+     */
+    fun shape(id: String): SongShape? =
+        runCatching { shapeFile(id).takeIf { it.isFile }?.readBytes() }.getOrNull()?.let(SongShape::decode)
+
+    fun hasShape(id: String): Boolean = shapeFile(id).isFile
+
+    fun putShape(id: String, shape: SongShape) {
+        if (shape.seconds == 0) return
+        runCatching { shapeFile(id).writeBytes(shape.encode()) }
     }
 
     fun put(id: String, wave: FloatArray) {
@@ -50,6 +68,17 @@ class SongWaves(context: Context) {
 
     companion object {
         const val POINTS = 100
+
+        /**
+         * Calm placeholder outline shown while a song hasn't been scanned yet (#635): keeps the waveform bar's height
+         * and shape from the first moment instead of jumping from a plain line when the scan finishes.
+         */
+        val CALM: FloatArray = FloatArray(POINTS) { i ->
+            val t = i.toFloat() / (POINTS - 1)
+            val swell = kotlin.math.sin(t * kotlin.math.PI).toFloat()
+            val ripple = 0.5f + 0.5f * kotlin.math.sin(i * 0.45).toFloat()
+            (0.16f + 0.16f * swell + 0.08f * ripple * swell).coerceIn(0.12f, 0.42f)
+        }
 
         /**
          * [pcm]'s outline: the loudness (RMS) of each of [POINTS] equal slices, on a gentle curve (square root) so quiet

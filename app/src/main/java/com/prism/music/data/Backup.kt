@@ -90,6 +90,10 @@ class Backup(private val c: AppContainer) {
                 zip.putNextEntry(ZipEntry(TAGS_ENTRY))
                 zip.write(c.tags.exportJson(c.tags.export()).toByteArray())
                 zip.closeEntry()
+                // So do the playlists' own transitions (1.8.8, Mix it yourself).
+                zip.putNextEntry(ZipEntry(TRANSITIONS_ENTRY))
+                zip.write(TransitionStore.exportJson(c.transitions.export()).toByteArray())
+                zip.closeEntry()
             }
             filesToBackUp(parts).forEach { f ->
                 zip.putNextEntry(ZipEntry(f.relativeTo(data).invariantSeparatorsPath))
@@ -246,8 +250,8 @@ class Backup(private val c: AppContainer) {
             filesDir.walkTopDown()
                 .onEnter { dir -> dir == filesDir || filePart(dir.relativeTo(filesDir).invariantSeparatorsPath.substringBefore('/')) in parts }
                 .filter { it.isFile && (it.parentFile != filesDir || filePart(it.name) in parts) }
-                // A restore's tags not read in yet: the database's are written above instead.
-                .filter { "files/" + it.relativeTo(filesDir).invariantSeparatorsPath != TAGS_ENTRY }
+                // A restore's tags and transitions not read in yet: the database's are written above instead.
+                .filter { ("files/" + it.relativeTo(filesDir).invariantSeparatorsPath).let { p -> p != TAGS_ENTRY && p != TRANSITIONS_ENTRY } }
                 .forEach { keep += it }
             return keep
         }
@@ -260,6 +264,8 @@ class Backup(private val c: AppContainer) {
         private const val BRING_LOOK = "bring/look.txt"
         /** The library's tags (1.8.3), read in at the next start ([TagStore.readPending]). */
         private const val TAGS_ENTRY = "files/library/" + TagStore.PENDING
+        /** The playlists' transitions (1.8.8), read in at the next start ([TransitionStore.readPending]). */
+        private const val TRANSITIONS_ENTRY = "files/library/" + TransitionStore.PENDING
         /** All a bundle may unpack to (its own size is held to [com.prism.music.connect.BringTransfer.MAX_BYTES]). */
         private const val BRING_UNPACKED_MAX = 128L * 1024 * 1024
 
@@ -340,6 +346,8 @@ class Backup(private val c: AppContainer) {
                 // 1.8.7 (#408): downloads coming down as their music video's sound.
                 com.prism.music.AppContainer.DOWNLOAD_SOUNDS,
             ).forEach { put(it, BackupPart.DOWNLOADS) }
+            // 1.8.9 (I122): Downloads' lyric counts, worked out again from the saved lyrics.
+            put("lyrics_level", null)
             // 1.8.7 (#408): which way gets links on each of this phone's networks, by an id only this phone knows.
             put(com.prism.music.data.stream.WayMemory.PREFS, null)
             // The Last.fm connection (and its waiting scrobbles) is the listener's account.
@@ -370,7 +378,7 @@ class Backup(private val c: AppContainer) {
         private val FILE_PARTS: Map<String, BackupPart?> = buildMap {
             listOf("library", "blends", "covers", "offline", "artwork").forEach { put(it, BackupPart.LIBRARY) }
             // 1.8.1: imports/ holds the library a data download is still bringing over (its plays are in the database).
-            listOf("rewind", "waves", "queue.json", "imports").forEach { put(it, BackupPart.HISTORY) }
+            listOf("rewind", "waves", "queue.json", "imports", com.prism.music.data.lyrics.UserLyricsStore.DIR).forEach { put(it, BackupPart.HISTORY) }
             put("account", BackupPart.ACCOUNTS)
             // What the Spotify connection read (which Prism playlists show which Spotify ones, the likes' sync state).
             put(com.prism.music.data.spotify.Spotify.DIR, BackupPart.ACCOUNTS)
@@ -415,6 +423,11 @@ class Backup(private val c: AppContainer) {
                 if (BackupPart.HISTORY in parts && BackupPart.LIBRARY !in parts) TagStore.readFrom(File(data, "databases/$DB"))?.let { mine ->
                     File(files, "library").mkdirs()
                     File(files, "library/" + TagStore.PENDING).writeText(InnerTube.json.encodeToString(TagsFile.serializer(), mine))
+                }
+                // So are the playlists' transitions (1.8.8): the same, so this phone's stay with its playlists.
+                if (BackupPart.HISTORY in parts && BackupPart.LIBRARY !in parts) TransitionStore.readFrom(File(data, "databases/$DB"))?.let { mine ->
+                    File(files, "library").mkdirs()
+                    File(files, "library/" + TransitionStore.PENDING).writeText(TransitionStore.exportJson(mine))
                 }
                 // Out with what the backup replaces.
                 File(data, "databases").listFiles()?.forEach {

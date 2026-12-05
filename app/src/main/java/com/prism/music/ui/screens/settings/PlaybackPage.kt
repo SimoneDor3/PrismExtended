@@ -1,6 +1,8 @@
 package com.prism.music.ui.screens.settings
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
@@ -9,20 +11,27 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.prism.music.R
 import com.prism.music.data.AutoplayLength
+import com.prism.music.data.prefs.AddToQueue
+import com.prism.music.data.prefs.TapSong
+import com.prism.music.data.prefs.PlayedTap
 import com.prism.music.data.prefs.AppSettings
 import com.prism.music.data.prefs.CrossfadeCurve
 import com.prism.music.data.prefs.ExplicitContent
 import com.prism.music.data.prefs.MAX_CROSSFADE_SECONDS
+import com.prism.music.data.prefs.OwnInMix
 import com.prism.music.data.prefs.ShuffleButton
 import com.prism.music.playback.MixRefusal
 import com.prism.music.playback.MixWhy
 import com.prism.music.tr
 import com.prism.music.ui.screens.Crossfade
+import com.prism.music.ui.screens.CrossfadeSample
 import com.prism.music.ui.screens.CurveSample
+import com.prism.music.ui.screens.crossfadeDetail
 import com.prism.music.ui.screens.QueueEnd
 import com.prism.music.ui.screens.SettingEntry
 import com.prism.music.ui.screens.SettingNeeds
@@ -67,18 +76,29 @@ fun PlaybackPage(bottomPadding: Dp, find: String? = null, showBack: Boolean = tr
 
     // What differs from how Prism comes, for the rows' dots and for Reset this page (top to bottom, as the page).
     val queueEndChanged = reset.add(tr(R.string.when_the_queue_ends), queueEnd, SoundChoices.queueEnd(d), { it.label }) { SoundChoices.setQueueEnd(prefs, it) }
+    val ownInMixChanged = reset.add(tr(R.string.own_in_mix), s.behavior.ownInMix, d.behavior.ownInMix, { it.label }) { prefs.setOwnInMix(it) }
     val noRepeatsChanged = reset.add(tr(R.string.no_repeats_title), s.behavior.autoplayNoRepeats, d.behavior.autoplayNoRepeats, onOff) { prefs.setAutoplayNoRepeats(it) }
     val longestChanged = reset.add(tr(R.string.longest_song_for_autoplay), s.behavior.autoplayMaxMinutes, d.behavior.autoplayMaxMinutes, minutes) { prefs.setAutoplayMaxMinutes(it) }
     val videosChanged = reset.add(tr(R.string.music_videos_label), videos, SoundChoices.videoPolicy(d), { it.label }) { SoundChoices.setVideoPolicy(prefs, it) }
     val keepVideosChanged = reset.add(tr(R.string.keep_playing_videos), s.videoContinues, d.videoContinues, onOff) { prefs.setVideoContinues(it) }
     val explicitChanged = reset.add(tr(R.string.explicit_songs), s.behavior.explicitContent, d.behavior.explicitContent, { it.label }) { prefs.setExplicitContent(it) }
+    val addToQueueChanged = reset.add(tr(R.string.add_to_queue_puts), s.behavior.addToQueue, d.behavior.addToQueue, { it.label }) { prefs.setAddToQueue(it) }
+    val tapSongChanged = reset.add(tr(R.string.tap_song_title), s.behavior.tapSong, d.behavior.tapSong, { it.label }) { prefs.setTapSong(it) }
+    val playedTapChanged = reset.add(tr(R.string.played_tap_title), s.behavior.playedTap, d.behavior.playedTap, { it.label }) { prefs.setPlayedTap(it) }
     val shuffleButtonChanged = reset.add(tr(R.string.playback_shuffle_button), s.behavior.shuffleButton, d.behavior.shuffleButton, { it.label }) { prefs.setShuffleButton(it) }
     val keepShuffleChanged = reset.add(tr(R.string.playback_keep_shuffle), s.behavior.keepShuffle, d.behavior.keepShuffle, onOff) { prefs.setKeepShuffle(it) }
     val crossfadeChanged = reset.add(tr(R.string.crossfade), crossfade, SoundChoices.crossfade(d), { it.label }) {
-        // Off keeps whether the length was automatic: put that back too.
+        // Off keeps whether the length was automatic, and whether it was Automix: put those back too.
         prefs.setMixAuto(d.mix.auto)
+        prefs.setMixAutomix(d.mix.automix)
         prefs.setMix(d.mix.on)
     }
+    // 1.8.8: "Hear it on the next song" in Crossfade's sheet, 12 s before the coming transition of the song playing.
+    val mark = c.mixState.mark.collectAsState().value
+    val playingNow = c.player.currentSong.collectAsState().value
+    val hearAt = SoundChoices.hearItAt(s, mark, playingNow?.id)
+    val automix = crossfade == Crossfade.AUTOMIX
+    val skipBlendChanged = reset.add(tr(R.string.skip_blend), s.sound.skipBlend, d.sound.skipBlend, onOff) { prefs.setSkipBlend(it) }
     val lengthChanged = reset.add(tr(R.string.length), s.mix.seconds, d.mix.seconds, seconds) { prefs.setMixSeconds(it) }
     val beatMatchChanged = reset.add(tr(R.string.match_tempo_and_beats_dj_style), s.mix.beatMatch, d.mix.beatMatch, onOff) { prefs.setMixBeatMatch(it) }
     val keepAlbumsChanged = reset.add(tr(R.string.keep_an_album_s_songs_whole), s.mix.keepAlbums, d.mix.keepAlbums, onOff) { prefs.setMixKeepAlbums(it) }
@@ -105,6 +125,11 @@ fun PlaybackPage(bottomPadding: Dp, find: String? = null, showBack: Boolean = tr
                 tr(R.string.when_the_queue_ends), QueueEnd.entries, queueEnd, { it.label },
                 info = tr(R.string.when_the_queue_ends_info), changed = queueEndChanged,
             ) { SoundChoices.setQueueEnd(prefs, it) }
+            // #461 (1.8.8.5): with Both, fewer of your own songs if you like. Some as Prism comes.
+            if (queueEnd == QueueEnd.MIXED) ChoiceRow(
+                tr(R.string.own_in_mix), OwnInMix.entries, s.behavior.ownInMix, { it.label },
+                info = tr(R.string.own_in_mix_info), changed = ownInMixChanged,
+            ) { prefs.setOwnInMix(it) }
             // #159: off, what's left out is what's in the queue and what was heard in the last hours.
             SwitchRow(tr(R.string.no_repeats_title), s.behavior.autoplayNoRepeats, info = tr(R.string.no_repeats_info), changed = noRepeatsChanged) { prefs.setAutoplayNoRepeats(it) }
             // #299: long mixes and compilations stay out of Autoplay.
@@ -124,8 +149,26 @@ fun PlaybackPage(bottomPadding: Dp, find: String? = null, showBack: Boolean = tr
                 info = tr(R.string.explicit_songs_info), changed = explicitChanged,
             ) { prefs.setExplicitContent(it) }
         }
-        // D57, #416 (1.8.4).
-        group(tr(R.string.shuffle)) {
+        // D57, #416 (1.8.4); Q1, Q2 (1.8.8.5): what the listener's own taps and adds do to the queue.
+        group(tr(R.string.playback_queue_and_shuffle)) {
+            // Q1 (1.8.8.5): two example cards, each a small queue: the playing song, then yours and the list's in order.
+            PickCardsRow(
+                tr(R.string.add_to_queue_puts), AddToQueue.entries, s.behavior.addToQueue, { it.label },
+                modifier = com.prism.music.ui.tour.TourAnchor.ADD_TO_QUEUE.mark,
+                info = tr(R.string.add_to_queue_puts_info), changed = addToQueueChanged, exampleScale = 1f,
+                onPick = { prefs.setAddToQueue(it) },
+            ) { AddToQueueSample(it) }
+            // Q2 (1.8.8.5, #453): a song tapped in a list plays the list from it, or plays now with the queue kept.
+            PickCardsRow(
+                tr(R.string.tap_song_title), TapSong.entries, s.behavior.tapSong, { it.label },
+                info = tr(R.string.tap_song_info), changed = tapSongChanged, exampleScale = 1f,
+                onPick = { prefs.setTapSong(it) },
+            ) { TapSongSample(it) }
+            // I96 (1.8.9, #668 #671): shuffled, a tap on a song already played.
+            PickListRow(
+                tr(R.string.played_tap_title), PlayedTap.entries, s.behavior.playedTap, { it.label },
+                info = tr(R.string.played_tap_info), changed = playedTapChanged,
+            ) { prefs.setPlayedTap(it) }
             ChoiceRow(
                 tr(R.string.playback_shuffle_button), ShuffleButton.entries, s.behavior.shuffleButton, { it.label },
                 info = tr(R.string.playback_shuffle_button_info), changed = shuffleButtonChanged,
@@ -134,17 +177,40 @@ fun PlaybackPage(bottomPadding: Dp, find: String? = null, showBack: Boolean = tr
         }
         // Not "Crossfade": that is its first row's name (§2.7).
         group(tr(R.string.playback_song_to_song)) {
-            ChoiceRow(
+            // 1.8.8: four choices with Automix, so example cards in a sheet (each draws the two volumes over the change).
+            PickCardsRow(
                 tr(R.string.crossfade), Crossfade.entries, crossfade, { it.label },
-                info = crossfadeInfo(lastWhy), changed = crossfadeChanged,
-            ) { SoundChoices.setCrossfade(prefs, it) }
+                modifier = com.prism.music.ui.tour.TourAnchor.CROSSFADE.mark,
+                info = crossfadeInfo(lastWhy), changed = crossfadeChanged, exampleScale = 1f,
+                // Only with something playing and a crossfade chosen; greyed until a transition is coming.
+                footer = if (crossfade == Crossfade.OFF || playingNow == null) null else ({
+                    HearItButton(hearAt) { at ->
+                        c.player.seekTo(at)
+                        if (!c.player.isPlaying.value) c.player.togglePlay()
+                    }
+                }),
+                onPick = { SoundChoices.setCrossfade(prefs, it) },
+            ) { x ->
+                Column {
+                    CrossfadeSample(x)
+                    Spacer(Modifier.height(4.dp))
+                    Text(crossfadeDetail(x), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            // 1.8.8 (#481): Next, Previous and a tap in the queue blend instead of cutting, with Crossfade off too.
+            SwitchRow(tr(R.string.skip_blend), s.sound.skipBlend, info = tr(R.string.skip_blend_info), changed = skipBlendChanged) { prefs.setSkipBlend(it) }
             // #351: up to 30 s (a song's blend is still at most a third of it: MixEngine.makePlan).
-            if (s.mix.on && !s.mix.auto) SliderRow(
+            // Hidden with Automatic and with Automix alike (both work the length out for each pair of songs).
+            if (s.mix.on && !s.mix.auto && !automix) SliderRow(
                 tr(R.string.length), s.mix.seconds.toFloat(), 1f..MAX_CROSSFADE_SECONDS.toFloat(), { seconds(it.roundToInt()) },
                 steps = MAX_CROSSFADE_SECONDS - 2, changed = lengthChanged,
             ) { prefs.setMixSeconds(it.roundToInt()) }
             if (s.mix.on) {
-                SwitchRow(tr(R.string.match_tempo_and_beats_dj_style), s.mix.beatMatch, info = tr(R.string.the_next_song_plays_at_the), changed = beatMatchChanged) { prefs.setMixBeatMatch(it) }
+                // With Automix it matches the beats itself: greyed and shown on, the stored choice kept for the others.
+                SwitchRow(
+                    tr(R.string.match_tempo_and_beats_dj_style), s.mix.beatMatch || automix, value = if (automix) tr(R.string.automix_does_this) else null,
+                    info = tr(R.string.the_next_song_plays_at_the), changed = beatMatchChanged, enabled = !automix,
+                ) { prefs.setMixBeatMatch(it) }
                 // #247: an album played as an album never blended; this keeps its songs whole anywhere they meet.
                 SwitchRow(tr(R.string.keep_an_album_s_songs_whole), s.mix.keepAlbums, info = tr(R.string.an_album_playing_through_never_blends), changed = keepAlbumsChanged) { prefs.setMixKeepAlbums(it) }
             }
@@ -185,10 +251,36 @@ fun PlaybackPage(bottomPadding: Dp, find: String? = null, showBack: Boolean = tr
     }
 }
 
-/** The Crossfade row's ⓘ: what the three choices do, and (#493) a last line "Last time: …" when the last blend didn't happen. */
+/**
+ * The Crossfade row's ⓘ: what the four choices do (Automix's in a paragraph of its own, 1.8.8), and (#493) a last line
+ * "Last time: …" when the last blend didn't happen.
+ */
 fun crossfadeInfo(last: MixRefusal?): String {
-    val base = tr(R.string.crossfade_choice_info)
+    val base = tr(R.string.crossfade_choice_info) + "\n\n" + tr(R.string.automix_info)
     return if (last == null) base else base + "\n\n" + mixWhyLine(last.why)
+}
+
+/** Tags for tests. */
+object PlaybackTags {
+    /** Crossfade sheet's "Hear it on the next song". */
+    const val HEAR_IT = "playback:hearit"
+}
+
+/**
+ * "Hear it on the next song" (1.8.8, plan-mix §3.2), under Crossfade's cards: jumps the song playing to [at] (12 s before
+ * its coming transition) and plays, so the choice can be judged by ear. Greyed, with a line saying so, while nothing is
+ * coming ([at] null: the last song of the queue, a refused pair, or the transition not known yet).
+ */
+@Composable
+internal fun HearItButton(at: Long?, onHear: (Long) -> Unit) {
+    Spacer(Modifier.height(6.dp))
+    Box(Modifier.testTag(PlaybackTags.HEAR_IT)) {
+        LinkRow(
+            tr(R.string.hear_it_on_the_next_song),
+            value = if (at == null) tr(R.string.hear_it_on_the_next_song_none) else null,
+            action = true, enabled = at != null,
+        ) { at?.let(onHear) }
+    }
 }
 
 /** "Last time: One of the two is a music video." (Crossfade's ⓘ and the DJ chip's in the queue.) */
@@ -230,6 +322,7 @@ internal class ListeningResets {
 fun playbackValue(s: AppSettings, dark: Boolean): String = listOfNotNull(
     when {
         !s.mix.on -> tr(R.string.root_crossfade_off)
+        s.mix.automix -> tr(R.string.automix)
         s.mix.auto -> tr(R.string.crossfade)
         else -> tr(R.string.root_crossfade_seconds, s.mix.seconds)
     },
@@ -255,7 +348,7 @@ val playbackOldGroups: Map<String, String> by lazy {
 /** The page's lines in Settings' search (each names the group it is drawn in). */
 val playbackIndex: List<SettingEntry> by lazy {
     val next = tr(R.string.what_plays_next)
-    val shuffle = tr(R.string.shuffle)
+    val shuffle = tr(R.string.playback_queue_and_shuffle)
     val between = tr(R.string.playback_song_to_song)
     val speed = tr(R.string.playback_speed_and_pitch)
     val stopping = tr(R.string.stopping_and_pausing)
@@ -264,15 +357,26 @@ val playbackIndex: List<SettingEntry> by lazy {
             // 1.8.0 (#210): merged choices; the old titles stay as search words.
             SettingEntry(page, next, next),
             SettingEntry(page, next, tr(R.string.when_the_queue_ends), tr(R.string.radio_continue_similar) + " " + tr(R.string.autoplay) + " " + tr(R.string.autoplay_from) + " " + tr(R.string.radio_your_music_prism_radio_youtube)),
+            // #461 (1.8.8.5).
+            SettingEntry(page, next, tr(R.string.own_in_mix), tr(R.string.own_in_mix_keywords) + " " + tr(R.string.own_in_mix_little),
+                needs = com.prism.music.ui.screens.Needs(tr(R.string.own_in_mix_needs)) { com.prism.music.ui.screens.SoundChoices.queueEnd(it) == QueueEnd.MIXED }),
             SettingEntry(page, next, tr(R.string.no_repeats_title), tr(R.string.no_repeats_detail)),
             SettingEntry(page, next, tr(R.string.longest_song_for_autoplay), tr(R.string.longest_song_for_autoplay_keywords), needs = turnOn(tr(R.string.autoplay)) { it.autoplay }),
             SettingEntry(page, next, tr(R.string.music_videos_label), tr(R.string.music_videos_audio) + " " + tr(R.string.songs_not_videos) + " " + tr(R.string.songs_not_videos_everywhere)),
             SettingEntry(page, next, tr(R.string.keep_playing_videos), tr(R.string.music_video_2)),
             SettingEntry(page, next, tr(R.string.explicit_songs), tr(R.string.explicit_songs_keywords)),
+            // 1.8.8.5: Q1, Q2.
+            SettingEntry(page, shuffle, tr(R.string.add_to_queue_puts), tr(R.string.add_to_queue_keywords) + " " + tr(R.string.add_to_queue_at_the_end) + " " + tr(R.string.add_to_queue_next_in_order)),
+            SettingEntry(page, shuffle, tr(R.string.tap_song_title), tr(R.string.tap_song_keywords) + " " + tr(R.string.tap_song_plays_the_list) + " " + tr(R.string.tap_song_keeps_the_queue)),
+            // 1.8.9: I96.
+            SettingEntry(page, shuffle, tr(R.string.played_tap_title), tr(R.string.played_tap_keywords) + " " + tr(R.string.played_tap_new_shuffle) + " " + tr(R.string.played_tap_keep_order)),
             // 1.8.4: D57, #416.
             SettingEntry(page, shuffle, tr(R.string.playback_shuffle_button), tr(R.string.playback_shuffle_keywords) + " " + tr(R.string.shuffle_button_both) + " " + tr(R.string.shuffle_button_only)),
             SettingEntry(page, shuffle, tr(R.string.playback_keep_shuffle), tr(R.string.playback_shuffle_keywords)),
-            SettingEntry(page, between, tr(R.string.crossfade), tr(R.string.mix_blend_transition_fade) + " " + tr(R.string.crossfade_songs) + " " + tr(R.string.automatic_length)),
+            SettingEntry(page, between, tr(R.string.crossfade), tr(R.string.mix_blend_transition_fade) + " " + tr(R.string.crossfade_songs) + " " + tr(R.string.automatic_length) + " " + tr(R.string.automix_keywords)),
+            // 1.8.8: in Crossfade's sheet, under the cards.
+            SettingEntry(page, between, tr(R.string.hear_it_on_the_next_song), tr(R.string.automix_keywords), needs = crossfade),
+            SettingEntry(page, between, tr(R.string.skip_blend), tr(R.string.skip_blend_keywords)),
             SettingEntry(page, between, tr(R.string.length), needs = manualLength),
             SettingEntry(page, between, tr(R.string.match_tempo_and_beats_dj_style), tr(R.string.bpm_beatmatch), needs = crossfade),
             SettingEntry(page, between, tr(R.string.keep_an_album_s_songs_whole), tr(R.string.keep_albums_keywords), needs = crossfade),
@@ -286,5 +390,48 @@ val playbackIndex: List<SettingEntry> by lazy {
             SettingEntry(page, stopping, tr(R.string.pause_when_muted), tr(R.string.volume_zero_mute_pause_resume)),
             SettingEntry(page, stopping, tr(R.string.playback_face_down_pause), tr(R.string.playback_face_down_keywords)),
         )
+    }
+}
+
+/** Which rows a small queue shows for [choice], top to bottom after the playing song: true is a song you added. */
+internal fun addToQueueRows(choice: AddToQueue): List<Boolean> = when (choice) {
+    AddToQueue.AT_THE_END -> listOf(false, false, false, true, true)
+    AddToQueue.NEXT_IN_ORDER -> listOf(true, true, false, false, false)
+}
+
+/** Q1 (1.8.8.5): an example card's drawing: the playing song, then the songs you added (accent) among the list's. */
+@Composable
+internal fun AddToQueueSample(choice: AddToQueue) {
+    val now = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
+    val yours = MaterialTheme.colorScheme.primary
+    val list = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(44.dp).testTag("addToQueueSample")) {
+        val rows = listOf<Boolean?>(null) + addToQueueRows(choice)
+        val gap = 2.dp.toPx()
+        val h = (size.height - gap * (rows.size - 1)) / rows.size
+        rows.forEachIndexed { i, mine ->
+            val color = when (mine) { null -> now; true -> yours; false -> list }
+            val w = if (mine == null) size.width * 0.55f else size.width * (if (i % 2 == 0) 0.8f else 0.68f)
+            drawRoundRect(color, androidx.compose.ui.geometry.Offset(0f, i * (h + gap)), androidx.compose.ui.geometry.Size(w, h), androidx.compose.ui.geometry.CornerRadius(h / 2))
+        }
+    }
+}
+
+/** An example card's drawing, as [AddToQueueSample]'s: the tapped song playing, then the list's songs or your queue. */
+@Composable
+internal fun TapSongSample(choice: TapSong) {
+    val now = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
+    val after = when (choice) {
+        TapSong.PLAYS_THE_LIST -> MaterialTheme.colorScheme.primary
+        TapSong.KEEPS_THE_QUEUE -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+    }
+    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(44.dp).testTag("tapSongSample")) {
+        val rows = 6
+        val gap = 2.dp.toPx()
+        val h = (size.height - gap * (rows - 1)) / rows
+        repeat(rows) { i ->
+            val w = if (i == 0) size.width * 0.55f else size.width * (if (i % 2 == 0) 0.8f else 0.68f)
+            drawRoundRect(if (i == 0) now else after, androidx.compose.ui.geometry.Offset(0f, i * (h + gap)), androidx.compose.ui.geometry.Size(w, h), androidx.compose.ui.geometry.CornerRadius(h / 2))
+        }
     }
 }

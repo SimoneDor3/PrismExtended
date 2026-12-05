@@ -253,6 +253,10 @@ class AudioEffects(
         return runCatching {
             if (refuseForTest?.invoke(kind) == true) throw RuntimeException("Cannot initialize effect engine (test)")
             make(sessionId)
+        }.onSuccess {
+            // I103 (1.8.9): which effect sits on the sound, so a log from a phone that goes silent with the equalizer
+            // on (a POCO on HyperOS) says whether Android's 10-band effect was made there. Once per effect made.
+            AudioDiagnostics.log("effects", "made $kind on session $sessionId")
         }.onFailure { e ->
             if (!refusedLogged) {
                 refusedLogged = true
@@ -298,6 +302,7 @@ class AudioEffects(
                 dp.enabled = asks.equalizer
             }.isSuccess
             if (!set) {
+                if (dp != null) AudioDiagnostics.log("effects", "the 10-band equalizer took no settings on session $sessionId: the platform equalizer instead")
                 // Let go of it now rather than whenever it's collected, and fall back on the platform equalizer.
                 runCatching { dynamics?.release() }
                 dynamics = null
@@ -389,6 +394,17 @@ class AudioEffects(
     }
 
     companion object {
+        /**
+         * Whether Mix's second player gets an audio session of its own: only while Prism's own effects are made on the main
+         * one (Reddit R3: two players on a session share its effect chain). #610 / #581 (1.8.8.1): both reports had the
+         * equalizer on and flat, which makes nothing (#519), yet the second player got a session of its own, one that
+         * nothing else knows of: the effects other apps and the phone maker put on Prism's announced session (Dolby,
+         * Samsung's, an equalizer app) worked on the ending song until the hand-over and then no more, heard as the song
+         * changing, or out of step, at the cross. With nothing of Prism's in use it shares the main session, as with the
+         * equalizer off.
+         */
+        fun tailOwnSession(eq: EqSettings): Boolean = Asks.of(eq, 0f).let { it.equalizer || it.bass || it.loudness }
+
         fun spatialInfo(context: Context): SpatialInfo {
             val effects = runCatching { AudioEffect.queryEffects().toList() }.getOrDefault(emptyList())
             val dolby = effects.filter {
