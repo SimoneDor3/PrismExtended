@@ -3,9 +3,9 @@ name: Desktop
 on:
   push:
     branches: [main, feat/desktop-app]
-    paths: ["desktop/**", "product-desktop/design/**", ".github/workflows/desktop.yml"]
+    paths: ["desktop/**", "product-desktop/design/**", ".github/workflows/desktop.yml", "app/src/main/res/font/outfit.ttf", "docs/screenshots/icon.png"]
   pull_request:
-    paths: ["desktop/**", "product-desktop/design/**", ".github/workflows/desktop.yml"]
+    paths: ["desktop/**", "product-desktop/design/**", ".github/workflows/desktop.yml", "app/src/main/res/font/outfit.ttf", "docs/screenshots/icon.png"]
   workflow_dispatch:
 
 permissions:

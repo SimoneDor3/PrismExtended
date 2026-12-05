@@ -1,5 +1,9 @@
-// The first screen comes in S0.2 (Rune spike); until then the binary only proves Rune links.
-use prism_core as _;
-use rune as _;
+use prism_desktop::{OUTFIT, State, view};
 
-fn main() {}
+fn main() {
+    rune::run(rune::AppSpec {
+        fonts: &[OUTFIT],
+        families: ("Outfit", "ui-monospace"),
+        ..rune::AppSpec::new("Prism", (1280.0, 800.0), State::default, view)
+    });
+}
