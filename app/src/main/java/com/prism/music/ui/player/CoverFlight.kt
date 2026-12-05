@@ -92,6 +92,9 @@ object CoverFlight {
         flying = true
         returning = true
         try {
+            // #667 (1.8.9): if opening didn't fly (e.g. opened on a Full-screen canvas song, then skipped to a song
+            // without Canvas), progress is still 0f; start from the player cover (1f) instead of finishing in 0 ms.
+            if (progress.value <= 0f) progress.snapTo(1f)
             progress.animateTo(0f, tween(FLIGHT_MS, easing = FastOutSlowInEasing))
         } finally {
             flying = false
@@ -102,8 +105,12 @@ object CoverFlight {
     const val FLIGHT_MS = 420
 }
 
-/** #562: a song's canvas is up in the player: it has one, and it shows on the cover ([onCover]) or behind the player ([behind]). */
-internal fun canvasUp(hasCanvas: Boolean, onCover: Float, behind: Float): Boolean = hasCanvas && (onCover > 0f || behind > 0f)
+/**
+ * #562 / #667: a full-screen canvas is up in the player ([behind] > 0f), hiding the album cover so no cover should fly
+ * into or out of an invisible spot. A canvas playing on the cover ([onCover]) keeps the cover's own frame, so the cover
+ * flight still lands and returns there cleanly.
+ */
+internal fun canvasUp(hasCanvas: Boolean, onCover: Float, behind: Float): Boolean = hasCanvas && behind > 0f
 
 /** The flying cover, over everything, while [CoverFlight.flying]. */
 @Composable

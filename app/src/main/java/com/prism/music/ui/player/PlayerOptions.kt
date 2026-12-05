@@ -73,6 +73,14 @@ fun PlayerOptionsSheet(
     onLyricsSource: () -> Unit,
     onLyricsTiming: () -> Unit,
     onRedownloadLyrics: () -> Unit,
+    /** 1.8.9 (S1): the song has plain or synced lyrics that the listener can sync line by line. */
+    canSyncLyrics: Boolean = false,
+    onSyncLyrics: () -> Unit = {},
+    /** 1.8.9 (S2): the song's current lyrics are the listener's own sync, ready to share to LRCLIB. */
+    canShareLrclib: Boolean = false,
+    onShareLrclib: () -> Unit = {},
+    /** 1.8.9 (S2): opens Sync it yourself on the current lyrics' adjust step, whose save offers Share to LRCLIB. */
+    onReportWrongLyrics: () -> Unit = {},
     onToggleStats: () -> Unit,
     onSleepTimer: () -> Unit,
     onCollapse: () -> Unit,
@@ -90,6 +98,9 @@ fun PlayerOptionsSheet(
     onButton: (PlayerButton) -> Unit = {},
     /** 1.8.6: the loop from the song's music video the player shows now, if that is what it shows. */
     shownClip: com.prism.music.data.canvas.VideoClip? = null,
+    /** #632: automatic translation failed/was refused, so tapping Translate asks again. */
+    translateFailed: Boolean = false,
+    onRetryTranslate: () -> Unit = {},
     onDismiss: () -> Unit,
 ) {
     val c = LocalContainer.current
@@ -235,10 +246,17 @@ fun PlayerOptionsSheet(
     put(MenuAction.SING, ActionItem(PrismIcons.Mic, tr(R.string.sing), value = if (singOn) tr(R.string.on_2) else null, active = singOn, onClick = onSing))
     put(MenuAction.LYRICS_SOURCE, ActionItem(PrismIcons.Lyrics, tr(R.string.lyrics_source), onClick = onLyricsSource))
     put(MenuAction.LYRICS_TIMING, ActionItem(PrismIcons.Timer, tr(R.string.lyrics_timing), onClick = onLyricsTiming))
-    put(
-        MenuAction.TRANSLATE,
-        ActionItem(PrismIcons.Translate, tr(R.string.translate_lyrics), value = if (translating) tr(R.string.into, translateInto) else tr(R.string.off), active = translating, keepOpen = true) {
-            c.settings.setLyricsTranslate(!translating)
+    if (canSyncLyrics) put(MenuAction.SYNC_LYRICS, ActionItem(PrismIcons.Sync, tr(R.string.sync_these_lyrics), onClick = onSyncLyrics))
+    if (canShareLrclib) put(MenuAction.SHARE_LYRICS_LRCLIB, ActionItem(PrismIcons.Upload, tr(R.string.share_to_lrclib), onClick = onShareLrclib))
+    if (canSyncLyrics) put(MenuAction.REPORT_WRONG_LYRICS, ActionItem(PrismIcons.Edit, tr(R.string.report_wrong_lyrics), onClick = onReportWrongLyrics))
+    items[MenuAction.TRANSLATE] = translateMenuItems(
+        translating = translating,
+        translateFailed = translateFailed,
+        translateInto = translateInto,
+        onRetry = onRetryTranslate,
+        onSetTranslate = { turningOn ->
+            c.settings.setLyricsTranslate(turningOn)
+            if (turningOn && (translateFailed || c.translator.hasResting())) onRetryTranslate()
         },
     )
     // This song in Latin letters, or not (whatever Settings → Lyrics says for songs in general).
@@ -370,7 +388,11 @@ fun PlayerOptionsSheet(
             if (!local) SheetIconButton(PrismIcons.Share, tr(R.string.share)) { sharing = true }
         }
         QuickActions(layout.tiles.mapNotNull { a -> items[a]?.firstOrNull()?.tile(a) }) { runAction(it, close) }
-        layout.groups.forEach { (group, actions) -> ActionGroup(group.label, actions.flatMap { items[it].orEmpty() }) { runAction(it, close) } }
+        val extraTranslateOff = if (MenuAction.TRANSLATE in layout.tiles) items[MenuAction.TRANSLATE]?.drop(1).orEmpty() else emptyList()
+        layout.groups.forEach { (group, actions) ->
+            val groupItems = actions.flatMap { items[it].orEmpty() } + if (group == MenuGroup.LYRICS) extraTranslateOff else emptyList()
+            ActionGroup(group.label, groupItems) { runAction(it, close) }
+        }
         // Hidden with Edit this menu: folded here, a tap away.
         if (layout.more.isNotEmpty()) {
             val fold = ActionItem(if (moreOpen) PrismIcons.ChevronUp else PrismIcons.ChevronDown, tr(R.string.more), value = if (moreOpen) null else "${layout.more.size}", keepOpen = true) { moreOpen = !moreOpen }
@@ -399,6 +421,43 @@ private fun ActionItem.tile(a: MenuAction): ActionItem {
     return ActionItem(icon, short, value, active, keepOpen, danger, toggle, onClick)
 }
 
+/**
+ * Menu rows for "Translate lyrics" (#632, I126): when automatic translation is on and failed,
+ * offers both "Try again" and turning translation off so the listener is never stuck retrying.
+ */
+internal fun translateMenuItems(
+    translating: Boolean,
+    translateFailed: Boolean,
+    translateInto: String,
+    onRetry: () -> Unit,
+    onSetTranslate: (Boolean) -> Unit,
+): List<ActionItem> = if (translating && translateFailed) {
+    listOf(
+        ActionItem(
+            PrismIcons.Refresh, tr(R.string.translate_lyrics),
+            value = tr(R.string.try_again),
+            keepOpen = false,
+            onClick = onRetry,
+        ),
+        ActionItem(
+            PrismIcons.Translate, tr(R.string.turn_off_translation),
+            value = tr(R.string.off),
+            keepOpen = true,
+            onClick = { onSetTranslate(false) },
+        ),
+    )
+} else {
+    listOf(
+        ActionItem(
+            PrismIcons.Translate, tr(R.string.translate_lyrics),
+            value = if (translating) tr(R.string.into, translateInto) else tr(R.string.off),
+            active = translating,
+            keepOpen = true,
+            onClick = { onSetTranslate(!translating) },
+        ),
+    )
+}
+
 /** An action's icon and name in Edit this menu, whatever song is playing. */
 internal fun menuIcon(a: MenuAction): ImageVector = when (a) {
     MenuAction.ADD_TO_PLAYLIST -> PrismIcons.PlaylistAdd
@@ -415,6 +474,9 @@ internal fun menuIcon(a: MenuAction): ImageVector = when (a) {
     MenuAction.SING -> PrismIcons.Mic
     MenuAction.LYRICS_SOURCE -> PrismIcons.Lyrics
     MenuAction.LYRICS_TIMING -> PrismIcons.Timer
+    MenuAction.SYNC_LYRICS -> PrismIcons.Sync
+    MenuAction.SHARE_LYRICS_LRCLIB -> PrismIcons.Upload
+    MenuAction.REPORT_WRONG_LYRICS -> PrismIcons.Edit
     MenuAction.TRANSLATE -> PrismIcons.Translate
     MenuAction.ROMANIZE -> PrismIcons.Romanize
     MenuAction.LYRICS_AGAIN -> PrismIcons.Refresh
@@ -460,6 +522,9 @@ internal fun menuLabel(a: MenuAction): String = when (a) {
     MenuAction.SING -> tr(R.string.sing)
     MenuAction.LYRICS_SOURCE -> tr(R.string.lyrics_source)
     MenuAction.LYRICS_TIMING -> tr(R.string.lyrics_timing)
+    MenuAction.SYNC_LYRICS -> tr(R.string.sync_these_lyrics)
+    MenuAction.SHARE_LYRICS_LRCLIB -> tr(R.string.share_to_lrclib)
+    MenuAction.REPORT_WRONG_LYRICS -> tr(R.string.report_wrong_lyrics)
     MenuAction.TRANSLATE -> tr(R.string.translate_lyrics)
     MenuAction.ROMANIZE -> tr(R.string.romanize_lyrics)
     MenuAction.LYRICS_AGAIN -> tr(R.string.download_lyrics_again)

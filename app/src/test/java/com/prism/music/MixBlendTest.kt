@@ -79,6 +79,8 @@ class MixBlendTest {
         var volume = 1f
         var released = false
         var repeat = Player.REPEAT_MODE_OFF
+        /** When non-null, reported position freezes at this value even while playing (simulates an AudioTrack timestamp stall). */
+        var stalledPosition: Long? = null
         /** Every volume set: when, and to what. */
         val volumes = ArrayList<Pair<Long, Float>>()
         /** Every seek: from where (index, ms) to where. */
@@ -87,9 +89,20 @@ class MixBlendTest {
         fun duration(): Long = items.getOrNull(index)?.mediaMetadata?.durationMs ?: C.TIME_UNSET
         private fun running() = playWhenReady && state == Player.STATE_READY && !released
         fun position(): Long {
+            stalledPosition?.let { return it }
             val p = if (running()) base + ((now() - since) * speed).toLong() else base
             val d = duration()
             return if (d == C.TIME_UNSET) p else minOf(p, d)
+        }
+        fun freezePosition() {
+            hold()
+            stalledPosition = base
+        }
+        fun unfreezePosition() {
+            val at = stalledPosition ?: return
+            stalledPosition = null
+            base = at
+            since = now()
         }
         private fun hold() { base = position(); since = now() }
         private fun ended() = state == Player.STATE_READY && duration() != C.TIME_UNSET && position() >= duration()
@@ -822,5 +835,47 @@ class MixBlendTest {
         assertEquals("SKIP_FADE", phase())
         engine.release()
         assertAllBack()
+    }
+
+    /**
+     * C9 (1.8.9): on the mid emulator (and any AudioTrack timestamp stall), the main player's reported position can
+     * stand still for ~4 s while still reporting isPlaying = true. When that happens in the lead-in of a short (4 s)
+     * blend (~1.35 s before handover), the tail used to keep playing 4.5 s ahead and abort "out of step" instead of
+     * holding while the main position is stalled and letting the main player catch back up.
+     */
+    @Test
+    fun mainPositionStallInLeadInHoldsTailAndStillCompletesShortBlend() {
+        engine.release()
+        main.items = listOf(ending, next, third)
+        main.moveTo(0, 180_000)
+        main.seeks.clear()
+        // 4 s blend (at 196_000 ms), matching TransitionAppTest's 4 s transition (too short to postpone).
+        engine = MixEngine(
+            main = main.player,
+            scope = scope,
+            tempo = context.container.mixTempo,
+            mixMs = { 4_000L },
+            auto = { false },
+            beatMatch = { false },
+            allowed = { from, to -> from.videoModeId == null && to.videoModeId == null },
+            scanFromPhone = {},
+            buildTail = { Fake("tail ${tails.size}", Player.STATE_IDLE).also { tails += it }.player },
+            onSettled = { settled++ },
+            state = state,
+        )
+        engine.start()
+        // Lead-in starts at 191_000; let the tail sync up until 1.35 s before the 196_000 blend.
+        toLeadIn(atMs = 194_650)
+        // Main player's reported position stalls for 4.5 s while isPlaying stays true (emulator AudioTrack stall).
+        main.freezePosition()
+        run(4_500)
+        main.unfreezePosition()
+        // Once main resumes from 194_650, the blend must still hand over and finish cleanly on "next".
+        runUntil("the blend completes after the stall", maxMs = 20_000) {
+            handOver != null && tails.all { it.released } && !engine.blending
+        }
+        assertEquals("next", main.mediaId)
+        assertAllBack()
+        assertEquals(1, settled)
     }
 }

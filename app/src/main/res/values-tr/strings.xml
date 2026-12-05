@@ -123,7 +123,7 @@
     <string name="your_background_photos_go_in_the">Arka plan fotoğrafların dosyaya eklenir</string>
     <string name="include_its_font">Yazı tipini ekle</string>
     <string name="only_if_the_font_s_license">Yalnızca yazı tipinin lisansı paylaşmana izin veriyorsa</string>
-    <string name="it_looks_just_like_yours_now">Şu an seninkiyle tamamen aynı görünüyor. </string>
+    <string name="it_looks_just_like_yours_now">"Şu an seninkiyle tamamen aynı görünüyor. "</string>
     <string name="a_look_only_changes_how_prism">Bir Görünüm yalnızca Prism\'in görünüşünü değiştirir, başka hiçbir şeyi değil; Geri al seninkini geri getirir.</string>
     <string name="saved_to_your_looks">Görünümlerine kaydedildi</string>
     <string name="use_it">Kullan</string>
@@ -343,7 +343,7 @@
     <string name="gentle_motion">Hafif hareket</string>
     <string name="color_fields_drift_waves_roll_and">Renk alanları kayar, dalgalar yuvarlanır, halkalar yavaşça yayılır</string>
     <string name="reset_all_to_ambient">Hepsini Ortam\'a sıfırla</string>
-    <string name="prism_backup">Prism yedeği </string>
+    <string name="prism_backup">"Prism yedeği "</string>
     <string name="t_1f_gb" formatted="false">%.1f GB</string>
     <string name="t_0f_mb" formatted="false">%.0f MB</string>
     <string name="backup_failed">Yedekleme başarısız: %1$s</string>
@@ -351,7 +351,7 @@
     <string name="back_up_prism">Prism\'i yedekle</string>
     <string name="pick_what_goes_into_the_file">Dosyaya nelerin gireceğini seç.</string>
     <string name="about_2">Yaklaşık %1$s.</string>
-    <string name="keep_it_private_it_can_sign"> Kimseyle paylaşma: senin yerine oturum açabilir.</string>
+    <string name="keep_it_private_it_can_sign">" Kimseyle paylaşma: senin yerine oturum açabilir."</string>
     <string name="choose_where">Konum seç</string>
     <string name="backing_up">Yedekleniyor…</string>
     <string name="restore_this_backup">Bu yedek geri yüklensin mi?</string>
@@ -507,7 +507,7 @@
     <string name="couldn_t_move_it_here_open">Buraya taşınamadı. Çalma listesini yeniden açıp tekrar dene</string>
     <string name="couldn_t_move_it">Taşınamadı: %1$s</string>
     <string name="mix_2">Mix</string>
-    <string name="as_it_was_when_you_last"> · son açtığındaki hâliyle</string>
+    <string name="as_it_was_when_you_last">" · son açtığındaki hâliyle"</string>
     <string name="search_in_album">Albümde ara</string>
     <string name="search_in">Şurada ara: %1$s</string>
     <string name="group_by_genre">Türe göre grupla</string>
@@ -516,7 +516,7 @@
     <string name="add_songs_from_any_song_s">Herhangi bir şarkının menüsünden (⋯ ya da uzun basma) → Çalma listesine ekle ile şarkı ekle.</string>
     <string name="songs_you_add_will_show_up">Eklediğin şarkılar burada görünecek.</string>
     <string name="sorting">Sıralanıyor…</string>
-    <string name="loading_more"> · daha fazlası yükleniyor…</string>
+    <string name="loading_more">" · daha fazlası yükleniyor…"</string>
     <string name="other_versions">Diğer sürümler</string>
     <string name="its_plays_count_towards_your_recommendations">Dinlenmeleri yeniden önerilerine dahil ediliyor</string>
     <string name="this_album">Bu albüm</string>
@@ -552,11 +552,11 @@
     <string name="recently_added">Son eklenenler</string>
     <string name="newest_first">Önce en yeni</string>
     <string name="reverse_order">Ters sıra</string>
-    <string name="with_videos"> (%1$s tanesi videolu)</string>
-    <string name="downloading_3"> · %1$s indiriliyor</string>
+    <string name="with_videos">" (%1$s tanesi videolu)"</string>
+    <string name="downloading_3">" · %1$s indiriliyor"</string>
     <string name="lossless_from_your_phone_s_music">Telefonundaki müzik dosyalarından %1$s kayıpsız</string>
     <string name="lyrics_for_karaoke">%1$s için şarkı sözü · %2$s karaoke</string>
-    <string name="getting_more"> · daha fazlası alınıyor…</string>
+    <string name="getting_more">" · daha fazlası alınıyor…"</string>
     <string name="downloading_4">%1$s indiriliyor…</string>
     <string name="failed">Başarısız</string>
     <string name="waiting_for_wi_fi">Wi-Fi bekleniyor</string>
@@ -575,7 +575,7 @@
     <string name="try_all_again">Tümünü tekrar dene</string>
     <string name="delete_the_smart_downloads_added_they">Eklenen %1$s akıllı indirme silinsin mi? Akıllı İndirmeler açık kalırsa daha sonra geri gelebilirler.</string>
     <string name="delete_the_saved_music_videos_the">Kaydedilen %1$s müzik videosu silinsin mi? Şarkılar indirilmiş olarak kalır.</string>
-    <string name="your_lossless_files_stay_on_the"> %1$s kayıpsız dosyan telefonda kalır; yalnızca İndirilenler\'den çıkar.</string>
+    <string name="your_lossless_files_stay_on_the">" %1$s kayıpsız dosyan telefonda kalır; yalnızca İndirilenler\'den çıkar."</string>
     <string name="light">Işık</string>
     <string name="progress_and_play_the_playing_song">İlerleme ve Oynat, çalan şarkı, anahtarlar</string>
     <string name="accent">Vurgu</string>
@@ -875,7 +875,7 @@
     <string name="your_playlists_at_the_top_the">Çalma listelerin üstte, kutucuklar onlardan sonra</string>
     <string name="the_tiles_at_the_top_your">Kutucuklar üstte, çalma listelerin aşağıda</string>
     <string name="t_1f_mb_used" formatted="false">%.1f MB kullanılıyor</string>
-    <string name="in_progress"> · %1$s devam ediyor</string>
+    <string name="in_progress">" · %1$s devam ediyor"</string>
     <string name="open_downloads">İndirilenleri aç →</string>
     <string name="open_a_playlist_link">Çalma listesi bağlantısı aç</string>
     <string name="youtube_com_playlist_list">youtube.com/playlist?list=…</string>
@@ -1020,7 +1020,7 @@
     <string name="every_color_finds_its_way">Her renk yolunu buluyor</string>
     <string name="we_follow_the_line_of_the">Sesin çizgisini izliyoruz</string>
     <string name="into_the_bright_of_the_day">Günün aydınlığına doğru</string>
-    <string name="every">Her </string>
+    <string name="every">"Her "</string>
     <string name="paper_planes">Paper Planes</string>
     <string name="slow_tide">Slow Tide</string>
     <string name="made_for_you">Senin için hazırlandı</string>
@@ -1085,8 +1085,8 @@
     <string name="on_the_line_above_the_progress">Açıkken ilerleme çubuğunun üstündeki satır ve sürükleyici mod sözleri burada seçilen stil, renkler, kalınlık ve büyük harfle çizer. Kapalıyken Prism\'in kendi görünümünü korurlar.</string>
     <string name="moods_genres">Ruh hâlleri ve türler</string>
     <string name="best_fits_for_you_first">Sana en uygunlar önce</string>
-    <string name="minimal_swipe_the_cover_for_the">Minimal: sonraki ya da önceki şarkı için kapağı kaydır, ileri ya da geri atlamak için çift dokun (aşağıda Hareketler). </string>
-    <string name="cover_tap_the_cover_for_the">Kapak: kontroller için kapağa dokun; birkaç saniye sonra yeniden gizlenirler. </string>
+    <string name="minimal_swipe_the_cover_for_the">"Minimal: sonraki ya da önceki şarkı için kapağı kaydır, ileri ya da geri atlamak için çift dokun (aşağıda Hareketler). "</string>
+    <string name="cover_tap_the_cover_for_the">"Kapak: kontroller için kapağa dokun; birkaç saniye sonra yeniden gizlenirler. "</string>
     <string name="tablets_and_phones_turned_sideways_keep">Tabletler ve yan çevrilmiş telefonlar yan yana oynatıcılarını korur.</string>
     <string name="layout">Düzen</string>
     <string name="tonearm">Pikap kolu</string>
@@ -1259,8 +1259,8 @@
     <string name="the_30_days_before">önceki 30 güne</string>
     <string name="this_time_yesterday">dünün bu saatine</string>
     <string name="the_same_time_last_week">geçen haftanın aynı dönemine</string>
-    <string name="rewind_2">Rewind · </string>
-    <string name="replay_4">Replay · </string>
+    <string name="rewind_2">"Rewind · "</string>
+    <string name="replay_4">"Replay · "</string>
     <string name="rewind_3">Rewind</string>
     <string name="my_prism">Prism\'im %1$s · %2$s</string>
     <string name="share_this_slide">Bu slaytı paylaş</string>
@@ -1347,7 +1347,7 @@
     <string name="lossless_playback">Kayıpsız oynatma</string>
     <string name="lossless_playback_always_plays_the_best">Kayıpsız oynatma her zaman en iyi sesi çalar; kalite seçmek için kapat</string>
     <string name="lossless_playback_and_data_saver">Kayıpsız oynatma ve Veri tasarrufu</string>
-    <string name="normalize_volume_or_crossfade_songs">Ses düzeyini dengele ya da Şarkılar arasında çapraz geçiş</string>
+    <string name="normalize_volume_or_crossfade_songs">Her şarkı için aynı ses yüksekliği ya da Şarkılar arasında çapraz geçiş</string>
     <string name="translate_lyrics">Sözleri çevir</string>
     <string name="pick_a_romanize_lyrics_option_first">Önce bir Sözleri Latin harflerine çevir seçeneği seç</string>
     <string name="lyrics_in_the_car">Arabada şarkı sözleri</string>
@@ -1697,11 +1697,11 @@
     <string name="data_saver">Veri tasarrufu</string>
     <string name="cellular_low_data">mobil veri düşük veri</string>
     <string name="sound">Ses</string>
-    <string name="normalize_volume">Ses düzeyini dengele</string>
+    <string name="normalize_volume">Her şarkı için aynı ses yüksekliği</string>
     <string name="loudness_lufs_level">ses yüksekliği lufs düzey</string>
     <string name="level">Düzey</string>
-    <string name="normalize_loudness_lufs_loud_quiet_broadcast">dengele ses yüksekliği lufs yüksek sessiz yayın -14 -16 -23</string>
-    <string name="normalize_volume_level">Ses dengeleme düzeyi</string>
+    <string name="normalize_loudness_lufs_loud_quiet_broadcast">normalleştir dengele ses düzeyi yüksekliği lufs yüksek sessiz yayın -14 -16 -23</string>
+    <string name="normalize_volume_level">Ses yüksekliği düzeyi</string>
     <string name="albums_as_they_are">Albümler olduğu gibi</string>
     <string name="album_mode_normalize_album_gain">albüm modu dengele albüm kazancı</string>
     <string name="measure_songs_on_mobile_data">Şarkıları mobil veride ölç</string>
@@ -2004,7 +2004,6 @@
     <string name="playback_stops_for_a_moment">Oynatma bir anlığına durur</string>
     <string name="your_launcher_may_take_a_moment">Başlatıcının güncellenmesi biraz sürebilir.</string>
     <string name="your_font_3">Yazı tipin…</string>
-    <string name="each_kind_of_picture_can_have">Her resim türünün kendi şekli olabilir: listelerdeki şarkılar, albümler ve çalma listeleri, sanatçılar ve oynatıcıdaki kapak. Müzik videoları yuvarlak köşelerini korur.</string>
     <string name="outlined">Çerçeveli</string>
     <string name="filled">Dolu</string>
     <string name="just_its_outline">Yalnızca dış çizgisi</string>
@@ -2188,7 +2187,7 @@
     <string name="songs_you_ll_likely_play_ready">Muhtemelen çalacağın şarkılar, çevrimdışı hazır</string>
     <string name="one_space_for_music_on_your">Telefonunda müzik için tek bir alan: akışla dinlediğin şarkılar kalır, böylece tekrar dinlemeler hemen başlar ve veri kullanmaz; bir sonraki en olası şarkılar azar azar önceden indirilir. Dolduğunda, geri dönme olasılığın en düşük şarkılar yer açar. Ne çaldığına, bitirdiğine, atladığına ve beğendiğine bakarak telefonunda öğrenir. Kapalıyken yalnızca çaldığın şarkıları saklar.</string>
     <string name="space_to_use_2">Kullanılacak alan: %1$s</string>
-    <string name="it_stops_when_storage_runs_low"> (depolama azalınca durur)</string>
+    <string name="it_stops_when_storage_runs_low">" (depolama azalınca durur)"</string>
     <string name="your_own_downloads_stay">Kendi indirdiklerin kalır</string>
     <string name="removes_the_songs_it_downloaded_ahead">Önceden indirdiği şarkıları ve akıştan saklananları kaldırır.</string>
     <string name="downloaded_songs_keep_theirs">İndirilen şarkılar kendilerininkini korur</string>
@@ -2203,9 +2202,9 @@
     <string name="looked_up_as_each_song_starts">Her şarkı başladığında aranır</string>
     <string name="only_once_you_open_the_lyrics">Yalnızca sözleri açtığında</string>
     <string name="off_prism_doesn_t_look_up">Kapalıyken Prism mobil veride sözleri sen açana kadar (oynatıcının sözleri, Sürükleyici mod ya da kaynak listesi) aramaz. Telefonda önceden kaydedilen sözler yine görünür, Wi-Fi\'da hiçbir şey değişmez.</string>
-    <string name="saved_covers_play_either_way">Kaydedilen kapaklar her durumda oynar</string>
-    <string name="otherwise_they_wait_for_wi_fi">Aksi hâlde Wi-Fi beklerler</string>
-    <string name="for_normalize_volume_and_crossfade_1">Ses düzeyini dengele ve Çapraz geçiş için, şarkı başına 1–4 MB</string>
+    <string name="saved_covers_play_either_way">Kaydedilen kapaklar her durumda oynar.</string>
+    <string name="otherwise_they_wait_for_wi_fi">Kapalı: Wi-Fi beklerler.</string>
+    <string name="for_normalize_volume_and_crossfade_1">Her şarkı için aynı ses yüksekliği ve Çapraz geçiş için, şarkı başına 1–4 MB</string>
     <string name="normalize_volume_and_crossfade_measure_each">Aynı ses yüksekliği ve Çapraz geçiş her şarkıyı bir kez ölçer: ses yüksekliğini, müziğinin nasıl başlayıp bittiğini, ritmini. Telefonundaki şarkılar oradan ölçülür. Kapalıyken geri kalanlar Wi-Fi bekler.</string>
     <string name="a_few_mb_a_song">Şarkı başına birkaç MB</string>
     <string name="sing_needs_each_song_whole_on">Sing, her şarkının tamamının telefonda olmasına ihtiyaç duyar. Kapalıyken, şarkı indirilmemiş ya da baştan sona çalınmamışsa Wi-Fi bekler.</string>
@@ -2222,7 +2221,7 @@
     <string name="this_copy_of_prism_was_built">Prism\'in bu kopyası Last.fm olmadan derlendi.</string>
     <string name="opens_last_fm_to_let_prism">Prism\'in scrobble yapmasına izin vermek için Last.fm\'i açar</string>
     <string name="connected_as">Bağlı hesap: %1$s</string>
-    <string name="waiting_to_send"> · %1$s gönderilmeyi bekliyor</string>
+    <string name="waiting_to_send">" · %1$s gönderilmeyi bekliyor"</string>
     <string name="a_b_c_goes_to_last">\"A, B ve C\" Last.fm\'e A olarak gider</string>
     <string name="last_fm_matches_one_artist_per">Last.fm her şarkı için bir sanatçı eşleştirir; konuklu bir şarkı çoğu zaman yalnızca ana sanatçısıyla gönderilene kadar eşleşmez.</string>
     <string name="liking_here_loves_it_on_last">Burada beğenmek, Last.fm\'de Love olarak işaretler</string>
@@ -2279,7 +2278,7 @@
     <string name="join_2">Katıl</string>
     <string name="joining">Katılınıyor: %1$s…</string>
     <string name="friends_open_listen_together_in_prism">Arkadaşlar aynı Wi-Fi\'da Prism\'de Birlikte Dinle\'yi açar, oturumuna dokunur ve bu kodu girer.</string>
-    <string name="not_showing_up_for_them_they">Onlarda görünmüyor mu? Şununla katılabilirler: </string>
+    <string name="not_showing_up_for_them_they">"Onlarda görünmüyor mu? Şununla katılabilirler: "</string>
     <string name="play_something_and_everyone_hears_it">Bir şey çal, herkes duysun</string>
     <string name="everyone_in_the_session_hears_this">Oturumdaki herkes bunu duyuyor</string>
     <string name="listening_2">Dinleyenler (%1$s)</string>
@@ -2288,7 +2287,7 @@
     <string name="play_pause_and_skip_from_their">Kendi telefonlarından da oynatabilir, duraklatabilir ve atlayabilirler. Şarkı eklemeyi her zaman yapabilirler.</string>
     <string name="end_session">Oturumu bitir</string>
     <string name="s_session">Oturum sahibi: %1$s</string>
-    <string name="listening_3"> · %1$s dinliyor</string>
+    <string name="listening_3">" · %1$s dinliyor"</string>
     <string name="play_here_too">Burada da çal</string>
     <string name="the_same_music_plays_on_this">Aynı müzik bu telefonda %1$s ile senkronize çalar. Kapalıyken yalnızca onun sırasına şarkı eklersin.</string>
     <string name="out_of_step">Senkron dışı</string>
@@ -2354,10 +2353,10 @@
     <string name="phone_speaker">Telefon hoparlörü</string>
     <string name="bluetooth">Bluetooth</string>
     <string name="wired">Kablolu</string>
-    <string name="playing"> · Çalıyor</string>
+    <string name="playing">" · Çalıyor"</string>
     <string name="prism_devices">Prism cihazları</string>
     <string name="bring_here">Buraya getir</string>
-    <string name="connecting"> · Bağlanılıyor…</string>
+    <string name="connecting">" · Bağlanılıyor…"</string>
     <string name="none_found_they_show_here_when">Hiçbiri bulunamadı. Bu Wi-Fi\'da Google Cast (Chromecast, Google TV) ya da DLNA / UPnP (çoğu zaman medya paylaşımı denir) ile bulunduklarında burada görünürler.</string>
     <string name="translation_unavailable_right_now_prism_will">Çeviri şu an kullanılamıyor. Prism bir süre sonra tekrar deneyecek.</string>
     <string name="open_lyrics">Sözleri aç</string>
@@ -2370,7 +2369,7 @@
     <string name="no_lyrics_for_this_track">Bu parçanın sözleri yok</string>
     <string name="change_lyrics_source">Söz kaynağını değiştir</string>
     <string name="lyrics_from">Sözlerin kaynağı: %1$s</string>
-    <string name="karaoke"> · Karaoke</string>
+    <string name="karaoke">" · Karaoke"</string>
     <string name="downloading_japanese_kanji_readings">Japonca kanji okunuşları indiriliyor… %%%1$s</string>
     <string name="couldn_t_download_the_japanese_kanji">Japonca kanji okunuşları indirilemedi. Tekrar denemek için dokun</string>
     <string name="better_romaji_for_japanese_tap_to">Japonca için daha iyi romaji: okunuş verisini indirmek için dokun (13 MB)</string>
@@ -2384,7 +2383,7 @@
     <string name="time_synced_lines">Zaman senkronize satırlar</string>
     <string name="plain_text">Düz metin</string>
     <string name="not_available_for_this_song">Bu şarkı için yok</string>
-    <string name="censored"> · Sansürlü</string>
+    <string name="censored">" · Sansürlü"</string>
     <string name="search_with_another_title">Başka bir başlıkla ara</string>
     <string name="looking_up">\"%1$s\" aranıyor</string>
     <string name="when_the_lyrics_are_listed_under">Sözler başka bir adla listelendiğinde</string>
@@ -2417,17 +2416,17 @@
     <string name="source">Kaynak</string>
     <string name="video_id">Video kimliği</string>
     <string name="stream">Yayın</string>
-    <string name="t_2f_mb" formatted="false"> · %.2f MB</string>
+    <string name="t_2f_mb" formatted="false">" · %.2f MB"</string>
     <string name="format">Biçim</string>
     <string name="hz_ch">%1$s Hz · %2$s kanal</string>
     <string name="output">Çıkış</string>
     <string name="hz">%1$s @ %2$s Hz</string>
-    <string name="offload"> · offload</string>
+    <string name="offload">" · offload"</string>
     <string name="device">Cihaz</string>
     <string name="spatializer">Uzamsallaştırıcı</string>
     <string name="t_1f_lufs" formatted="false">%.1f LUFS</string>
     <string name="t_1f_db_youtube" formatted="false">%.1f dB (YouTube)</string>
-    <string name="gain_1f_db" formatted="false"> · kazanç %.1f dB</string>
+    <string name="gain_1f_db" formatted="false">" · kazanç %.1f dB"</string>
     <string name="effects">Efektler</string>
     <string name="buffer">Arabellek</string>
     <string name="t_1f_s_d_kbps_est" formatted="false">%.1f sn · tahmini %d kbps</string>
@@ -2642,7 +2641,7 @@
     <string name="settings_playback_sound">Ayarlar → Oynatma ve Ayarlar → Ses ve kalite.</string>
     <string name="speed_pitch_slowed_sped_up_or">Hız ve perde: oynatıcının ⋯ menüsünden yavaşlatılmış, hızlandırılmış ya da herhangi bir ton</string>
     <string name="how_songs_cross_in_a_crossfade">Çapraz geçişte şarkıların nasıl geçtiği, sonrakinin girdiği yerde bir işaret ve birbirine karışan kapaklar</string>
-    <string name="normalize_volume_s_level_and_albums">Ses düzeyini dengele\'nin düzeyi ve olduğu gibi bırakılan albümler</string>
+    <string name="normalize_volume_s_level_and_albums">Aynı ses yüksekliği: düzeyi ve olduğu gibi bırakılan albümler</string>
     <string name="your_own_equalizer_presets_shared_as">Kendi ekolayzır ön ayarların, kod olarak paylaşılır; biri araba, biri kulaklıkların için</string>
     <string name="fades_for_the_sleep_timer_and">Uyku zamanlayıcısı ile duraklatma ve oynatma için yumuşak geçişler</string>
     <string name="liked_how_prism_1_6_looked">Prism 1.6\'nın görünüşünü sevmiş miydin? Bir seçenek olarak geri döndü.</string>
@@ -2828,7 +2827,7 @@
     <string name="ones_that_aren_t_connected_yet">Henüz bağlanmamış olanlar</string>
     <string name="one_moment">Bir saniye…</string>
     <string name="move_the_music_there">Müziği oraya taşı</string>
-    <string name="pairs_the_first_time"> · ilk seferde eşlenir</string>
+    <string name="pairs_the_first_time">" · ilk seferde eşlenir"</string>
     <string name="stop_casting">Yayını durdur</string>
     <string name="the_music_pauses_pick_this_phone">Müzik duraklar; burada devam etmek için bu telefonu seç</string>
     <string name="looking_on_this_wi_fi">Bu Wi-Fi\'da aranıyor…</string>
@@ -2898,10 +2897,10 @@
     <string name="couldn_t_start">Başlatılamadı: %1$s</string>
     <string name="point_at_a_prism_look_s">Bir Prism Görünümünün koduna doğrult</string>
     <string name="hosting_code">Oturum sahibi · kod %1$s</string>
-    <string name="t_1_listening"> · 1 kişi dinliyor</string>
+    <string name="t_1_listening">" · 1 kişi dinliyor"</string>
     <string name="with">Birlikte: %1$s</string>
-    <string name="adding_songs"> · şarkı ekleniyor</string>
-    <string name="out_of_step_2"> · senkron dışı</string>
+    <string name="adding_songs">" · şarkı ekleniyor"</string>
+    <string name="out_of_step_2">" · senkron dışı"</string>
     <string name="open_listen_together">Birlikte Dinle\'yi aç</string>
     <string name="connected_to_last_fm_as">Last.fm\'e bağlanıldı: %1$s</string>
     <string name="last_fm_didn_t_connect_try">Last.fm bağlanmadı. Ayarlar\'dan tekrar dene.</string>
@@ -2948,7 +2947,7 @@
     <string name="wouldn_t_play">çalınamadı</string>
     <string name="min">%1$s dk</string>
     <string name="downloaded_2">%1$s indirildi</string>
-    <string name="pages_2">%1$s sayfa: </string>
+    <string name="pages_2">"%1$s sayfa: "</string>
     <string name="offline">%1$s çevrimdışı</string>
     <string name="copy_2">%1$s kopya</string>
     <string name="hr">%1$s sa</string>
@@ -2959,7 +2958,7 @@
     <string name="light_2">%1$s ışık</string>
     <string name="dp">%1$s dp</string>
     <string name="kbps">%1$s %2$s kbps</string>
-    <string name="by"> - %1$s</string>
+    <string name="by">" - %1$s"</string>
     <string name="kbps_2">%1$s kbps</string>
     <string name="itag">itag %1$s</string>
     <string name="client">istemci %1$s</string>
@@ -3551,6 +3550,10 @@
         <item quantity="one">dinlenme</item>
         <item quantity="other">dinlenme</item>
     </plurals>
+    <plurals name="minutes_word">
+        <item quantity="one">dakika</item>
+        <item quantity="other">dakika</item>
+    </plurals>
     <plurals name="songs_word">
         <item quantity="one">şarkı</item>
         <item quantity="other">şarkı</item>
@@ -3580,8 +3583,8 @@
         <item quantity="other">%s dosya için sözler alınıyor…</item>
     </plurals>
     <plurals name="n_playlists_couldn_t_be_read">
-        <item quantity="one"> (%s çalma listesi okunamadı)</item>
-        <item quantity="other"> (%s çalma listesi okunamadı)</item>
+        <item quantity="one">" (%s çalma listesi okunamadı)"</item>
+        <item quantity="other">" (%s çalma listesi okunamadı)"</item>
     </plurals>
     <plurals name="taste_match_n_songs">
         <item quantity="one">%%%1$s zevk uyumu · %2$s şarkı</item>
@@ -3790,6 +3793,10 @@
         <item quantity="one">Bir şarkı indiriliyor</item>
         <item quantity="other">%s şarkı indiriliyor</item>
     </plurals>
+    <plurals name="removing_n_downloads">
+        <item quantity="one">Bir indirme kaldırılıyor</item>
+        <item quantity="other">%s indirme kaldırılıyor</item>
+    </plurals>
     <string name="kind_song">Şarkı</string>
     <string name="kind_video">Video</string>
     <string name="kind_album">Albüm</string>
@@ -3890,8 +3897,8 @@
     <string name="lyrics_earlier">%1$s · sözler daha erken</string>
     <string name="lyrics_later">%1$s · sözler daha geç</string>
     <plurals name="on_n_screens">
-        <item quantity="one"> %s ekranda</item>
-        <item quantity="other"> %s ekranda</item>
+        <item quantity="one">" %s ekranda"</item>
+        <item quantity="other">" %s ekranda"</item>
     </plurals>
     <string name="on_discord">Discord\'da</string>
     <string name="it_didn_t_load">yüklenmedi</string>
@@ -3917,7 +3924,7 @@
     <string name="off_a_page_changes_at_once">Kapalıyken sayfa hemen değişir, böylece dokunuş kaybolmakta olan sayfaya gitmez.</string>
     <string name="fades_between_screens_keywords">animasyon geçiş solma ekran sayfa sekme</string>
     <string name="hide_status_bar_on_the_player">Yalnızca oynatıcıda gizle</string>
-    <string name="only_while_the_player_its_lyrics">Yalnızca oynatıcı, şarkı sözleri veya sıra açıkken</string>
+    <string name="only_while_the_player_its_lyrics">Oynatıcıda gizli: yalnızca oynatıcı, şarkı sözleri veya sıra açıkken.</string>
     <string name="volume_bar_like_the_progress_bar">İlerleme çubuğu gibi ses çubuğu</string>
     <string name="same_style_and_thickness">İlerleme çubuğunun stili ve kalınlığı</string>
     <string name="handle_at_the_top">Üstte tutamaç</string>
@@ -4248,7 +4255,7 @@
     <string name="own_files_keywords">mp3 aac m4a ogg opus yerel kendi dosyalarım müzik dosya akış yerine</string>
     <string name="x_from_your_file">%1$s, dosyandan</string>
     <string name="n_from_your_own_song_files">Kendi şarkı dosyalarından %1$s</string>
-    <string name="your_own_song_files_stay"> %1$s kendi şarkı dosyan da telefonda kalır.</string>
+    <string name="your_own_song_files_stay">" %1$s kendi şarkı dosyan da telefonda kalır."</string>
     <string name="mini_player_s_play_pause">Mini oynatıcının Oynat/duraklat düğmesi</string>
     <string name="play_pause_button">Oynat/duraklat düğmesi</string>
     <string name="the_player_and_your_phone_s_controls_still_have_it">Oynatıcıda ve telefonunun kontrollerinde yine bulunur</string>
@@ -5375,7 +5382,10 @@
     <string name="ms_new">Yeni</string>
     <string name="ms_and_more">(+%1$d tane daha)</string>
     <string name="ms_song_plays">%1$s şarkısını %2$d kez çaldın</string>
-    <string name="ms_hours">%1$d saat müzik</string>
+    <plurals name="ms_hours">
+        <item quantity="one">%1$d saat müzik</item>
+        <item quantity="other">%1$d saat müzik</item>
+    </plurals>
     <string name="ms_songs">%1$d farklı şarkı</string>
     <string name="ms_streak">Art arda %1$d gün</string>
     <string name="ms_top_artist">%1$s, %2$d yılında en çok dinlediğin sanatçı</string>
@@ -5428,7 +5438,7 @@
     <string name="canvas_lyrics_keywords">şarkı sözleri söz satır tam ekran kontroller gizli karaoke</string>
     <!-- 1.8.7 It just plays -->
     <string name="smooth_scrolling">Daha akıcı kaydırma</string>
-    <string name="smooth_scrolling_info">Prism açıkken ekrandan en yüksek yenileme hızını ister. 90 veya 120 Hz destekleyen ekranlarda kaydırma daha akıcı görünür, ama daha fazla pil harcar. 60 Hz ekranda hiçbir şey değişmez.</string>
+    <string name="smooth_scrolling_info">Prism açıkken ekrandan en yüksek yenileme hızını ister. 90 veya 120 Hz destekleyen ekranlarda kaydırma daha akıcı görünür, ama daha fazla pil harcar. 60 Hz ekranda hiçbir şey değişmez. Performans modu ve Pil Tasarrufu açıkken bu özelliği kapatır.</string>
     <string name="smooth_scrolling_keywords">120 hz 90 hz fps yenileme hızı akıcı kaydırma akıcılık ekran hızlı kare</string>
     <string name="saved_copy_plays_its_format">Telefonda kayıtlı kopya, kaydedildiği biçimde çalıyor: %1$s</string>
     <string name="premium_held_back_by_mobile_quality">Premium\'un en iyi kalitesi mobil veri kaliteniz (%1$s) yüzünden sınırlı; Wi-Fi\'da çalıyor</string>
@@ -5897,6 +5907,103 @@
     <string name="screen_stays_on">Açık kalır</string>
     <string name="screen_sideways_full">Yan videolar ekranı kaplar</string>
     <string name="screen_sideways_in_player">Yan videolar oynatıcıda kalır</string>
+    <!-- 1.8.9 -->
+    <string name="tour_189_lyrics_title">Sözler, herkesten</string>
+    <string name="tour_189_lyrics_about">Şarkının yalnızca düz sözleri mi var, ya da senkronlu sözler mi kayık? Kendin senkronla.</string>
+    <string name="tour_189_lyrics_point_1">Söz menüsünde %1$s: her satır başlarken dokun</string>
+    <string name="tour_189_lyrics_point_2">Sonra hepsini öne ya da geriye al veya tek bir satırı düzelt</string>
+    <string name="tour_189_lyrics_point_3">%1$s, böylece sıradaki kişi de onlara ulaşır. Her zaman önce sorar</string>
+    <string name="tour_189_lyrics_point_4">Bir şarkının sözleri kayıyorsa %1$s</string>
+    <string name="tour_189_lyrics_coach">Sözleri aç, ardından ⋯ ve %1$s.</string>
+    <string name="tour_189_also_about">Bildirimlerinizden gelen düzeltmeler ve istediğiniz birkaç şey.</string>
+    <string name="tour_189_also_drag">Şarkıları sırada istediğin yere sürükle; kenarda tuttuğunda liste kayar</string>
+    <string name="tour_189_also_shuffle">%1$s: karışık sırayı koru ya da yeniden karıştır</string>
+    <string name="tour_189_also_episodes">Sonrası için bölümler yeniden sıralanabilir ve bölümler çıkarılabilir</string>
+    <string name="tour_189_also_widget">Widget\'ı büyüttüğünde düğmeleri de büyür</string>
+    <plurals name="your_n_artists">
+        <item quantity="one">Seçtiğin %d sanatçı</item>
+        <item quantity="other">Seçtiğin %d sanatçı</item>
+    </plurals>
+    <string name="tv_ambient_style">Dinlenme ekranı</string>
+    <string name="tv_ambient_cover">Kapak ve sözler</string>
+    <string name="tv_ambient_black">Siyah</string>
+    <string name="tv_ambient_black_info">Müzik çalmaya devam ederken ekranı tamamen siyah yapar; OLED TV\'ler ya da karanlık bir oda için.</string>
+    <string name="spot_mobile_data">Mobil veride de</string>
+    <string name="spot_mobile_data_info">Spotify çalma listelerin ve Beğenilen Şarkılar, Wi-Fi beklemeden mobil veride de günde bir kez yeniden okunur.</string>
+    <string name="played_tap_title">Karışık çalarken çalınmış bir şarkıya dokunmak</string>
+    <string name="played_tap_new_shuffle">Ondan yeni karışım</string>
+    <string name="played_tap_keep_order">Sırayı koru</string>
+    <string name="played_tap_info">Ondan yeni karışım: şarkı çalar ve diğer tüm şarkılar yeni bir sırayla ardından gelir. Sırayı koru: şarkı yeniden çalar ve karışık sıra oradan devam eder.</string>
+    <string name="played_tap_keywords">karıştır shuffle çalınan tekrar yeniden karıştırma dokunma sıra önceki geçmiş</string>
+    <string name="canvas_loops_from_videos">Müzik videolarından döngüler</string>
+    <string name="sync_these_lyrics">Bu sözleri senkronla</string>
+    <string name="synced_by_you">Sen senkronladın</string>
+    <string name="lyrics_you_synced_on_this_phone">Bu telefonda senkronladığın sözler</string>
+    <string name="sync_lyrics_title">Sözleri senkronla</string>
+    <string name="sync_lyrics_tap_hint">Şarkıyı çal ve her satır başlarken dokun</string>
+    <string name="sync_lyrics_tap_line">Bu satır başlarken dokun</string>
+    <string name="sync_lyrics_tap_last">Son satıra dokun</string>
+    <string name="sync_lyrics_progress">%1$d / %2$d satır</string>
+    <string name="sync_lyrics_review">Gözden geçir</string>
+    <string name="sync_lyrics_adjust_existing">Ayarla</string>
+    <string name="sync_lyrics_re_tap">Yeniden dokun</string>
+    <string name="sync_lyrics_nudge_all">Tüm satırları kaydır</string>
+    <string name="sync_lyrics_nudge_by">%1$s kaydırıldı</string>
+    <string name="sync_lyrics_tap_line_to_adjust">Zamanlamasını ayarlamak için bir satıra dokun</string>
+    <string name="sync_lyrics_stamp_now">Şu ana ayarla</string>
+    <string name="sync_lyrics_play_line">Bu satırdan çal</string>
+    <string name="sync_lyrics_restart">Şarkıyı baştan başlat</string>
+    <string name="sync_lyrics_rewind">5 saniye geri</string>
+    <string name="sync_lyrics_forward">5 saniye ileri</string>
+    <string name="sync_lyrics_saved">Senkronlu sözler kaydedildi</string>
+    <string name="sync_lyrics_save_failed">Kaydedilemedi</string>
+    <plurals name="sync_lyrics_untimed_lines">
+        <item quantity="one">%1$d satır henüz zamanlanmadı</item>
+        <item quantity="other">%1$d satır henüz zamanlanmadı</item>
+    </plurals>
+    <string name="sync_lyrics_discard_title">Zamanlamaların silinsin mi?</string>
+    <string name="sync_lyrics_discard">Sil</string>
+    <string name="sync_lyrics_keep_timing">Zamanlamaya devam et</string>
+    <string name="share_to_lrclib">LRCLIB\'de paylaş</string>
+    <string name="report_wrong_lyrics">Yanlış sözleri bildir</string>
+    <string name="lrclib_share_saved_note">Bu telefona kaydedildi. Başkaları da ulaşsın diye bu senkronlu sözler LRCLIB\'de paylaşılsın mı?</string>
+    <string name="lrclib_share_intro">LRCLIB\'e yalnızca aşağıdaki alanlar gönderilir. Hesap yok, seninle ilgili hiçbir şey yok.</string>
+    <string name="lrclib_share_what_sent">Gönderilecekler</string>
+    <string name="lrclib_field_title">Başlık</string>
+    <string name="lrclib_field_artist">Sanatçı</string>
+    <string name="lrclib_field_album">Albüm</string>
+    <string name="lrclib_field_length">Uzunluk</string>
+    <string name="lrclib_field_length_sec">%1$d sn</string>
+    <string name="lrclib_field_synced">Senkronlu sözler</string>
+    <string name="lrclib_field_plain">Düz sözler</string>
+    <string name="lrclib_missing_info">Bu şarkının başlığı, sanatçısı ya da uzunluğu eksik, bu yüzden LRCLIB\'de paylaşılamaz.</string>
+    <string name="lrclib_requesting">Göndermeye hazırlanılıyor…</string>
+    <string name="lrclib_solving">LRCLIB\'in doğrulaması çözülüyor…</string>
+    <string name="lrclib_solving_tries">LRCLIB\'in doğrulaması çözülüyor… %1$s deneme</string>
+    <string name="lrclib_publishing">LRCLIB\'e gönderiliyor…</string>
+    <string name="lrclib_shared">LRCLIB\'de paylaşıldı</string>
+    <string name="lrclib_share_failed">LRCLIB\'de paylaşılamadı</string>
+    <string name="lrclib_share_failed_kept">Senkronlu sözlerin hâlâ bu telefonda kayıtlı.</string>
+    <string name="turn_off_translation">Çeviriyi kapat</string>
+    <string name="clear_kept_copies">Saklanan kopyaları temizle</string>
+    <string name="clear_kept_copies_title">Saklanan çalma listesi kopyaları temizlensin mi?</string>
+    <string name="clear_kept_copies_body">YouTube Music\'ten Prism\'e kopyalanmış %1$s kaldırılır. YouTube Music çalma listelerine dokunulmaz.</string>
+    <string name="cleared_kept_copies">%1$s kaldırıldı</string>
+    <string name="collection_older_copy">En son sürüm yüklenemedi. Bu, %1$s saklanan kopya.</string>
+    <string name="songs_covers_shape_info">Listelerdeki ve sıradaki şarkılar. Müzik videosu yuvarlak köşelerini korur.</string>
+    <string name="albums_covers_shape_info">Albümler ve çalma listeleri, kapaklarının göründüğü her yerde.</string>
+    <string name="artists_pictures_shape_info">Sanatçılar, resimlerinin göründüğü her yerde.</string>
+    <string name="show_only_the_translation">Yalnızca çeviriyi göster</string>
+    <string name="show_only_the_translation_info">Oynatıcıdaki şarkı sözlerinde her özgün satırı çevirisiyle değiştirir. Çevirisi olmayan satırlar olduğu gibi kalır.</string>
+    <string name="sleep_timer_hours">Saat</string>
+    <string name="sleep_timer_minutes">Dakika</string>
+    <string name="sleep_timer_increase">Artır</string>
+    <string name="sleep_timer_decrease">Azalt</string>
+    <string name="mini_player_large_cover">Mini oynatıcıda daha büyük kapak</string>
+    <string name="larger_cover">Daha büyük kapak</string>
+    <string name="larger_cover_info">Kart stilindeki mini oynatıcıda biraz daha büyük bir albüm kapağı.</string>
+    <string name="larger_cover_keywords">mini oynatıcı mini player daha büyük büyütme kapak kapak resmi albüm kart cover</string>
+    <string name="larger_cover_needs">Kart stili</string>
     <string name="section_new_episodes">Yeni bölümler</string>
     <string name="podcast_top_shows">Popüler programlar</string>
 </resources>

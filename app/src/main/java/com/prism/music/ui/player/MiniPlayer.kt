@@ -121,7 +121,7 @@ fun MiniPlayer(
         MiniPlayerStyle.SLIM -> ui.shape(16.dp)
         MiniPlayerStyle.PILL -> RoundedCornerShape(50)
     }
-    val artSize = when (style) { MiniPlayerStyle.CARD -> 44.dp; MiniPlayerStyle.SLIM -> 40.dp; MiniPlayerStyle.PILL -> 44.dp }
+    val artSize = miniArtSize(style, settings.view.miniLargeCover)
     val artShape = if (style == MiniPlayerStyle.PILL) CircleShape else if (bar) ui.smallArt else ui.shape(9.dp)
     // The shown song's length with its shown place (the chosen song's during a skip-blend, Q0), not the one fading out's.
     fun fraction() = (position.value.toFloat() / pc.shownDuration.coerceAtLeast(1)).coerceIn(0f, 1f)
@@ -243,10 +243,10 @@ fun MiniPlayer(
         Row(
             // Holding it brings up the song's actions (like, add to playlist, share…) without opening the player.
             Modifier.fillMaxSize().combinedClickable(onClick = onOpen, onLongClick = { haptics.click(); menu = true })
-                .padding(start = if (style == MiniPlayerStyle.PILL) 6.dp else if (bar) 16.dp else 8.dp, end = if (style == MiniPlayerStyle.PILL) 8.dp else if (bar) 8.dp else 4.dp),
+                .padding(start = if (style == MiniPlayerStyle.PILL) 6.dp else if (bar) (if (settings.view.miniLargeCover) 8.dp else 16.dp) else 8.dp, end = if (style == MiniPlayerStyle.PILL) 8.dp else if (bar) 8.dp else 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Artwork(com.prism.music.data.PlaylistCovers.artOf(s), with(CoverFlight) { Modifier.size(artSize).miniCover().graphicsLayer { alpha = if (returning) 0f else 1f } }, artShape, size = 226)
+            Artwork(com.prism.music.data.PlaylistCovers.artOf(s), with(CoverFlight) { Modifier.size(artSize).testTag("miniCover").miniCover().graphicsLayer { alpha = if (returning) 0f else 1f } }, artShape, size = 226)
             Spacer(Modifier.width(12.dp))
             AnimatedContent(
                 s,
@@ -257,7 +257,7 @@ fun MiniPlayer(
                 // #328: as the version picked to play in its place, if any.
                 val song = com.prism.music.data.SongVersions.shownOf(playing)
                 Column {
-                    Text(song.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+                    Text(song.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = marqueeTextStyle(song.title, MaterialTheme.typography.titleSmall))
                     if (style != MiniPlayerStyle.SLIM || song.artistText.isNotBlank()) Text(
                         song.artistText, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant,
@@ -319,3 +319,10 @@ private fun miniProgressBrush(color: com.prism.music.data.prefs.ScrubberColor, c
  */
 internal fun miniCoverProgress(c: androidx.compose.ui.graphics.Color, darkBackground: Boolean): androidx.compose.ui.graphics.Color =
     if (darkBackground) readableOnDark(c) else c
+
+/** #601 (1.8.9): the mini player's cover size; Card can opt into a slightly larger cover (52 dp vs 44 dp). */
+internal fun miniArtSize(style: MiniPlayerStyle, largeCover: Boolean): androidx.compose.ui.unit.Dp = when (style) {
+    MiniPlayerStyle.CARD -> if (largeCover) 52.dp else 44.dp
+    MiniPlayerStyle.SLIM -> 40.dp
+    MiniPlayerStyle.PILL -> 44.dp
+}

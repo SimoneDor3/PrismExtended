@@ -253,6 +253,10 @@ class AudioEffects(
         return runCatching {
             if (refuseForTest?.invoke(kind) == true) throw RuntimeException("Cannot initialize effect engine (test)")
             make(sessionId)
+        }.onSuccess {
+            // I103 (1.8.9): which effect sits on the sound, so a log from a phone that goes silent with the equalizer
+            // on (a POCO on HyperOS) says whether Android's 10-band effect was made there. Once per effect made.
+            AudioDiagnostics.log("effects", "made $kind on session $sessionId")
         }.onFailure { e ->
             if (!refusedLogged) {
                 refusedLogged = true
@@ -298,6 +302,7 @@ class AudioEffects(
                 dp.enabled = asks.equalizer
             }.isSuccess
             if (!set) {
+                if (dp != null) AudioDiagnostics.log("effects", "the 10-band equalizer took no settings on session $sessionId: the platform equalizer instead")
                 // Let go of it now rather than whenever it's collected, and fall back on the platform equalizer.
                 runCatching { dynamics?.release() }
                 dynamics = null

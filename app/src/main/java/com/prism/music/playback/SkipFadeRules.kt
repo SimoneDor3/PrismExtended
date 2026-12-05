@@ -113,7 +113,8 @@ data class SkipEnd(
  *   ([moveMs]): the session, history, lyrics and notification follow from here, as after any skip.
  * - CATCHING: the silent main player is measured against the head over [WINDOW_MS] windows and brought in step by playing
  *   5 to 20 % fast or slow for as long as the gap needs (never by seeks, which on the A16 took 0.24 to 1 s to restart and
- *   overshot), a seek only when over [SEEK_OVER_MS] off. Leads are learned apart for warmed (or downloaded) and cold songs.
+ *   overshot), a seek only when over [SEEK_OVER_MS] off (1.8.9: or over [LAST_CHANCE_MS] when speed can't close it before
+ *   the limit, [seekRatherThanNudge]). Leads are learned apart for warmed (or downloaded) and cold songs.
  * - HANDOVER: within [IN_STEP_MS], head → main over [HANDOVER_MS]; after [MAX_TRIES] tries, over [NEAR_HANDOVER_MS]
  *   within [NEAR_STEP_MS], over [SLOW_HANDOVER_MS] within [LAST_CHANCE_MS], else a [DIP_MS] dip. Then the head goes.
  *   (1.8.8.5: the two play the same sound a little apart while they cross, which sounds robotic for as long as it lasts:
@@ -315,7 +316,11 @@ class SkipFadeRules(private val curve: () -> CrossfadeCurve = { CrossfadeCurve.E
                         abs(err) <= LAST_CHANCE_MS -> handover(s, r, SLOW_HANDOVER_MS, "slow hand-over ($err ms apart after $tries tries)", err, clean = false)
                         else -> handover(s, r, DIP_MS, "dip ($err ms apart after $tries tries)", err, clean = false)
                     }
-                    abs(err) > SEEK_OVER_MS && seeks < MAX_SEEKS -> {
+                    // 1.8.9: also when speed can't close the gap before the limit (the main player's restart after the
+                    // move far slower than the lead: the mid emulator's output ran 1.15 s behind late in the suite). It
+                    // used to nudge for 5.75 s and end in a dip at the limit; the main player is silent, so the one seek,
+                    // sent ahead by the lead just learned, costs nothing heard.
+                    seeks < MAX_SEEKS && (abs(err) > SEEK_OVER_MS || seekRatherThanNudge(err, r.speed, LIMIT_MS - FINAL_MS - age)) -> {
                         seeks++; tries++
                         s.seekMs = r.headPos + (seekLeadMs * r.speed).toLong()
                         lastWasMove = true
@@ -457,6 +462,15 @@ class SkipFadeRules(private val curve: () -> CrossfadeCurve = { CrossfadeCurve.E
         fun nudgeMs(err: Long, rate: Float, speed: Float): Long = (abs(err) / (rate * speed)).toLong().coerceAtLeast(1)
 
         /**
+         * 1.8.9: [err] ms apart with [leftMs] real ms before the limit's last stretch: a nudge closing it, its settle and a
+         * window of readings wouldn't end in time, but a seek's settle and window would. Then the seek. Only past
+         * [LAST_CHANCE_MS]: closer than that the limit's slow hand-over sounds fine, and a seek could overshoot.
+         */
+        fun seekRatherThanNudge(err: Long, speed: Float, leftMs: Long): Boolean =
+            abs(err) > LAST_CHANCE_MS && leftMs >= SETTLE_SEEK_MS + WINDOW_MS &&
+                nudgeMs(err, nudgeRate(err), speed) + SETTLE_NUDGE_MS + WINDOW_MS > leftMs
+
+        /**
          * The head's level match at the fade's start (a share of full volume): the song left's level over the chosen one's,
          * never louder than full, never below [MAX_MATCH_DB] down. Not known: the song left's level unknown, no match (1);
          * the chosen song's unknown yet, the lowest (it's measured within its first 0.15 s, while the fade is near silent).
@@ -509,7 +523,7 @@ class SkipFadeRules(private val curve: () -> CrossfadeCurve = { CrossfadeCurve.E
         const val LAST_CHANCE_MS = 250L
         const val DIP_MS = 60L
         const val MAX_TRIES = 3
-        /** Only this far off is a seek worth its restart. */
+        /** Only this far off is a seek worth its restart (or closer, when speed can't close it in time: [seekRatherThanNudge]). */
         const val SEEK_OVER_MS = 1_500L
         const val MAX_SEEKS = 1
         const val WINDOW_MS = 450L

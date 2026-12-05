@@ -186,6 +186,17 @@ fun TvSettingsPlace(nav: TvNav) {
                 TvSetting(tr(R.string.tv_ambient_screen), if (settings.tv.ambientMinutes == 0) tr(R.string.never) else tr(R.string.tv_ambient_after, settings.tv.ambientMinutes), info = tr(R.string.tv_ambient_info)),
                 TvSettingAction.Choose(AMBIENT_MINUTES.map { m -> tr(R.string.tv_ambient_after, m) to { c.settings.setTvAmbientMinutes(m) } } + (tr(R.string.never) to { c.settings.setTvAmbientMinutes(0) })),
             ),
+            TvSettingRow(
+                TvSetting(
+                    tr(R.string.tv_ambient_style),
+                    if (settings.tv.ambientBlack) tr(R.string.tv_ambient_black) else tr(R.string.tv_ambient_cover),
+                    info = tr(R.string.tv_ambient_black_info),
+                ),
+                TvSettingAction.Choose(listOf(
+                    tr(R.string.tv_ambient_cover) to { c.settings.setTvAmbientBlack(false) },
+                    tr(R.string.tv_ambient_black) to { c.settings.setTvAmbientBlack(true) },
+                )),
+            ),
         ),
         // Home's rows: shown or hidden, in what order (also from the end of Home itself); the editor is TvHomeEditor.
         TvSettingGroup(tr(R.string.home), PrismIcons.Home, emptyList()) to listOf(

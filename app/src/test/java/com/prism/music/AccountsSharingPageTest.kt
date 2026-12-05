@@ -406,8 +406,8 @@ class AccountsSharingPageTest : ListeningPageHarness(SettingsPageId.ACCOUNTS_SHA
         show()
         assertBudgets("Spotify connected")
         assertEquals(listOf(accounts, otherServices, spotify, sharing), headings())
-        // Recent plays, Top songs and artists, Your playlists, Liked Songs both ways, Disconnect Spotify.
-        assertEquals(listOf(4, 1, 5, 1, 2), groupSizes())
+        // Recent plays, Top songs and artists, Your playlists, Liked Songs both ways, Also on mobile data (I55), Disconnect Spotify.
+        assertEquals(listOf(4, 1, 6, 1, 2), groupSizes())
         for (id in listOf(R.string.spot_recent, R.string.spot_top, R.string.spot_playlists, R.string.spot_likes)) assertEquals(t(id), SettingsTags.ROW_SWITCH, type(t(id)))
         // "Keep in step" only shows with the playlists on.
         assertFalse(hasTitled(t(R.string.spot_keep_in_step)))
@@ -469,8 +469,8 @@ class AccountsSharingPageTest : ListeningPageHarness(SettingsPageId.ACCOUNTS_SHA
         show()
         assertBudgets("Spotify signed in")
         assertEquals(listOf(accounts, otherServices, spotify, sharing), headings())
-        // Your playlists, Liked Songs, Disconnect Spotify.
-        assertEquals(listOf(4, 1, 3, 1, 2), groupSizes())
+        // Your playlists, Liked Songs, Also on mobile data (I55), Disconnect Spotify.
+        assertEquals(listOf(4, 1, 4, 1, 2), groupSizes())
         assertEquals(SettingsTags.ROW_SWITCH, type(t(R.string.spot_playlists)))
         assertEquals(SettingsTags.ROW_SWITCH, type(t(R.string.spot_session_likes)))
         for (id in listOf(R.string.spot_recent, R.string.spot_top, R.string.spot_likes)) assertFalse(t(id), hasTitled(t(id)))

@@ -297,6 +297,39 @@ class SkipFadeRulesTest {
         assertNormal(rules, sim)
     }
 
+    @Test fun tooFarToCloseBySpeedBeforeTheLimitItSeeksEvenUnderASecondAndAHalf() {
+        // 1.8.9 (C45 in the suite): the restart after the move 1.15 s longer than the lead. Nudging at most 20 % would take
+        // 5.75 s, past the limit, and the run ended in a dip at 12 s; the one seek, sent ahead by the lead just learned,
+        // brings the two in step well before it.
+        val sim = Sim(restartMs = 1_500)
+        val rules = press(sim)
+        run(rules, sim)
+        assertNormal(rules, sim)
+        assertEquals("one seek", 1, sim.seeks)
+        assertEquals("in step", sim.lastEnd!!.how)
+        assertTrue("clean", sim.lastEnd!!.clean)
+        assertTrue("all normal before the limit's last stretch (${sim.lastEnd!!.totalMs})", sim.lastEnd!!.totalMs < SkipFadeRules.LIMIT_MS - SkipFadeRules.FINAL_MS)
+    }
+
+    @Test fun aSeekRatherThanANudgeOnlyWhenTheNudgeCantEndInTimeAndTheSeekCan() {
+        // 1150 ms at 20 %: 5.75 s, plus its settle and window.
+        assertTrue(SkipFadeRules.seekRatherThanNudge(-1_150, 1f, 4_000))
+        assertFalse("the nudge fits", SkipFadeRules.seekRatherThanNudge(-1_150, 1f, 7_000))
+        // 600 ms at 20 %: 3 s, plus 0.95 s.
+        assertFalse(SkipFadeRules.seekRatherThanNudge(600, 1f, 4_500))
+        assertTrue(SkipFadeRules.seekRatherThanNudge(600, 1f, 3_000))
+        // At twice the speed the nudge takes half as long: it fits.
+        assertFalse(SkipFadeRules.seekRatherThanNudge(600, 2f, 3_000))
+        // Within a quarter second the limit's slow hand-over is fine: never a seek, however little time is left.
+        assertFalse(SkipFadeRules.seekRatherThanNudge(100, 1f, 2_000))
+        assertFalse(SkipFadeRules.seekRatherThanNudge(-250, 1f, 1_500))
+        assertTrue(SkipFadeRules.seekRatherThanNudge(-260, 1f, 1_500))
+        // Too late for a seek to settle and be read: the limit hands over as it stands.
+        assertFalse(SkipFadeRules.seekRatherThanNudge(-1_150, 1f, 1_000))
+        // Near step is never worth a seek.
+        assertFalse(SkipFadeRules.seekRatherThanNudge(40, 1f, 1_500))
+    }
+
     @Test fun notInStepAfterTwoTriesItHandsOverSlowlyWithinAQuarterSecondElseWithADip() {
         // Nudges that don't take: 150 ms apart for good.
         val near = Sim(restartMs = 500, nudgesWork = false)
@@ -305,12 +338,20 @@ class SkipFadeRulesTest {
         assertNormal(r1, near)
         assertTrue(near.lastEnd!!.how, near.lastEnd!!.how.startsWith("slow hand-over"))
         assertFalse(near.lastEnd!!.clean)
-        // 600 ms apart (under the seek's 1.5 s): a dip.
-        val far = Sim(restartMs = 950, nudgesWork = false)
+        // 300 ms apart (under the seek's 1.5 s, and a nudge that would close it in time): a dip.
+        val far = Sim(restartMs = 650, nudgesWork = false)
         val r2 = press(far)
         run(r2, far)
         assertNormal(r2, far)
+        assertEquals("no seek", 0, far.seeks)
         assertTrue(far.lastEnd!!.how, far.lastEnd!!.how.startsWith("dip"))
+        // 600 ms apart: a nudge (3 s) wouldn't end in time, so the one seek brings them in step (1.8.9; was a dip).
+        val farther = Sim(restartMs = 950, nudgesWork = false)
+        val r3 = press(farther)
+        run(r3, farther)
+        assertNormal(r3, farther)
+        assertEquals("one seek", 1, farther.seeks)
+        assertEquals("in step", farther.lastEnd!!.how)
     }
 
     // --- Rules that keep it safe ---

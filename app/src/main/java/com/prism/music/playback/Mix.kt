@@ -207,7 +207,17 @@ class MixEngine(
     private var clockLead = Long.MIN_VALUE
     /** How long the cross-over to the tail takes, settled as the blend comes up (0 until then). */
     private var handoverMs = 0L
+    /** C9: tracks when main.currentPosition last moved in [Phase.SYNCING] so a position stall holds the tail. */
+    private var mainPosSeen = -1L
+    private var mainPosAt = 0L
+    private var tailHeld = false
     private var loop: Job? = null
+
+    private fun resetMainStall() {
+        mainPosSeen = -1L
+        mainPosAt = 0L
+        tailHeld = false
+    }
 
     fun start() {
         if (loop?.isActive == true) return
@@ -726,6 +736,7 @@ class MixEngine(
         handoverMs = 0
         syncActionAt = SystemClock.elapsedRealtime()
         tailStoppedAt = 0L; tailStoppedMs = 0L; tailStops = 0; nextWaitedMs = 0L
+        resetMainStall()
         phase = Phase.SYNCING
         note("the tail starts playing along, ${p.startMs - pos} ms before the blend")
         return 20
@@ -771,11 +782,11 @@ class MixEngine(
         if (planned.saved != null && nextId() != planned.toId) return abort("the saved pair is no longer next", null, again = true)
         val p = following(planned) ?: return abort("nothing next to blend into (or no longer blended here)", followingWhy)
         if (p !== planned) tailFx?.disarm()
-        t.playWhenReady = main.playWhenReady
         val pos = main.currentPosition
         if (pos > p.startMs + 500 || pos < p.startMs - LEAD_MS - 2000) return abort("seeked away", null, again = true)
         val now = SystemClock.elapsedRealtime()
         if (!main.isPlaying) {
+            t.playWhenReady = main.playWhenReady
             // 1.8.7: paused (or loading) while the two are lined up. The clock goes on and the positions don't, so what was
             // read before doesn't hold after: the main player's lead over the clock put it seconds on from where it is
             // (the hand-over came early), and the two may start again apart. Read again from scratch once it plays.
@@ -785,12 +796,47 @@ class MixEngine(
             handoverMs = 0L
             syncActionAt = now
             mainLost.reset()
+            resetMainStall()
             // Looked at ten times a second, not a hundred: a pause can last.
             return 100
         }
-        if (now - syncActionAt > SETTLE_READINGS_MS) watchTail(t, now)
         watchMain(pos, "as the tail played along")
         val drift = tailPosition(t) - pos
+        // C9: when the main player's reported position stalls while still reporting isPlaying (e.g. an AudioTrack
+        // timestamp stall on the emulator or a Bluetooth/HAL glitch), hold the muted tail paused so it doesn't race
+        // seconds ahead and abort "out of step" at the blend; once main resumes, let main catch up before unpausing.
+        if (mainPosSeen != pos) {
+            mainPosSeen = pos
+            mainPosAt = now
+        }
+        val mainStalled = mainPosAt != 0L && now - mainPosAt >= MAIN_STALL_MS
+        if (mainStalled && handoverMs == 0L) {
+            if (!tailHeld) {
+                tailHeld = true
+                note("holding the tail while the ending song's position stalls at $pos ms (tail $drift ms off)")
+            }
+            mainLead = Long.MIN_VALUE; tailLead = Long.MIN_VALUE; windowFrom = 0L
+            offset = null
+            clockLead = Long.MIN_VALUE
+            syncActionAt = now
+            if (t.playWhenReady) t.playWhenReady = false
+            return 20
+        }
+        if (tailHeld) {
+            if (drift > TAIL_CATCHUP_MS && pos < p.startMs - LONG_HANDOVER_MS - TAIL_RESUME_MS) {
+                if (t.playWhenReady) t.playWhenReady = false
+                syncActionAt = now
+                return 10
+            }
+            tailHeld = false
+            syncActionAt = now
+            mainLead = Long.MIN_VALUE; tailLead = Long.MIN_VALUE; windowFrom = 0L
+            offset = null
+            clockLead = Long.MIN_VALUE
+            note("resuming the tail at $pos ms (tail $drift ms off)")
+        }
+        if (t.playWhenReady != main.playWhenReady) t.playWhenReady = main.playWhenReady
+        if (now - syncActionAt > SETTLE_READINGS_MS) watchTail(t, now)
         // A player's reported position isn't worked out afresh on every read: it's the position as of its last update,
         // which comes every few hundred ms while it's busy loading, so a reading can be that stale (never early). Each
         // player's lead over the clock is therefore taken at its freshest over a window longer than that.
@@ -1077,6 +1123,7 @@ class MixEngine(
         state.into.value = null
         if (main.playbackParameters.speed != 1f) main.playbackParameters = at(1f)
         catchUpUntil = 0L
+        resetMainStall()
         plan = null
         // The song skipped to plays as itself; the ending song's effects go with it.
         disarmMain()
@@ -1117,6 +1164,7 @@ class MixEngine(
         state.mark.value = null
         disarmMain()
         catchUpUntil = 0L
+        resetMainStall()
         phase = Phase.IDLE
         plan = null
         refusal = null
@@ -1160,6 +1208,7 @@ class MixEngine(
         if (main.playbackParameters.speed != 1f) main.playbackParameters = at(1f)
         if (!again && (phase == Phase.PREPARED || phase == Phase.SYNCING)) plan?.let { refuse(it.fromId) }
         catchUpUntil = 0L
+        resetMainStall()
         phase = Phase.IDLE
         plan = null
         if (wasOn) onSettled()
@@ -1351,6 +1400,12 @@ class MixEngine(
         private const val PREPARE_MS = 6000L
         /** The least time before the blend a late tail may still start in: enough to measure and settle once. */
         private const val MIN_SYNC_MS = 2500L
+        /** C9: reported main position unchanged this long while playing counts as a position stall. */
+        private const val MAIN_STALL_MS = 600L
+        /** C9: after a stall, resume the held tail once main catches up within this margin. */
+        private const val TAIL_CATCHUP_MS = 80L
+        /** C9: never hold the tail paused closer than this before the cross-over begins. */
+        private const val TAIL_RESUME_MS = 400L
         /** The ending song quiet this long mid-blend means its music is over. */
         private const val QUIET_HANDOFF_MS = 400L
         /** How quickly the next song comes up the rest of the way then. */

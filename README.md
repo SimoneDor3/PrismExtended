@@ -168,6 +168,7 @@ Prism connects directly from your phone to YouTube Music, to lyric services, and
 
 - **Song recognition** sends an audio fingerprint to Shazam, never the sound itself.
 - **Lyrics translation** and some pronunciation guides send the lyrics' text to Google Translate.
+- **Share to LRCLIB** sends lyrics you synced yourself to [LRCLIB](https://lrclib.net), only when you tap it. It shows you everything first: the song's title, artist, album, length and the lyrics. No account and nothing about you.
 - **Extras you turn on,** such as Last.fm, Spotify, Discord, Wikipedia bios and RSS podcasts, talk to those services.
 
 Listen Together, Blend and moving playback to another phone only talk to other devices on your Wi-Fi, and only while they're open.

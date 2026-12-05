@@ -305,6 +305,9 @@ class LibraryRepository(private val c: AppContainer) {
         } catch (e: Exception) {
             lastError.value = e.friendlyMessage()
             syncState.value = SyncState.ERROR
+        } finally {
+            // I79 (1.8.9): never left "syncing" (an Error isn't an Exception), or no sync would start again this run.
+            if (syncState.value == SyncState.SYNCING) syncState.value = SyncState.ERROR
         }
     }
 
@@ -564,7 +567,11 @@ class LibraryRepository(private val c: AppContainer) {
 
     /** The library's playlists from YouTube, with the ones just made here that it doesn't list yet ([created]). */
     internal suspend fun reloadPlaylists() {
-        runCatching { playlists.value = withPending(fetchPlaylists()) }
+        runCatching { playlists.value = withPending(fetchPlaylists()) }.onFailure {
+            if (it is kotlinx.coroutines.CancellationException) throw it
+            // I79 (1.8.9): the list stays as it was, but why is in the diagnostics now (it failed without a word).
+            com.prism.music.playback.AudioDiagnostics.log("library", "couldn't read the account's playlists (${it.javaClass.simpleName}): kept the last list")
+        }
     }
 
     /**

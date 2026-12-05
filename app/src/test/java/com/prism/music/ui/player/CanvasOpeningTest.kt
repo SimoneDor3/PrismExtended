@@ -48,8 +48,32 @@ class CanvasOpeningTest {
     @Test fun aCanvasIsUpOnlyWhenItShows() {
         assertFalse("no canvas", canvasUp(hasCanvas = false, onCover = 1f, behind = 1f))
         assertFalse("still loading", canvasUp(hasCanvas = true, onCover = 0f, behind = 0f))
-        assertTrue("on the cover", canvasUp(hasCanvas = true, onCover = 0.4f, behind = 0f))
-        assertTrue("full screen", canvasUp(hasCanvas = true, onCover = 0f, behind = 1f))
+        assertFalse("on the cover keeps the cover frame as a flight target (#667)", canvasUp(hasCanvas = true, onCover = 0.4f, behind = 0f))
+        assertTrue("full screen hides the cover", canvasUp(hasCanvas = true, onCover = 0f, behind = 1f))
+    }
+
+    @Test fun flyBackAnimatesEvenAfterASkippedOpen() {
+        // #667: opened over a full-screen canvas (fly() skipped, progress still 0f), then skipped to a song without
+        // Canvas (player rect populated) and closed. flyBack() must snap to 1f and animate down to 0f.
+        CoverFlight.mini = Rect(10f, 170f, 30f, 190f)
+        CoverFlight.player = Rect(40f, 20f, 160f, 140f)
+        val seen = ArrayList<Float>()
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            LaunchedEffect(Unit) {
+                CoverFlight.progress.snapTo(0f)
+                CoverFlight.flyBack()
+            }
+            if (CoverFlight.flying) seen += CoverFlight.progress.value
+        }
+        repeat((CoverFlight.FLIGHT_MS + 100) / 16) {
+            compose.mainClock.advanceTimeByFrame()
+            if (CoverFlight.flying) seen += CoverFlight.progress.value
+        }
+        compose.mainClock.autoAdvance = true
+        assertTrue("flyBack ran multiple frames: $seen", seen.size >= 5)
+        assertTrue("started near 1f: $seen", seen.first() > 0.8f)
+        assertTrue("ended near 0f: $seen", seen.last() < 0.2f)
     }
 
     @Test fun theCoverFliesExceptOverItsSongsCanvas() {

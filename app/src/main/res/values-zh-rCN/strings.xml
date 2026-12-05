@@ -123,7 +123,7 @@
     <string name="your_background_photos_go_in_the">你的背景照片会放进文件中</string>
     <string name="include_its_font">包含字体</string>
     <string name="only_if_the_font_s_license">仅在字体许可允许分享时</string>
-    <string name="it_looks_just_like_yours_now">它现在和你的一模一样。 </string>
+    <string name="it_looks_just_like_yours_now">"它现在和你的一模一样。 "</string>
     <string name="a_look_only_changes_how_prism">风格只改变 Prism 的外观，不会改动其他内容，“撤销”可以恢复你原来的样子。</string>
     <string name="saved_to_your_looks">已保存到你的风格</string>
     <string name="use_it">使用</string>
@@ -343,7 +343,7 @@
     <string name="gentle_motion">轻柔动效</string>
     <string name="color_fields_drift_waves_roll_and">色块缓缓漂移，波浪翻滚，涟漪扩散</string>
     <string name="reset_all_to_ambient">全部重置为“氛围”</string>
-    <string name="prism_backup">Prism 备份 </string>
+    <string name="prism_backup">"Prism 备份 "</string>
     <string name="t_1f_gb" formatted="false">%.1f GB</string>
     <string name="t_0f_mb" formatted="false">%.0f MB</string>
     <string name="backup_failed">备份失败：%1$s</string>
@@ -351,7 +351,7 @@
     <string name="back_up_prism">备份 Prism</string>
     <string name="pick_what_goes_into_the_file">选择要放入文件的内容。</string>
     <string name="about_2">约 %1$s。</string>
-    <string name="keep_it_private_it_can_sign"> 请妥善保管：它可以用你的身份登录。</string>
+    <string name="keep_it_private_it_can_sign">" 请妥善保管：它可以用你的身份登录。"</string>
     <string name="choose_where">选择位置</string>
     <string name="backing_up">正在备份…</string>
     <string name="restore_this_backup">要恢复这个备份吗？</string>
@@ -507,7 +507,7 @@
     <string name="couldn_t_move_it_here_open">无法移到这里。请重新打开播放列表后重试</string>
     <string name="couldn_t_move_it">无法移动：%1$s</string>
     <string name="mix_2">合辑</string>
-    <string name="as_it_was_when_you_last"> · 你上次打开时的样子</string>
+    <string name="as_it_was_when_you_last">" · 你上次打开时的样子"</string>
     <string name="search_in_album">在专辑中搜索</string>
     <string name="search_in">在“%1$s”中搜索</string>
     <string name="group_by_genre">按流派分组</string>
@@ -516,7 +516,7 @@
     <string name="add_songs_from_any_song_s">从任意歌曲的菜单（⋯ 或长按）→“添加到播放列表”来添加歌曲。</string>
     <string name="songs_you_add_will_show_up">你添加的歌曲会显示在这里。</string>
     <string name="sorting">正在排序…</string>
-    <string name="loading_more"> · 正在加载更多…</string>
+    <string name="loading_more">" · 正在加载更多…"</string>
     <string name="other_versions">其他版本</string>
     <string name="its_plays_count_towards_your_recommendations">它的播放记录会重新计入你的推荐</string>
     <string name="this_album">这张专辑</string>
@@ -553,10 +553,10 @@
     <string name="newest_first">最新的在前</string>
     <string name="reverse_order">倒序</string>
     <string name="with_videos">（其中 %1$s 含视频）</string>
-    <string name="downloading_3"> · %1$s 正在下载</string>
+    <string name="downloading_3">" · %1$s 正在下载"</string>
     <string name="lossless_from_your_phone_s_music">%1$s 来自手机音乐文件的无损音频</string>
     <string name="lyrics_for_karaoke">%1$s 有歌词 · %2$s 有逐字歌词</string>
-    <string name="getting_more"> · 正在获取更多…</string>
+    <string name="getting_more">" · 正在获取更多…"</string>
     <string name="downloading_4">正在下载 %1$s…</string>
     <string name="failed">失败</string>
     <string name="waiting_for_wi_fi">正在等待 Wi-Fi</string>
@@ -575,7 +575,7 @@
     <string name="try_all_again">全部重试</string>
     <string name="delete_the_smart_downloads_added_they">要删除智能下载添加的 %1$s 吗？如果智能下载保持开启，它们之后可能还会回来。</string>
     <string name="delete_the_saved_music_videos_the">要删除保存的 %1$s 音乐视频吗？歌曲仍会保留下载。</string>
-    <string name="your_lossless_files_stay_on_the"> 你的 %1$s 无损文件会留在手机上，只是不再显示在“下载”中。</string>
+    <string name="your_lossless_files_stay_on_the">" 你的 %1$s 无损文件会留在手机上，只是不再显示在“下载”中。"</string>
     <string name="light">光线</string>
     <string name="progress_and_play_the_playing_song">进度与播放按钮、正在播放的歌曲、开关</string>
     <string name="accent">强调色</string>
@@ -875,7 +875,7 @@
     <string name="your_playlists_at_the_top_the">你的播放列表在顶部，磁贴在其后</string>
     <string name="the_tiles_at_the_top_your">磁贴在顶部，你的播放列表在下方</string>
     <string name="t_1f_mb_used" formatted="false">已使用 %.1f MB</string>
-    <string name="in_progress"> · %1$s 进行中</string>
+    <string name="in_progress">" · %1$s 进行中"</string>
     <string name="open_downloads">打开下载 →</string>
     <string name="open_a_playlist_link">打开播放列表链接</string>
     <string name="youtube_com_playlist_list">youtube.com/playlist?list=…</string>
@@ -1020,7 +1020,7 @@
     <string name="every_color_finds_its_way">Every color finds its way</string>
     <string name="we_follow_the_line_of_the">We follow the line of the sound</string>
     <string name="into_the_bright_of_the_day">Into the bright of the day</string>
-    <string name="every">Every </string>
+    <string name="every">"Every "</string>
     <string name="paper_planes">Paper Planes</string>
     <string name="slow_tide">Slow Tide</string>
     <string name="made_for_you">为你打造</string>
@@ -1085,8 +1085,8 @@
     <string name="on_the_line_above_the_progress">开启后，进度条上方的歌词行和沉浸模式会按这里选择的样式、颜色、字重和大写来显示歌词。关闭后，它们保持 Prism 自己的外观。</string>
     <string name="moods_genres">心情和流派</string>
     <string name="best_fits_for_you_first">最适合你的在前</string>
-    <string name="minimal_swipe_the_cover_for_the">极简：滑动封面切换上一首或下一首，双击封面快进或快退（见下方“手势”）。 </string>
-    <string name="cover_tap_the_cover_for_the">封面：点按封面显示控制按钮；几秒后会自动收起。 </string>
+    <string name="minimal_swipe_the_cover_for_the">"极简：滑动封面切换上一首或下一首，双击封面快进或快退（见下方“手势”）。 "</string>
+    <string name="cover_tap_the_cover_for_the">"封面：点按封面显示控制按钮；几秒后会自动收起。 "</string>
     <string name="tablets_and_phones_turned_sideways_keep">平板和横屏手机仍使用左右并排的播放器。</string>
     <string name="layout">布局</string>
     <string name="tonearm">唱臂</string>
@@ -1259,8 +1259,8 @@
     <string name="the_30_days_before">之前的 30 天</string>
     <string name="this_time_yesterday">昨天同一时间</string>
     <string name="the_same_time_last_week">上周同期</string>
-    <string name="rewind_2">Rewind · </string>
-    <string name="replay_4">Replay · </string>
+    <string name="rewind_2">"Rewind · "</string>
+    <string name="replay_4">"Replay · "</string>
     <string name="rewind_3">Rewind</string>
     <string name="my_prism">我的 Prism %1$s · %2$s</string>
     <string name="share_this_slide">分享这张幻灯片</string>
@@ -1347,7 +1347,7 @@
     <string name="lossless_playback">无损播放</string>
     <string name="lossless_playback_always_plays_the_best">“无损播放”总是播放最佳音质；关闭它才能选择音质</string>
     <string name="lossless_playback_and_data_saver">“无损播放”和“流量节省”</string>
-    <string name="normalize_volume_or_crossfade_songs">“音量标准化”或“歌曲交叉淡入淡出”</string>
+    <string name="normalize_volume_or_crossfade_songs">“每首歌音量一致”或“歌曲交叉淡入淡出”</string>
     <string name="translate_lyrics">翻译歌词</string>
     <string name="pick_a_romanize_lyrics_option_first">请先选择一个“歌词罗马音”选项</string>
     <string name="lyrics_in_the_car">车载歌词</string>
@@ -1697,11 +1697,11 @@
     <string name="data_saver">流量节省</string>
     <string name="cellular_low_data">移动数据 流量 省流</string>
     <string name="sound">声音</string>
-    <string name="normalize_volume">音量标准化</string>
+    <string name="normalize_volume">每首歌音量一致</string>
     <string name="loudness_lufs_level">响度 lufs 音量 均衡</string>
     <string name="level">电平</string>
-    <string name="normalize_loudness_lufs_loud_quiet_broadcast">标准化 响度 lufs 大声 小声 广播 -14 -16 -23</string>
-    <string name="normalize_volume_level">音量标准化电平</string>
+    <string name="normalize_loudness_lufs_loud_quiet_broadcast">音量 标准化 响度 lufs 大声 小声 广播 -14 -16 -23</string>
+    <string name="normalize_volume_level">响度级别</string>
     <string name="albums_as_they_are">专辑保持原样</string>
     <string name="album_mode_normalize_album_gain">专辑模式 标准化 专辑增益</string>
     <string name="measure_songs_on_mobile_data">使用移动数据时测量歌曲</string>
@@ -2004,7 +2004,6 @@
     <string name="playback_stops_for_a_moment">播放会短暂停止</string>
     <string name="your_launcher_may_take_a_moment">启动器可能需要一会儿才会更新。</string>
     <string name="your_font_3">你的字体…</string>
-    <string name="each_kind_of_picture_can_have">每类图片都可以有自己的形状：列表中的歌曲、专辑和播放列表、艺人，以及播放器中的封面。音乐视频保持圆角。</string>
     <string name="outlined">描边</string>
     <string name="filled">填充</string>
     <string name="just_its_outline">只有轮廓</string>
@@ -2203,9 +2202,9 @@
     <string name="looked_up_as_each_song_starts">每首歌开始时查找</string>
     <string name="only_once_you_open_the_lyrics">只在你打开歌词后</string>
     <string name="off_prism_doesn_t_look_up">关闭后，使用移动数据时，Prism 在你打开歌词（播放器歌词、沉浸模式或来源列表）之前不会查找歌词。手机上已保存的歌词仍会显示，Wi-Fi 下一切照旧。</string>
-    <string name="saved_covers_play_either_way">已保存的封面始终会播放</string>
-    <string name="otherwise_they_wait_for_wi_fi">否则会等待 Wi-Fi</string>
-    <string name="for_normalize_volume_and_crossfade_1">用于音量标准化和交叉淡入淡出，每首 1–4 MB</string>
+    <string name="saved_covers_play_either_way">无论开关与否，已保存的封面都会播放。</string>
+    <string name="otherwise_they_wait_for_wi_fi">关闭：它们会等待 Wi-Fi。</string>
+    <string name="for_normalize_volume_and_crossfade_1">用于“每首歌音量一致”和交叉淡入淡出，每首 1–4 MB</string>
     <string name="normalize_volume_and_crossfade_measure_each">音量一致和交叉淡入淡出会对每首歌测量一次：它的响度、音乐如何开始和结束、它的节拍。手机上的歌曲直接在本地测量。关闭后，其余的会等待 Wi-Fi。</string>
     <string name="a_few_mb_a_song">每首几 MB</string>
     <string name="sing_needs_each_song_whole_on">跟唱需要手机上有完整的歌曲。关闭后，除非歌曲已下载或已完整播放过，否则会等待 Wi-Fi。</string>
@@ -2222,7 +2221,7 @@
     <string name="this_copy_of_prism_was_built">此版本的 Prism 未包含 Last.fm 功能。</string>
     <string name="opens_last_fm_to_let_prism">打开 Last.fm，允许 Prism 记录播放</string>
     <string name="connected_as">已连接：%1$s</string>
-    <string name="waiting_to_send"> · %1$s 条等待发送</string>
+    <string name="waiting_to_send">" · %1$s 条等待发送"</string>
     <string name="a_b_c_goes_to_last">“A、B 和 C”会以 A 的名义发送到 Last.fm</string>
     <string name="last_fm_matches_one_artist_per">Last.fm 每首歌只匹配一位艺人；有合作艺人的歌曲往往要只用主艺人名发送才能匹配。</string>
     <string name="liking_here_loves_it_on_last">在这里喜欢，即在 Last.fm 上标记为 Love</string>
@@ -2279,7 +2278,7 @@
     <string name="join_2">加入</string>
     <string name="joining">正在加入%1$s…</string>
     <string name="friends_open_listen_together_in_prism">朋友在同一 Wi-Fi 下打开 Prism 的“一起听”，点按你的会话并输入此代码。</string>
-    <string name="not_showing_up_for_them_they">对方看不到？可以通过此地址加入： </string>
+    <string name="not_showing_up_for_them_they">"对方看不到？可以通过此地址加入： "</string>
     <string name="play_something_and_everyone_hears_it">播放点什么，大家都能听到</string>
     <string name="everyone_in_the_session_hears_this">会话中的每个人都能听到</string>
     <string name="listening_2">正在收听（%1$s）</string>
@@ -2288,7 +2287,7 @@
     <string name="play_pause_and_skip_from_their">他们也能在自己的手机上播放、暂停和跳过。他们始终可以添加歌曲。</string>
     <string name="end_session">结束会话</string>
     <string name="s_session">%1$s 的会话</string>
-    <string name="listening_3"> · %1$s 人在听</string>
+    <string name="listening_3">" · %1$s 人在听"</string>
     <string name="play_here_too">在这里也播放</string>
     <string name="the_same_music_plays_on_this">这台手机会同步播放与 %1$s 相同的音乐。关闭后：只向对方的队列添加歌曲。</string>
     <string name="out_of_step">未同步</string>
@@ -2354,10 +2353,10 @@
     <string name="phone_speaker">手机扬声器</string>
     <string name="bluetooth">蓝牙</string>
     <string name="wired">有线</string>
-    <string name="playing"> · 正在播放</string>
+    <string name="playing">" · 正在播放"</string>
     <string name="prism_devices">Prism 设备</string>
     <string name="bring_here">转到这里</string>
-    <string name="connecting"> · 正在连接…</string>
+    <string name="connecting">" · 正在连接…"</string>
     <string name="none_found_they_show_here_when">未找到。支持 Google Cast（Chromecast、Google TV）或 DLNA / UPnP（通常称为媒体共享）的设备连接到此 Wi-Fi 时会显示在这里。</string>
     <string name="translation_unavailable_right_now_prism_will">暂时无法翻译。Prism 稍后会再试。</string>
     <string name="open_lyrics">打开歌词</string>
@@ -2370,7 +2369,7 @@
     <string name="no_lyrics_for_this_track">这首曲目没有歌词</string>
     <string name="change_lyrics_source">更改歌词来源</string>
     <string name="lyrics_from">歌词来自 %1$s</string>
-    <string name="karaoke"> · 逐字</string>
+    <string name="karaoke">" · 逐字"</string>
     <string name="downloading_japanese_kanji_readings">正在下载日语汉字读音… %1$s%%</string>
     <string name="couldn_t_download_the_japanese_kanji">无法下载日语汉字读音。点按重试</string>
     <string name="better_romaji_for_japanese_tap_to">更准确的日语罗马字：点按以下载读音数据（13 MB）</string>
@@ -2384,7 +2383,7 @@
     <string name="time_synced_lines">按时间同步的歌词行</string>
     <string name="plain_text">纯文本</string>
     <string name="not_available_for_this_song">这首歌没有</string>
-    <string name="censored"> · 已屏蔽</string>
+    <string name="censored">" · 已屏蔽"</string>
     <string name="search_with_another_title">用其他标题搜索</string>
     <string name="looking_up">正在查找“%1$s”</string>
     <string name="when_the_lyrics_are_listed_under">当歌词以其他名称收录时</string>
@@ -2417,17 +2416,17 @@
     <string name="source">来源</string>
     <string name="video_id">视频 ID</string>
     <string name="stream">音频流</string>
-    <string name="t_2f_mb" formatted="false"> · %.2f MB</string>
+    <string name="t_2f_mb" formatted="false">" · %.2f MB"</string>
     <string name="format">格式</string>
     <string name="hz_ch">%1$s Hz · %2$s 声道</string>
     <string name="output">输出</string>
     <string name="hz">%1$s @ %2$s Hz</string>
-    <string name="offload"> · 硬件卸载</string>
+    <string name="offload">" · 硬件卸载"</string>
     <string name="device">设备</string>
     <string name="spatializer">空间化</string>
     <string name="t_1f_lufs" formatted="false">%.1f LUFS</string>
     <string name="t_1f_db_youtube" formatted="false">%.1f dB（YouTube）</string>
-    <string name="gain_1f_db" formatted="false"> · 增益 %.1f dB</string>
+    <string name="gain_1f_db" formatted="false">" · 增益 %.1f dB"</string>
     <string name="effects">音效</string>
     <string name="buffer">缓冲</string>
     <string name="t_1f_s_d_kbps_est" formatted="false">%.1f 秒 · 约 %d kbps</string>
@@ -2642,7 +2641,7 @@
     <string name="settings_playback_sound">设置 → 播放，以及设置 → 声音和音质。</string>
     <string name="speed_pitch_slowed_sped_up_or">速度和音调：慢速、加速或任意调，在播放器的 ⋯ 中设置</string>
     <string name="how_songs_cross_in_a_crossfade">交叉淡入淡出时歌曲的过渡方式、下一首切入位置的标记，以及随之过渡的封面</string>
-    <string name="normalize_volume_s_level_and_albums">音量标准化的电平，以及保持原样的专辑</string>
+    <string name="normalize_volume_s_level_and_albums">音量一致：它的级别，以及保持原样的专辑</string>
     <string name="your_own_equalizer_presets_shared_as">你自己的均衡器预设，以代码分享，车载一个，耳塞一个</string>
     <string name="fades_for_the_sleep_timer_and">睡眠定时器以及暂停和播放时的淡入淡出</string>
     <string name="liked_how_prism_1_6_looked">喜欢 Prism 1.6 的样子？它回来了，作为一个选项。</string>
@@ -2702,7 +2701,7 @@
     <string name="sort">排序</string>
     <string name="no_matches">无匹配结果</string>
     <string name="nothing_in_matches">%1$s中没有与“%2$s”匹配的内容</string>
-    <string name="yet_more_songs_are_still_loading"> —— 更多歌曲仍在加载。</string>
+    <string name="yet_more_songs_are_still_loading">" —— 更多歌曲仍在加载。"</string>
     <string name="no_songs">没有%1$s歌曲</string>
     <string name="nothing_here_yet">这里还没有内容</string>
     <string name="start_radio">开启电台</string>
@@ -2828,7 +2827,7 @@
     <string name="ones_that_aren_t_connected_yet">尚未连接的设备</string>
     <string name="one_moment">请稍候…</string>
     <string name="move_the_music_there">把音乐转到那里</string>
-    <string name="pairs_the_first_time"> · 首次需配对</string>
+    <string name="pairs_the_first_time">" · 首次需配对"</string>
     <string name="stop_casting">停止投放</string>
     <string name="the_music_pauses_pick_this_phone">音乐会暂停；选择这台手机即可在这里继续播放</string>
     <string name="looking_on_this_wi_fi">正在此 Wi-Fi 上查找…</string>
@@ -2898,10 +2897,10 @@
     <string name="couldn_t_start">无法开始播放 %1$s</string>
     <string name="point_at_a_prism_look_s">对准 Prism 风格的二维码</string>
     <string name="hosting_code">主持中 · 代码 %1$s</string>
-    <string name="t_1_listening"> · 1 人在听</string>
+    <string name="t_1_listening">" · 1 人在听"</string>
     <string name="with">与 %1$s 一起</string>
-    <string name="adding_songs"> · 正在添加歌曲</string>
-    <string name="out_of_step_2"> · 未同步</string>
+    <string name="adding_songs">" · 正在添加歌曲"</string>
+    <string name="out_of_step_2">" · 未同步"</string>
     <string name="open_listen_together">打开“一起听”</string>
     <string name="connected_to_last_fm_as">已连接到 Last.fm：%1$s</string>
     <string name="last_fm_didn_t_connect_try">Last.fm 未能连接。请在设置中重试。</string>
@@ -2948,7 +2947,7 @@
     <string name="wouldn_t_play">无法播放</string>
     <string name="min">%1$s 分钟</string>
     <string name="downloaded_2">已下载 %1$s</string>
-    <string name="pages_2">%1$s 个页面： </string>
+    <string name="pages_2">"%1$s 个页面： "</string>
     <string name="offline">%1$s 可离线播放</string>
     <string name="copy_2">%1$s 副本</string>
     <string name="hr">%1$s 小时</string>
@@ -2959,7 +2958,7 @@
     <string name="light_2">%1$s 光线</string>
     <string name="dp">%1$s dp</string>
     <string name="kbps">%1$s %2$s kbps</string>
-    <string name="by"> · %1$s</string>
+    <string name="by">" · %1$s"</string>
     <string name="kbps_2">%1$s kbps</string>
     <string name="itag">itag %1$s</string>
     <string name="client">客户端 %1$s</string>
@@ -3528,6 +3527,9 @@
     <plurals name="plays_word">
         <item quantity="other">次播放</item>
     </plurals>
+    <plurals name="minutes_word">
+        <item quantity="other">分钟</item>
+    </plurals>
     <plurals name="songs_word">
         <item quantity="other">首歌曲</item>
     </plurals>
@@ -3741,6 +3743,9 @@
     <plurals name="downloading_n_songs">
         <item quantity="other">正在下载 %s 首歌曲</item>
     </plurals>
+    <plurals name="removing_n_downloads">
+        <item quantity="other">正在移除 %s 项下载</item>
+    </plurals>
     <string name="kind_song">歌曲</string>
     <string name="kind_video">视频</string>
     <string name="kind_album">专辑</string>
@@ -3840,7 +3845,7 @@
     <string name="lyrics_earlier">%1$s · 歌词提前</string>
     <string name="lyrics_later">%1$s · 歌词延后</string>
     <plurals name="on_n_screens">
-        <item quantity="other"> （%s 个页面）</item>
+        <item quantity="other">" （%s 个页面）"</item>
     </plurals>
     <string name="on_discord">Discord 已开启</string>
     <string name="it_didn_t_load">未能加载</string>
@@ -3866,7 +3871,7 @@
     <string name="off_a_page_changes_at_once">关闭后页面会立即切换，点按不会落在正在淡出的页面上。</string>
     <string name="fades_between_screens_keywords">动画 过渡 淡入淡出 屏幕 页面 标签</string>
     <string name="hide_status_bar_on_the_player">仅在播放器中隐藏</string>
-    <string name="only_while_the_player_its_lyrics">仅在播放器、歌词或队列打开时</string>
+    <string name="only_while_the_player_its_lyrics">在播放器上隐藏：仅在播放器、歌词或队列打开时。</string>
     <string name="volume_bar_like_the_progress_bar">音量条与进度条一致</string>
     <string name="same_style_and_thickness">进度条的样式和粗细</string>
     <string name="handle_at_the_top">顶部把手</string>
@@ -4197,7 +4202,7 @@
     <string name="own_files_keywords">mp3 aac m4a ogg opus 本地 自己的文件 我的文件 音乐 代替串流</string>
     <string name="x_from_your_file">%1$s，来自你的文件</string>
     <string name="n_from_your_own_song_files">%1$s 来自你自己的歌曲文件</string>
-    <string name="your_own_song_files_stay"> 你自己的 %1$s 个歌曲文件也会留在手机上。</string>
+    <string name="your_own_song_files_stay">" 你自己的 %1$s 个歌曲文件也会留在手机上。"</string>
     <string name="mini_player_s_play_pause">迷你播放器的播放/暂停</string>
     <string name="play_pause_button">播放/暂停按钮</string>
     <string name="the_player_and_your_phone_s_controls_still_have_it">播放器和手机的控制项中仍然保留</string>
@@ -5299,7 +5304,9 @@
     <string name="ms_new">新</string>
     <string name="ms_and_more">（还有 %1$d 个）</string>
     <string name="ms_song_plays">你已播放《%1$s》%2$d 次</string>
-    <string name="ms_hours">%1$d 小时音乐</string>
+    <plurals name="ms_hours">
+        <item quantity="other">%1$d 小时音乐</item>
+    </plurals>
     <string name="ms_songs">%1$d 首不同的歌曲</string>
     <string name="ms_streak">连续 %1$d 天</string>
     <string name="ms_top_artist">%1$s 是你 %2$d 年最常听的艺人</string>
@@ -5352,7 +5359,7 @@
     <string name="canvas_lyrics_keywords">歌词 行 全屏 控制按钮 淡出 隐藏 卡拉OK karaoke</string>
     <!-- 1.8.7 It just plays -->
     <string name="smooth_scrolling">更流畅的滚动</string>
-    <string name="smooth_scrolling_info">打开 Prism 期间，向屏幕请求最高的刷新率。在支持 90 Hz 或 120 Hz 的屏幕上，滚动看起来更流畅，但会更耗电。60 Hz 的屏幕不会有任何变化。</string>
+    <string name="smooth_scrolling_info">打开 Prism 期间，向屏幕请求最高的刷新率。在支持 90 Hz 或 120 Hz 的屏幕上，滚动看起来更流畅，但会更耗电。60 Hz 的屏幕不会有任何变化。性能模式和省电模式开启期间会将其关闭。</string>
     <string name="smooth_scrolling_keywords">120 hz 90 hz fps 刷新率 流畅 顺滑 滚动 屏幕 显示 高帧率 高刷</string>
     <string name="saved_copy_plays_its_format">播放保存在这部手机上的副本，保持保存时的格式：%1$s</string>
     <string name="premium_held_back_by_mobile_quality">Premium 的最佳音质受移动数据音质（%1$s）限制；使用 Wi-Fi 时会播放</string>
@@ -5812,6 +5819,101 @@
     <string name="screen_stays_on">保持常亮</string>
     <string name="screen_sideways_full">横屏视频铺满屏幕</string>
     <string name="screen_sideways_in_player">横屏视频留在播放器中</string>
+    <!-- 1.8.9 -->
+    <string name="tour_189_lyrics_title">歌词，来自每个人</string>
+    <string name="tour_189_lyrics_about">某首歌只有纯文本歌词，或同步歌词对不上？自己来同步吧。</string>
+    <string name="tour_189_lyrics_point_1">歌词菜单中的“%1$s”：每行开始时点按一下</string>
+    <string name="tour_189_lyrics_point_2">然后可以整体提前或延后，或只修正某一行</string>
+    <string name="tour_189_lyrics_point_3">“%1$s”，让下一位听众也能用上。发送前总会先询问</string>
+    <string name="tour_189_lyrics_point_4">歌词和歌曲对不上时，使用“%1$s”</string>
+    <string name="tour_189_lyrics_coach">打开歌词，然后点 ⋯，选择“%1$s”。</string>
+    <string name="tour_189_also_about">根据你的反馈做出的修复，以及几项你想要的功能。</string>
+    <string name="tour_189_also_drag">把歌曲拖到队列中的任意位置；按住停在边缘时列表会滚动</string>
+    <string name="tour_189_also_shuffle">%1$s：保持随机顺序，或重新随机排序</string>
+    <string name="tour_189_also_episodes">“稍后收听的单集”现在可以调整顺序，也可以移除单集</string>
+    <string name="tour_189_also_widget">把小组件拉大，按钮也会跟着变大</string>
+    <plurals name="your_n_artists">
+        <item quantity="other">你选的 %d 位艺人</item>
+    </plurals>
+    <string name="tv_ambient_style">待机画面</string>
+    <string name="tv_ambient_cover">封面和歌词</string>
+    <string name="tv_ambient_black">黑色</string>
+    <string name="tv_ambient_black_info">音乐继续播放，屏幕变为纯黑，适合 OLED 电视或昏暗的房间。</string>
+    <string name="spot_mobile_data">移动数据下也进行</string>
+    <string name="spot_mobile_data_info">使用移动数据时，也每天重新读取一次你的 Spotify 播放列表和喜欢的歌曲，无需等到连接 Wi-Fi。</string>
+    <string name="played_tap_title">随机播放时点按播放过的歌曲</string>
+    <string name="played_tap_new_shuffle">从它开始重新随机</string>
+    <string name="played_tap_keep_order">保持顺序</string>
+    <string name="played_tap_info">从它开始重新随机：播放这首歌，其他所有歌曲按新的随机顺序接在后面。保持顺序：再次播放这首歌，之后沿用原来的随机顺序。</string>
+    <string name="played_tap_keywords">随机播放 播放过 重播 重新随机 点按 顺序 上一首 历史记录</string>
+    <string name="canvas_loops_from_videos">取自音乐视频的循环画面</string>
+    <string name="sync_these_lyrics">同步这份歌词</string>
+    <string name="synced_by_you">由你同步</string>
+    <string name="lyrics_you_synced_on_this_phone">你在这台手机上同步的歌词</string>
+    <string name="sync_lyrics_title">同步歌词</string>
+    <string name="sync_lyrics_tap_hint">播放歌曲，每行开始时点按一下</string>
+    <string name="sync_lyrics_tap_line">这一行开始时点按</string>
+    <string name="sync_lyrics_tap_last">点按最后一行</string>
+    <string name="sync_lyrics_progress">第 %1$d 行，共 %2$d 行</string>
+    <string name="sync_lyrics_review">检查</string>
+    <string name="sync_lyrics_adjust_existing">调整</string>
+    <string name="sync_lyrics_re_tap">重新点按</string>
+    <string name="sync_lyrics_nudge_all">整体平移所有行</string>
+    <string name="sync_lyrics_nudge_by">已平移 %1$s</string>
+    <string name="sync_lyrics_tap_line_to_adjust">点按任意一行可调整它的时间</string>
+    <string name="sync_lyrics_stamp_now">设为当前时间</string>
+    <string name="sync_lyrics_play_line">从这一行开始播放</string>
+    <string name="sync_lyrics_restart">从头播放</string>
+    <string name="sync_lyrics_rewind">后退 5 秒</string>
+    <string name="sync_lyrics_forward">前进 5 秒</string>
+    <string name="sync_lyrics_saved">同步歌词已保存</string>
+    <string name="sync_lyrics_save_failed">无法保存</string>
+    <plurals name="sync_lyrics_untimed_lines">
+        <item quantity="other">还有 %1$d 行未设置时间</item>
+    </plurals>
+    <string name="sync_lyrics_discard_title">放弃你的时间轴？</string>
+    <string name="sync_lyrics_discard">放弃</string>
+    <string name="sync_lyrics_keep_timing">继续对时</string>
+    <string name="share_to_lrclib">分享到 LRCLIB</string>
+    <string name="report_wrong_lyrics">报告歌词错误</string>
+    <string name="lrclib_share_saved_note">已保存在这台手机上。要把这份同步歌词分享到 LRCLIB，让其他人也能用上吗？</string>
+    <string name="lrclib_share_intro">只有下面这些内容会发送给 LRCLIB。无需账号，不含任何与你有关的信息。</string>
+    <string name="lrclib_share_what_sent">将要发送的内容</string>
+    <string name="lrclib_field_title">标题</string>
+    <string name="lrclib_field_artist">艺人</string>
+    <string name="lrclib_field_album">专辑</string>
+    <string name="lrclib_field_length">时长</string>
+    <string name="lrclib_field_length_sec">%1$d 秒</string>
+    <string name="lrclib_field_synced">同步歌词</string>
+    <string name="lrclib_field_plain">纯文本歌词</string>
+    <string name="lrclib_missing_info">这首歌缺少标题、艺人或时长，无法分享到 LRCLIB。</string>
+    <string name="lrclib_requesting">正在准备发送…</string>
+    <string name="lrclib_solving">正在计算 LRCLIB 的验证…</string>
+    <string name="lrclib_solving_tries">正在计算 LRCLIB 的验证… 已尝试 %1$s 次</string>
+    <string name="lrclib_publishing">正在发送到 LRCLIB…</string>
+    <string name="lrclib_shared">已分享到 LRCLIB</string>
+    <string name="lrclib_share_failed">无法分享到 LRCLIB</string>
+    <string name="lrclib_share_failed_kept">你的同步歌词仍保存在这台手机上。</string>
+    <string name="turn_off_translation">关闭翻译</string>
+    <string name="clear_kept_copies">清除保留的副本</string>
+    <string name="clear_kept_copies_title">清除保留的播放列表副本？</string>
+    <string name="clear_kept_copies_body">将移除从 YouTube Music 复制到 Prism 的 %1$s。你的 YouTube Music 播放列表不受影响。</string>
+    <string name="cleared_kept_copies">已移除 %1$s</string>
+    <string name="collection_older_copy">无法加载最新内容。这是%1$s保留的副本。</string>
+    <string name="songs_covers_shape_info">列表和队列中的歌曲。音乐视频保留圆角。</string>
+    <string name="albums_covers_shape_info">专辑和播放列表，在所有显示其封面的地方。</string>
+    <string name="artists_pictures_shape_info">艺人，在所有显示其图片的地方。</string>
+    <string name="show_only_the_translation">仅显示翻译</string>
+    <string name="show_only_the_translation_info">在播放器歌词中用翻译替换每一行原文。没有翻译的行保持原样。</string>
+    <string name="sleep_timer_hours">小时</string>
+    <string name="sleep_timer_minutes">分钟</string>
+    <string name="sleep_timer_increase">增加</string>
+    <string name="sleep_timer_decrease">减少</string>
+    <string name="mini_player_large_cover">迷你播放器大封面</string>
+    <string name="larger_cover">更大的封面</string>
+    <string name="larger_cover_info">在“卡片”样式的迷你播放器上显示稍大一些的专辑封面。</string>
+    <string name="larger_cover_keywords">迷你播放器 更大 放大 大图 封面 插图 专辑封面 卡片 mini player cover</string>
+    <string name="larger_cover_needs">卡片样式</string>
     <string name="section_new_episodes">新单集</string>
     <string name="podcast_top_shows">热门节目</string>
 </resources>

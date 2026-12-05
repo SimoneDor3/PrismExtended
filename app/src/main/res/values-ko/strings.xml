@@ -123,7 +123,7 @@
     <string name="your_background_photos_go_in_the">배경 사진이 파일에 담겨요</string>
     <string name="include_its_font">글꼴 포함</string>
     <string name="only_if_the_font_s_license">글꼴 라이선스가 공유를 허용하는 경우에만</string>
-    <string name="it_looks_just_like_yours_now">지금 내 화면과 똑같아요. </string>
+    <string name="it_looks_just_like_yours_now">"지금 내 화면과 똑같아요. "</string>
     <string name="a_look_only_changes_how_prism">룩은 Prism의 모양만 바꾸고 다른 것은 건드리지 않아요. 실행취소하면 원래대로 돌아가요.</string>
     <string name="saved_to_your_looks">내 룩에 저장됨</string>
     <string name="use_it">사용하기</string>
@@ -343,7 +343,7 @@
     <string name="gentle_motion">은은한 움직임</string>
     <string name="color_fields_drift_waves_roll_and">색이 흐르고, 물결이 일고, 파문이 천천히 퍼져요</string>
     <string name="reset_all_to_ambient">모두 앰비언트로 초기화</string>
-    <string name="prism_backup">Prism 백업 </string>
+    <string name="prism_backup">"Prism 백업 "</string>
     <string name="t_1f_gb" formatted="false">%.1f GB</string>
     <string name="t_0f_mb" formatted="false">%.0f MB</string>
     <string name="backup_failed">백업 실패: %1$s</string>
@@ -351,7 +351,7 @@
     <string name="back_up_prism">Prism 백업</string>
     <string name="pick_what_goes_into_the_file">파일에 담을 항목을 고르세요.</string>
     <string name="about_2">약 %1$s.</string>
-    <string name="keep_it_private_it_can_sign"> 다른 사람에게 보여 주지 마세요. 내 계정으로 로그인할 수 있어요.</string>
+    <string name="keep_it_private_it_can_sign">" 다른 사람에게 보여 주지 마세요. 내 계정으로 로그인할 수 있어요."</string>
     <string name="choose_where">위치 선택</string>
     <string name="backing_up">백업 중…</string>
     <string name="restore_this_backup">이 백업을 복원할까요?</string>
@@ -507,7 +507,7 @@
     <string name="couldn_t_move_it_here_open">여기로 옮길 수 없어요. 재생목록을 다시 열고 다시 시도하세요</string>
     <string name="couldn_t_move_it">옮길 수 없어요: %1$s</string>
     <string name="mix_2">믹스</string>
-    <string name="as_it_was_when_you_last"> · 마지막으로 열었을 때의 상태</string>
+    <string name="as_it_was_when_you_last">" · 마지막으로 열었을 때의 상태"</string>
     <string name="search_in_album">앨범에서 검색</string>
     <string name="search_in">%1$s에서 검색</string>
     <string name="group_by_genre">장르별로 묶기</string>
@@ -516,7 +516,7 @@
     <string name="add_songs_from_any_song_s">곡 메뉴(⋯ 또는 길게 누르기) → 재생목록에 추가로 곡을 추가하세요.</string>
     <string name="songs_you_add_will_show_up">추가한 곡이 여기에 표시돼요.</string>
     <string name="sorting">정렬 중…</string>
-    <string name="loading_more"> · 더 불러오는 중…</string>
+    <string name="loading_more">" · 더 불러오는 중…"</string>
     <string name="other_versions">다른 버전</string>
     <string name="its_plays_count_towards_your_recommendations">이제 이 항목의 재생 기록이 다시 추천에 반영돼요</string>
     <string name="this_album">이 앨범</string>
@@ -552,11 +552,11 @@
     <string name="recently_added">최근 추가</string>
     <string name="newest_first">최신순</string>
     <string name="reverse_order">역순</string>
-    <string name="with_videos"> (동영상 포함 %1$s)</string>
-    <string name="downloading_3"> · %1$s 다운로드 중</string>
+    <string name="with_videos">" (동영상 포함 %1$s)"</string>
+    <string name="downloading_3">" · %1$s 다운로드 중"</string>
     <string name="lossless_from_your_phone_s_music">휴대전화의 음악 파일에서 가져온 무손실 %1$s</string>
     <string name="lyrics_for_karaoke">가사 %1$s · 노래방 %2$s</string>
-    <string name="getting_more"> · 더 가져오는 중…</string>
+    <string name="getting_more">" · 더 가져오는 중…"</string>
     <string name="downloading_4">%1$s 다운로드 중…</string>
     <string name="failed">실패</string>
     <string name="waiting_for_wi_fi">Wi-Fi 대기 중</string>
@@ -575,7 +575,7 @@
     <string name="try_all_again">모두 다시 시도</string>
     <string name="delete_the_smart_downloads_added_they">추가된 스마트 다운로드 %1$s을(를) 삭제할까요? 스마트 다운로드가 켜져 있으면 나중에 다시 받을 수 있어요.</string>
     <string name="delete_the_saved_music_videos_the">저장된 뮤직비디오 %1$s을(를) 삭제할까요? 곡은 다운로드된 상태로 남아요.</string>
-    <string name="your_lossless_files_stay_on_the"> 무손실 파일 %1$s은(는) 휴대전화에 그대로 남고, 다운로드 목록에서만 빠져요.</string>
+    <string name="your_lossless_files_stay_on_the">" 무손실 파일 %1$s은(는) 휴대전화에 그대로 남고, 다운로드 목록에서만 빠져요."</string>
     <string name="light">빛</string>
     <string name="progress_and_play_the_playing_song">진행 표시줄과 재생, 재생 중인 곡, 스위치</string>
     <string name="accent">강조 색상</string>
@@ -875,7 +875,7 @@
     <string name="your_playlists_at_the_top_the">재생목록이 위에, 타일은 그 아래에</string>
     <string name="the_tiles_at_the_top_your">타일이 위에, 재생목록은 그 아래에</string>
     <string name="t_1f_mb_used" formatted="false">%.1f MB 사용 중</string>
-    <string name="in_progress"> · %1$s 진행 중</string>
+    <string name="in_progress">" · %1$s 진행 중"</string>
     <string name="open_downloads">다운로드 열기 →</string>
     <string name="open_a_playlist_link">재생목록 링크 열기</string>
     <string name="youtube_com_playlist_list">youtube.com/playlist?list=…</string>
@@ -1020,7 +1020,7 @@
     <string name="every_color_finds_its_way">Every color finds its way</string>
     <string name="we_follow_the_line_of_the">We follow the line of the sound</string>
     <string name="into_the_bright_of_the_day">Into the bright of the day</string>
-    <string name="every">Every </string>
+    <string name="every">"Every "</string>
     <string name="paper_planes">Paper Planes</string>
     <string name="slow_tide">Slow Tide</string>
     <string name="made_for_you">맞춤 추천</string>
@@ -1085,8 +1085,8 @@
     <string name="on_the_line_above_the_progress">켜면 진행 표시줄 위의 가사 줄과 몰입 모드에서 여기서 고른 스타일, 색상, 굵기, 대문자로 가사를 표시해요. 끄면 Prism 기본 모양을 유지해요.</string>
     <string name="moods_genres">분위기 및 장르</string>
     <string name="best_fits_for_you_first">나에게 잘 맞는 순서로</string>
-    <string name="minimal_swipe_the_cover_for_the">미니멀: 커버를 스와이프하면 다음 곡이나 이전 곡으로, 두 번 탭하면 앞뒤로 이동해요(아래의 제스처). </string>
-    <string name="cover_tap_the_cover_for_the">커버: 커버를 탭하면 컨트롤이 나타나고, 몇 초 뒤에 다시 숨겨져요. </string>
+    <string name="minimal_swipe_the_cover_for_the">"미니멀: 커버를 스와이프하면 다음 곡이나 이전 곡으로, 두 번 탭하면 앞뒤로 이동해요(아래의 제스처). "</string>
+    <string name="cover_tap_the_cover_for_the">"커버: 커버를 탭하면 컨트롤이 나타나고, 몇 초 뒤에 다시 숨겨져요. "</string>
     <string name="tablets_and_phones_turned_sideways_keep">태블릿과 가로로 돌린 휴대전화에서는 양옆으로 나란한 플레이어가 유지돼요.</string>
     <string name="layout">레이아웃</string>
     <string name="tonearm">톤암</string>
@@ -1259,8 +1259,8 @@
     <string name="the_30_days_before">그 전 30일</string>
     <string name="this_time_yesterday">어제 이맘때</string>
     <string name="the_same_time_last_week">지난주 같은 기간</string>
-    <string name="rewind_2">Rewind · </string>
-    <string name="replay_4">Replay · </string>
+    <string name="rewind_2">"Rewind · "</string>
+    <string name="replay_4">"Replay · "</string>
     <string name="rewind_3">Rewind</string>
     <string name="my_prism">나의 Prism %1$s · %2$s</string>
     <string name="share_this_slide">이 슬라이드 공유</string>
@@ -1347,7 +1347,7 @@
     <string name="lossless_playback">무손실 재생</string>
     <string name="lossless_playback_always_plays_the_best">무손실 재생은 항상 최고 음질로 재생해요. 음질을 고르려면 끄세요</string>
     <string name="lossless_playback_and_data_saver">무손실 재생 및 데이터 절약</string>
-    <string name="normalize_volume_or_crossfade_songs">볼륨 평준화 또는 곡 크로스페이드</string>
+    <string name="normalize_volume_or_crossfade_songs">모든 곡을 같은 음량으로 또는 곡 크로스페이드</string>
     <string name="translate_lyrics">가사 번역</string>
     <string name="pick_a_romanize_lyrics_option_first">먼저 가사 로마자 표기 옵션을 고르세요</string>
     <string name="lyrics_in_the_car">자동차에서 가사 보기</string>
@@ -1697,11 +1697,11 @@
     <string name="data_saver">데이터 절약</string>
     <string name="cellular_low_data">셀룰러 저용량 데이터</string>
     <string name="sound">사운드</string>
-    <string name="normalize_volume">볼륨 평준화</string>
+    <string name="normalize_volume">모든 곡을 같은 음량으로</string>
     <string name="loudness_lufs_level">라우드니스 lufs 레벨 음량</string>
     <string name="level">레벨</string>
-    <string name="normalize_loudness_lufs_loud_quiet_broadcast">평준화 라우드니스 lufs 크게 작게 방송 -14 -16 -23</string>
-    <string name="normalize_volume_level">볼륨 평준화 레벨</string>
+    <string name="normalize_loudness_lufs_loud_quiet_broadcast">평준화 노멀라이즈 볼륨 음량 라우드니스 lufs 크게 작게 방송 -14 -16 -23</string>
+    <string name="normalize_volume_level">음량 레벨</string>
     <string name="albums_as_they_are">앨범은 원래대로</string>
     <string name="album_mode_normalize_album_gain">앨범 모드 평준화 앨범 게인</string>
     <string name="measure_songs_on_mobile_data">모바일 데이터에서 곡 측정</string>
@@ -2004,7 +2004,6 @@
     <string name="playback_stops_for_a_moment">재생이 잠시 멈춰요</string>
     <string name="your_launcher_may_take_a_moment">런처에 반영되기까지 잠시 걸릴 수 있어요.</string>
     <string name="your_font_3">내 글꼴…</string>
-    <string name="each_kind_of_picture_can_have">이미지 종류마다 모양을 따로 정할 수 있어요: 목록의 곡, 앨범과 재생목록, 아티스트, 플레이어의 커버. 뮤직비디오는 둥근 모서리를 유지해요.</string>
     <string name="outlined">윤곽선</string>
     <string name="filled">채움</string>
     <string name="just_its_outline">윤곽선만</string>
@@ -2188,7 +2187,7 @@
     <string name="songs_you_ll_likely_play_ready">들을 것 같은 곡을 오프라인으로 준비</string>
     <string name="one_space_for_music_on_your">휴대전화에 음악을 위한 하나의 공간이에요. 스트리밍한 곡은 남아 있어서 다시 들을 때 바로 시작되고 데이터도 쓰지 않으며, 다음에 들을 가능성이 가장 높은 곡은 조금씩 미리 다운로드돼요. 공간이 가득 차면 다시 들을 가능성이 가장 낮은 곡부터 비워요. 내가 듣고, 끝까지 듣고, 건너뛰고, 좋아요 한 곡을 바탕으로 휴대전화에서 학습해요. 끄면 들은 곡만 보관해요.</string>
     <string name="space_to_use_2">사용할 공간: %1$s</string>
-    <string name="it_stops_when_storage_runs_low"> (저장공간이 부족하면 멈춰요)</string>
+    <string name="it_stops_when_storage_runs_low">" (저장공간이 부족하면 멈춰요)"</string>
     <string name="your_own_downloads_stay">직접 다운로드한 곡은 남아요</string>
     <string name="removes_the_songs_it_downloaded_ahead">미리 다운로드한 곡과 스트리밍하며 보관한 곡을 삭제해요.</string>
     <string name="downloaded_songs_keep_theirs">다운로드한 곡은 커버를 보관해요</string>
@@ -2203,9 +2202,9 @@
     <string name="looked_up_as_each_song_starts">각 곡이 시작될 때 찾아요</string>
     <string name="only_once_you_open_the_lyrics">가사를 열었을 때만</string>
     <string name="off_prism_doesn_t_look_up">끄면 모바일 데이터에서는 가사를 열 때까지(플레이어의 가사, 몰입 모드, 소스 목록) 찾지 않아요. 휴대전화에 이미 저장된 가사는 계속 표시되고, Wi-Fi에서는 아무것도 바뀌지 않아요.</string>
-    <string name="saved_covers_play_either_way">저장된 커버는 어느 쪽이든 재생돼요</string>
-    <string name="otherwise_they_wait_for_wi_fi">그 외에는 Wi-Fi를 기다려요</string>
-    <string name="for_normalize_volume_and_crossfade_1">볼륨 평준화와 크로스페이드용, 곡당 1–4MB</string>
+    <string name="saved_covers_play_either_way">저장된 커버는 어느 쪽이든 재생돼요.</string>
+    <string name="otherwise_they_wait_for_wi_fi">끄면: Wi-Fi를 기다려요.</string>
+    <string name="for_normalize_volume_and_crossfade_1">모든 곡을 같은 음량으로 및 크로스페이드용, 곡당 1–4MB</string>
     <string name="normalize_volume_and_crossfade_measure_each">같은 음량과 크로스페이드는 각 곡을 한 번 측정해요: 음량, 음악이 시작하고 끝나는 방식, 비트. 휴대전화에 있는 곡은 거기서 측정해요. 끄면 나머지는 Wi-Fi를 기다려요.</string>
     <string name="a_few_mb_a_song">곡당 몇 MB</string>
     <string name="sing_needs_each_song_whole_on">따라 부르기는 휴대전화에 곡 전체가 있어야 해요. 끄면 곡을 다운로드했거나 이미 끝까지 들은 경우가 아니면 Wi-Fi를 기다려요.</string>
@@ -2222,7 +2221,7 @@
     <string name="this_copy_of_prism_was_built">이 Prism은 Last.fm 없이 빌드됐어요.</string>
     <string name="opens_last_fm_to_let_prism">Last.fm을 열어 Prism의 스크로블을 허용해요</string>
     <string name="connected_as">%1$s(으)로 연결됨</string>
-    <string name="waiting_to_send"> · %1$s개 전송 대기 중</string>
+    <string name="waiting_to_send">" · %1$s개 전송 대기 중"</string>
     <string name="a_b_c_goes_to_last">\"A, B &amp; C\"를 Last.fm에 A로 보내요</string>
     <string name="last_fm_matches_one_artist_per">Last.fm은 곡마다 아티스트 한 명만 매칭해요. 게스트가 참여한 곡은 메인 아티스트만으로 보내야 매칭되는 경우가 많아요.</string>
     <string name="liking_here_loves_it_on_last">여기서 좋아요를 누르면 Last.fm에서 Love 표시돼요</string>
@@ -2279,7 +2278,7 @@
     <string name="join_2">참여</string>
     <string name="joining">%1$s 참여 중…</string>
     <string name="friends_open_listen_together_in_prism">친구가 같은 Wi-Fi에서 Prism의 함께 듣기를 열고, 내 세션을 탭한 다음 이 코드를 입력하면 돼요.</string>
-    <string name="not_showing_up_for_them_they">친구에게 보이지 않나요? 이 주소로 참여할 수 있어요: </string>
+    <string name="not_showing_up_for_them_they">"친구에게 보이지 않나요? 이 주소로 참여할 수 있어요: "</string>
     <string name="play_something_and_everyone_hears_it">무언가 재생하면 모두가 들어요</string>
     <string name="everyone_in_the_session_hears_this">세션의 모든 사람이 이 곡을 들어요</string>
     <string name="listening_2">듣는 중(%1$s)</string>
@@ -2288,7 +2287,7 @@
     <string name="play_pause_and_skip_from_their">게스트도 자기 휴대전화에서 재생, 일시중지, 건너뛰기를 할 수 있어요. 곡 추가는 항상 가능해요.</string>
     <string name="end_session">세션 종료</string>
     <string name="s_session">%1$s님의 세션</string>
-    <string name="listening_3"> · %1$s명 듣는 중</string>
+    <string name="listening_3">" · %1$s명 듣는 중"</string>
     <string name="play_here_too">여기서도 재생</string>
     <string name="the_same_music_plays_on_this">%1$s님과 맞춰서 이 휴대전화에서도 같은 음악이 재생돼요. 끄면 상대방 대기열에 곡만 추가해요.</string>
     <string name="out_of_step">싱크가 맞지 않음</string>
@@ -2354,10 +2353,10 @@
     <string name="phone_speaker">휴대전화 스피커</string>
     <string name="bluetooth">Bluetooth</string>
     <string name="wired">유선</string>
-    <string name="playing"> · 재생 중</string>
+    <string name="playing">" · 재생 중"</string>
     <string name="prism_devices">Prism 기기</string>
     <string name="bring_here">여기로 가져오기</string>
-    <string name="connecting"> · 연결하는 중…</string>
+    <string name="connecting">" · 연결하는 중…"</string>
     <string name="none_found_they_show_here_when">찾은 기기가 없어요. 같은 Wi-Fi에서 Google Cast(Chromecast, Google TV)나 DLNA / UPnP(흔히 미디어 공유라고 해요)를 지원하는 기기가 여기에 표시돼요.</string>
     <string name="translation_unavailable_right_now_prism_will">지금은 번역을 사용할 수 없어요. 잠시 후 Prism이 다시 시도해요.</string>
     <string name="open_lyrics">가사 열기</string>
@@ -2370,7 +2369,7 @@
     <string name="no_lyrics_for_this_track">이 트랙에는 가사가 없어요</string>
     <string name="change_lyrics_source">가사 소스 변경</string>
     <string name="lyrics_from">가사 제공: %1$s</string>
-    <string name="karaoke"> · 노래방</string>
+    <string name="karaoke">" · 노래방"</string>
     <string name="downloading_japanese_kanji_readings">일본어 한자 읽기 다운로드 중… %1$s%%</string>
     <string name="couldn_t_download_the_japanese_kanji">일본어 한자 읽기를 다운로드할 수 없어요. 탭하여 다시 시도하세요</string>
     <string name="better_romaji_for_japanese_tap_to">일본어 로마지를 더 정확하게: 탭해서 읽기 데이터 다운로드(13MB)</string>
@@ -2384,7 +2383,7 @@
     <string name="time_synced_lines">시간에 맞춘 줄</string>
     <string name="plain_text">일반 텍스트</string>
     <string name="not_available_for_this_song">이 곡에는 사용할 수 없어요</string>
-    <string name="censored"> · 검열됨</string>
+    <string name="censored">" · 검열됨"</string>
     <string name="search_with_another_title">다른 제목으로 검색</string>
     <string name="looking_up">\"%1$s\" 찾는 중</string>
     <string name="when_the_lyrics_are_listed_under">가사가 다른 이름으로 올라와 있을 때</string>
@@ -2417,17 +2416,17 @@
     <string name="source">소스</string>
     <string name="video_id">동영상 ID</string>
     <string name="stream">스트림</string>
-    <string name="t_2f_mb" formatted="false"> · %.2f MB</string>
+    <string name="t_2f_mb" formatted="false">" · %.2f MB"</string>
     <string name="format">형식</string>
     <string name="hz_ch">%1$s Hz · %2$s 채널</string>
     <string name="output">출력</string>
     <string name="hz">%1$s @ %2$s Hz</string>
-    <string name="offload"> · 오프로드</string>
+    <string name="offload">" · 오프로드"</string>
     <string name="device">기기</string>
     <string name="spatializer">공간화</string>
     <string name="t_1f_lufs" formatted="false">%.1f LUFS</string>
     <string name="t_1f_db_youtube" formatted="false">%.1f dB (YouTube)</string>
-    <string name="gain_1f_db" formatted="false"> · 게인 %.1f dB</string>
+    <string name="gain_1f_db" formatted="false">" · 게인 %.1f dB"</string>
     <string name="effects">효과</string>
     <string name="buffer">버퍼</string>
     <string name="t_1f_s_d_kbps_est" formatted="false">%.1f초 · 약 %d kbps</string>
@@ -2642,7 +2641,7 @@
     <string name="settings_playback_sound">설정 → 재생, 그리고 설정 → 사운드 및 음질.</string>
     <string name="speed_pitch_slowed_sped_up_or">속도 및 음높이: 플레이어의 ⋯에서 슬로우, 스피드업, 또는 원하는 키로</string>
     <string name="how_songs_cross_in_a_crossfade">크로스페이드에서 곡이 교차하는 방식, 다음 곡이 들어오는 위치 표시, 함께 전환되는 커버</string>
-    <string name="normalize_volume_s_level_and_albums">볼륨 평준화 레벨, 앨범은 원래대로 유지</string>
+    <string name="normalize_volume_s_level_and_albums">모든 곡을 같은 음량으로: 음량 레벨, 앨범은 원래대로 유지</string>
     <string name="your_own_equalizer_presets_shared_as">코드로 공유하는 나만의 이퀄라이저 프리셋, 자동차용과 이어폰용 따로</string>
     <string name="fades_for_the_sleep_timer_and">취침 타이머와 일시중지·재생 시 페이드</string>
     <string name="liked_how_prism_1_6_looked">Prism 1.6의 모양이 좋았나요? 선택할 수 있게 돌아왔어요.</string>
@@ -2702,7 +2701,7 @@
     <string name="sort">정렬</string>
     <string name="no_matches">일치하는 항목 없음</string>
     <string name="nothing_in_matches">%1$s에서 \"%2$s\"과(와) 일치하는 항목이 없어요</string>
-    <string name="yet_more_songs_are_still_loading"> — 아직 곡을 더 불러오는 중이에요.</string>
+    <string name="yet_more_songs_are_still_loading">" — 아직 곡을 더 불러오는 중이에요."</string>
     <string name="no_songs">%1$s 곡 없음</string>
     <string name="nothing_here_yet">아직 아무것도 없어요</string>
     <string name="start_radio">라디오 시작</string>
@@ -2828,7 +2827,7 @@
     <string name="ones_that_aren_t_connected_yet">아직 연결되지 않은 기기</string>
     <string name="one_moment">잠시만요…</string>
     <string name="move_the_music_there">음악을 그쪽으로 옮기기</string>
-    <string name="pairs_the_first_time"> · 처음에 페어링해요</string>
+    <string name="pairs_the_first_time">" · 처음에 페어링해요"</string>
     <string name="stop_casting">전송 중지</string>
     <string name="the_music_pauses_pick_this_phone">음악이 일시중지돼요. 여기서 계속 들으려면 이 휴대전화를 고르세요</string>
     <string name="looking_on_this_wi_fi">이 Wi-Fi에서 찾는 중…</string>
@@ -2898,10 +2897,10 @@
     <string name="couldn_t_start">%1$s을(를) 시작할 수 없어요</string>
     <string name="point_at_a_prism_look_s">Prism 룩 코드를 비추세요</string>
     <string name="hosting_code">호스팅 중 · 코드 %1$s</string>
-    <string name="t_1_listening"> · 1명 듣는 중</string>
+    <string name="t_1_listening">" · 1명 듣는 중"</string>
     <string name="with">%1$s님과 함께</string>
-    <string name="adding_songs"> · 곡 추가 중</string>
-    <string name="out_of_step_2"> · 싱크가 맞지 않음</string>
+    <string name="adding_songs">" · 곡 추가 중"</string>
+    <string name="out_of_step_2">" · 싱크가 맞지 않음"</string>
     <string name="open_listen_together">함께 듣기 열기</string>
     <string name="connected_to_last_fm_as">Last.fm에 %1$s(으)로 연결했어요</string>
     <string name="last_fm_didn_t_connect_try">Last.fm에 연결하지 못했어요. 설정에서 다시 시도하세요.</string>
@@ -2948,7 +2947,7 @@
     <string name="wouldn_t_play">재생되지 않아요</string>
     <string name="min">%1$s분</string>
     <string name="downloaded_2">%1$s 다운로드됨</string>
-    <string name="pages_2">%1$s 페이지: </string>
+    <string name="pages_2">"%1$s 페이지: "</string>
     <string name="offline">오프라인 %1$s</string>
     <string name="copy_2">%1$s 사본</string>
     <string name="hr">%1$s시간</string>
@@ -2959,7 +2958,7 @@
     <string name="light_2">%1$s 빛</string>
     <string name="dp">%1$s dp</string>
     <string name="kbps">%1$s %2$s kbps</string>
-    <string name="by"> · %1$s</string>
+    <string name="by">" · %1$s"</string>
     <string name="kbps_2">%1$s kbps</string>
     <string name="itag">itag %1$s</string>
     <string name="client">클라이언트 %1$s</string>
@@ -3528,6 +3527,9 @@
     <plurals name="plays_word">
         <item quantity="other">재생</item>
     </plurals>
+    <plurals name="minutes_word">
+        <item quantity="other">분</item>
+    </plurals>
     <plurals name="songs_word">
         <item quantity="other">곡</item>
     </plurals>
@@ -3550,7 +3552,7 @@
         <item quantity="other">파일 %s개의 가사를 가져오는 중…</item>
     </plurals>
     <plurals name="n_playlists_couldn_t_be_read">
-        <item quantity="other"> (재생목록 %s개를 읽을 수 없어요)</item>
+        <item quantity="other">" (재생목록 %s개를 읽을 수 없어요)"</item>
     </plurals>
     <plurals name="taste_match_n_songs">
         <item quantity="other">취향 일치도 %1$s%% · %2$s곡</item>
@@ -3741,6 +3743,9 @@
     <plurals name="downloading_n_songs">
         <item quantity="other">%s곡 다운로드 중</item>
     </plurals>
+    <plurals name="removing_n_downloads">
+        <item quantity="other">다운로드 %s개 삭제 중</item>
+    </plurals>
     <string name="kind_song">노래</string>
     <string name="kind_video">동영상</string>
     <string name="kind_album">앨범</string>
@@ -3840,7 +3845,7 @@
     <string name="lyrics_earlier">%1$s · 가사 빠르게</string>
     <string name="lyrics_later">%1$s · 가사 늦게</string>
     <plurals name="on_n_screens">
-        <item quantity="other"> (화면 %s개)</item>
+        <item quantity="other">" (화면 %s개)"</item>
     </plurals>
     <string name="on_discord">Discord에서 사용 중</string>
     <string name="it_didn_t_load">불러오지 못했어요</string>
@@ -3866,7 +3871,7 @@
     <string name="off_a_page_changes_at_once">끄면 페이지가 바로 바뀌어서, 사라지는 페이지를 잘못 누를 일이 없어요.</string>
     <string name="fades_between_screens_keywords">애니메이션 전환 페이드 화면 페이지 탭</string>
     <string name="hide_status_bar_on_the_player">플레이어에서만 숨기기</string>
-    <string name="only_while_the_player_its_lyrics">플레이어, 가사 또는 대기열이 열려 있을 때만</string>
+    <string name="only_while_the_player_its_lyrics">플레이어에서 숨김: 플레이어, 가사 또는 대기열이 열려 있을 때만 숨겨요.</string>
     <string name="volume_bar_like_the_progress_bar">진행 막대와 같은 볼륨 막대</string>
     <string name="same_style_and_thickness">진행 막대의 스타일과 두께</string>
     <string name="handle_at_the_top">상단 핸들</string>
@@ -4197,7 +4202,7 @@
     <string name="own_files_keywords">mp3 aac m4a ogg opus 로컬 내 파일 음악 파일 스트림 대신 휴대전화 파일</string>
     <string name="x_from_your_file">%1$s, 내 파일</string>
     <string name="n_from_your_own_song_files">내 음악 파일에서 %1$s곡</string>
-    <string name="your_own_song_files_stay"> 내 음악 파일 %1$s개도 휴대전화에 그대로 남아요.</string>
+    <string name="your_own_song_files_stay">" 내 음악 파일 %1$s개도 휴대전화에 그대로 남아요."</string>
     <string name="mini_player_s_play_pause">미니 플레이어의 재생/일시정지</string>
     <string name="play_pause_button">재생/일시정지 버튼</string>
     <string name="the_player_and_your_phone_s_controls_still_have_it">플레이어와 휴대전화의 컨트롤에는 그대로 있어요</string>
@@ -5299,7 +5304,9 @@
     <string name="ms_new">새 마일스톤</string>
     <string name="ms_and_more">(+%1$d개 더)</string>
     <string name="ms_song_plays">%1$s을(를) %2$d번 재생했어요</string>
-    <string name="ms_hours">음악 %1$d시간</string>
+    <plurals name="ms_hours">
+        <item quantity="other">음악 %1$d시간</item>
+    </plurals>
     <string name="ms_songs">서로 다른 곡 %1$d개</string>
     <string name="ms_streak">%1$d일 연속</string>
     <string name="ms_top_artist">%1$s, %2$d년 나의 최애 아티스트</string>
@@ -5352,7 +5359,7 @@
     <string name="canvas_lyrics_keywords">가사 줄 전체 화면 컨트롤 사라짐 숨기기 노래방 카라오케</string>
     <!-- 1.8.7 It just plays -->
     <string name="smooth_scrolling">더 부드러운 스크롤</string>
-    <string name="smooth_scrolling_info">Prism을 열어 두는 동안 화면에 가장 빠른 주사율을 요청해요. 90Hz나 120Hz를 지원하는 화면에서는 스크롤이 더 부드럽게 보이지만 배터리를 더 많이 써요. 60Hz 화면에서는 달라지는 게 없어요.</string>
+    <string name="smooth_scrolling_info">Prism을 열어 두는 동안 화면에 가장 빠른 주사율을 요청해요. 90Hz나 120Hz를 지원하는 화면에서는 스크롤이 더 부드럽게 보이지만 배터리를 더 많이 써요. 60Hz 화면에서는 달라지는 게 없어요. 성능 모드나 절전 모드가 켜져 있는 동안에는 이 기능이 꺼져요.</string>
     <string name="smooth_scrolling_keywords">120 hz 90 hz fps 주사율 부드러운 스크롤 화면 디스플레이 고주사율 프레임</string>
     <string name="saved_copy_plays_its_format">이 휴대전화에 저장된 사본을 저장된 형식 그대로 재생해요: %1$s</string>
     <string name="premium_held_back_by_mobile_quality">모바일 데이터 음질(%1$s) 설정 때문에 Premium의 최고 음질이 제한돼요. Wi-Fi에서는 재생돼요</string>
@@ -5812,6 +5819,101 @@
     <string name="screen_stays_on">계속 켜짐</string>
     <string name="screen_sideways_full">가로 동영상은 전체 화면</string>
     <string name="screen_sideways_in_player">가로 동영상은 플레이어 안에서</string>
+    <!-- 1.8.9 -->
+    <string name="tour_189_lyrics_title">모두가 함께 만드는 가사</string>
+    <string name="tour_189_lyrics_about">일반 가사만 있거나 싱크가 어긋난 곡이 있나요? 직접 싱크를 맞춰 보세요.</string>
+    <string name="tour_189_lyrics_point_1">가사 메뉴의 \'%1$s\': 각 줄이 시작할 때 탭하세요</string>
+    <string name="tour_189_lyrics_point_2">그런 다음 전체를 앞당기거나 늦추고, 한 줄만 고칠 수도 있어요</string>
+    <string name="tour_189_lyrics_point_3">\'%1$s\'로 다음 사람도 받을 수 있게 해요. 보내기 전에 항상 물어봐요</string>
+    <string name="tour_189_lyrics_point_4">곡의 가사가 어긋날 때는 \'%1$s\'</string>
+    <string name="tour_189_lyrics_coach">가사를 열고 ⋯에서 \'%1$s\'를 선택하세요.</string>
+    <string name="tour_189_also_about">여러분의 제보로 고친 부분과, 요청하신 몇 가지 기능이에요.</string>
+    <string name="tour_189_also_drag">대기열 어디로든 곡을 드래그하세요. 가장자리에 대고 있으면 스크롤돼요</string>
+    <string name="tour_189_also_shuffle">%1$s: 섞인 순서를 유지하거나 다시 섞기</string>
+    <string name="tour_189_also_episodes">\'나중에 들을 에피소드\'의 순서를 바꾸고 에피소드를 뺄 수 있어요</string>
+    <string name="tour_189_also_widget">위젯을 크게 만들면 버튼도 커져요</string>
+    <plurals name="your_n_artists">
+        <item quantity="other">내 아티스트 %d명</item>
+    </plurals>
+    <string name="tv_ambient_style">대기 화면</string>
+    <string name="tv_ambient_cover">커버와 가사</string>
+    <string name="tv_ambient_black">검은색</string>
+    <string name="tv_ambient_black_info">음악은 계속 재생하면서 화면을 완전히 검게 만들어요. OLED TV나 어두운 방에 좋아요.</string>
+    <string name="spot_mobile_data">모바일 데이터에서도</string>
+    <string name="spot_mobile_data_info">Wi-Fi를 기다리지 않고, 모바일 데이터에서도 하루에 한 번 Spotify 재생목록과 좋아요 표시한 곡을 다시 읽어요.</string>
+    <string name="played_tap_title">셔플 중 재생한 곡을 탭할 때</string>
+    <string name="played_tap_new_shuffle">이 곡부터 새로 섞기</string>
+    <string name="played_tap_keep_order">순서 유지</string>
+    <string name="played_tap_info">이 곡부터 새로 섞기: 탭한 곡이 재생되고 다른 모든 곡이 새 순서로 이어져요. 순서 유지: 탭한 곡이 다시 재생되고, 거기서부터 섞인 순서가 그대로 이어져요.</string>
+    <string name="played_tap_keywords">셔플 재생한 곡 다시 재셔플 탭 순서 이전 기록</string>
+    <string name="canvas_loops_from_videos">뮤직비디오에서 만든 루프</string>
+    <string name="sync_these_lyrics">이 가사 싱크 맞추기</string>
+    <string name="synced_by_you">내가 싱크 맞춤</string>
+    <string name="lyrics_you_synced_on_this_phone">이 휴대전화에서 직접 싱크를 맞춘 가사</string>
+    <string name="sync_lyrics_title">가사 싱크 맞추기</string>
+    <string name="sync_lyrics_tap_hint">곡을 재생하고 각 줄이 시작할 때 탭하세요</string>
+    <string name="sync_lyrics_tap_line">이 줄이 시작할 때 탭</string>
+    <string name="sync_lyrics_tap_last">마지막 줄 탭</string>
+    <string name="sync_lyrics_progress">%2$d줄 중 %1$d줄</string>
+    <string name="sync_lyrics_review">검토</string>
+    <string name="sync_lyrics_adjust_existing">조정</string>
+    <string name="sync_lyrics_re_tap">다시 탭하기</string>
+    <string name="sync_lyrics_nudge_all">모든 줄 이동</string>
+    <string name="sync_lyrics_nudge_by">%1$s 이동함</string>
+    <string name="sync_lyrics_tap_line_to_adjust">줄을 탭해서 타이밍을 조정하세요</string>
+    <string name="sync_lyrics_stamp_now">지금 위치로 설정</string>
+    <string name="sync_lyrics_play_line">이 줄부터 재생</string>
+    <string name="sync_lyrics_restart">곡 처음부터</string>
+    <string name="sync_lyrics_rewind">5초 뒤로</string>
+    <string name="sync_lyrics_forward">5초 앞으로</string>
+    <string name="sync_lyrics_saved">싱크 가사를 저장했어요</string>
+    <string name="sync_lyrics_save_failed">저장할 수 없습니다</string>
+    <plurals name="sync_lyrics_untimed_lines">
+        <item quantity="other">%1$d줄의 타이밍이 아직 설정되지 않았습니다</item>
+    </plurals>
+    <string name="sync_lyrics_discard_title">설정한 타이밍을 버릴까요?</string>
+    <string name="sync_lyrics_discard">버리기</string>
+    <string name="sync_lyrics_keep_timing">계속 맞추기</string>
+    <string name="share_to_lrclib">LRCLIB에 공유</string>
+    <string name="report_wrong_lyrics">잘못된 가사 신고</string>
+    <string name="lrclib_share_saved_note">이 휴대전화에 저장했어요. 다른 사람도 받을 수 있게 이 싱크 가사를 LRCLIB에 공유할까요?</string>
+    <string name="lrclib_share_intro">아래 항목만 LRCLIB에 보내요. 계정도, 나에 관한 정보도 보내지 않아요.</string>
+    <string name="lrclib_share_what_sent">보낼 내용</string>
+    <string name="lrclib_field_title">제목</string>
+    <string name="lrclib_field_artist">아티스트</string>
+    <string name="lrclib_field_album">앨범</string>
+    <string name="lrclib_field_length">길이</string>
+    <string name="lrclib_field_length_sec">%1$d초</string>
+    <string name="lrclib_field_synced">싱크 가사</string>
+    <string name="lrclib_field_plain">일반 가사</string>
+    <string name="lrclib_missing_info">이 곡에는 제목, 아티스트 또는 길이 정보가 없어서 LRCLIB에 공유할 수 없어요.</string>
+    <string name="lrclib_requesting">보낼 준비 중…</string>
+    <string name="lrclib_solving">LRCLIB 확인 과제 푸는 중…</string>
+    <string name="lrclib_solving_tries">LRCLIB 확인 과제 푸는 중… %1$s회 시도</string>
+    <string name="lrclib_publishing">LRCLIB에 보내는 중…</string>
+    <string name="lrclib_shared">LRCLIB에 공유했어요</string>
+    <string name="lrclib_share_failed">LRCLIB에 공유하지 못했어요</string>
+    <string name="lrclib_share_failed_kept">싱크 가사는 이 휴대전화에 그대로 저장되어 있어요.</string>
+    <string name="turn_off_translation">번역 끄기</string>
+    <string name="clear_kept_copies">보관한 사본 지우기</string>
+    <string name="clear_kept_copies_title">보관한 재생목록 사본을 지울까요?</string>
+    <string name="clear_kept_copies_body">YouTube Music에서 Prism으로 복사한 %1$s를 삭제해요. YouTube Music 재생목록은 그대로예요.</string>
+    <string name="cleared_kept_copies">%1$s 삭제함</string>
+    <string name="collection_older_copy">최신 내용을 불러오지 못했어요. %1$s에 보관한 사본이에요.</string>
+    <string name="songs_covers_shape_info">목록과 대기열의 노래. 뮤직비디오는 둥근 모서리를 그대로 유지해요.</string>
+    <string name="albums_covers_shape_info">앨범과 재생목록의 커버가 보이는 모든 곳.</string>
+    <string name="artists_pictures_shape_info">아티스트 사진이 보이는 모든 곳.</string>
+    <string name="show_only_the_translation">번역만 표시</string>
+    <string name="show_only_the_translation_info">플레이어 가사에서 원문 대신 번역을 표시합니다. 번역이 없는 줄은 원문 그대로 유지됩니다.</string>
+    <string name="sleep_timer_hours">시간</string>
+    <string name="sleep_timer_minutes">분</string>
+    <string name="sleep_timer_increase">늘리기</string>
+    <string name="sleep_timer_decrease">줄이기</string>
+    <string name="mini_player_large_cover">미니 플레이어 커버 크게</string>
+    <string name="larger_cover">더 큰 커버</string>
+    <string name="larger_cover_info">카드 스타일 미니 플레이어에서 앨범 커버를 조금 더 크게 보여줘요.</string>
+    <string name="larger_cover_keywords">미니 플레이어 크게 더 큰 확대 커버 아트워크 앨범 아트 카드 mini player cover</string>
+    <string name="larger_cover_needs">카드 스타일</string>
     <string name="section_new_episodes">새 에피소드</string>
     <string name="podcast_top_shows">인기 프로그램</string>
 </resources>

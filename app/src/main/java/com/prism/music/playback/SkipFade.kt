@@ -59,6 +59,61 @@ class SkipFade(
 ) {
     val rules = SkipFadeRules(curve)
 
+    /** The chosen song, as it's shown while the main player is still on the one it leaves ([shown]). */
+    class Shown(
+        /** Its place in the main player's queue. */
+        val index: Int,
+        val item: MediaItem,
+        /** How long it is (ms): the head's own reading once loaded, else the queue's; [C.TIME_UNSET] when neither knows. */
+        val durationMs: Long,
+        /** Where the head is in it. */
+        val positionMs: () -> Long,
+    )
+
+    /**
+     * I92: what the session (notification, lock screen, car, watch) shows instead of the main player's song: the chosen
+     * one, from the press until the main player moves to it, as Prism's own player does. Null otherwise, and when the
+     * queue no longer has it in that place (a new queue, an edit): then whatever the main player says.
+     */
+    val shown: Shown?
+        get() {
+            val h = head ?: return null
+            if (!rules.pending) return null
+            val t = rules.target
+            if (t !in 0 until main.mediaItemCount) return null
+            val item = main.getMediaItemAt(t)
+            if (item.mediaId != toId) return null
+            val duration = h.duration.takeIf { it > 0 } ?: item.mediaMetadata.durationMs?.takeIf { it > 0 } ?: C.TIME_UNSET
+            // A reading may be asked for after the head is gone: the last one stands.
+            var last = h.currentPosition.coerceAtLeast(0L)
+            return Shown(t, item, duration) { if (head === h) last = h.currentPosition.coerceAtLeast(0L); last }
+        }
+
+    /**
+     * I92: the main player is loading [mediaId] after its move (or a catch-up seek) while the head carries the sound on:
+     * that's music playing, not loading ([MixState.carrying], as at a crossfade's hand-over).
+     */
+    fun carries(mediaId: String): Boolean = ownsCarry && rules.active && state.carrying.value == mediaId
+
+    /** [shown] changed, or the run's phase did: the session reads its player again ([LyricsOverlayPlayer.follow]). */
+    var onShownChanged: () -> Unit = {}
+    private var told: Pair<String?, SkipFadeRules.Phase> = null to SkipFadeRules.Phase.IDLE
+    /** [MixState.carrying] set by this, so only this clears it. */
+    private var ownsCarry = false
+
+    private fun tellShown() {
+        val now = shown?.item?.mediaId to rules.phase
+        if (now == told) return
+        told = now
+        runCatching(onShownChanged).onFailure { Log.w(TAG, "skip-blend: the session wasn't told", it) }
+    }
+
+    private fun endCarry() {
+        if (!ownsCarry) return
+        ownsCarry = false
+        if (state.carrying.value == toId) state.carrying.value = null
+    }
+
     /** Under way: [MixEngine] makes no blend of its own meanwhile, and the Speed button waits. */
     val active: Boolean get() = rules.active
 
@@ -155,6 +210,7 @@ class SkipFade(
                 rules.start(clock(), target, warm(item, target == main.nextMediaItemIndex))
                 state.blend.value = BlendNow(from!!.mediaId, item.mediaId, 0f)
                 ownsBlend = true
+                tellShown()
                 wake()
                 true
             }
@@ -276,6 +332,10 @@ class SkipFade(
 
     private fun apply(s: SkipStep): Long {
         val h = head
+        // The main player plays the chosen song again after its move: the head no longer speaks for it.
+        if (ownsCarry && main.isPlaying) endCarry()
+        // Said before the seek: the player's listeners hear of the loading from inside it.
+        if ((s.moveMs != null || s.seekMs != null) && rules.active) { ownsCarry = true; state.carrying.value = toId }
         s.headPlay?.let { if (h != null && h.playWhenReady != it) h.playWhenReady = it }
         val t = s.target
         s.moveMs?.let { ms -> if (t in 0 until main.mediaItemCount) own { main.seekTo(t, ms.coerceAtLeast(0L)) } }
@@ -293,6 +353,7 @@ class SkipFade(
             else { if (state.blend.value?.let { it.fromId == f && it.toId == to } == true) state.blend.value = null; ownsBlend = false }
         }
         s.end?.let { finished(it) }
+        tellShown()
         return s.waitMs
     }
 
@@ -322,6 +383,7 @@ class SkipFade(
     private var nudged = false
 
     private fun finished(e: SkipEnd) {
+        endCarry()
         state.headTime = null
         head?.let { runCatching { it.release() } }
         head = null
@@ -343,6 +405,7 @@ class SkipFade(
     private fun forceNormal(why: String) {
         // How the two stand, if they can still be read (the head's place, for a move as a normal finish makes it).
         val now = runCatching { read() }.getOrNull() ?: SkipNow(clock(), false, false, -1, 0L, headFailed = true)
+        endCarry()
         state.headTime = null
         runCatching { head?.release() }
         head = null
@@ -364,6 +427,8 @@ class SkipFade(
             }
         }.onFailure { e -> note("skip-blend: the move after an error failed: $e") }
         r.end?.let { note(skipLine(fromId, toId, kind, rules.leadWarmMs, rules.leadColdMs, it, null)) }
+        // After the move above: the session then shows whatever actually plays.
+        tellShown()
         onSettled()
     }
 

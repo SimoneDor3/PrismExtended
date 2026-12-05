@@ -123,7 +123,7 @@
     <string name="your_background_photos_go_in_the">تُضاف صور خلفيتك إلى الملف</string>
     <string name="include_its_font">تضمين خطه</string>
     <string name="only_if_the_font_s_license">فقط إذا كان ترخيص الخط يسمح لك بمشاركته</string>
-    <string name="it_looks_just_like_yours_now">يبدو تمامًا مثل مظهرك الحالي. </string>
+    <string name="it_looks_just_like_yours_now">"يبدو تمامًا مثل مظهرك الحالي. "</string>
     <string name="a_look_only_changes_how_prism">لا يغيّر المظهر إلا شكل Prism، ولا شيء غير ذلك، والتراجع يعيد مظهرك.</string>
     <string name="saved_to_your_looks">تم الحفظ في مظاهرك</string>
     <string name="use_it">استخدامه</string>
@@ -343,7 +343,7 @@
     <string name="gentle_motion">حركة هادئة</string>
     <string name="color_fields_drift_waves_roll_and">تنساب مساحات اللون، وتتدحرج الأمواج، وتنتشر التموجات، ببطء</string>
     <string name="reset_all_to_ambient">إعادة الكل إلى المحيطة</string>
-    <string name="prism_backup">نسخة Prism الاحتياطية </string>
+    <string name="prism_backup">"نسخة Prism الاحتياطية "</string>
     <string name="t_1f_gb" formatted="false">%.1f GB</string>
     <string name="t_0f_mb" formatted="false">%.0f MB</string>
     <string name="backup_failed">فشل النسخ الاحتياطي: %1$s</string>
@@ -351,7 +351,7 @@
     <string name="back_up_prism">نسخ Prism احتياطيًا</string>
     <string name="pick_what_goes_into_the_file">اختر ما يدخل في الملف.</string>
     <string name="about_2">حوالي %1$s.</string>
-    <string name="keep_it_private_it_can_sign"> احتفظ به سرًّا: يمكن استخدامه لتسجيل الدخول باسمك.</string>
+    <string name="keep_it_private_it_can_sign">" احتفظ به سرًّا: يمكن استخدامه لتسجيل الدخول باسمك."</string>
     <string name="choose_where">اختيار المكان</string>
     <string name="backing_up">جارٍ النسخ الاحتياطي…</string>
     <string name="restore_this_backup">هل تريد استعادة هذه النسخة الاحتياطية؟</string>
@@ -507,7 +507,7 @@
     <string name="couldn_t_move_it_here_open">تعذّر نقلها إلى هنا. افتح قائمة التشغيل مجددًا وأعد المحاولة</string>
     <string name="couldn_t_move_it">تعذّر نقلها: %1$s</string>
     <string name="mix_2">ميكس</string>
-    <string name="as_it_was_when_you_last"> · كما كانت عند آخر فتح لها</string>
+    <string name="as_it_was_when_you_last">" · كما كانت عند آخر فتح لها"</string>
     <string name="search_in_album">البحث في الألبوم</string>
     <string name="search_in">البحث في %1$s</string>
     <string name="group_by_genre">التجميع حسب النوع</string>
@@ -516,7 +516,7 @@
     <string name="add_songs_from_any_song_s">أضف الأغاني من قائمة أي أغنية (⋯ أو ضغطة مطولة) ← إضافة إلى قائمة تشغيل.</string>
     <string name="songs_you_add_will_show_up">ستظهر هنا الأغاني التي تضيفها.</string>
     <string name="sorting">جارٍ الترتيب…</string>
-    <string name="loading_more"> · جارٍ تحميل المزيد…</string>
+    <string name="loading_more">" · جارٍ تحميل المزيد…"</string>
     <string name="other_versions">نسخ أخرى</string>
     <string name="its_plays_count_towards_your_recommendations">أصبحت مرات تشغيله تُحتسب في توصياتك مرة أخرى</string>
     <string name="this_album">هذا الألبوم</string>
@@ -552,11 +552,11 @@
     <string name="recently_added">المضافة مؤخرًا</string>
     <string name="newest_first">الأحدث أولًا</string>
     <string name="reverse_order">عكس الترتيب</string>
-    <string name="with_videos"> (%1$s مع فيديوهات)</string>
-    <string name="downloading_3"> · %1$s قيد التنزيل</string>
+    <string name="with_videos">" (%1$s مع فيديوهات)"</string>
+    <string name="downloading_3">" · %1$s قيد التنزيل"</string>
     <string name="lossless_from_your_phone_s_music">%1$s بجودة بلا فقدان من ملفات الموسيقى على هاتفك</string>
     <string name="lyrics_for_karaoke">كلمات لـ %1$s · %2$s كاريوكي</string>
-    <string name="getting_more"> · جارٍ جلب المزيد…</string>
+    <string name="getting_more">" · جارٍ جلب المزيد…"</string>
     <string name="downloading_4">جارٍ تنزيل %1$s…</string>
     <string name="failed">فشل</string>
     <string name="waiting_for_wi_fi">في انتظار Wi-Fi</string>
@@ -575,7 +575,7 @@
     <string name="try_all_again">إعادة محاولة الكل</string>
     <string name="delete_the_smart_downloads_added_they">هل تريد حذف %1$s من التنزيلات الذكية المضافة؟ قد تعود لاحقًا إذا بقيت التنزيلات الذكية مفعّلة.</string>
     <string name="delete_the_saved_music_videos_the">هل تريد حذف %1$s من الفيديوهات الموسيقية المحفوظة؟ تبقى الأغاني منزّلة.</string>
-    <string name="your_lossless_files_stay_on_the"> تبقى ملفاتك الـ %1$s بلا فقدان على الهاتف، وتخرج فقط من التنزيلات.</string>
+    <string name="your_lossless_files_stay_on_the">" تبقى ملفاتك الـ %1$s بلا فقدان على الهاتف، وتخرج فقط من التنزيلات."</string>
     <string name="light">الضوء</string>
     <string name="progress_and_play_the_playing_song">التقدّم وزر التشغيل، والأغنية قيد التشغيل، ومفاتيح التبديل</string>
     <string name="accent">لون التمييز</string>
@@ -875,7 +875,7 @@
     <string name="your_playlists_at_the_top_the">قوائم التشغيل الخاصة بك في الأعلى، والمربعات بعدها</string>
     <string name="the_tiles_at_the_top_your">المربعات في الأعلى، وقوائم التشغيل الخاصة بك أسفلها</string>
     <string name="t_1f_mb_used" formatted="false">%.1f MB مستخدمة</string>
-    <string name="in_progress"> · %1$s قيد التقدّم</string>
+    <string name="in_progress">" · %1$s قيد التقدّم"</string>
     <string name="open_downloads">فتح التنزيلات ←</string>
     <string name="open_a_playlist_link">فتح رابط قائمة تشغيل</string>
     <string name="youtube_com_playlist_list">youtube.com/playlist?list=…</string>
@@ -1020,7 +1020,7 @@
     <string name="every_color_finds_its_way">كل لون يجد طريقه</string>
     <string name="we_follow_the_line_of_the">نتبع خط الصوت</string>
     <string name="into_the_bright_of_the_day">نحو ضياء النهار</string>
-    <string name="every">كل </string>
+    <string name="every">"كل "</string>
     <string name="paper_planes">Paper Planes</string>
     <string name="slow_tide">Slow Tide</string>
     <string name="made_for_you">صُنعت لك</string>
@@ -1085,8 +1085,8 @@
     <string name="on_the_line_above_the_progress">عند التفعيل، يرسم السطر فوق شريط التقدّم والوضع الغامر الكلمات بالنمط والألوان والسُّمك والأحرف الكبيرة المختارة هنا. وعند الإيقاف، يحتفظان بشكل Prism الخاص.</string>
     <string name="moods_genres">الحالات المزاجية والأنواع</string>
     <string name="best_fits_for_you_first">الأنسب لك أولًا</string>
-    <string name="minimal_swipe_the_cover_for_the">بسيط: اسحب الغلاف للأغنية التالية أو السابقة، وانقر عليه مرتين للتقديم أو الترجيع (الإيماءات، بالأسفل). </string>
-    <string name="cover_tap_the_cover_for_the">الغلاف: انقر على الغلاف لإظهار عناصر التحكم، وتختفي مجددًا بعد بضع ثوانٍ. </string>
+    <string name="minimal_swipe_the_cover_for_the">"بسيط: اسحب الغلاف للأغنية التالية أو السابقة، وانقر عليه مرتين للتقديم أو الترجيع (الإيماءات، بالأسفل). "</string>
+    <string name="cover_tap_the_cover_for_the">"الغلاف: انقر على الغلاف لإظهار عناصر التحكم، وتختفي مجددًا بعد بضع ثوانٍ. "</string>
     <string name="tablets_and_phones_turned_sideways_keep">تحتفظ الأجهزة اللوحية والهواتف في الوضع الأفقي بالمشغّل الجانبي.</string>
     <string name="layout">التخطيط</string>
     <string name="tonearm">ذراع الإبرة</string>
@@ -1259,8 +1259,8 @@
     <string name="the_30_days_before">الأيام الثلاثين التي قبلها</string>
     <string name="this_time_yesterday">هذا الوقت أمس</string>
     <string name="the_same_time_last_week">الفترة نفسها من الأسبوع الماضي</string>
-    <string name="rewind_2">Rewind · </string>
-    <string name="replay_4">Replay · </string>
+    <string name="rewind_2">"Rewind · "</string>
+    <string name="replay_4">"Replay · "</string>
     <string name="rewind_3">Rewind</string>
     <string name="my_prism">Prism الخاص بي %1$s · %2$s</string>
     <string name="share_this_slide">مشاركة هذه الشريحة</string>
@@ -1347,7 +1347,7 @@
     <string name="lossless_playback">التشغيل بلا فقدان</string>
     <string name="lossless_playback_always_plays_the_best">التشغيل بلا فقدان يشغّل دائمًا أفضل صوت، أوقفه لاختيار جودة</string>
     <string name="lossless_playback_and_data_saver">التشغيل بلا فقدان وتوفير البيانات</string>
-    <string name="normalize_volume_or_crossfade_songs">توحيد مستوى الصوت أو التلاشي المتداخل بين الأغاني</string>
+    <string name="normalize_volume_or_crossfade_songs">ارتفاع صوت واحد لكل الأغاني أو التلاشي المتداخل بين الأغاني</string>
     <string name="translate_lyrics">ترجمة الكلمات</string>
     <string name="pick_a_romanize_lyrics_option_first">اختر خيارًا لكتابة الكلمات بالحروف اللاتينية أولًا</string>
     <string name="lyrics_in_the_car">الكلمات في السيارة</string>
@@ -1697,11 +1697,11 @@
     <string name="data_saver">توفير البيانات</string>
     <string name="cellular_low_data">بيانات خلوية بيانات منخفضة</string>
     <string name="sound">الصوت</string>
-    <string name="normalize_volume">توحيد مستوى الصوت</string>
+    <string name="normalize_volume">ارتفاع صوت واحد لكل الأغاني</string>
     <string name="loudness_lufs_level">جهارة lufs مستوى</string>
     <string name="level">المستوى</string>
-    <string name="normalize_loudness_lufs_loud_quiet_broadcast">توحيد جهارة lufs عالٍ هادئ بث -14 -16 -23</string>
-    <string name="normalize_volume_level">مستوى توحيد الصوت</string>
+    <string name="normalize_loudness_lufs_loud_quiet_broadcast">توحيد مستوى الصوت ارتفاع جهارة lufs عالٍ هادئ بث -14 -16 -23</string>
+    <string name="normalize_volume_level">مستوى ارتفاع الصوت</string>
     <string name="albums_as_they_are">الألبومات كما هي</string>
     <string name="album_mode_normalize_album_gain">وضع الألبوم توحيد كسب الألبوم</string>
     <string name="measure_songs_on_mobile_data">قياس الأغاني على بيانات الجوّال</string>
@@ -2004,7 +2004,6 @@
     <string name="playback_stops_for_a_moment">يتوقف التشغيل للحظة</string>
     <string name="your_launcher_may_take_a_moment">قد تستغرق الشاشة الرئيسية لحظة لتتحدّث.</string>
     <string name="your_font_3">خطك…</string>
-    <string name="each_kind_of_picture_can_have">يمكن أن يكون لكل نوع من الصور شكله الخاص: الأغاني في القوائم، والألبومات وقوائم التشغيل، والفنانون، والغلاف في المشغّل. ويحتفظ الفيديو الموسيقي بزواياه المستديرة.</string>
     <string name="outlined">محدَّد</string>
     <string name="filled">مملوء</string>
     <string name="just_its_outline">إطاره فقط</string>
@@ -2188,7 +2187,7 @@
     <string name="songs_you_ll_likely_play_ready">أغانٍ يُرجّح أن تشغّلها، جاهزة دون اتصال</string>
     <string name="one_space_for_music_on_your">مساحة واحدة للموسيقى على هاتفك: الأغاني التي تبثها تبقى، فتبدأ إعادة تشغيلها فورًا دون استهلاك بيانات، والأغاني التي يُرجّح أن تشغّلها بعدها تُنزَّل مسبقًا، قليلًا في كل مرة. وعندما تمتلئ، تُفسح الأغاني التي يُستبعد أن تعود إليها المجال. يتعلم على هاتفك مما تشغّله وتكمله وتتخطاه وتعجب به. وعند الإيقاف، لا يحتفظ إلا بالأغاني التي شغّلتها.</string>
     <string name="space_to_use_2">المساحة المستخدمة: %1$s</string>
-    <string name="it_stops_when_storage_runs_low"> (يتوقف عند انخفاض مساحة التخزين)</string>
+    <string name="it_stops_when_storage_runs_low">" (يتوقف عند انخفاض مساحة التخزين)"</string>
     <string name="your_own_downloads_stay">تبقى تنزيلاتك الخاصة</string>
     <string name="removes_the_songs_it_downloaded_ahead">يزيل الأغاني التي نزّلها مسبقًا والتي احتفظ بها من البث.</string>
     <string name="downloaded_songs_keep_theirs">تحتفظ الأغاني المنزّلة بأغلفتها</string>
@@ -2203,9 +2202,9 @@
     <string name="looked_up_as_each_song_starts">يُبحث عنها مع بدء كل أغنية</string>
     <string name="only_once_you_open_the_lyrics">فقط بعد أن تفتح الكلمات</string>
     <string name="off_prism_doesn_t_look_up">عند الإيقاف، لا يبحث Prism عن الكلمات على بيانات الجوّال حتى تفتحها (كلمات المشغّل، أو الوضع الغامر، أو قائمة المصادر). وتظل الكلمات المحفوظة على الهاتف تظهر، ولا يتغيّر شيء على Wi-Fi.</string>
-    <string name="saved_covers_play_either_way">الأغلفة المحفوظة تُشغَّل في الحالتين</string>
-    <string name="otherwise_they_wait_for_wi_fi">وإلا فإنها تنتظر Wi-Fi</string>
-    <string name="for_normalize_volume_and_crossfade_1">لتوحيد مستوى الصوت والتلاشي المتداخل، 1–4 MB لكل أغنية</string>
+    <string name="saved_covers_play_either_way">الأغلفة المحفوظة تُشغَّل في الحالتين.</string>
+    <string name="otherwise_they_wait_for_wi_fi">عند الإيقاف: تنتظر Wi-Fi.</string>
+    <string name="for_normalize_volume_and_crossfade_1">لخيار ارتفاع صوت واحد لكل الأغاني وللتلاشي المتداخل، 1–4 MB لكل أغنية</string>
     <string name="normalize_volume_and_crossfade_measure_each">يقيس ارتفاع صوت واحد والتلاشي المتداخل كل أغنية مرة واحدة: جهارتها، وكيف تبدأ موسيقاها وتنتهي، وإيقاعها. الأغاني الموجودة على هاتفك تُقاس من هناك. وعند الإيقاف، ينتظر الباقي Wi-Fi.</string>
     <string name="a_few_mb_a_song">بضعة MB لكل أغنية</string>
     <string name="sing_needs_each_song_whole_on">يحتاج الغناء إلى كل أغنية كاملة على الهاتف. وعند الإيقاف، ينتظر Wi-Fi ما لم تكن الأغنية منزّلة أو شُغّلت كاملة.</string>
@@ -2222,7 +2221,7 @@
     <string name="this_copy_of_prism_was_built">بُنيت نسخة Prism هذه دون Last.fm.</string>
     <string name="opens_last_fm_to_let_prism">يفتح Last.fm للسماح لـ Prism بتسجيل الاستماع</string>
     <string name="connected_as">متصل باسم %1$s</string>
-    <string name="waiting_to_send"> · %1$s في انتظار الإرسال</string>
+    <string name="waiting_to_send">" · %1$s في انتظار الإرسال"</string>
     <string name="a_b_c_goes_to_last">«A، B وC» تُرسل إلى Last.fm باسم A</string>
     <string name="last_fm_matches_one_artist_per">يطابق Last.fm فنانًا واحدًا لكل أغنية، والأغنية التي فيها ضيوف لا تتطابق غالبًا حتى تُرسل باسم فنانها الرئيسي وحده.</string>
     <string name="liking_here_loves_it_on_last">الإعجاب هنا يضيف «حب» على Last.fm</string>
@@ -2279,7 +2278,7 @@
     <string name="join_2">انضمام</string>
     <string name="joining">جارٍ الانضمام إلى %1$s…</string>
     <string name="friends_open_listen_together_in_prism">يفتح الأصدقاء «الاستماع معًا» في Prism على شبكة Wi-Fi نفسها، وينقرون على جلستك ويدخلون هذا الرمز.</string>
-    <string name="not_showing_up_for_them_they">لا تظهر لهم؟ يمكنهم الانضمام عبر </string>
+    <string name="not_showing_up_for_them_they">"لا تظهر لهم؟ يمكنهم الانضمام عبر "</string>
     <string name="play_something_and_everyone_hears_it">شغّل شيئًا وسيسمعه الجميع</string>
     <string name="everyone_in_the_session_hears_this">يسمع هذا كل من في الجلسة</string>
     <string name="listening_2">يستمعون (%1$s)</string>
@@ -2288,12 +2287,12 @@
     <string name="play_pause_and_skip_from_their">التشغيل والإيقاف المؤقت والتخطي من هواتفهم أيضًا. ويمكنهم دائمًا إضافة أغانٍ.</string>
     <string name="end_session">إنهاء الجلسة</string>
     <string name="s_session">جلسة %1$s</string>
-    <string name="listening_3"> · %1$s يستمعون</string>
+    <string name="listening_3">" · %1$s يستمعون"</string>
     <string name="play_here_too">التشغيل هنا أيضًا</string>
     <string name="the_same_music_plays_on_this">تُشغَّل الموسيقى نفسها على هذا الهاتف، بالتزامن مع هاتف %1$s. عند الإيقاف: أضف أغانٍ إلى قائمة انتظاره فقط.</string>
     <string name="out_of_step">غير متزامن</string>
     <string name="you_paused_or_played_something_else">أوقفت مؤقتًا أو شغّلت شيئًا آخر هنا. انقر للّحاق بـ %1$s.</string>
-    <string name="up_next">التالي</string>
+    <string name="up_next">قائمة الانتظار</string>
     <string name="and_more_3">…و%1$s أخرى</string>
     <string name="add_songs_from_any_song_s_2">أضف الأغاني من قائمة ⋯ لأي أغنية: تذهب إلى قائمة انتظار %1$s.</string>
     <string name="leave">مغادرة</string>
@@ -2354,10 +2353,10 @@
     <string name="phone_speaker">مكبر صوت الهاتف</string>
     <string name="bluetooth">Bluetooth</string>
     <string name="wired">سلكي</string>
-    <string name="playing"> · قيد التشغيل</string>
+    <string name="playing">" · قيد التشغيل"</string>
     <string name="prism_devices">أجهزة Prism</string>
     <string name="bring_here">الجلب إلى هنا</string>
-    <string name="connecting"> · جارٍ الاتصال…</string>
+    <string name="connecting">" · جارٍ الاتصال…"</string>
     <string name="none_found_they_show_here_when">لم يُعثر على شيء. تظهر هنا عندما تكون على شبكة Wi-Fi هذه مع Google Cast (Chromecast، Google TV) أو DLNA / UPnP (يُسمى غالبًا مشاركة الوسائط).</string>
     <string name="translation_unavailable_right_now_prism_will">الترجمة غير متاحة الآن. سيحاول Prism مرة أخرى بعد قليل.</string>
     <string name="open_lyrics">فتح الكلمات</string>
@@ -2370,7 +2369,7 @@
     <string name="no_lyrics_for_this_track">لا توجد كلمات لهذا المقطع</string>
     <string name="change_lyrics_source">تغيير مصدر الكلمات</string>
     <string name="lyrics_from">الكلمات من %1$s</string>
-    <string name="karaoke"> · كاريوكي</string>
+    <string name="karaoke">" · كاريوكي"</string>
     <string name="downloading_japanese_kanji_readings">جارٍ تنزيل قراءات الكانجي اليابانية… %1$s%%</string>
     <string name="couldn_t_download_the_japanese_kanji">تعذّر تنزيل قراءات الكانجي اليابانية. انقر للمحاولة مرة أخرى</string>
     <string name="better_romaji_for_japanese_tap_to">روماجي أفضل لليابانية: انقر لتنزيل بيانات القراءة (13 MB)</string>
@@ -2384,7 +2383,7 @@
     <string name="time_synced_lines">أسطر متزامنة زمنيًا</string>
     <string name="plain_text">نص عادي</string>
     <string name="not_available_for_this_song">غير متاحة لهذه الأغنية</string>
-    <string name="censored"> · خاضعة للرقابة</string>
+    <string name="censored">" · خاضعة للرقابة"</string>
     <string name="search_with_another_title">البحث بعنوان آخر</string>
     <string name="looking_up">جارٍ البحث عن «%1$s»</string>
     <string name="when_the_lyrics_are_listed_under">عندما تكون الكلمات مدرجة باسم مختلف</string>
@@ -2417,17 +2416,17 @@
     <string name="source">المصدر</string>
     <string name="video_id">معرّف الفيديو</string>
     <string name="stream">البث</string>
-    <string name="t_2f_mb" formatted="false"> · %.2f MB</string>
+    <string name="t_2f_mb" formatted="false">" · %.2f MB"</string>
     <string name="format">الصيغة</string>
     <string name="hz_ch">%1$s Hz · %2$s قناة</string>
     <string name="output">الإخراج</string>
     <string name="hz">%1$s @ %2$s Hz</string>
-    <string name="offload"> · تفريغ للعتاد</string>
+    <string name="offload">" · تفريغ للعتاد"</string>
     <string name="device">الجهاز</string>
     <string name="spatializer">المعالج المكاني</string>
     <string name="t_1f_lufs" formatted="false">%.1f LUFS</string>
     <string name="t_1f_db_youtube" formatted="false">%.1f dB (YouTube)</string>
-    <string name="gain_1f_db" formatted="false"> · كسب %.1f dB</string>
+    <string name="gain_1f_db" formatted="false">" · كسب %.1f dB"</string>
     <string name="effects">التأثيرات</string>
     <string name="buffer">المخزن المؤقت</string>
     <string name="t_1f_s_d_kbps_est" formatted="false">%.1f ث · %d kbps تقديريًا</string>
@@ -2642,7 +2641,7 @@
     <string name="settings_playback_sound">الإعدادات ← التشغيل، والإعدادات ← الصوت والجودة.</string>
     <string name="speed_pitch_slowed_sped_up_or">السرعة وطبقة الصوت: بطيئة، أو مسرّعة، أو أي مقام، من ⋯ في المشغّل</string>
     <string name="how_songs_cross_in_a_crossfade">طريقة تداخل الأغاني في التلاشي المتداخل، وعلامة حيث تدخل التالية، وأغلفة تمتزج</string>
-    <string name="normalize_volume_s_level_and_albums">مستوى توحيد الصوت، والألبومات كما هي</string>
+    <string name="normalize_volume_s_level_and_albums">ارتفاع صوت واحد لكل الأغاني: مستواه، والألبومات كما هي</string>
     <string name="your_own_equalizer_presets_shared_as">إعداداتك المسبقة للمعادل الصوتي، تُشارك كرموز، واحد للسيارة وآخر لسماعاتك</string>
     <string name="fades_for_the_sleep_timer_and">تلاشٍ لمؤقت النوم وللإيقاف المؤقت والتشغيل</string>
     <string name="liked_how_prism_1_6_looked">أعجبك شكل Prism 1.6؟ لقد عاد، كخيار.</string>
@@ -2702,7 +2701,7 @@
     <string name="sort">ترتيب</string>
     <string name="no_matches">لا توجد نتائج مطابقة</string>
     <string name="nothing_in_matches">لا شيء في %1$s يطابق «%2$s»</string>
-    <string name="yet_more_songs_are_still_loading"> بعد — لا تزال أغانٍ أخرى قيد التحميل.</string>
+    <string name="yet_more_songs_are_still_loading">" بعد — لا تزال أغانٍ أخرى قيد التحميل."</string>
     <string name="no_songs">لا توجد أغانٍ %1$s</string>
     <string name="nothing_here_yet">لا شيء هنا بعد</string>
     <string name="start_radio">بدء الراديو</string>
@@ -2828,7 +2827,7 @@
     <string name="ones_that_aren_t_connected_yet">الأجهزة غير المتصلة بعد</string>
     <string name="one_moment">لحظة واحدة…</string>
     <string name="move_the_music_there">نقل الموسيقى إلى هناك</string>
-    <string name="pairs_the_first_time"> · يتم الإقران في المرة الأولى</string>
+    <string name="pairs_the_first_time">" · يتم الإقران في المرة الأولى"</string>
     <string name="stop_casting">إيقاف البث</string>
     <string name="the_music_pauses_pick_this_phone">تتوقف الموسيقى مؤقتًا، اختر هذا الهاتف لمتابعتها هنا</string>
     <string name="looking_on_this_wi_fi">جارٍ البحث في شبكة Wi-Fi هذه…</string>
@@ -2898,10 +2897,10 @@
     <string name="couldn_t_start">تعذّر بدء %1$s</string>
     <string name="point_at_a_prism_look_s">وجّه الكاميرا إلى رمز مظهر Prism</string>
     <string name="hosting_code">تستضيف · الرمز %1$s</string>
-    <string name="t_1_listening"> · مستمع واحد</string>
+    <string name="t_1_listening">" · مستمع واحد"</string>
     <string name="with">مع %1$s</string>
-    <string name="adding_songs"> · يضيف أغانٍ</string>
-    <string name="out_of_step_2"> · غير متزامن</string>
+    <string name="adding_songs">" · يضيف أغانٍ"</string>
+    <string name="out_of_step_2">" · غير متزامن"</string>
     <string name="open_listen_together">فتح «الاستماع معًا»</string>
     <string name="connected_to_last_fm_as">متصل بـ Last.fm باسم %1$s</string>
     <string name="last_fm_didn_t_connect_try">لم يتصل Last.fm. حاول مرة أخرى من الإعدادات.</string>
@@ -2948,7 +2947,7 @@
     <string name="wouldn_t_play">لم تُشغَّل</string>
     <string name="min">%1$s د</string>
     <string name="downloaded_2">%1$s منزّلة</string>
-    <string name="pages_2">صفحات %1$s: </string>
+    <string name="pages_2">"صفحات %1$s: "</string>
     <string name="offline">%1$s دون اتصال</string>
     <string name="copy_2">نسخة %1$s</string>
     <string name="hr">%1$s س</string>
@@ -2959,7 +2958,7 @@
     <string name="light_2">ضوء %1$s</string>
     <string name="dp">%1$s dp</string>
     <string name="kbps">%1$s %2$s kbps</string>
-    <string name="by"> بواسطة %1$s</string>
+    <string name="by">" بواسطة %1$s"</string>
     <string name="kbps_2">%1$s kbps</string>
     <string name="itag">itag %1$s</string>
     <string name="client">client %1$s</string>
@@ -3643,6 +3642,14 @@
         <item quantity="many">مرة تشغيل</item>
         <item quantity="other">مرة تشغيل</item>
     </plurals>
+    <plurals name="minutes_word">
+        <item quantity="zero">دقيقة</item>
+        <item quantity="one">دقيقة</item>
+        <item quantity="two">دقيقتان</item>
+        <item quantity="few">دقائق</item>
+        <item quantity="many">دقيقة</item>
+        <item quantity="other">دقيقة</item>
+    </plurals>
     <plurals name="songs_word">
         <item quantity="zero">أغنية</item>
         <item quantity="one">أغنية</item>
@@ -3700,12 +3707,12 @@
         <item quantity="other">جارٍ جلب الكلمات لـ %s ملف…</item>
     </plurals>
     <plurals name="n_playlists_couldn_t_be_read">
-        <item quantity="zero"> (تعذّرت قراءة %s قائمة تشغيل)</item>
-        <item quantity="one"> (تعذّرت قراءة قائمة تشغيل واحدة)</item>
-        <item quantity="two"> (تعذّرت قراءة قائمتي تشغيل)</item>
-        <item quantity="few"> (تعذّرت قراءة %s قوائم تشغيل)</item>
-        <item quantity="many"> (تعذّرت قراءة %s قائمة تشغيل)</item>
-        <item quantity="other"> (تعذّرت قراءة %s قائمة تشغيل)</item>
+        <item quantity="zero">" (تعذّرت قراءة %s قائمة تشغيل)"</item>
+        <item quantity="one">" (تعذّرت قراءة قائمة تشغيل واحدة)"</item>
+        <item quantity="two">" (تعذّرت قراءة قائمتي تشغيل)"</item>
+        <item quantity="few">" (تعذّرت قراءة %s قوائم تشغيل)"</item>
+        <item quantity="many">" (تعذّرت قراءة %s قائمة تشغيل)"</item>
+        <item quantity="other">" (تعذّرت قراءة %s قائمة تشغيل)"</item>
     </plurals>
     <plurals name="taste_match_n_songs">
         <item quantity="zero">تطابق الذوق %1$s%% · %2$s أغنية</item>
@@ -3986,6 +3993,14 @@
         <item quantity="many">جارٍ تنزيل %s أغنية</item>
         <item quantity="other">جارٍ تنزيل %s أغنية</item>
     </plurals>
+    <plurals name="removing_n_downloads">
+        <item quantity="zero">جارٍ إزالة %s تنزيل</item>
+        <item quantity="one">جارٍ إزالة تنزيل</item>
+        <item quantity="two">جارٍ إزالة تنزيلين</item>
+        <item quantity="few">جارٍ إزالة %s تنزيلات</item>
+        <item quantity="many">جارٍ إزالة %s تنزيلًا</item>
+        <item quantity="other">جارٍ إزالة %s تنزيل</item>
+    </plurals>
     <string name="kind_song">أغنية</string>
     <string name="kind_video">فيديو</string>
     <string name="kind_album">ألبوم</string>
@@ -4090,12 +4105,12 @@
     <string name="lyrics_earlier">%1$s · تقديم الكلمات</string>
     <string name="lyrics_later">%1$s · تأخير الكلمات</string>
     <plurals name="on_n_screens">
-        <item quantity="zero"> على %s شاشة</item>
-        <item quantity="one"> على شاشة واحدة</item>
-        <item quantity="two"> على شاشتين</item>
-        <item quantity="few"> على %s شاشات</item>
-        <item quantity="many"> على %s شاشةً</item>
-        <item quantity="other"> على %s شاشة</item>
+        <item quantity="zero">" على %s شاشة"</item>
+        <item quantity="one">" على شاشة واحدة"</item>
+        <item quantity="two">" على شاشتين"</item>
+        <item quantity="few">" على %s شاشات"</item>
+        <item quantity="many">" على %s شاشةً"</item>
+        <item quantity="other">" على %s شاشة"</item>
     </plurals>
     <string name="on_discord">مفعّل على Discord</string>
     <string name="it_didn_t_load">لم يتم التحميل</string>
@@ -4121,7 +4136,7 @@
     <string name="off_a_page_changes_at_once">عند إيقافه تتغير الصفحة فورًا، فلا تقع النقرة على الصفحة التي تختفي.</string>
     <string name="fades_between_screens_keywords">حركة انتقال تلاشي شاشة صفحة علامة تبويب</string>
     <string name="hide_status_bar_on_the_player">إخفاؤه في المشغّل فقط</string>
-    <string name="only_while_the_player_its_lyrics">فقط أثناء فتح المشغّل أو كلماته أو قائمة الانتظار</string>
+    <string name="only_while_the_player_its_lyrics">مخفي في المشغّل: فقط أثناء فتح المشغّل أو كلماته أو قائمة الانتظار.</string>
     <string name="volume_bar_like_the_progress_bar">شريط الصوت مثل شريط التقدّم</string>
     <string name="same_style_and_thickness">نمط شريط التقدّم وسُمكه</string>
     <string name="handle_at_the_top">المقبض في الأعلى</string>
@@ -4452,7 +4467,7 @@
     <string name="own_files_keywords">mp3 aac m4a ogg opus ملفات محلية ملفاتي الخاصة موسيقى بدلا من البث بدون إنترنت</string>
     <string name="x_from_your_file">%1$s، من ملفك</string>
     <string name="n_from_your_own_song_files">%1$s من ملفات أغانيك الخاصة</string>
-    <string name="your_own_song_files_stay"> وتبقى ملفات أغانيك الخاصة (%1$s) على الهاتف أيضًا.</string>
+    <string name="your_own_song_files_stay">" وتبقى ملفات أغانيك الخاصة (%1$s) على الهاتف أيضًا."</string>
     <string name="mini_player_s_play_pause">زر التشغيل/الإيقاف المؤقت في المشغّل المصغّر</string>
     <string name="play_pause_button">زر التشغيل/الإيقاف المؤقت</string>
     <string name="the_player_and_your_phone_s_controls_still_have_it">يبقى في المشغّل وفي عناصر التحكم في هاتفك</string>
@@ -5679,7 +5694,14 @@
     <string name="ms_new">إنجاز جديد</string>
     <string name="ms_and_more">(+%1$d أخرى)</string>
     <string name="ms_song_plays">شغّلت %1$s %2$d مرة</string>
-    <string name="ms_hours">%1$d ساعة من الموسيقى</string>
+    <plurals name="ms_hours">
+        <item quantity="zero">%1$d ساعة من الموسيقى</item>
+        <item quantity="one">ساعة واحدة من الموسيقى</item>
+        <item quantity="two">ساعتان من الموسيقى</item>
+        <item quantity="few">%1$d ساعات من الموسيقى</item>
+        <item quantity="many">%1$d ساعة من الموسيقى</item>
+        <item quantity="other">%1$d ساعة من الموسيقى</item>
+    </plurals>
     <string name="ms_songs">%1$d أغنية مختلفة</string>
     <string name="ms_streak">%1$d يومًا متتاليًا</string>
     <string name="ms_top_artist">%1$s هو فنانك الأول في %2$d</string>
@@ -5732,7 +5754,7 @@
     <string name="canvas_lyrics_keywords">الكلمات سطر ملء الشاشة عناصر التحكم مخفية إخفاء كاريوكي</string>
     <!-- 1.8.7 It just plays -->
     <string name="smooth_scrolling">تمرير أكثر سلاسة</string>
-    <string name="smooth_scrolling_info">يطلب من الشاشة أعلى معدل تحديث لها طالما Prism مفتوح. يبدو التمرير أكثر سلاسة على الشاشات التي تدعم 90 أو 120 Hz، ويستهلك بطارية أكثر. لا يتغير شيء على شاشة 60 Hz.</string>
+    <string name="smooth_scrolling_info">يطلب من الشاشة أعلى معدل تحديث لها طالما Prism مفتوح. يبدو التمرير أكثر سلاسة على الشاشات التي تدعم 90 أو 120 Hz، ويستهلك بطارية أكثر. لا يتغير شيء على شاشة 60 Hz. يوقفه وضع الأداء وتوفير شحن البطارية أثناء تفعيلهما.</string>
     <string name="smooth_scrolling_keywords">120 hz 90 hz fps معدل التحديث تمرير سلس سلاسة الشاشة العرض سريع إطارات</string>
     <string name="saved_copy_plays_its_format">تُشغَّل النسخة المحفوظة على هذا الهاتف بالصيغة التي حُفظت بها: %1$s</string>
     <string name="premium_held_back_by_mobile_quality">أفضل جودة في Premium مقيّدة بجودة بيانات الجوال لديك (%1$s)؛ وعلى Wi-Fi تُشغَّل</string>
@@ -6237,6 +6259,111 @@
     <string name="screen_stays_on">تبقى مضاءة</string>
     <string name="screen_sideways_full">الفيديوهات الأفقية تملأها</string>
     <string name="screen_sideways_in_player">الفيديوهات الأفقية تبقى في المشغّل</string>
+    <!-- 1.8.9 -->
+    <string name="tour_189_lyrics_title">الكلمات، من الجميع</string>
+    <string name="tour_189_lyrics_about">أغنية ليس لها سوى كلمات عادية، أو كلماتها المتزامنة غير مضبوطة؟ زامِنها بنفسك.</string>
+    <string name="tour_189_lyrics_point_1">%1$s في قائمة الكلمات: انقر مع بداية كل سطر</string>
+    <string name="tour_189_lyrics_point_2">ثم قدّم الأسطر كلها أو أخّرها، أو أصلح سطرًا واحدًا</string>
+    <string name="tour_189_lyrics_point_3">%1$s، ليحصل عليها من يأتي بعدك أيضًا. يسأل دائمًا أولًا</string>
+    <string name="tour_189_lyrics_point_4">%1$s عندما لا تتوافق كلمات الأغنية مع توقيتها</string>
+    <string name="tour_189_lyrics_coach">افتح الكلمات، ثم ⋯ و%1$s.</string>
+    <string name="tour_189_also_about">إصلاحات من بلاغاتكم، وبعض الأشياء التي طلبتموها.</string>
+    <string name="tour_189_also_drag">اسحب الأغاني إلى أي مكان في قائمة الانتظار؛ وتتمرّر القائمة عند إبقائها على الحافة</string>
+    <string name="tour_189_also_shuffle">%1$s: احتفظ بالترتيب العشوائي، أو أعد الخلط</string>
+    <string name="tour_189_also_episodes">يمكن إعادة ترتيب حلقات لوقت لاحق، وإزالة حلقات منها</string>
+    <string name="tour_189_also_widget">تكبر أزرار الأداة عندما تكبّر الأداة</string>
+    <plurals name="your_n_artists">
+        <item quantity="zero">فنانوك: %d</item>
+        <item quantity="one">فنانك الواحد (%d)</item>
+        <item quantity="two">فنانَاك (%d)</item>
+        <item quantity="few">فنانوك الـ%d</item>
+        <item quantity="many">فنانوك الـ%d</item>
+        <item quantity="other">فنانوك الـ%d</item>
+    </plurals>
+    <string name="tv_ambient_style">شاشة السكون</string>
+    <string name="tv_ambient_cover">الغلاف والكلمات</string>
+    <string name="tv_ambient_black">أسود</string>
+    <string name="tv_ambient_black_info">تجعل الشاشة سوداء تمامًا مع استمرار تشغيل الموسيقى، لأجهزة تلفزيون OLED أو لغرفة مظلمة.</string>
+    <string name="spot_mobile_data">على بيانات الجوّال أيضًا</string>
+    <string name="spot_mobile_data_info">إعادة قراءة قوائم تشغيل Spotify والأغاني التي نالت إعجابك مرة يوميًا على بيانات الجوّال أيضًا، بدلًا من انتظار Wi-Fi.</string>
+    <string name="played_tap_title">النقر على أغنية سبق تشغيلها أثناء الترتيب العشوائي</string>
+    <string name="played_tap_new_shuffle">خلط جديد بدءًا منها</string>
+    <string name="played_tap_keep_order">الإبقاء على الترتيب</string>
+    <string name="played_tap_info">خلط جديد بدءًا منها: تُشغَّل الأغنية وتتبعها كل الأغاني الأخرى بترتيب جديد. الإبقاء على الترتيب: تُشغَّل الأغنية من جديد ويستمر الترتيب العشوائي من موضعها.</string>
+    <string name="played_tap_keywords">ترتيب عشوائي خلط أغنية سبق تشغيلها من جديد إعادة الخلط نقر ترتيب السابق السجلّ shuffle</string>
+    <string name="canvas_loops_from_videos">حلقات متكررة من الفيديوهات الموسيقية</string>
+    <string name="sync_these_lyrics">مزامنة هذه الكلمات</string>
+    <string name="synced_by_you">من مزامنتك</string>
+    <string name="lyrics_you_synced_on_this_phone">كلمات زامنتها على هذا الهاتف</string>
+    <string name="sync_lyrics_title">مزامنة الكلمات</string>
+    <string name="sync_lyrics_tap_hint">شغّل الأغنية وانقر مع بداية كل سطر</string>
+    <string name="sync_lyrics_tap_line">انقر عند بداية هذا السطر</string>
+    <string name="sync_lyrics_tap_last">انقر للسطر الأخير</string>
+    <string name="sync_lyrics_progress">%1$d من %2$d سطرًا</string>
+    <string name="sync_lyrics_review">مراجعة</string>
+    <string name="sync_lyrics_adjust_existing">ضبط</string>
+    <string name="sync_lyrics_re_tap">النقر من جديد</string>
+    <string name="sync_lyrics_nudge_all">إزاحة كل الأسطر</string>
+    <string name="sync_lyrics_nudge_by">تمت الإزاحة %1$s</string>
+    <string name="sync_lyrics_tap_line_to_adjust">انقر على أي سطر لضبط توقيته</string>
+    <string name="sync_lyrics_stamp_now">ضبط على الآن</string>
+    <string name="sync_lyrics_play_line">التشغيل من هذا السطر</string>
+    <string name="sync_lyrics_restart">إعادة الأغنية من البداية</string>
+    <string name="sync_lyrics_rewind">رجوع 5 ثوانٍ</string>
+    <string name="sync_lyrics_forward">تقديم 5 ثوانٍ</string>
+    <string name="sync_lyrics_saved">تم حفظ الكلمات المتزامنة</string>
+    <string name="sync_lyrics_save_failed">تعذّر الحفظ</string>
+    <plurals name="sync_lyrics_untimed_lines">
+        <item quantity="zero">لم يتم توقيت %1$d سطر بعد</item>
+        <item quantity="one">سطر واحد (%1$d) لم يتم توقيته بعد</item>
+        <item quantity="two">سطران (%1$d) لم يتم توقيتهما بعد</item>
+        <item quantity="few">%1$d أسطر لم يتم توقيتها بعد</item>
+        <item quantity="many">%1$d سطرًا لم يتم توقيتها بعد</item>
+        <item quantity="other">%1$d سطر لم يتم توقيتها بعد</item>
+    </plurals>
+    <string name="sync_lyrics_discard_title">هل تريد تجاهل التوقيتات؟</string>
+    <string name="sync_lyrics_discard">تجاهل</string>
+    <string name="sync_lyrics_keep_timing">متابعة التوقيت</string>
+    <string name="share_to_lrclib">المشاركة مع LRCLIB</string>
+    <string name="report_wrong_lyrics">الإبلاغ عن كلمات خاطئة</string>
+    <string name="lrclib_share_saved_note">حُفظت على هذا الهاتف. هل تريد مشاركة هذه الكلمات المتزامنة مع LRCLIB ليحصل عليها الآخرون أيضًا؟</string>
+    <string name="lrclib_share_intro">لا يُرسَل إلى LRCLIB سوى الحقول أدناه. بلا حساب، ولا أي شيء عنك.</string>
+    <string name="lrclib_share_what_sent">ما سيُرسَل</string>
+    <string name="lrclib_field_title">العنوان</string>
+    <string name="lrclib_field_artist">الفنان</string>
+    <string name="lrclib_field_album">الألبوم</string>
+    <string name="lrclib_field_length">المدة</string>
+    <string name="lrclib_field_length_sec">%1$d ث</string>
+    <string name="lrclib_field_synced">الكلمات المتزامنة</string>
+    <string name="lrclib_field_plain">الكلمات العادية</string>
+    <string name="lrclib_missing_info">ينقص هذه الأغنية العنوان أو الفنان أو المدة، لذا لا يمكن مشاركتها مع LRCLIB.</string>
+    <string name="lrclib_requesting">جارٍ التحضير للإرسال…</string>
+    <string name="lrclib_solving">جارٍ حل تحقق LRCLIB…</string>
+    <string name="lrclib_solving_tries">جارٍ حل تحقق LRCLIB… عدد المحاولات: %1$s</string>
+    <string name="lrclib_publishing">جارٍ الإرسال إلى LRCLIB…</string>
+    <string name="lrclib_shared">تمت المشاركة مع LRCLIB</string>
+    <string name="lrclib_share_failed">تعذّرت المشاركة مع LRCLIB</string>
+    <string name="lrclib_share_failed_kept">كلماتك المتزامنة ما زالت محفوظة على هذا الهاتف.</string>
+    <string name="turn_off_translation">إيقاف الترجمة</string>
+    <string name="clear_kept_copies">مسح النسخ المحفوظة</string>
+    <string name="clear_kept_copies_title">هل تريد مسح النسخ المحفوظة من قوائم التشغيل؟</string>
+    <string name="clear_kept_copies_body">يزيل %1$s نُسخت من YouTube Music إلى Prism. لن تتأثر قوائم تشغيلك على YouTube Music.</string>
+    <string name="cleared_kept_copies">تمت إزالة %1$s</string>
+    <string name="collection_older_copy">تعذّر تحميل أحدث نسخة. هذه هي النسخة المحفوظة %1$s.</string>
+    <string name="songs_covers_shape_info">الأغاني في القوائم وفي قائمة الانتظار. يحتفظ الفيديو الموسيقي بزواياه المستديرة.</string>
+    <string name="albums_covers_shape_info">الألبومات وقوائم التشغيل، أينما ظهرت أغلفتها.</string>
+    <string name="artists_pictures_shape_info">الفنانون، أينما ظهرت صورهم.</string>
+    <string name="show_only_the_translation">إظهار الترجمة فقط</string>
+    <string name="show_only_the_translation_info">يستبدل كل سطر أصلي في كلمات الأغنية بالمشغّل بترجمته. تبقى السطور التي لا ترجمة لها كما هي.</string>
+    <string name="sleep_timer_hours">الساعات</string>
+    <string name="sleep_timer_minutes">الدقائق</string>
+    <string name="sleep_timer_increase">زيادة</string>
+    <string name="sleep_timer_decrease">تقليل</string>
+    <string name="mini_player_large_cover">غلاف أكبر في المشغّل المصغّر</string>
+    <string name="larger_cover">غلاف أكبر</string>
+    <string name="larger_cover_info">غلاف ألبوم أكبر قليلًا في المشغّل المصغّر بنمط «بطاقة».</string>
+    <string name="larger_cover_keywords">المشغّل المصغّر أكبر تكبير الغلاف الصورة الفنية غلاف الألبوم بطاقة mini player cover</string>
+    <string name="larger_cover_needs">نمط «بطاقة»</string>
     <string name="section_new_episodes">حلقات جديدة</string>
     <string name="podcast_top_shows">أبرز البرامج</string>
 </resources>

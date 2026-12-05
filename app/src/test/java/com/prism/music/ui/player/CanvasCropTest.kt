@@ -31,6 +31,19 @@ class CanvasCropTest {
         assertEquals(2340f, frameH, 0.5f)
     }
 
+    @Test fun fullScreenLoopsKeepCentreInViewAndCoverTopToBottom() {
+        // I58: 16:9, 9:16, and tall 9:22 loops in a full-screen portrait phone view (1080 x 2424).
+        val w = 1080f; val h = 2424f
+        for (aspect in listOf(16f / 9f, 9f / 16f, 9f / 22f)) {
+            val t = cropTransform(w, h, aspect, Bars.NONE, 0.5f)
+            val (cx, cy) = at(t, w, h, 0.5f, 0.5f)
+            assertEquals("centre X for aspect $aspect", w / 2f, cx, 0.5f)
+            assertEquals("centre Y for aspect $aspect", h / 2f, cy, 0.5f)
+            assertTrue("covers top edge for aspect $aspect", at(t, w, h, 0.5f, 0f).second <= 0.5f)
+            assertTrue("covers bottom edge for aspect $aspect", at(t, w, h, 0.5f, 1f).second >= h - 0.5f)
+        }
+    }
+
     @Test fun theCropFollowsTheSubjectAcross() {
         val left = cropTransform(1080f, 2340f, wide, Bars.NONE, 0f)
         val right = cropTransform(1080f, 2340f, wide, Bars.NONE, 1f)

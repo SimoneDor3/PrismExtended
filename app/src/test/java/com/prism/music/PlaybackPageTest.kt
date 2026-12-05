@@ -57,6 +57,7 @@ class PlaybackPageTest : ListeningPageHarness(SettingsPageId.PLAYBACK) {
     private val explicit = t(R.string.explicit_songs)
     private val shuffleButton = t(R.string.playback_shuffle_button)
     private val keepShuffle = t(R.string.playback_keep_shuffle)
+    private val playedTap = t(R.string.played_tap_title)
     private val crossfade = t(R.string.crossfade)
     private val skipBlend = t(R.string.skip_blend)
     private val length = t(R.string.length)
@@ -82,7 +83,7 @@ class PlaybackPageTest : ListeningPageHarness(SettingsPageId.PLAYBACK) {
             listOf(t(R.string.what_plays_next), t(R.string.playback_queue_and_shuffle), t(R.string.playback_song_to_song), t(R.string.playback_speed_and_pitch), t(R.string.stopping_and_pausing)),
             groupTitles(),
         )
-        assertEquals(listOf(7, 4, 3, 2, 5), groupSizes())
+        assertEquals(listOf(7, 5, 3, 2, 5), groupSizes())
         assertEquals("nothing differs from how Prism comes", 0, changedRows())
         // No group is named as the page, and none as one of its own rows (§2.7: "Crossfade" was both).
         assertTrue(groupTitles().none { it == SettingsPageId.PLAYBACK.title })
@@ -112,7 +113,7 @@ class PlaybackPageTest : ListeningPageHarness(SettingsPageId.PLAYBACK) {
         until("crossfade on") { it.mix.on && !it.mix.auto }
         show()
         assertBudgets("crossfade on, fixed length")
-        assertEquals(listOf(7, 4, 6, 2, 5), groupSizes())
+        assertEquals(listOf(7, 5, 6, 2, 5), groupSizes())
         assertEquals("6 s", valueOf(length))
     }
 
@@ -156,6 +157,9 @@ class PlaybackPageTest : ListeningPageHarness(SettingsPageId.PLAYBACK) {
         until("shuffle_button") { it.behavior.shuffleButton == ShuffleButton.SHUFFLE_ONLY }
         tap(keepShuffle)
         until("keep_shuffle") { it.behavior.keepShuffle }
+        // played_tap (1.8.9, I96).
+        pick(playedTap, com.prism.music.data.prefs.PlayedTap.KEEP_ORDER.label)
+        until("played_tap") { it.behavior.playedTap == com.prism.music.data.prefs.PlayedTap.KEEP_ORDER }
 
         // mix, mix_auto: "Crossfade"; its three rows only show with it on (the length with a fixed one).
         assertFalse(hasRow(length) || hasRow(beatMatch) || hasRow(keepAlbums))
@@ -209,15 +213,15 @@ class PlaybackPageTest : ListeningPageHarness(SettingsPageId.PLAYBACK) {
 
         // Every row now differs from how Prism comes, says so, and the page still fits.
         assertBudgets("everything changed")
-        assertEquals(listOf(6, 4, 6, 2, 5), groupSizes())
-        assertEquals(21, changedRows())
+        assertEquals(listOf(6, 5, 6, 2, 5), groupSizes())
+        assertEquals(22, changedRows())
         // The root's line is live.
         val line = SettingsPageId.PLAYBACK.value(stored)
         assertTrue(line, tr(R.string.root_crossfade_seconds, 9) in line && noRepeats in line)
 
         // Reset this page lists each of them and puts them all back.
         val lines = resetLines(confirm = true)
-        assertEquals(lines.joinToString("\n"), 22, lines.size)
+        assertEquals(lines.joinToString("\n"), 23, lines.size)
         assertTrue(lines.toString(), lines.any { it.startsWith("$shuffleButton: ${ShuffleButton.SHUFFLE_ONLY.label} → ${ShuffleButton.SHUFFLE_AND_SMART.label}") })
         until("the reset") { it.behavior == d.behavior && it.sound == d.sound }
         until("the reset") {
@@ -226,7 +230,7 @@ class PlaybackPageTest : ListeningPageHarness(SettingsPageId.PLAYBACK) {
                 it.mix.beatMatch == d.mix.beatMatch && it.mix.keepAlbums == d.mix.keepAlbums && it.stopOnSwipeAway == d.stopOnSwipeAway
         }
         assertEquals(0, changedRows())
-        assertEquals(listOf(7, 4, 3, 2, 5), groupSizes())
+        assertEquals(listOf(7, 5, 3, 2, 5), groupSizes())
     }
 
     /** D57 and #416: the two new rows, off (as Prism was) until picked. */
@@ -374,6 +378,15 @@ class PlaybackPageTest : ListeningPageHarness(SettingsPageId.PLAYBACK) {
         button.performClick()
         compose.waitForIdle()
         assertEquals(188_000L, heard)
+    }
+
+    /** I80 (1.8.9): "Tapping a song in a list" opens two example cards, as the row above it does. */
+    @Test fun tappingASongHasExampleCards() {
+        show()
+        val title = t(R.string.tap_song_title)
+        assertEquals(SettingsTags.ROW_PICK, typeOf(title))
+        tap(title)
+        assertEquals(2, compose.onAllNodes(hasTestTag("tapSongSample"), useUnmergedTree = true).fetchSemanticsNodes().size)
     }
 
     /** The rows of the group holding [title], after it, top to bottom. */

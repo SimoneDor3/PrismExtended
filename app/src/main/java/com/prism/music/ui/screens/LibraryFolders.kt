@@ -49,8 +49,12 @@ internal fun rememberLibraryPlaylists(): List<BrowseItem> {
     val playlists by c.library.playlists.collectAsState()
     val prismLists by c.prismLibrary.lists.collectAsState()
     val saved by c.prismLibrary.playlists.collectAsState()
-    return remember(playlists, prismLists, saved, settings.isLoggedIn) {
-        prismLists.map { it.item() } + (if (settings.isLoggedIn) emptyList() else saved.map { it.item() }) + playlists.filter { it.id != "LM" }
+    val profile by c.account.profile.collectAsState()
+    val shadowed = remember(profile, playlists, settings.isLoggedIn) {
+        com.prism.music.data.PrismAccount.shadowedCopies(profile?.brought.orEmpty(), playlists.mapTo(HashSet()) { it.id }, settings.isLoggedIn)
+    }
+    return remember(playlists, prismLists, saved, shadowed, settings.isLoggedIn) {
+        prismLists.filterNot { it.id in shadowed }.map { it.item() } + (if (settings.isLoggedIn) emptyList() else saved.map { it.item() }) + playlists.filter { it.id != "LM" }
     }
 }
 

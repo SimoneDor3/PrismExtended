@@ -31,7 +31,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -377,6 +376,11 @@ internal fun LsLanguageRows(d: AppSettings) {
         changed = translate != translateToMerged(d.lyrics.translate, d.lyrics.translateTo), searchable = true,
         onPick = { code -> if (code == LS_TRANSLATE_OFF) prefs.setLyricsTranslate(false) else { prefs.setLyricsTranslateTo(code); prefs.setLyricsTranslate(true) } },
     )
+    if (s.lyrics.translate) SwitchRow(
+        tr(R.string.show_only_the_translation), s.lyrics.translateOnly,
+        info = tr(R.string.show_only_the_translation_info),
+        changed = s.lyrics.translateOnly != d.lyrics.translateOnly,
+    ) { prefs.setLyricsTranslateOnly(it) }
     val romanize = romanizeToMerged(s.romanize, s.romanizeAll)
     PickListRow(
         tr(R.string.romanize_lyrics), romanizeOptions(s.romanizeAll), romanize, ::romanizeLabel,
@@ -490,7 +494,7 @@ private fun LsSourceOrder(d: AppSettings) {
                 PrismSwitch(
                     on, { v -> if (src == LyricsSource.EMBEDDED) prefs.setEmbeddedLyrics(v) else prefs.setLyricsOff(if (v) s.lyrics.off - src else s.lyrics.off + src) },
                     enabled = !on || s.lyrics.order.count(s::lyricsSourceOn) > 1,
-                    modifier = Modifier.scale(0.8f).testTag("lyricsSing:source:" + src.name),
+                    drawnAt = 0.8f, modifier = Modifier.testTag("lyricsSing:source:" + src.name),
                 )
                 DragGrip(Modifier.dragHandle().padding(start = 2.dp), tr(R.string.drag, src.label))
             }

@@ -123,7 +123,7 @@
     <string name="your_background_photos_go_in_the">Твої фонові фото потраплять у файл</string>
     <string name="include_its_font">Додати шрифт</string>
     <string name="only_if_the_font_s_license">Лише якщо ліцензія шрифту дозволяє ним ділитися</string>
-    <string name="it_looks_just_like_yours_now">Зараз він такий самий, як твій. </string>
+    <string name="it_looks_just_like_yours_now">"Зараз він такий самий, як твій. "</string>
     <string name="a_look_only_changes_how_prism">Стиль змінює лише вигляд Prism, нічого більше, а «Скасувати» поверне твій.</string>
     <string name="saved_to_your_looks">Збережено в Твої Стилі</string>
     <string name="use_it">Використати</string>
@@ -343,7 +343,7 @@
     <string name="gentle_motion">Легкий рух</string>
     <string name="color_fields_drift_waves_roll_and">Кольорові плями пливуть, хвилі котяться, брижі розходяться — повільно</string>
     <string name="reset_all_to_ambient">Скинути все до «Атмосферного»</string>
-    <string name="prism_backup">Резервна копія Prism </string>
+    <string name="prism_backup">"Резервна копія Prism "</string>
     <string name="t_1f_gb" formatted="false">%.1f GB</string>
     <string name="t_0f_mb" formatted="false">%.0f MB</string>
     <string name="backup_failed">Не вдалося створити резервну копію: %1$s</string>
@@ -351,7 +351,7 @@
     <string name="back_up_prism">Резервна копія Prism</string>
     <string name="pick_what_goes_into_the_file">Обери, що потрапить у файл.</string>
     <string name="about_2">Близько %1$s.</string>
-    <string name="keep_it_private_it_can_sign"> Не показуй його нікому: з ним можна увійти як ти.</string>
+    <string name="keep_it_private_it_can_sign">" Не показуй його нікому: з ним можна увійти як ти."</string>
     <string name="choose_where">Обрати, куди</string>
     <string name="backing_up">Створення резервної копії…</string>
     <string name="restore_this_backup">Відновити цю резервну копію?</string>
@@ -507,7 +507,7 @@
     <string name="couldn_t_move_it_here_open">Не вдалося перемістити сюди. Відкрий плейлист ще раз і повтори</string>
     <string name="couldn_t_move_it">Не вдалося перемістити: %1$s</string>
     <string name="mix_2">Мікс</string>
-    <string name="as_it_was_when_you_last"> · як було, коли ти востаннє відкривав</string>
+    <string name="as_it_was_when_you_last">" · як було, коли ти востаннє відкривав"</string>
     <string name="search_in_album">Шукати в альбомі</string>
     <string name="search_in">Шукати в %1$s</string>
     <string name="group_by_genre">Групувати за жанром</string>
@@ -516,7 +516,7 @@
     <string name="add_songs_from_any_song_s">Додавай пісні з меню будь-якої пісні (⋯ або довге натискання) → Додати до плейлиста.</string>
     <string name="songs_you_add_will_show_up">Тут з\'являться пісні, які ти додаси.</string>
     <string name="sorting">Сортування…</string>
-    <string name="loading_more"> · завантаження…</string>
+    <string name="loading_more">" · завантаження…"</string>
     <string name="other_versions">Інші версії</string>
     <string name="its_plays_count_towards_your_recommendations">Прослуховування знову враховуються в рекомендаціях</string>
     <string name="this_album">Цей альбом</string>
@@ -552,11 +552,11 @@
     <string name="recently_added">Нещодавно додані</string>
     <string name="newest_first">Спершу найновіші</string>
     <string name="reverse_order">Зворотний порядок</string>
-    <string name="with_videos"> (%1$s з відео)</string>
-    <string name="downloading_3"> · завантажується: %1$s</string>
+    <string name="with_videos">" (%1$s з відео)"</string>
+    <string name="downloading_3">" · завантажується: %1$s"</string>
     <string name="lossless_from_your_phone_s_music">%1$s без втрат із музичних файлів телефона</string>
     <string name="lyrics_for_karaoke">Тексти для %1$s · караоке: %2$s</string>
-    <string name="getting_more"> · отримання ще…</string>
+    <string name="getting_more">" · отримання ще…"</string>
     <string name="downloading_4">Завантаження %1$s…</string>
     <string name="failed">Помилка</string>
     <string name="waiting_for_wi_fi">Очікування Wi-Fi</string>
@@ -575,7 +575,7 @@
     <string name="try_all_again">Повторити всі</string>
     <string name="delete_the_smart_downloads_added_they">Видалити додані Розумні завантаження (%1$s)? Вони можуть повернутися, якщо Розумні завантаження залишаться ввімкненими.</string>
     <string name="delete_the_saved_music_videos_the">Видалити збережені музичні відео (%1$s)? Пісні залишаться завантаженими.</string>
-    <string name="your_lossless_files_stay_on_the"> Твої файли без втрат (%1$s) залишаться на телефоні; вони лише зникнуть із Завантажень.</string>
+    <string name="your_lossless_files_stay_on_the">" Твої файли без втрат (%1$s) залишаться на телефоні; вони лише зникнуть із Завантажень."</string>
     <string name="light">Світло</string>
     <string name="progress_and_play_the_playing_song">Прогрес і «Відтворити», пісня, що грає, перемикачі</string>
     <string name="accent">Акцент</string>
@@ -875,7 +875,7 @@
     <string name="your_playlists_at_the_top_the">Твої плейлисти вгорі, плитки після них</string>
     <string name="the_tiles_at_the_top_your">Плитки вгорі, твої плейлисти нижче</string>
     <string name="t_1f_mb_used" formatted="false">Використано %.1f MB</string>
-    <string name="in_progress"> · виконується: %1$s</string>
+    <string name="in_progress">" · виконується: %1$s"</string>
     <string name="open_downloads">Відкрити завантаження →</string>
     <string name="open_a_playlist_link">Відкрити посилання на плейлист</string>
     <string name="youtube_com_playlist_list">youtube.com/playlist?list=…</string>
@@ -1020,7 +1020,7 @@
     <string name="every_color_finds_its_way">Every color finds its way</string>
     <string name="we_follow_the_line_of_the">We follow the line of the sound</string>
     <string name="into_the_bright_of_the_day">Into the bright of the day</string>
-    <string name="every">Every </string>
+    <string name="every">"Every "</string>
     <string name="paper_planes">Paper Planes</string>
     <string name="slow_tide">Slow Tide</string>
     <string name="made_for_you">Створено для тебе</string>
@@ -1085,8 +1085,8 @@
     <string name="on_the_line_above_the_progress">Коли ввімкнено, рядок над смугою прогресу й режим занурення показують текст у вибраних тут стилі, кольорах, товщині та великих літерах. Коли вимкнено, вони зберігають власний вигляд Prism.</string>
     <string name="moods_genres">Настрій і жанри</string>
     <string name="best_fits_for_you_first">Спершу те, що тобі найбільше підходить</string>
-    <string name="minimal_swipe_the_cover_for_the">Мінімальний: проведи по обкладинці для наступної чи попередньої пісні й торкнися двічі, щоб перемотати вперед чи назад (Жести, нижче). </string>
-    <string name="cover_tap_the_cover_for_the">Обкладинка: торкнися обкладинки, щоб побачити елементи керування; через кілька секунд вони знову ховаються. </string>
+    <string name="minimal_swipe_the_cover_for_the">"Мінімальний: проведи по обкладинці для наступної чи попередньої пісні й торкнися двічі, щоб перемотати вперед чи назад (Жести, нижче). "</string>
+    <string name="cover_tap_the_cover_for_the">"Обкладинка: торкнися обкладинки, щоб побачити елементи керування; через кілька секунд вони знову ховаються. "</string>
     <string name="tablets_and_phones_turned_sideways_keep">Планшети й повернуті горизонтально телефони зберігають плеєр із двох половин.</string>
     <string name="layout">Розташування</string>
     <string name="tonearm">Тонарм</string>
@@ -1259,8 +1259,8 @@
     <string name="the_30_days_before">попередні 30 днів</string>
     <string name="this_time_yesterday">цей самий час учора</string>
     <string name="the_same_time_last_week">той самий час минулого тижня</string>
-    <string name="rewind_2">Rewind · </string>
-    <string name="replay_4">Replay · </string>
+    <string name="rewind_2">"Rewind · "</string>
+    <string name="replay_4">"Replay · "</string>
     <string name="rewind_3">Rewind</string>
     <string name="my_prism">Мій Prism %1$s · %2$s</string>
     <string name="share_this_slide">Поділитися цим слайдом</string>
@@ -1347,7 +1347,7 @@
     <string name="lossless_playback">Відтворення без втрат</string>
     <string name="lossless_playback_always_plays_the_best">Відтворення без втрат завжди грає найкращий звук; вимкни його, щоб вибрати якість</string>
     <string name="lossless_playback_and_data_saver">«Відтворення без втрат» і «Економія трафіку»</string>
-    <string name="normalize_volume_or_crossfade_songs">«Вирівнювати гучність» або «Плавний перехід між піснями»</string>
+    <string name="normalize_volume_or_crossfade_songs">«Однакова гучність для всіх пісень» або «Плавний перехід між піснями»</string>
     <string name="translate_lyrics">Перекладати тексти</string>
     <string name="pick_a_romanize_lyrics_option_first">Спершу вибери варіант для «Тексти латиницею»</string>
     <string name="lyrics_in_the_car">Тексти в авто</string>
@@ -1697,11 +1697,11 @@
     <string name="data_saver">Економія трафіку</string>
     <string name="cellular_low_data">мобільна мережа мало трафіку</string>
     <string name="sound">Звук</string>
-    <string name="normalize_volume">Вирівнювати гучність</string>
+    <string name="normalize_volume">Однакова гучність для всіх пісень</string>
     <string name="loudness_lufs_level">гучність lufs рівень</string>
     <string name="level">Рівень</string>
-    <string name="normalize_loudness_lufs_loud_quiet_broadcast">нормалізація гучність lufs голосно тихо мовлення -14 -16 -23</string>
-    <string name="normalize_volume_level">Рівень вирівнювання гучності</string>
+    <string name="normalize_loudness_lufs_loud_quiet_broadcast">вирівнювання нормалізація гучність lufs голосно тихо мовлення -14 -16 -23</string>
+    <string name="normalize_volume_level">Рівень гучності</string>
     <string name="albums_as_they_are">Альбоми як є</string>
     <string name="album_mode_normalize_album_gain">режим альбому нормалізація album gain</string>
     <string name="measure_songs_on_mobile_data">Вимірювати пісні в мобільній мережі</string>
@@ -2004,7 +2004,6 @@
     <string name="playback_stops_for_a_moment">Відтворення ненадовго зупиниться</string>
     <string name="your_launcher_may_take_a_moment">Лаунчеру може знадобитися мить, щоб оновитися.</string>
     <string name="your_font_3">Твій шрифт…</string>
-    <string name="each_kind_of_picture_can_have">Кожен вид зображень може мати власну форму: пісні в списках, альбоми й плейлисти, виконавці та обкладинка в плеєрі. Музичне відео зберігає заокруглені кути.</string>
     <string name="outlined">Контурна</string>
     <string name="filled">Заповнена</string>
     <string name="just_its_outline">Лише контур</string>
@@ -2188,7 +2187,7 @@
     <string name="songs_you_ll_likely_play_ready">Пісні, які ти, ймовірно, слухатимеш, готові офлайн</string>
     <string name="one_space_for_music_on_your">Один простір для музики на телефоні: пісні, які ти слухаєш онлайн, залишаються, тож повторні прослуховування починаються одразу й не витрачають трафік, а пісні, які ти найімовірніше слухатимеш далі, завантажуються наперед, потроху. Коли місце закінчується, звільняють його пісні, до яких ти найменш імовірно повернешся. Навчається на твоєму телефоні з того, що ти слухаєш, дослуховуєш, пропускаєш і вподобуєш. Коли вимкнено, зберігаються лише пісні, які ти слухав.</string>
     <string name="space_to_use_2">Доступне місце: %1$s</string>
-    <string name="it_stops_when_storage_runs_low"> (зупиняється, коли закінчується пам\'ять)</string>
+    <string name="it_stops_when_storage_runs_low">" (зупиняється, коли закінчується пам\'ять)"</string>
     <string name="your_own_downloads_stay">Твої власні завантаження залишаються</string>
     <string name="removes_the_songs_it_downloaded_ahead">Видаляє пісні, завантажені наперед, і ті, що збереглися після слухання онлайн.</string>
     <string name="downloaded_songs_keep_theirs">Завантажені пісні зберігають свої</string>
@@ -2203,9 +2202,9 @@
     <string name="looked_up_as_each_song_starts">Шукаються, коли починається кожна пісня</string>
     <string name="only_once_you_open_the_lyrics">Лише коли ти відкриваєш текст</string>
     <string name="off_prism_doesn_t_look_up">Коли вимкнено, Prism не шукає тексти в мобільній мережі, доки ти їх не відкриєш (текст у плеєрі, режим занурення чи список джерел). Тексти, уже збережені на телефоні, усе одно показуються, а через Wi-Fi нічого не змінюється.</string>
-    <string name="saved_covers_play_either_way">Збережені обкладинки грають у будь-якому разі</string>
-    <string name="otherwise_they_wait_for_wi_fi">Інакше вони чекають на Wi-Fi</string>
-    <string name="for_normalize_volume_and_crossfade_1">Для вирівнювання гучності й плавного переходу, 1–4 MB на пісню</string>
+    <string name="saved_covers_play_either_way">Збережені обкладинки грають у будь-якому разі.</string>
+    <string name="otherwise_they_wait_for_wi_fi">Вимкнено: вони чекають на Wi-Fi.</string>
+    <string name="for_normalize_volume_and_crossfade_1">Для функцій «Однакова гучність для всіх пісень» і плавного переходу, 1–4 MB на пісню</string>
     <string name="normalize_volume_and_crossfade_measure_each">Однакова гучність і плавний перехід вимірюють кожну пісню один раз: її гучність, як починається й закінчується музика, її біт. Пісні на телефоні вимірюються звідти. Коли вимкнено, решта чекає на Wi-Fi.</string>
     <string name="a_few_mb_a_song">Кілька MB на пісню</string>
     <string name="sing_needs_each_song_whole_on">Для Співу кожна пісня потрібна на телефоні повністю. Коли вимкнено, він чекає на Wi-Fi, якщо пісню не завантажено чи вже не прослухано до кінця.</string>
@@ -2222,7 +2221,7 @@
     <string name="this_copy_of_prism_was_built">Цю копію Prism зібрано без Last.fm.</string>
     <string name="opens_last_fm_to_let_prism">Відкриває Last.fm, щоб дозволити Prism скроблити</string>
     <string name="connected_as">Підключено як %1$s</string>
-    <string name="waiting_to_send"> · очікують надсилання: %1$s</string>
+    <string name="waiting_to_send">" · очікують надсилання: %1$s"</string>
     <string name="a_b_c_goes_to_last">«A, B і C» надсилається в Last.fm як A</string>
     <string name="last_fm_matches_one_artist_per">Last.fm зіставляє одного виконавця з піснею; пісня із запрошеними гостями часто не знаходиться, доки її не надіслати лише з основним виконавцем.</string>
     <string name="liking_here_loves_it_on_last">Вподобання тут ставить Love в Last.fm</string>
@@ -2279,7 +2278,7 @@
     <string name="join_2">Приєднатися</string>
     <string name="joining">Приєднання до %1$s…</string>
     <string name="friends_open_listen_together_in_prism">Друзі відкривають «Слухати разом» у Prism в тій самій мережі Wi-Fi, торкаються твого сеансу й вводять цей код.</string>
-    <string name="not_showing_up_for_them_they">Не бачать сеансу? Вони можуть приєднатися за адресою </string>
+    <string name="not_showing_up_for_them_they">"Не бачать сеансу? Вони можуть приєднатися за адресою "</string>
     <string name="play_something_and_everyone_hears_it">Увімкни щось — і всі це почують</string>
     <string name="everyone_in_the_session_hears_this">Усі в сеансі чують це</string>
     <string name="listening_2">Слухають (%1$s)</string>
@@ -2288,7 +2287,7 @@
     <string name="play_pause_and_skip_from_their">Відтворювати, ставити на паузу й пропускати зі своїх телефонів. Додавати пісні вони можуть завжди.</string>
     <string name="end_session">Завершити сеанс</string>
     <string name="s_session">Сеанс %1$s</string>
-    <string name="listening_3"> · слухають: %1$s</string>
+    <string name="listening_3">" · слухають: %1$s"</string>
     <string name="play_here_too">Відтворювати й тут</string>
     <string name="the_same_music_plays_on_this">Та сама музика грає на цьому телефоні синхронно з %1$s. Вимкнено: лише додавати пісні в їхню чергу.</string>
     <string name="out_of_step">Не синхронно</string>
@@ -2354,10 +2353,10 @@
     <string name="phone_speaker">Динамік телефона</string>
     <string name="bluetooth">Bluetooth</string>
     <string name="wired">Дротові</string>
-    <string name="playing"> · Грає</string>
+    <string name="playing">" · Грає"</string>
     <string name="prism_devices">Пристрої Prism</string>
     <string name="bring_here">Перенести сюди</string>
-    <string name="connecting"> · Підключення…</string>
+    <string name="connecting">" · Підключення…"</string>
     <string name="none_found_they_show_here_when">Нічого не знайдено. Пристрої з\'являються тут, коли вони в цій мережі Wi-Fi з Google Cast (Chromecast, Google TV) або DLNA / UPnP (часто це називають «спільний доступ до медіа»).</string>
     <string name="translation_unavailable_right_now_prism_will">Переклад зараз недоступний. Prism спробує ще раз згодом.</string>
     <string name="open_lyrics">Відкрити текст</string>
@@ -2370,7 +2369,7 @@
     <string name="no_lyrics_for_this_track">Для цього треку немає тексту</string>
     <string name="change_lyrics_source">Змінити джерело тексту</string>
     <string name="lyrics_from">Текст із %1$s</string>
-    <string name="karaoke"> · Караоке</string>
+    <string name="karaoke">" · Караоке"</string>
     <string name="downloading_japanese_kanji_readings">Завантаження читань японських кандзі… %1$s%%</string>
     <string name="couldn_t_download_the_japanese_kanji">Не вдалося завантажити читання японських кандзі. Торкнися, щоб спробувати ще раз</string>
     <string name="better_romaji_for_japanese_tap_to">Кращий ромадзі для японської: торкнися, щоб завантажити дані читань (13 MB)</string>
@@ -2384,7 +2383,7 @@
     <string name="time_synced_lines">Синхронізовані рядки</string>
     <string name="plain_text">Простий текст</string>
     <string name="not_available_for_this_song">Недоступно для цієї пісні</string>
-    <string name="censored"> · Цензуровано</string>
+    <string name="censored">" · Цензуровано"</string>
     <string name="search_with_another_title">Шукати з іншою назвою</string>
     <string name="looking_up">Пошук «%1$s»</string>
     <string name="when_the_lyrics_are_listed_under">Коли текст указано під іншою назвою</string>
@@ -2417,17 +2416,17 @@
     <string name="source">Джерело</string>
     <string name="video_id">ID відео</string>
     <string name="stream">Потік</string>
-    <string name="t_2f_mb" formatted="false"> · %.2f MB</string>
+    <string name="t_2f_mb" formatted="false">" · %.2f MB"</string>
     <string name="format">Формат</string>
     <string name="hz_ch">%1$s Hz · %2$s кан.</string>
     <string name="output">Вихід</string>
     <string name="hz">%1$s @ %2$s Hz</string>
-    <string name="offload"> · offload</string>
+    <string name="offload">" · offload"</string>
     <string name="device">Пристрій</string>
     <string name="spatializer">Просторовий ефект</string>
     <string name="t_1f_lufs" formatted="false">%.1f LUFS</string>
     <string name="t_1f_db_youtube" formatted="false">%.1f dB (YouTube)</string>
-    <string name="gain_1f_db" formatted="false"> · підсилення %.1f dB</string>
+    <string name="gain_1f_db" formatted="false">" · підсилення %.1f dB"</string>
     <string name="effects">Ефекти</string>
     <string name="buffer">Буфер</string>
     <string name="t_1f_s_d_kbps_est" formatted="false">%.1f с · ≈ %d kbps</string>
@@ -2642,7 +2641,7 @@
     <string name="settings_playback_sound">Налаштування → Відтворення, і Налаштування → Звук і якість.</string>
     <string name="speed_pitch_slowed_sped_up_or">Швидкість і тональність: сповільнено, пришвидшено чи будь-яка тональність, з меню ⋯ плеєра</string>
     <string name="how_songs_cross_in_a_crossfade">Як пісні переходять під час плавного переходу, позначка, де вступає наступна, і обкладинки, що змішуються</string>
-    <string name="normalize_volume_s_level_and_albums">Рівень вирівнювання гучності й альбоми як є</string>
+    <string name="normalize_volume_s_level_and_albums">Однакова гучність: її рівень і альбоми як є</string>
     <string name="your_own_equalizer_presets_shared_as">Власні пресети еквалайзера, якими можна ділитися кодами: один для авто, інший для навушників</string>
     <string name="fades_for_the_sleep_timer_and">Затухання для таймера сну, паузи й відтворення</string>
     <string name="liked_how_prism_1_6_looked">Подобався вигляд Prism 1.6? Він повернувся як варіант.</string>
@@ -2702,7 +2701,7 @@
     <string name="sort">Сортувати</string>
     <string name="no_matches">Нічого не знайдено</string>
     <string name="nothing_in_matches">У %1$s немає нічого за запитом «%2$s»</string>
-    <string name="yet_more_songs_are_still_loading"> поки що — інші пісні ще завантажуються.</string>
+    <string name="yet_more_songs_are_still_loading">" поки що — інші пісні ще завантажуються."</string>
     <string name="no_songs">Немає пісень «%1$s»</string>
     <string name="nothing_here_yet">Тут поки нічого немає</string>
     <string name="start_radio">Запустити радіо</string>
@@ -2828,7 +2827,7 @@
     <string name="ones_that_aren_t_connected_yet">Ще не підключені</string>
     <string name="one_moment">Хвилинку…</string>
     <string name="move_the_music_there">Перенести музику туди</string>
-    <string name="pairs_the_first_time"> · підключення першого разу</string>
+    <string name="pairs_the_first_time">" · підключення першого разу"</string>
     <string name="stop_casting">Зупинити трансляцію</string>
     <string name="the_music_pauses_pick_this_phone">Музика стане на паузу; вибери цей телефон, щоб продовжити тут</string>
     <string name="looking_on_this_wi_fi">Пошук у цій мережі Wi-Fi…</string>
@@ -2898,10 +2897,10 @@
     <string name="couldn_t_start">Не вдалося запустити %1$s</string>
     <string name="point_at_a_prism_look_s">Наведи на код Стилю Prism</string>
     <string name="hosting_code">Ти організатор · код %1$s</string>
-    <string name="t_1_listening"> · 1 слухає</string>
+    <string name="t_1_listening">" · 1 слухає"</string>
     <string name="with">З %1$s</string>
-    <string name="adding_songs"> · додає пісні</string>
-    <string name="out_of_step_2"> · не синхронно</string>
+    <string name="adding_songs">" · додає пісні"</string>
+    <string name="out_of_step_2">" · не синхронно"</string>
     <string name="open_listen_together">Відкрити «Слухати разом»</string>
     <string name="connected_to_last_fm_as">Підключено до Last.fm як %1$s</string>
     <string name="last_fm_didn_t_connect_try">Не вдалося підключити Last.fm. Спробуй ще раз у Налаштуваннях.</string>
@@ -2948,7 +2947,7 @@
     <string name="wouldn_t_play">не відтворюється</string>
     <string name="min">%1$s хв</string>
     <string name="downloaded_2">Завантажено: %1$s</string>
-    <string name="pages_2">Сторінки %1$s: </string>
+    <string name="pages_2">"Сторінки %1$s: "</string>
     <string name="offline">%1$s офлайн</string>
     <string name="copy_2">%1$s (копія)</string>
     <string name="hr">%1$s год</string>
@@ -2959,7 +2958,7 @@
     <string name="light_2">Світло %1$s</string>
     <string name="dp">%1$s dp</string>
     <string name="kbps">%1$s %2$s kbps</string>
-    <string name="by"> від %1$s</string>
+    <string name="by">" від %1$s"</string>
     <string name="kbps_2">%1$s kbps</string>
     <string name="itag">itag %1$s</string>
     <string name="client">клієнт %1$s</string>
@@ -3597,6 +3596,12 @@
         <item quantity="many">прослуховувань</item>
         <item quantity="other">прослуховування</item>
     </plurals>
+    <plurals name="minutes_word">
+        <item quantity="one">хвилина</item>
+        <item quantity="few">хвилини</item>
+        <item quantity="many">хвилин</item>
+        <item quantity="other">хвилини</item>
+    </plurals>
     <plurals name="songs_word">
         <item quantity="one">пісня</item>
         <item quantity="few">пісні</item>
@@ -3640,10 +3645,10 @@
         <item quantity="other">Отримання текстів для %s файлу…</item>
     </plurals>
     <plurals name="n_playlists_couldn_t_be_read">
-        <item quantity="one"> (%s плейлист не вдалося прочитати)</item>
-        <item quantity="few"> (%s плейлисти не вдалося прочитати)</item>
-        <item quantity="many"> (%s плейлистів не вдалося прочитати)</item>
-        <item quantity="other"> (%s плейлиста не вдалося прочитати)</item>
+        <item quantity="one">" (%s плейлист не вдалося прочитати)"</item>
+        <item quantity="few">" (%s плейлисти не вдалося прочитати)"</item>
+        <item quantity="many">" (%s плейлистів не вдалося прочитати)"</item>
+        <item quantity="other">" (%s плейлиста не вдалося прочитати)"</item>
     </plurals>
     <plurals name="taste_match_n_songs">
         <item quantity="one">Збіг смаків %1$s%% · %2$s пісня</item>
@@ -3888,6 +3893,12 @@
         <item quantity="many">Завантаження %s пісень</item>
         <item quantity="other">Завантаження %s пісні</item>
     </plurals>
+    <plurals name="removing_n_downloads">
+        <item quantity="one">Видалення %s завантаження</item>
+        <item quantity="few">Видалення %s завантажень</item>
+        <item quantity="many">Видалення %s завантажень</item>
+        <item quantity="other">Видалення %s завантаження</item>
+    </plurals>
     <string name="kind_song">Пісня</string>
     <string name="kind_video">Відео</string>
     <string name="kind_album">Альбом</string>
@@ -3990,10 +4001,10 @@
     <string name="lyrics_earlier">%1$s · текст раніше</string>
     <string name="lyrics_later">%1$s · текст пізніше</string>
     <plurals name="on_n_screens">
-        <item quantity="one"> на %s екрані</item>
-        <item quantity="few"> на %s екранах</item>
-        <item quantity="many"> на %s екранах</item>
-        <item quantity="other"> на %s екрана</item>
+        <item quantity="one">" на %s екрані"</item>
+        <item quantity="few">" на %s екранах"</item>
+        <item quantity="many">" на %s екранах"</item>
+        <item quantity="other">" на %s екрана"</item>
     </plurals>
     <string name="on_discord">У Discord</string>
     <string name="it_didn_t_load">не завантажилося</string>
@@ -4019,7 +4030,7 @@
     <string name="off_a_page_changes_at_once">Якщо вимкнути, сторінка змінюється одразу й дотик не потрапить на ту, що зникає.</string>
     <string name="fades_between_screens_keywords">анімація перехід згасання екран сторінка вкладка</string>
     <string name="hide_status_bar_on_the_player">Приховувати лише в плеєрі</string>
-    <string name="only_while_the_player_its_lyrics">Лише поки відкрито плеєр, його текст або чергу</string>
+    <string name="only_while_the_player_its_lyrics">Прихований у плеєрі: лише поки відкрито плеєр, його текст або чергу.</string>
     <string name="volume_bar_like_the_progress_bar">Смуга гучності як смуга прогресу</string>
     <string name="same_style_and_thickness">Стиль і товщина смуги прогресу</string>
     <string name="handle_at_the_top">Ручка вгорі</string>
@@ -4350,7 +4361,7 @@
     <string name="own_files_keywords">mp3 aac m4a ogg opus локальні власні мої файли музика замість потоку</string>
     <string name="x_from_your_file">%1$s, із твого файлу</string>
     <string name="n_from_your_own_song_files">%1$s із твоїх власних файлів пісень</string>
-    <string name="your_own_song_files_stay"> Твої власні файли пісень (%1$s) теж залишаються на телефоні.</string>
+    <string name="your_own_song_files_stay">" Твої власні файли пісень (%1$s) теж залишаються на телефоні."</string>
     <string name="mini_player_s_play_pause">Кнопка «Відтворити/пауза» в мініплеєрі</string>
     <string name="play_pause_button">Кнопка «Відтворити/пауза»</string>
     <string name="the_player_and_your_phone_s_controls_still_have_it">У плеєрі й елементах керування телефона вона залишається</string>
@@ -5527,7 +5538,12 @@
     <string name="ms_new">Нове</string>
     <string name="ms_and_more">(ще %1$d)</string>
     <string name="ms_song_plays">%1$s: прослухано %2$d разів</string>
-    <string name="ms_hours">Годин музики: %1$d</string>
+    <plurals name="ms_hours">
+        <item quantity="one">Годин музики: %1$d</item>
+        <item quantity="few">Годин музики: %1$d</item>
+        <item quantity="many">Годин музики: %1$d</item>
+        <item quantity="other">Годин музики: %1$d</item>
+    </plurals>
     <string name="ms_songs">Різних пісень: %1$d</string>
     <string name="ms_streak">Днів поспіль: %1$d</string>
     <string name="ms_top_artist">%1$s — ваш топ-виконавець %2$d року</string>
@@ -5580,7 +5596,7 @@
     <string name="canvas_lyrics_keywords">текст пісні рядок слова на весь екран елементи керування приховано караоке</string>
     <!-- 1.8.7 It just plays -->
     <string name="smooth_scrolling">Плавніше прокручування</string>
-    <string name="smooth_scrolling_info">Просить в екрана найвищу частоту оновлення, поки відкрито Prism. Прокручування виглядає плавніше на екранах із частотою 90 або 120 Гц, але батарея витрачається швидше. На екрані 60 Гц нічого не змінюється.</string>
+    <string name="smooth_scrolling_info">Просить в екрана найвищу частоту оновлення, поки відкрито Prism. Прокручування виглядає плавніше на екранах із частотою 90 або 120 Гц, але батарея витрачається швидше. На екрані 60 Гц нічого не змінюється. Режим продуктивності та режим енергозбереження вимикають цю функцію, поки вони ввімкнені.</string>
     <string name="smooth_scrolling_keywords">120 hz 90 hz fps частота оновлення герц плавне прокручування плавність екран дисплей швидкий кадри</string>
     <string name="saved_copy_plays_its_format">Грає копія, збережена на телефоні, у тому форматі, у якому її збережено: %1$s</string>
     <string name="premium_held_back_by_mobile_quality">Найкращу якість Premium обмежено якістю мобільного інтернету (%1$s); через Wi-Fi вона грає</string>
@@ -6067,6 +6083,107 @@
     <string name="screen_stays_on">Не гасне</string>
     <string name="screen_sideways_full">Горизонтальні відео займають весь екран</string>
     <string name="screen_sideways_in_player">Горизонтальні відео залишаються в плеєрі</string>
+    <!-- 1.8.9 -->
+    <string name="tour_189_lyrics_title">Тексти від усіх</string>
+    <string name="tour_189_lyrics_about">У пісні лише звичайний текст або синхронізація не збігається? Синхронізуй самостійно.</string>
+    <string name="tour_189_lyrics_point_1">«%1$s» в меню тексту: торкайся на початку кожного рядка</string>
+    <string name="tour_189_lyrics_point_2">Потім зсунь усі рядки раніше чи пізніше або виправ один</string>
+    <string name="tour_189_lyrics_point_3">«%1$s», щоб текст дістався й наступним. Завжди спершу запитує</string>
+    <string name="tour_189_lyrics_point_4">«%1$s», коли текст пісні не збігається з музикою</string>
+    <string name="tour_189_lyrics_coach">Відкрий текст, потім ⋯ і «%1$s».</string>
+    <string name="tour_189_also_about">Виправлення за вашими повідомленнями й дещо з того, що ви просили.</string>
+    <string name="tour_189_also_drag">Перетягуй пісні будь-куди в черзі: вона прокручується, якщо тримати їх біля краю</string>
+    <string name="tour_189_also_shuffle">«%1$s»: зберегти перемішаний порядок або перемішати знову</string>
+    <string name="tour_189_also_episodes">«Епізоди на потім» можна переставляти, а епізоди прибирати</string>
+    <string name="tour_189_also_widget">Кнопки віджета ростуть, коли збільшуєш віджет</string>
+    <plurals name="your_n_artists">
+        <item quantity="one">Твій %d виконавець</item>
+        <item quantity="few">Твої %d виконавці</item>
+        <item quantity="many">Твої %d виконавців</item>
+        <item quantity="other">Твої %d виконавця</item>
+    </plurals>
+    <string name="tv_ambient_style">Вигляд фонового екрана</string>
+    <string name="tv_ambient_cover">Обкладинка й текст</string>
+    <string name="tv_ambient_black">Чорний</string>
+    <string name="tv_ambient_black_info">Екран стає повністю чорним, а музика грає далі. Для OLED-телевізорів або темної кімнати.</string>
+    <string name="spot_mobile_data">І в мобільній мережі</string>
+    <string name="spot_mobile_data_info">Перечитувати плейлисти Spotify та вподобані пісні раз на день і в мобільній мережі, не чекаючи на Wi-Fi.</string>
+    <string name="played_tap_title">Торкання зіграної пісні під час перемішування</string>
+    <string name="played_tap_new_shuffle">Перемішати знову від неї</string>
+    <string name="played_tap_keep_order">Зберегти порядок</string>
+    <string name="played_tap_info">Перемішати знову від неї: пісня грає, а всі інші йдуть за нею в новому порядку. Зберегти порядок: пісня грає знову, і перемішаний порядок триває з цього місця.</string>
+    <string name="played_tap_keywords">перемішати зіграні знову заново торкання порядок попередні історія</string>
+    <string name="canvas_loops_from_videos">Петлі з музичних відео</string>
+    <string name="sync_these_lyrics">Синхронізувати цей текст</string>
+    <string name="synced_by_you">Синхронізовано тобою</string>
+    <string name="lyrics_you_synced_on_this_phone">Текст, який ти синхронізував на цьому телефоні</string>
+    <string name="sync_lyrics_title">Синхронізація тексту</string>
+    <string name="sync_lyrics_tap_hint">Увімкни пісню й торкайся на початку кожного рядка</string>
+    <string name="sync_lyrics_tap_line">Торкнися, коли почнеться цей рядок</string>
+    <string name="sync_lyrics_tap_last">Позначити останній рядок</string>
+    <string name="sync_lyrics_progress">Рядки: %1$d із %2$d</string>
+    <string name="sync_lyrics_review">Перевірити</string>
+    <string name="sync_lyrics_adjust_existing">Підправити</string>
+    <string name="sync_lyrics_re_tap">Позначити знову</string>
+    <string name="sync_lyrics_nudge_all">Зсунути всі рядки</string>
+    <string name="sync_lyrics_nudge_by">Зсув: %1$s</string>
+    <string name="sync_lyrics_tap_line_to_adjust">Торкнися рядка, щоб змінити його час</string>
+    <string name="sync_lyrics_stamp_now">Поставити поточний час</string>
+    <string name="sync_lyrics_play_line">Грати з цього рядка</string>
+    <string name="sync_lyrics_restart">Почати пісню спочатку</string>
+    <string name="sync_lyrics_rewind">Назад на 5 секунд</string>
+    <string name="sync_lyrics_forward">Вперед на 5 секунд</string>
+    <string name="sync_lyrics_saved">Синхронізований текст збережено</string>
+    <string name="sync_lyrics_save_failed">Не вдалося зберегти</string>
+    <plurals name="sync_lyrics_untimed_lines">
+        <item quantity="one">%1$d рядок ще без часу</item>
+        <item quantity="few">%1$d рядки ще без часу</item>
+        <item quantity="many">%1$d рядків ще без часу</item>
+        <item quantity="other">%1$d рядка ще без часу</item>
+    </plurals>
+    <string name="sync_lyrics_discard_title">Відхилити розставлений час?</string>
+    <string name="sync_lyrics_discard">Відхилити</string>
+    <string name="sync_lyrics_keep_timing">Продовжити</string>
+    <string name="share_to_lrclib">Поділитися в LRCLIB</string>
+    <string name="report_wrong_lyrics">Повідомити про неправильний текст</string>
+    <string name="lrclib_share_saved_note">Збережено на цьому телефоні. Поділитися синхронізованим текстом у LRCLIB, щоб він дістався й іншим?</string>
+    <string name="lrclib_share_intro">У LRCLIB надсилаються лише поля нижче. Без акаунта й без даних про тебе.</string>
+    <string name="lrclib_share_what_sent">Що буде надіслано</string>
+    <string name="lrclib_field_title">Назва</string>
+    <string name="lrclib_field_artist">Виконавець</string>
+    <string name="lrclib_field_album">Альбом</string>
+    <string name="lrclib_field_length">Тривалість</string>
+    <string name="lrclib_field_length_sec">%1$d с</string>
+    <string name="lrclib_field_synced">Синхронізований текст</string>
+    <string name="lrclib_field_plain">Звичайний текст</string>
+    <string name="lrclib_missing_info">У цієї пісні бракує назви, виконавця або тривалості, тому поділитися в LRCLIB не можна.</string>
+    <string name="lrclib_requesting">Готуємося надіслати…</string>
+    <string name="lrclib_solving">Проходимо перевірку LRCLIB…</string>
+    <string name="lrclib_solving_tries">Проходимо перевірку LRCLIB… спроб: %1$s</string>
+    <string name="lrclib_publishing">Надсилаємо в LRCLIB…</string>
+    <string name="lrclib_shared">Надіслано в LRCLIB</string>
+    <string name="lrclib_share_failed">Не вдалося поділитися в LRCLIB</string>
+    <string name="lrclib_share_failed_kept">Твій синхронізований текст усе ще збережено на цьому телефоні.</string>
+    <string name="turn_off_translation">Вимкнути переклад</string>
+    <string name="clear_kept_copies">Видалити збережені копії</string>
+    <string name="clear_kept_copies_title">Видалити збережені копії плейлистів?</string>
+    <string name="clear_kept_copies_body">З Prism буде видалено копії з YouTube Music: %1$s. Твої плейлисти в YouTube Music не зміняться.</string>
+    <string name="cleared_kept_copies">Видалено: %1$s</string>
+    <string name="collection_older_copy">Не вдалося завантажити свіжу версію. Це копія, збережена %1$s.</string>
+    <string name="songs_covers_shape_info">Пісні в списках і черзі. Музичне відео зберігає заокруглені кути.</string>
+    <string name="albums_covers_shape_info">Альбоми й плейлисти, усюди, де видно їхні обкладинки.</string>
+    <string name="artists_pictures_shape_info">Виконавці, усюди, де видно їхні фото.</string>
+    <string name="show_only_the_translation">Показувати лише переклад</string>
+    <string name="show_only_the_translation_info">Замінює кожен оригінальний рядок тексту в плеєрі його перекладом. Рядки без перекладу залишаються без змін.</string>
+    <string name="sleep_timer_hours">Години</string>
+    <string name="sleep_timer_minutes">Хвилини</string>
+    <string name="sleep_timer_increase">Збільшити</string>
+    <string name="sleep_timer_decrease">Зменшити</string>
+    <string name="mini_player_large_cover">Більша обкладинка в мініплеєрі</string>
+    <string name="larger_cover">Більша обкладинка</string>
+    <string name="larger_cover_info">Трохи більша обкладинка альбому в мініплеєрі зі стилем «Картка».</string>
+    <string name="larger_cover_keywords">мініплеєр міні плеєр більша збільшити обкладинка картинка альбом картка mini player cover</string>
+    <string name="larger_cover_needs">Стиль «Картка»</string>
     <string name="section_new_episodes">Нові епізоди</string>
     <string name="podcast_top_shows">Популярні шоу</string>
 </resources>

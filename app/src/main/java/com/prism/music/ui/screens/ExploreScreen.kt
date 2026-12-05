@@ -68,7 +68,7 @@ fun ExploreScreen(bottomPadding: Dp) {
     val explore = rememberLoad("explore") { c.ytm.explore() }
     val charts = rememberLoad("charts:$country") { c.ytm.charts(country) }
     val nav = LocalNavigator.current
-    val open: (BrowseItem) -> Unit = { item -> nav.open(item) { c.player.playSingle(it.song) } }
+    val open: (BrowseItem) -> Unit = { item -> nav.open(item) { c.player.playTappedSingle(it.song) } }
     val failedBoth = explore.state is Load.Err && charts.state is Load.Err
 
     SubPage(tr(R.string.explore), bottomPadding, Modifier.testTag("explore")) {
