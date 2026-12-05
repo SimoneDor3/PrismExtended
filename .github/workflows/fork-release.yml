@@ -123,6 +123,10 @@ jobs:
         # "quiet" keeps it from printing the command on stdout, which AGP reads when it asks jlink for the Java version.
         env:
           JAVA_TOOL_OPTIONS: "-XX:CompileCommand=quiet -XX:CompileCommand=exclude,android/database/sqlite/SQLiteOpenHelper.*"
+          # Temp files on the checkout's drive (D:), as on a one-drive PC: ReviewFixes1821Test drops the drive letter from
+          # a path under the temp folder, as a phone has none, and then looks for it on the current drive.
+          TMP: ${{ runner.temp }}
+          TEMP: ${{ runner.temp }}
         run: |
           python -m unittest discover tools/fork-release > tests.log 2>&1 \
             && { ./gradlew testDebugUnitTest >> tests.log 2>&1 || ./gradlew testDebugUnitTest >> tests.log 2>&1; } \
