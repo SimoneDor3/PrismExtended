@@ -116,7 +116,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         if: steps.version.outputs.ok == 'true'
 
-      - name: Unit tests (one rerun)
+      - name: Unit tests (failed ones rerun once)
         id: tests
         if: steps.version.outputs.ok == 'true'
         # HotSpot's C2 compiler can crash the test JVM on Robolectric's SQLiteOpenHelper on Windows (seen on JDK 21).
@@ -127,10 +127,20 @@ jobs:
           # a path under the temp folder, as a phone has none, and then looks for it on the current drive.
           TMP: ${{ runner.temp }}
           TEMP: ${{ runner.temp }}
+        # The rerun is of the failed tests only, alone: on the runner's slower machine a few timing tests time out on
+        # most full runs (a different few each time), so a second full run would rarely come back clean. A test that
+        # fails twice still stops the release, and so do more than 20 failures (that's a real break, not timing).
         run: |
-          python -m unittest discover tools/fork-release > tests.log 2>&1 \
-            && { ./gradlew testDebugUnitTest >> tests.log 2>&1 || ./gradlew testDebugUnitTest >> tests.log 2>&1; } \
-            && echo "ok=true" >> "$GITHUB_OUTPUT" || echo "ok=false" >> "$GITHUB_OUTPUT"
+          ok() {
+            python -m unittest discover tools/fork-release > tests.log 2>&1 || return 1
+            ./gradlew testDebugUnitTest >> tests.log 2>&1 && return 0
+            failed=$(python tools/fork-release/failed_tests.py)
+            n=$(printf '%s\n' "$failed" | grep -c . || true)
+            echo "== $n failed: rerunning them alone" >> tests.log; printf '%s\n' "$failed" >> tests.log
+            [ "$n" -gt 0 ] && [ "$n" -le 20 ] || return 1
+            ./gradlew testDebugUnitTest $(printf -- '--tests %s ' $failed) >> tests.log 2>&1
+          }
+          if ok; then echo "ok=true" >> "$GITHUB_OUTPUT"; else echo "ok=false" >> "$GITHUB_OUTPUT"; fi
           tail -40 tests.log
 
       - name: Build signed APK
