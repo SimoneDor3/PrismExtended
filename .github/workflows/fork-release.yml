@@ -31,9 +31,16 @@ jobs:
   release:
     # Never on copies of this repository.
     if: github.repository == 'SimoneDor3/PrismExtended'
-    runs-on: ubuntu-latest
-    timeout-minutes: 120
+    # Windows, like the machine Prism is developed and tested on: on Linux the lock screen's pixel tests differ by a
+    # font's worth of pixels, and the test classes run in another order (ReplaySectionsTest's first-test-in-a-JVM case).
+    runs-on: windows-latest
+    timeout-minutes: 150
+    defaults:
+      run:
+        shell: bash
     steps:
+      # Keep the repository's LF line endings (Windows runners default to CRLF): settle_strings.py reads git's markers.
+      - run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
         with:
           ref: main
@@ -82,7 +89,7 @@ jobs:
           cat merge.log
           conflicted=$(git diff --name-only --diff-filter=U)
           others=$(echo "$conflicted" | grep -v '/strings\.xml$' || true)
-          if [ -z "$others" ] && python3 tools/fork-release/settle_strings.py $conflicted >> merge.log 2>&1; then
+          if [ -z "$others" ] && python tools/fork-release/settle_strings.py $conflicted >> merge.log 2>&1; then
             git add $conflicted && git commit --no-edit >> merge.log
             echo "ok=true" >> "$GITHUB_OUTPUT"
           else
@@ -104,18 +111,36 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-      - uses: android-actions/setup-android@v3
-        if: steps.version.outputs.ok == 'true'
+      # No Android setup step: ubuntu-latest has the SDK (ANDROID_HOME) with licences accepted, and Gradle fetches
+      # any platform it lacks. android-actions/setup-android@v3 failed asking sdkmanager for the retired "tools".
       - uses: gradle/actions/setup-gradle@v4
         if: steps.version.outputs.ok == 'true'
 
-      - name: Unit tests (one rerun)
+      - name: Unit tests (failed ones rerun once)
         id: tests
         if: steps.version.outputs.ok == 'true'
+        # HotSpot's C2 compiler can crash the test JVM on Robolectric's SQLiteOpenHelper on Windows (seen on JDK 21).
+        # "quiet" keeps it from printing the command on stdout, which AGP reads when it asks jlink for the Java version.
+        env:
+          JAVA_TOOL_OPTIONS: "-XX:CompileCommand=quiet -XX:CompileCommand=exclude,android/database/sqlite/SQLiteOpenHelper.*"
+          # Temp files on the checkout's drive (D:), as on a one-drive PC: ReviewFixes1821Test drops the drive letter from
+          # a path under the temp folder, as a phone has none, and then looks for it on the current drive.
+          TMP: ${{ runner.temp }}
+          TEMP: ${{ runner.temp }}
+        # The rerun is of the failed tests only, alone: on the runner's slower machine a few timing tests time out on
+        # most full runs (a different few each time), so a second full run would rarely come back clean. A test that
+        # fails twice still stops the release, and so do more than 20 failures (that's a real break, not timing).
         run: |
-          python3 -m unittest discover tools/fork-release > tests.log 2>&1 \
-            && { ./gradlew testDebugUnitTest >> tests.log 2>&1 || ./gradlew testDebugUnitTest >> tests.log 2>&1; } \
-            && echo "ok=true" >> "$GITHUB_OUTPUT" || echo "ok=false" >> "$GITHUB_OUTPUT"
+          ok() {
+            python -m unittest discover tools/fork-release > tests.log 2>&1 || return 1
+            ./gradlew testDebugUnitTest >> tests.log 2>&1 && return 0
+            failed=$(python tools/fork-release/failed_tests.py)
+            n=$(printf '%s\n' "$failed" | grep -c . || true)
+            echo "== $n failed: rerunning them alone" >> tests.log; printf '%s\n' "$failed" >> tests.log
+            [ "$n" -gt 0 ] && [ "$n" -le 20 ] || return 1
+            ./gradlew testDebugUnitTest $(printf -- '--tests %s ' $failed) >> tests.log 2>&1
+          }
+          if ok; then echo "ok=true" >> "$GITHUB_OUTPUT"; else echo "ok=false" >> "$GITHUB_OUTPUT"; fi
           tail -40 tests.log
 
       - name: Build signed APK
