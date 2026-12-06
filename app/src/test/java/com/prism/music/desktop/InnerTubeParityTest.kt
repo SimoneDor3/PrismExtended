@@ -12,6 +12,7 @@ import com.prism.music.data.model.PlaylistItem
 import com.prism.music.data.model.PodcastItem
 import com.prism.music.data.model.Song
 import com.prism.music.data.model.SongItem
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -20,7 +21,9 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
+import org.junit.After
 import org.junit.Assume.assumeTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -39,6 +42,13 @@ class InnerTubeParityTest {
     private val dir = File("../desktop/core/tests/fixtures/parity/ytm")
     private val uploads = File("src/test/resources/uploads-handwritten")
     private val localDir = File("../desktop/core/tests/fixtures/ytm")
+    private lateinit var previousLocale: Locale
+
+    @Before fun pinLocale() {
+        previousLocale = Locale.getDefault()
+    }
+
+    @After fun restoreLocale() = Locale.setDefault(previousLocale)
 
     // ---------------------------------------------------------------- the model's serde shape
 
@@ -101,7 +111,6 @@ class InnerTubeParityTest {
     // ---------------------------------------------------------------- the committed set
 
     @Test fun s04WritesTheCommittedSet() = runBlocking {
-        Locale.setDefault(Locale.US)
 
         expected("library_grid", items(browsing("FEmusic_liked_playlists" to input("library_grid")).ytm.libraryPlaylists()))
         expected("library_albums", items(browsing("FEmusic_liked_albums" to input("library_albums")).ytm.libraryAlbums()))
@@ -130,13 +139,18 @@ class InnerTubeParityTest {
 
     /** What Android sends, in the order the plan's table names it: the desktop's builders must make the same bodies. */
     @Test fun s04WritesTheRequests() = runBlocking {
-        Locale.setDefault(Locale.US)
         val named = mutableListOf<Triple<String, String, JsonObject>>()
         var context: JsonElement? = null
 
-        suspend fun run(vararg names: String, page: String? = null, call: suspend (FakeYouTube) -> Unit) {
-            val yt = FakeYouTube { _, body -> if (page != null && body["continuation"] == null) 200 to page else 404 to "{}" }
-            runCatching { call(yt) }
+        suspend fun run(vararg names: String, page: String? = null, answerContinuation: Boolean = false, call: suspend (FakeYouTube) -> Unit) {
+            val yt = FakeYouTube { _, body -> if (page != null && (answerContinuation || body["continuation"] == null)) 200 to page else 404 to "{}" }
+            try {
+                call(yt)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                throw AssertionError("a call for ${names.joinToString()} failed: $e", e)
+            }
             val sent = synchronized(yt.sent) { yt.sent.toList() }
             names.forEachIndexed { i, name ->
                 val (endpoint, body) = sent[i]
@@ -153,7 +167,7 @@ class InnerTubeParityTest {
             "artists" to SearchFilter.ARTISTS, "featured_playlists" to SearchFilter.FEATURED_PLAYLISTS,
             "playlists" to SearchFilter.PLAYLISTS, "podcasts" to SearchFilter.PODCASTS, "episodes" to SearchFilter.EPISODES,
         )) run("search_$label", page = "{}") { it.ytm.search("test query", f) }
-        run("search_continuation", page = "{}") { it.ytm.search("test query", SearchFilter.SONGS, "TOKEN") }
+        run("search_continuation", page = "{}", answerContinuation = true) { it.ytm.search("test query", SearchFilter.SONGS, "TOKEN") }
         run("suggestions", page = "{}") { it.ytm.searchSuggestionsWithItems("test query") }
         run("next_radio", page = "{}") { it.ytm.next("dQw4w9WgXcQ", "RDAMVMdQw4w9WgXcQ") }
 
@@ -171,7 +185,6 @@ class InnerTubeParityTest {
     /** Runs only where `record_ytm` has put its files; the outputs of the owner's data stay local (D-030). */
     @Test fun s04WritesTheLocalSet() = runBlocking {
         assumeTrue(File(localDir, "library_playlists.json").exists())
-        Locale.setDefault(Locale.US)
         fun body(name: String) = File(localDir, "$name.json").readText()
         fun out(name: String, v: JsonElement) = write(File(localDir, "$name.expected.json"), v)
         fun has(name: String) = File(localDir, "$name.json").exists()
