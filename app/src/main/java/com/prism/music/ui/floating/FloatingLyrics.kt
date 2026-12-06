@@ -263,7 +263,9 @@ class FloatingLyrics internal constructor(
         handler.removeCallbacks(pausedTooLong)
         val now = SystemClock.elapsedRealtime()
         val playing = wantsToPlay()
-        if (player.mediaItemCount == 0) { played = false; pausedSince = 0L }
+        // Stopped (or the queue ran out), not paused: no 30 s of grace, the bubble goes now.
+        val stoppedNow = player.playbackState == Player.STATE_IDLE || player.playbackState == Player.STATE_ENDED
+        if (player.mediaItemCount == 0 || stoppedNow) { played = false; pausedSince = 0L }
         else if (playing) { played = true; pausedSince = 0L }
         else if (played && pausedSince == 0L) pausedSince = now
 
@@ -346,8 +348,10 @@ class FloatingLyrics internal constructor(
         bubble = view
         params = lp
         registerCallbacks()
-        // A place saved on a bigger screen, or before the phone turned, is brought back on once it's measured.
+        // A place saved on a bigger screen, or before the phone turned, is brought back on once it's measured; a longer
+        // line that widens the bubble near an edge is brought back on too.
         view.post { keepOnScreen() }
+        view.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob -> if (r - l != or - ol || b - t != ob - ot) keepOnScreen() }
     }
 
     private fun hide() {

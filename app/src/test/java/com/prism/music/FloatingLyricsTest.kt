@@ -58,12 +58,13 @@ class FloatingLyricsTest {
         var playing = true
         var songs = listOf("one")
         var at = 0
+        var stoppedByStop = false
 
         override fun getState(): State = State.Builder()
             .setAvailableCommands(Player.Commands.Builder().addAllCommands().build())
             .setPlaylist(songs.map { MediaItemData.Builder(it).setMediaItem(MediaItem.Builder().setMediaId(it).build()).build() })
             .setCurrentMediaItemIndex(at)
-            .setPlaybackState(if (songs.isEmpty()) Player.STATE_IDLE else Player.STATE_READY)
+            .setPlaybackState(if (songs.isEmpty() || stoppedByStop) Player.STATE_IDLE else Player.STATE_READY)
             .setPlayWhenReady(playing, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
             .build()
 
@@ -186,6 +187,12 @@ class FloatingLyricsTest {
         assertFalse("paused 30 s, it goes", up())
         change { playing = true }
         assertTrue("playing again, it's back", up())
+    }
+
+    @Test fun stoppedNotPausedItGoesAtOnce() {
+        start()
+        change { playing = false; stoppedByStop = true }
+        assertFalse("a stop isn't a pause: no 30 s of grace", up())
     }
 
     @Test fun hiddenWhilePrismIsInFront() {
@@ -313,11 +320,12 @@ class FloatingLyricsTest {
         bubble.measure(View.MeasureSpec.makeMeasureSpec(200, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(100, View.MeasureSpec.EXACTLY))
         bubble.layout(0, 0, 200, 100)
         val lp = bubble.layoutParams as WindowManager.LayoutParams
-        assertEquals(900 to 1_800, lp.x to lp.y)
+        // Measured 200 wide, the saved x of 900 would run past a 1,080-wide screen: brought back on as it's laid out.
+        assertEquals(880 to 1_800, lp.x to lp.y)
         screenSize = 2_000 to 1_080 // turned sideways
         app.onConfigurationChanged(Configuration(app.resources.configuration))
         idle()
-        assertEquals(900 to 980, lp.x to lp.y)
+        assertEquals(880 to 1_080 - bubble.height, lp.x to lp.y)
         screenSize = 600 to 800 // a smaller display
         app.onConfigurationChanged(Configuration(app.resources.configuration))
         idle()
