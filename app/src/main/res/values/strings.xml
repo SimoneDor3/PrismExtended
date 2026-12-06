@@ -6084,4 +6084,6 @@
     <string name="selftest_fix_solver_sig">YouTube\'s player script didn\'t unlock the test link. Check for a Prism update.</string>
     <!-- 1.8.9.5 (C8, I172): Last.fm love requires Pro -->
     <string name="lastfm_love_needs_pro">Last.fm only allows this with a Pro subscription.</string>
+    <!-- 1.8.9.5 (I208): pointing to the per-song transition editor under Crossfade -->
+    <string name="crossfade_transition_editor_hint">To edit one transition by hand, open a playlist, tap ⋯ on a song, and choose Transition to the next song.</string>
 </resources>

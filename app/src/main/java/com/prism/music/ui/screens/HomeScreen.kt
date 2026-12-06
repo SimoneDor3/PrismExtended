@@ -549,11 +549,13 @@ fun HomeScreen(bottomPadding: androidx.compose.ui.unit.Dp) {
                                     else c.player.playQueue(songs, 0, QueueSource(QueueKind.OTHER, cfg.titled()), shuffle = shuffle)
                                 }
                             }
+                            val (tileArt, fallbackArt) = OwnSections.rememberTileArt(cfg.key, cfg.art)
                             PinnedTile(
-                                cfg.titled(), OwnSections.kindOf(cfg.key), cfg.art,
+                                cfg.titled(), OwnSections.kindOf(cfg.key), tileArt,
                                 onOpen = { OwnSections.pageOf(cfg.key)?.let { nav.go(it) } },
                                 onPlay = { startTile(shuffle = false) },
                                 onShuffle = { startTile(shuffle = true) },
+                                fallbackArt = fallbackArt,
                                 modifier = Modifier.testTag("pinTile:${cfg.key}"),
                             )
                         } else if (OwnSections.isOwn(cfg.key)) {

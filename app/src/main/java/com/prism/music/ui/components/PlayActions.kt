@@ -260,7 +260,7 @@ fun PlayActionsSheet(target: Playable, extra: List<SheetItem> = emptyList(), ext
             listOf(ActionItem(PrismIcons.PlaylistAdd, tr(R.string.save_a_copy_as_a_prism)) { copyToPrism(c, context, id, name) })
         }.orEmpty()
         // A section of its own on Home (1.7.6): its songs, under its name.
-        val pin = item?.let { com.prism.music.ui.screens.OwnSections.pinOf(it) }?.let { cfg ->
+        val pin = item?.let { com.prism.music.ui.screens.OwnSections.pinOf(it, c.covers.art(it)) }?.let { cfg ->
             val layout = c.settings.current.home.layout
             val on = layout.any { it.key == cfg.key }
             listOf(ActionItem(if (on) PrismIcons.PinFilled else PrismIcons.Pin, if (on) tr(R.string.unpin_from_home) else tr(R.string.pin_to_home)) {

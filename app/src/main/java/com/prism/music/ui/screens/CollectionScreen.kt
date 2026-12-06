@@ -878,8 +878,8 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
     }
     val density = LocalDensity.current
     var pageHeight by remember { mutableStateOf(0.dp) }
-    // Search and chips go see-through on the frost (and keep the theme's color without it).
-    val frosted = if (settings.frostedPages) frostFill(1.4f) else Color.Unspecified
+    // Search and chips go see-through on the frost (and keep the theme's color without it or in Black theme).
+    val frosted = if (settings.frostedPages && !(dark && settings.pureBlack)) frostFill(1.4f) else Color.Unspecified
     // Liked songs: pull down to bring in likes made elsewhere (#306), signed in (without an account they're all here).
     val likedRefresh = type == CollectionType.LIKED && settings.isLoggedIn
     val likesSyncing = c.library.syncState.collectAsState().value == com.prism.music.data.SyncState.SYNCING
@@ -949,8 +949,10 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
                 }
                 if (ready != null && type != CollectionType.DOWNLOADS) item("offline") {
                     Text(
-                        trp(R.plurals.offline_n_of_songs, songs.size, ready.size, songs.size) +
+                        offlineStatusLine(
+                            trp(R.plurals.offline_n_of_songs, songs.size, ready.size, songs.size),
                             if (live.offline && !live.fromPhone) tr(R.string.as_it_was_when_you_last) else "",
+                        ),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 6.dp),
                     )
@@ -1443,8 +1445,8 @@ private fun Header(type: CollectionType, page: CollectionPage, art: String?, cov
                     Icon(when (type) { CollectionType.DOWNLOADS -> PrismIcons.DownloadDone; CollectionType.LIKED -> PrismIcons.HeartFilled; else -> PrismIcons.QueueMusic }, null, Modifier.size(96.dp), tint = scheme.onPrimary)
                 }
             }
-            if (coverKey != null) GlassSurface(Modifier.align(Alignment.BottomEnd).padding(10.dp).size(40.dp), shape = RoundedCornerShape(50), onMedia = true, inPage = true) {
-                Box(contentAlignment = Alignment.Center) { Icon(PrismIcons.Edit, tr(R.string.change_picture), Modifier.size(20.dp)) }
+            if (coverKey != null) GlassSurface(Modifier.align(Alignment.BottomEnd).padding(10.dp).size(40.dp).testTag("coverEditButton"), shape = RoundedCornerShape(50), onMedia = true, inPage = true) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Icon(PrismIcons.Edit, tr(R.string.change_picture), Modifier.size(20.dp)) }
             }
         }
         Spacer(Modifier.height(20.dp))
@@ -2157,5 +2159,19 @@ private fun downloadsSheetItems(ask: (String, () -> Unit) -> Unit): List<SheetIt
                     if (ownFiles > 0) tr(R.string.your_own_song_files_stay, ownFiles) else ""
             ) { c.downloads.removeAll() }
         })
+    }
+}
+
+/**
+ * I211 (#745): joins the offline availability sentence and its optional "as it was when you last opened it" tail
+ * without a leading or glued bullet/middots (e.g. `"play·"` when a translation omits the leading space).
+ */
+internal fun offlineStatusLine(base: String, tail: String): String {
+    val head = base.trim().trimStart('·', '•', ' ').trimEnd('·', '•', ' ')
+    val rest = tail.trim().trimStart('·', '•', ' ')
+    return when {
+        head.isEmpty() -> rest
+        rest.isEmpty() -> head
+        else -> "$head · $rest"
     }
 }
