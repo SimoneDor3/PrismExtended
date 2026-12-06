@@ -147,6 +147,9 @@ class LiveProbe(private val c: AppContainer, private val context: Context = c.ap
             if (downloading) return SelfTestChecks.SolverFailure.DOWNLOAD
             val msg = e.message.orEmpty()
             return when {
+                e is java.util.concurrent.TimeoutException -> SelfTestChecks.SolverFailure.NO_SANDBOX
+                e is java.net.SocketTimeoutException || e is java.net.UnknownHostException || e is java.net.ConnectException ||
+                    e is javax.net.ssl.SSLException -> SelfTestChecks.SolverFailure.DOWNLOAD
                 e is StreamException ||
                     msg.contains("sandbox", ignoreCase = true) ||
                     msg.contains("WebView", ignoreCase = true) -> SelfTestChecks.SolverFailure.NO_SANDBOX
