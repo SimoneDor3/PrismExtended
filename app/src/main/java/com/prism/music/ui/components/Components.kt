@@ -99,6 +99,7 @@ import com.prism.music.ui.theme.hairline
 import com.prism.music.ui.theme.ink3
 import androidx.compose.foundation.border
 import kotlinx.coroutines.launch
+import com.prism.music.data.prefs.MenuAction
 
 @Composable
 fun Artwork(
@@ -780,57 +781,62 @@ fun SongActionsSheet(song: Song, extra: List<SheetItem> = emptyList(), onDismiss
     // #328: as the version picked to play in its place, if any (the actions still act on the song itself).
     val shown = com.prism.music.data.SongVersions.shownOf(song)
     // In someone's Listen Together session, songs go into their queue.
-    val quick = listOf(
-        if (guest != null) ActionItem(PrismIcons.Groups, tr(R.string.play_next)) { c.together.suggest(song, next = true); toast(tr(R.string.sent_to, guest.hostName)) }
-        else ActionItem(PrismIcons.PlaylistPlay, tr(R.string.play_next)) { c.player.playNext(song) },
-        if (guest != null) ActionItem(PrismIcons.PersonAdd, tr(R.string.add_to_queue)) { c.together.suggest(song, next = false); toast(tr(R.string.sent_to, guest.hostName)) }
-        else ActionItem(PrismIcons.QueueMusic, tr(R.string.add_to_queue)) { c.player.addToQueue(song) },
+    // I166 (#710): each is tagged with the player's menu action it is the same as (null: only lists have it), so Edit
+    // this menu's tiles and folds apply here too (ListMenuLayout.kt).
+    fun slot(action: MenuAction?, item: ActionItem?) = item?.let { ListMenuSlot(action, it) }
+    val quick = listOfNotNull(
+        slot(null, if (guest != null) ActionItem(PrismIcons.Groups, tr(R.string.play_next)) { c.together.suggest(song, next = true); toast(tr(R.string.sent_to, guest.hostName)) }
+        else ActionItem(PrismIcons.PlaylistPlay, tr(R.string.play_next)) { c.player.playNext(song) }),
+        slot(null, if (guest != null) ActionItem(PrismIcons.PersonAdd, tr(R.string.add_to_queue)) { c.together.suggest(song, next = false); toast(tr(R.string.sent_to, guest.hostName)) }
+        else ActionItem(PrismIcons.QueueMusic, tr(R.string.add_to_queue)) { c.player.addToQueue(song) }),
         // A radio of a podcast episode is music radio: not offered for episodes.
-        if (song.isEpisode || local) null else ActionItem(PrismIcons.Radio, tr(R.string.radio_2)) { c.player.playRadio(song, announce = true) },
+        slot(MenuAction.RADIO, if (song.isEpisode || local) null else ActionItem(PrismIcons.Radio, tr(R.string.radio_2)) { c.player.playRadio(song, announce = true) }),
         // #471: named for what a tap does once it's downloaded (it read "Downloaded", and nobody found how to remove one).
-        if (local || rss) null else ActionItem(
+        slot(MenuAction.DOWNLOAD, if (local || rss) null else ActionItem(
             if (downloaded) PrismIcons.DownloadDone else PrismIcons.Download, if (downloaded) tr(R.string.remove_download) else tr(R.string.download),
             value = if (!downloaded && dl != null) "${dl.percent.toInt().coerceAtLeast(0)}%" else null,
             active = downloaded, keepOpen = true,
-        ) { if (dl != null) c.downloads.remove(song.id) else c.downloads.download(song) },
-    ).filterNotNull()
+        ) { if (dl != null) c.downloads.remove(song.id) else c.downloads.download(song) }),
+    )
     val go = listOfNotNull(
         // Straight to its most replayed stretch (or its chorus).
-        if (song.isEpisode || song.isLive || guest != null) null else ActionItem(PrismIcons.FlameFilled, tr(R.string.play_from_the_best_part)) { c.player.playFromBestPart(song) },
-        song.podcastId?.let { id -> ActionItem(PrismIcons.Podcasts, tr(R.string.go_to_podcast)) { nav.go(Routes.podcast(id)) } },
-        if (song.isEpisode && song.id in c.episodes.played.value) ActionItem(PrismIcons.Refresh, tr(R.string.mark_as_unplayed)) { c.episodes.forget(song.id); c.episodes.unmarkPlayed(song.id) }
-        else if (song.isEpisode) ActionItem(PrismIcons.DoneAll, tr(R.string.mark_as_played)) { c.episodes.markPlayed(song.id) } else null,
-        if (rss) null else ActionItem(PrismIcons.PlaylistAdd, tr(R.string.add_to_playlist), keepOpen = true) { pickPlaylist = true },
-        if (rss) null else ActionItem(PrismIcons.Tag, tr(R.string.add_a_tag), value = tagsValue(songTags), active = songTags.isNotEmpty(), keepOpen = true) { tagging = true },
+        slot(null, if (song.isEpisode || song.isLive || guest != null) null else ActionItem(PrismIcons.FlameFilled, tr(R.string.play_from_the_best_part)) { c.player.playFromBestPart(song) }),
+        slot(null, song.podcastId?.let { id -> ActionItem(PrismIcons.Podcasts, tr(R.string.go_to_podcast)) { nav.go(Routes.podcast(id)) } }),
+        slot(null, if (song.isEpisode && song.id in c.episodes.played.value) ActionItem(PrismIcons.Refresh, tr(R.string.mark_as_unplayed)) { c.episodes.forget(song.id); c.episodes.unmarkPlayed(song.id) }
+        else if (song.isEpisode) ActionItem(PrismIcons.DoneAll, tr(R.string.mark_as_played)) { c.episodes.markPlayed(song.id) } else null),
+        slot(MenuAction.ADD_TO_PLAYLIST, if (rss) null else ActionItem(PrismIcons.PlaylistAdd, tr(R.string.add_to_playlist), keepOpen = true) { pickPlaylist = true }),
+        slot(MenuAction.TAGS, if (rss) null else ActionItem(PrismIcons.Tag, tr(R.string.add_a_tag), value = tagsValue(songTags), active = songTags.isNotEmpty(), keepOpen = true) { tagging = true }),
         // A picked version's album and artists (#328): it plays as that recording.
-        shown.album?.id?.let { id -> ActionItem(PrismIcons.Album, tr(R.string.go_to_album), value = shown.album?.title?.takeIf { it.length <= 22 }) { nav.go(Routes.album(id)) } },
-    ) + goToArtists(shown) { route -> nav.go(route) } + listOfNotNull(
+        slot(MenuAction.ALBUM, shown.album?.id?.let { id -> ActionItem(PrismIcons.Album, tr(R.string.go_to_album), value = shown.album?.title?.takeIf { it.length <= 22 }) { nav.go(Routes.album(id)) } }),
+    ) + goToArtists(shown) { route -> nav.go(route) }.map { ListMenuSlot(MenuAction.ARTIST, it) } + listOfNotNull(
         // Who performed, wrote and produced it (Reddit 1.7).
-        if (song.isEpisode || local || song.isLive) null else ActionItem(PrismIcons.Info, tr(R.string.song_credits), keepOpen = true) { credits = true },
+        slot(MenuAction.CREDITS, if (song.isEpisode || local || song.isLive) null else ActionItem(PrismIcons.Info, tr(R.string.song_credits), keepOpen = true) { credits = true }),
         // Its plays and dates (#211). The listener's own uploads aren't public: YouTube has nothing to say about them.
-        if (song.isEpisode || local || song.isLive || song.isUpload) null else ActionItem(PrismIcons.Replay, tr(R.string.song_details), keepOpen = true) { details = true },
+        slot(MenuAction.DETAILS, if (song.isEpisode || local || song.isLive || song.isUpload) null else ActionItem(PrismIcons.Replay, tr(R.string.song_details), keepOpen = true) { details = true }),
     )
-    val more = extra.map { it.toAction() } + listOfNotNull(
+    val more = extra.map { ListMenuSlot<ActionItem>(null, it.toAction()) } + listOfNotNull(
         // Your own FLAC / MP3 files (a Local file, or the lossless file played for this song) can keep its lyrics (#16).
-        if (local || dl?.lossless == true) ActionItem(PrismIcons.Lyrics, tr(R.string.save_lyrics_into_the_file)) { c.lyricsToFiles.request(listOf(song)) } else null,
+        slot(MenuAction.LYRICS_INTO_FILE, if (local || dl?.lossless == true) ActionItem(PrismIcons.Lyrics, tr(R.string.save_lyrics_into_the_file)) { c.lyricsToFiles.request(listOf(song)) } else null),
         // Another recording of it in its place (Reddit 1.7.9: an album song played as someone's cover).
-        if (song.isEpisode || local || song.isLive || guest != null) null
-        else ActionItem(PrismIcons.SwapVertical, tr(R.string.play_a_different_version), active = song.id in picks, keepOpen = true) { versions = true },
+        slot(MenuAction.VERSION, if (song.isEpisode || local || song.isLive || guest != null) null
+        else ActionItem(PrismIcons.SwapVertical, tr(R.string.play_a_different_version), active = song.id in picks, keepOpen = true) { versions = true }),
         // #305: a cover of your choosing (a photo, another version's, or back to its own).
-        if (song.isEpisode || song.isLive) null
-        else ActionItem(PrismIcons.Photo, tr(R.string.change_cover), active = c.covers.custom(c.covers.songKey(song.id)) != null, keepOpen = true) { cover = true },
-        if (song.isEpisode || local) null else videoDownloadAction(song, videos[song.id]),
-        if (song.isEpisode) null else if (song.id in disliked) ActionItem(PrismIcons.ThumbDownFilled, tr(R.string.not_for_me), active = true, keepOpen = true) { c.library.setDisliked(song, false) }
-        else ActionItem(PrismIcons.ThumbDown, tr(R.string.not_for_me)) { c.library.setDisliked(song, true); toast(tr(R.string.got_it_prism_will_steer_clear)) },
+        slot(MenuAction.COVER, if (song.isEpisode || song.isLive) null
+        else ActionItem(PrismIcons.Photo, tr(R.string.change_cover), active = c.covers.custom(c.covers.songKey(song.id)) != null, keepOpen = true) { cover = true }),
+        slot(MenuAction.VIDEO_DOWNLOAD, if (song.isEpisode || local) null else videoDownloadAction(song, videos[song.id])),
+        slot(MenuAction.NOT_FOR_ME, if (song.isEpisode) null else if (song.id in disliked) ActionItem(PrismIcons.ThumbDownFilled, tr(R.string.not_for_me), active = true, keepOpen = true) { c.library.setDisliked(song, false) }
+        else ActionItem(PrismIcons.ThumbDown, tr(R.string.not_for_me)) { c.library.setDisliked(song, true); toast(tr(R.string.got_it_prism_will_steer_clear)) }),
         // Plays as usual, but its plays don't shape recommendations (a song played for someone else).
-        if (song.isEpisode || local) null else {
+        slot(null, if (song.isEpisode || local) null else {
             val out = c.exclusions.isSongExcluded(song.id)
             ActionItem(PrismIcons.Block, if (out) tr(R.string.back_in_my_taste) else tr(R.string.leave_out_of_my_taste)) {
                 c.exclusions.setSong(com.prism.music.data.foryou.Excluded(song.id, "${song.title} · ${song.artistText}", song.thumbnail), !out)
                 toast(if (out) tr(R.string.it_counts_towards_your_recommendations_again) else tr(R.string.its_plays_won_t_shape_your))
             }
-        },
+        }),
     )
+    val menu = com.prism.music.ui.theme.LocalAppSettings.current.view.parts.listMenu(quick, go, more)
+    var moreOpen by remember { mutableStateOf(false) }
 
     val songArt = c.covers.art(song)
     ActionSheet(songArt, onDismiss) { close ->
@@ -848,9 +854,14 @@ fun SongActionsSheet(song: Song, extra: List<SheetItem> = emptyList(), onDismiss
             tr(R.string.adding_to_s_session, guest.hostName), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(start = 24.dp, bottom = 8.dp),
         )
-        QuickActions(quick) { runAction(it, close) }
-        ActionGroup(null, go) { runAction(it, close) }
-        ActionGroup(null, more) { runAction(it, close) }
+        QuickActions(menu.tiles) { runAction(it, close) }
+        ActionGroup(null, menu.go) { runAction(it, close) }
+        ActionGroup(null, menu.more) { runAction(it, close) }
+        // I166: what Edit this menu folded away, a tap away, as in the player's menu.
+        if (menu.folded.isNotEmpty()) {
+            val fold = ActionItem(if (moreOpen) PrismIcons.ChevronUp else PrismIcons.ChevronDown, tr(R.string.more), value = if (moreOpen) null else "${menu.folded.size}", keepOpen = true) { moreOpen = !moreOpen }
+            ActionGroup(null, listOf(fold) + if (moreOpen) menu.folded else emptyList()) { runAction(it, close) }
+        }
     }
 }
 
