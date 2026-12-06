@@ -775,10 +775,29 @@ class PlayerConnection(private val context: Context, private val c: AppContainer
         val source = QueueSource(QueueKind.RADIO, tr(R.string.radio, song.title), seedId = song.id)
         if (announce) radioNotice.asked(source)
         val p = player
-        if (p == null || p.mediaItemCount == 0 || p.currentMediaItem?.mediaId != song.id) { playQueue(listOf(song), 0, source); return }
+        if (p == null || p.mediaItemCount == 0 || heldForQueue != null) { playQueue(listOf(song), 0, source); return }
+        val other = p.currentMediaItem?.mediaId != song.id
+        // A video goes through playQueue, which finds its song version first (and so starts the queue afresh).
+        if (other && song.isVideo && !song.isLive && !song.isEpisode) { playQueue(listOf(song), 0, source); return }
+        val start = if (other) c.localMusic.relinked(listOf(song)).let { playable(it) ?: return }.first() else null
         ++playToken
         stopFill()
-        // As a new queue would be: just this song (what came before stays in Played), in order, the radio to follow.
+        // I197 (#731): "Just played" is what was heard before, in the order heard: shuffled, that's the play order up to
+        // the song playing, not the queue's places before it. From another song's menu, the one playing joins it too.
+        val order = playOrder(p)
+        val now = order.indexOf(p.currentMediaItemIndex).coerceAtLeast(0)
+        val heard = order.take(if (other) now + 1 else now).map { p.getMediaItemAt(it) }
+        p.shuffleModeEnabled = false
+        if (start != null) {
+            p.setMediaItems(heard + start.toMediaItem(), heard.size, 0)
+        } else {
+            val at = p.currentMediaItemIndex
+            if (at + 1 < p.mediaItemCount) p.removeMediaItems(at + 1, p.mediaItemCount)
+            if (at > 0) p.removeMediaItems(0, at)
+            if (heard.isNotEmpty()) p.addMediaItems(0, heard)
+        }
+        // As a new queue would be: this song and the radio to follow, in order. I197 (#731): what was played before it
+        // stays where it is, under "Just played".
         djNext = false
         c.dj.setOn(false)
         c.queue.smartShuffle.value = false
@@ -787,10 +806,6 @@ class PlayerConnection(private val context: Context, private val c: AppContainer
         c.queue.autoplayContinuation = null
         c.queue.autoplayStart.value = -1
         c.queue.userQueued.value = emptySet()
-        p.shuffleModeEnabled = false
-        val at = p.currentMediaItemIndex
-        if (at + 1 < p.mediaItemCount) p.removeMediaItems(at + 1, p.mediaItemCount)
-        if (at > 0) p.removeMediaItems(0, at)
         if (!p.isPlaying) { ensureStarted(); if (p.playbackState == Player.STATE_IDLE) p.prepare(); p.play() }
         // An autoplay load still out for the old queue is dropped: the radio asks now rather than wait on it.
         service?.dropAutoplay()
@@ -1095,7 +1110,15 @@ class PlayerConnection(private val context: Context, private val c: AppContainer
             val order = playOrder(p)
             val played = order.indexOf(index).let { at -> at >= 0 && at < order.indexOf(p.currentMediaItemIndex) }
             // I96 (1.8.9): with "Keep the order", a played song just plays again and the order goes on from there.
-            if (!played) p.setShuffleOrder(it.playingNext(p.currentMediaItemIndex, index))
+            // I231 (1.8.9.5, #767): with "Tapping ahead skips the songs above it", they're passed over, not left to play after.
+            if (!played) p.setShuffleOrder(
+                if (c.settings.current.behavior.queueTapSkips) {
+                    // The listener's own queued songs aren't passed over with "Next, in the order added" (as unshuffled).
+                    val inOrder = c.settings.current.behavior.addToQueue == com.prism.music.data.prefs.AddToQueue.NEXT_IN_ORDER
+                    val queued = if (inOrder) p.queuedTest(c.queue.userQueued.value, order.drop(order.indexOf(p.currentMediaItemIndex) + 1)) else { _: Int -> false }
+                    it.skippingTo(p.currentMediaItemIndex, index, queued)
+                } else it.playingNext(p.currentMediaItemIndex, index),
+            )
             else if (c.settings.current.behavior.playedTap == com.prism.music.data.prefs.PlayedTap.NEW_SHUFFLE) {
                 p.setShuffleOrder(HistoryShuffleOrder.shuffled(p.mediaItemCount, index) { p.currentMediaItemIndex })
             }
