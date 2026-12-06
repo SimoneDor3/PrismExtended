@@ -5159,7 +5159,7 @@
     <string name="lock_screen_detail">Prism\'s own player on the lock screen while music plays</string>
     <string name="lock_screen_info">It replaces what you see while locked, only while something plays, and can only control what\'s playing: no library, search or settings can be opened from it. Unlocking closes it and leaves you where you were. Android\'s own media controls stay as they are. Calls and alarms stay above it.</string>
     <string name="lock_screen_keywords">lock screen player locked keyguard cover lyrics clock swipe unlock over other apps media controls restricted denied app info</string>
-    <string name="lock_screen_needs_permission">To come up by itself while music plays, this needs \"Display over other apps\". Prism never draws over other apps with it.</string>
+    <string name="lock_screen_needs_permission">To come up by itself while music plays, this needs \"Display over other apps\". The lock screen never draws over other apps with it.</string>
     <string name="lock_screen_allow">Allow it</string>
     <string name="lock_screen_allow_step">2. Allow it</string>
     <string name="lock_screen_allow_detail">Opens Android\'s list: find Prism and turn it on</string>
@@ -5172,6 +5172,14 @@
     <string name="lock_screen_app_info">1. Open App info</string>
     <string name="lock_screen_app_info_detail">⋮ at the top right → Allow restricted settings. Nothing there? Go on to 2</string>
     <string name="lock_screen_app_info_info">Android holds this permission back for apps that weren\'t installed from a store, and says the app was denied access. Allowing restricted settings in App info lifts that, after you confirm it\'s you.</string>
+    <string name="floating_lyrics">Floating lyrics</string>
+    <string name="floating_lyrics_detail">The line being sung, in a small bubble over other apps while Prism plays.</string>
+    <string name="floating_lyrics_info">Drag it anywhere and it stays there. Double tap opens Prism. Hold it for Close, which hides it until you next open Prism. It hides by itself while Prism is on screen, when the screen is off, and after 30 seconds paused. Only songs with timed lyrics show a line.</string>
+    <string name="floating_lyrics_keywords">bubble overlay over other apps on top pop up popup window display over other apps</string>
+    <string name="floating_lyrics_ask">Prism shows the line being sung in a small bubble on top of the apps you use, while music plays. For that, Android needs you to allow \"Display over other apps\". Prism draws nothing else over other apps, and only while this is on: turn it off and the bubble goes at once.</string>
+    <string name="floating_lyrics_refused">\"Display over other apps\" wasn\'t allowed, so it stays off.</string>
+    <string name="floating_lyrics_needs_permission">Waiting for \"Display over other apps\": turn it off and on again to allow it.</string>
+    <string name="floating_lyrics_open">Open Prism</string>
     <string name="lock_screen_layout_label">Layout</string>
     <string name="lock_screen_layout_cover">Cover</string>
     <string name="lock_screen_layout_cover_detail">The clock, the cover and all the controls</string>

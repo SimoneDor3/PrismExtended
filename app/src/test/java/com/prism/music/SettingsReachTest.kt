@@ -117,6 +117,7 @@ class SettingsReachTest {
         Allowed("queue_locked", Why.ELSEWHERE, "the queue's state: the lock button in the queue's header", "PlayerQueue.kt" to "setQueueLocked"),
         Allowed("dj_flow", Why.ELSEWHERE, "picked where DJ mode is switched on: the DJ chips in the queue", "PlayerQueue.kt" to "setDjFlow"),
         Allowed("library_folders_last", Why.ELSEWHERE, "folders first or last: Library's Playlists sort menu", "LibraryScreen.kt" to "setLibraryFoldersLast"),
+        Allowed("floating_lyrics_place", Why.ELSEWHERE, "where the floating lyrics bubble was left: set by dragging the bubble (1.8.9.5, L2)", "FloatingLyrics.kt" to "setFloatingLyricsPlace"),
         // Prism TV's own settings pages (the phone's map leaves the TV's screens alone, plan §2.2).
         Allowed("tv_ambient_minutes", Why.TV, "TV pages: Settings on the TV", "TvSettingsPages.kt" to "setTvAmbientMinutes"),
         Allowed("tv_ambient_black", Why.TV, "TV pages: Settings on the TV", "TvSettingsPages.kt" to "setTvAmbientBlack"),
@@ -151,8 +152,6 @@ class SettingsReachTest {
         Allowed("lyrics_font_name", Why.WRITTEN_WITH, "the imported lyrics font's name: part of the Lyrics font pick", with = "lyrics_font"),
         // 1.8.9.5 build week only (plan §12.11): keys made first in one commit, each row added by its item, which takes its
         // line out (a key with a row and a line here fails). None may be left at the freeze: see theBuildWeeksKeysAreHomed.
-        Allowed("floating_lyrics", Why.PENDING, "L2 floating lyrics: Lyrics & Sing"),
-        Allowed("floating_lyrics_place", Why.PENDING, "L2: where the bubble was dragged (becomes ELSEWHERE, in the bubble's file)"),
     )
 
     /**

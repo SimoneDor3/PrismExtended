@@ -155,7 +155,7 @@ class PrismApp : Application(), coil3.SingletonImageLoader.Factory {
         // Whether any of Prism's screens is showing: what Android 12+ allows depends on it (DownloadRepository).
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             private var started = 0
-            override fun onActivityStarted(activity: android.app.Activity) { started++; container.visible.value = true }
+            override fun onActivityStarted(activity: android.app.Activity) { started++; container.visible.value = true; if (activity is MainActivity) container.prismOpened.tryEmit(Unit) }
             override fun onActivityStopped(activity: android.app.Activity) { started = (started - 1).coerceAtLeast(0); container.visible.value = started > 0 }
             override fun onActivityCreated(activity: android.app.Activity, state: android.os.Bundle?) {}
             override fun onActivityResumed(activity: android.app.Activity) {}
@@ -299,6 +299,9 @@ class AppContainer(val app: Application) {
 
     /** One of Prism's screens is showing (an activity is started); set by [PrismApp]. */
     val visible = MutableStateFlow(false)
+
+    /** Prism's own screen ([MainActivity]) was just opened: floating lyrics' Close ends there (not at the lock screen's player). */
+    val prismOpened = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
     /**
      * Shows Android's notification prompt (set by the activity on screen). It isn't asked at start-up any more, with

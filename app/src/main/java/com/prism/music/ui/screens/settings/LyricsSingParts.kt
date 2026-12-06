@@ -461,11 +461,14 @@ internal fun LsSourceRows(d: AppSettings) {
 
 /** The "Where lyrics show" sheet's value in words: the places it has on, else "Only on the player". */
 internal fun lsWhereValue(s: AppSettings): String =
-    listOfNotNull(if (s.lyrics.onVideos) tr(R.string.ls_where_value_videos) else null).joinToString(" · ").ifBlank { tr(R.string.ls_where_value_none) }
+    listOfNotNull(
+        if (s.lyrics.onVideos) tr(R.string.ls_where_value_videos) else null,
+        if (s.lyrics.floating) tr(R.string.floating_lyrics) else null,
+    ).joinToString(" · ").ifBlank { tr(R.string.ls_where_value_none) }
 
 /**
  * 1.8.9.5 (plan §12.1): one sheet for the places lyrics can show besides the lyrics page, so the page's six groups stay
- * within their room. It takes more rows (floating lyrics adds its own); today: "Lyrics on music videos" (L1).
+ * within their room. It takes more rows (floating lyrics adds its own); "Lyrics on music videos" (L1) and "Floating lyrics" (L2).
  */
 @Composable
 internal fun LsWhereLyricsShow(d: AppSettings) {
@@ -473,12 +476,14 @@ internal fun LsWhereLyricsShow(d: AppSettings) {
     val prefs = LocalContainer.current.settings
     SheetRow(
         tr(R.string.ls_where_lyrics_show), lsWhereValue(s), info = tr(R.string.ls_where_lyrics_show_info),
-        changed = s.lyrics.onVideos != d.lyrics.onVideos,
+        changed = s.lyrics.onVideos != d.lyrics.onVideos || s.lyrics.floating != d.lyrics.floating,
     ) {
         SwitchRow(
             tr(R.string.look_lyrics_on_videos), s.lyrics.onVideos, info = tr(R.string.lyrics_on_videos_info),
             changed = s.lyrics.onVideos != d.lyrics.onVideos,
         ) { prefs.setLyricsOnVideos(it) }
+        // L2: explains first, then asks for "Display over other apps"; no row on a TV (FloatingLyricsRow.kt).
+        FloatingLyricsRow(s.lyrics.floating, changed = s.lyrics.floating != d.lyrics.floating) { prefs.setFloatingLyrics(it) }
     }
 }
 
