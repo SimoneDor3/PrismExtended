@@ -116,6 +116,7 @@ class SettingsReachTest {
         Allowed("app_volume", Why.ELSEWHERE, "a level, not a setting: the player's volume slider (its choice, volume_control, has a row on Player)", "PlayerControls.kt" to "setAppVolume"),
         Allowed("queue_locked", Why.ELSEWHERE, "the queue's state: the lock button in the queue's header", "PlayerQueue.kt" to "setQueueLocked"),
         Allowed("dj_flow", Why.ELSEWHERE, "picked where DJ mode is switched on: the DJ chips in the queue", "PlayerQueue.kt" to "setDjFlow"),
+        Allowed("floating_lyrics_place", Why.ELSEWHERE, "where the floating lyrics bubble was left: set by dragging the bubble (1.8.9.5, L2)", "FloatingLyrics.kt" to "setFloatingLyricsPlace"),
         // Prism TV's own settings pages (the phone's map leaves the TV's screens alone, plan §2.2).
         Allowed("tv_ambient_minutes", Why.TV, "TV pages: Settings on the TV", "TvSettingsPages.kt" to "setTvAmbientMinutes"),
         Allowed("tv_ambient_black", Why.TV, "TV pages: Settings on the TV", "TvSettingsPages.kt" to "setTvAmbientBlack"),
@@ -150,8 +151,7 @@ class SettingsReachTest {
         // 1.8.9.5 build week only (plan §12.11): keys made first in one commit, each row added by its item, which takes its
         // line out (a key with a row and a line here fails). None may be left at the freeze: see theBuildWeeksKeysAreHomed.
         Allowed("lyrics_on_videos", Why.PENDING, "L1 captions on music videos: Lyrics & Sing"),
-        Allowed("floating_lyrics", Why.PENDING, "L2 floating lyrics: Lyrics & Sing"),
-        Allowed("floating_lyrics_place", Why.PENDING, "L2: where the bubble was dragged (becomes ELSEWHERE, in the bubble's file)"),
+        Allowed("floating_lyrics", Why.PENDING, "L2 floating lyrics: Lyrics & Sing, FloatingLyricsRow in L1's \"Where lyrics show\" sheet"),
         Allowed("car_lyrics_translation", Why.PENDING, "L3 the car's translated line: Car"),
         Allowed("lyrics_motion_speed", Why.PENDING, "L5 lyric animation speed: Lyrics & Sing, the Animation sheet"),
         Allowed("eq_compatible", Why.PENDING, "I103 compatible equalizer: the Equalizer screen or Sound quality"),

@@ -122,6 +122,8 @@ val lyricsSingIndex: List<SettingEntry> by lazy {
             SettingEntry(page, g.style, tr(R.string.your_colors), tr(R.string.top_color) + " " + tr(R.string.bottom_color), needs = needsYourColors),
             SettingEntry(page, g.style, tr(R.string.the_line_on_the_player), tr(R.string.current_lyric_strip_center_centered_left) + " " + tr(R.string.up_to_two_lines) + " " + tr(R.string.current_lyric_strip_wrap_two_lines)),
             SettingEntry(page, g.style, tr(R.string.instrumental_breaks), tr(R.string.instrumental_gap_dots_music_note_break)),
+            // L2 (1.8.9.5): in the "Where lyrics show" sheet with L1's switch (FloatingLyricsRow.kt).
+            floatingLyricsEntry(g.style),
             // Text
             SettingEntry(page, g.text, tr(R.string.lyrics_font), tr(R.string.font_typeface_size)),
             SettingEntry(page, g.text, tr(R.string.lyrics_size), tr(R.string.lyrics_font_size) + " " + tr(R.string.text_size)),

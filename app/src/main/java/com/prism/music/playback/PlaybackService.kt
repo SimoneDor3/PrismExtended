@@ -311,6 +311,8 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
         mainTap?.let { OutputTap.recorder?.watch(it, player) { 0L } }
         applySkipSilence()
         lockScreen = com.prism.music.ui.lockscreen.LockScreenGate(this, c.settings.flow, player, scope).also { it.start() }
+        // L2 floating lyrics (off by default): taken down with [scope] as the service ends.
+        com.prism.music.ui.floating.FloatingLyrics.startFor(this, c, player, scope)
 
         sessionPlayer = LyricsOverlayPlayer(player)
         carLyrics = CarLyrics(this, c, player, sessionPlayer, scope)
