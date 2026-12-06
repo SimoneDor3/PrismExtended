@@ -600,7 +600,6 @@ fun BoxScope.BestPartChip(): Boolean {
     return true
 }
 
-/** Whether the "Your best part" sheet is open (the Best part button held, or ⋯ → Your best part). */
 /**
  * The Up Next button pill's motion (I221, #752): its buttons cross-fade in [FADE_MS] with no delay, and its size follows the
  * cover's shrink on the same [SIZE_MS] curve ([EASING]), so the pill never empties and nothing pops. Reduce motion: 0.
@@ -618,6 +617,7 @@ internal object UpNextPillMotion {
     fun sizeMs(reduceMotion: Boolean) = if (reduceMotion) 0 else SIZE_MS
 }
 
+/** Whether the "Your best part" sheet is open (the Best part button held, or ⋯ → Your best part). */
 object BestPartEditor {
     var open by mutableStateOf(false)
 }
