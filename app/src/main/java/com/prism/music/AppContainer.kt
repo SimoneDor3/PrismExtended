@@ -1257,7 +1257,10 @@ class AppContainer(val app: Application) {
     ): com.prism.music.data.model.NextResult {
         val r = ytm.next(videoId, playlistId, params, continuation)
         plays.learnAll(r.songPairs(), com.prism.music.data.meta.PairSource.RADIO)
-        return (if (settings.current.radioSongsOnly) r.songsOnly(keepFirst) else r).also { queue.counterparts.putAll(it.counterparts) }
+        val base = if (settings.current.radioSongsOnly) r.songsOnly(keepFirst) else r
+        // I38 (#625): disliked songs stay out of YouTube's mixes and radios.
+        val filtered = base.copy(songs = com.prism.music.data.foryou.MadeForYou.filterRadio(base.songs, library.dislikedIds.value, keepFirst))
+        return filtered.also { queue.counterparts.putAll(it.counterparts) }
     }
 
     /** Animated-cover clips on the phone: recently played, and saved (from the player, by album, or with downloads). */
