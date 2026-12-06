@@ -125,9 +125,10 @@ class YouTubeMusic(
         internal const val LONGER_VIDEO_SEC = 90
         /**
          * #588/#670: a video uploaded on the credited artist's own channel may have a longer intro/outro (e.g. Drake's
-         * "God's Plan", 357 s for a 199 s song): allow up to 180 s longer when `officialChannel` matches a credited artist.
+         * "God's Plan", 357 s for a 199 s song): allow up to 240 s longer when `officialChannel` matches a credited artist.
+         * 240 since 1.8.9.5 (I219: Ella Langley's own "Choosin' Texas" runs 422 s for a 232 s song, 190 s over).
          */
-        internal const val OWN_CHANNEL_LONGER_SEC = 180
+        internal const val OWN_CHANNEL_LONGER_SEC = 240
         /**
          * How much shorter than its song an artist's own video may run (#383, 1.8.5): a film song's video is the scene's
          * cut of it, often 10 to 35 s short of the soundtrack's song ("Peniviti" 289 s for 310, "Kaun Tujhe" 216 for 242,
@@ -180,6 +181,11 @@ class YouTubeMusic(
             "telugu", "tamil", "hindi", "malayalam", "kannada", "bengali", "marathi", "punjabi", "gujarati", "odia", "bhojpuri",
         )
         private val VARIOUS = setOf("variousartist", "variousartists")
+        /**
+         * I219 (1.8.9.5): what a bracket may say about a release's wording without naming another recording: "Gin and Juice
+         * (Explicit)", "(Clean)". Only inside brackets (a song can be named "Clean"), and only these words alone.
+         */
+        private val EDITION_WORDS = setOf("explicit", "clean", "uncensored", "censored", "dirty")
 
         private fun matchNorm(s: String) = s.lowercase()
             .replace(FROM_TAG, " ")
@@ -187,7 +193,7 @@ class YouTubeMusic(
             .replace(SONG_FOR_VIDEO_BRACKETS) { m ->
                 val words = m.value.trim('(', ')', '[', ']', ' ').split(Regex("\\s+"))
                 // "(Official Video)" is the video's; "(Telugu)" / "(Telugu Version)" the dub's language, checked apart.
-                if (words.all { it in VIDEO_WORDS } || (words.any { it in LANGUAGES } && words.all { it in LANGUAGES || it == "version" })) " " else m.value
+                if (words.all { it in VIDEO_WORDS } || (words.size <= 2 && words.all { it in VIDEO_WORDS || it in EDITION_WORDS }) || (words.any { it in LANGUAGES } && words.all { it in LANGUAGES || it == "version" })) " " else m.value
             }
             .replace(Regex("\\b(${VIDEO_WORDS.joinToString("|")})\\b"), " ")
             .replace(Regex("[^\\p{L}\\p{N}]"), "")
