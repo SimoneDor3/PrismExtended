@@ -39,28 +39,15 @@ fun videoRetryAllowed(lastRetryAt: Long?, now: Long): Boolean = lastRetryAt == n
  */
 data class VideoRetry(val forgetCachedSound: Boolean, val serverBusy: Boolean = false)
 
-/** #558: how many times a refused (403/410) music video may step through YouTube's other clients before giving up. */
-const val MAX_VIDEO_REFUSAL_RETRIES = 3
-
 /**
  * Whether a music video that failed gets another go ([videoRetryAllowed]) and how; null: back to the song. Refused (403,
- * 410) steps through YouTube's other ways up to [MAX_VIDEO_REFUSAL_RETRIES] times while [hasAnotherWay] is true (#558),
- * and gives up at once when none is left. Server busy (5xx, #514), unreadable or a network failure is worth one retry
- * per minute. [unreadable] (#411): its bytes couldn't be read, so its sound's cached part goes too, as a song's does:
- * asking afresh alone read the same cached bytes again and failed at once.
+ * 410), its server busy (5xx, #514), unreadable or a network failure is worth one. [unreadable] (#411): its bytes couldn't
+ * be read, so its sound's cached part goes too, as a song's does: asking afresh alone read the same cached bytes again and
+ * failed at once.
  */
-fun videoRetry(
-    httpCode: Int?, unreadable: Boolean, network: Boolean, lastRetryAt: Long?, now: Long,
-    refusalTries: Int = if (lastRetryAt != null && !videoRetryAllowed(lastRetryAt, now)) MAX_VIDEO_REFUSAL_RETRIES else 0,
-    hasAnotherWay: Boolean = true,
-): VideoRetry? {
+fun videoRetry(httpCode: Int?, unreadable: Boolean, network: Boolean, lastRetryAt: Long?, now: Long): VideoRetry? {
     val busy = com.prism.music.data.stream.serverBusy(httpCode)
-    if (httpCode == 403 || httpCode == 410) {
-        return if (hasAnotherWay && refusalTries < MAX_VIDEO_REFUSAL_RETRIES) {
-            VideoRetry(forgetCachedSound = false, serverBusy = false)
-        } else null
-    }
-    return if (videoRetryAllowed(lastRetryAt, now) && (busy || unreadable || network)) {
+    return if (videoRetryAllowed(lastRetryAt, now) && (httpCode == 403 || httpCode == 410 || busy || unreadable || network)) {
         VideoRetry(forgetCachedSound = unreadable, serverBusy = busy)
     } else null
 }

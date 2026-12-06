@@ -186,8 +186,6 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
     private val failedHere = FailedOnThisNetwork()
     /** When each music video last got its streams asked for afresh after an error ([videoRetryAllowed]). */
     private val videoRetriedAt = HashMap<String, Long>()
-    /** #558: how many refusal (403/410) retries each video has used in the current minute window. */
-    private val videoRefusalRetries = HashMap<String, Int>()
     private var saveJob: Job? = null
     private var extrasJob: Job? = null
 
@@ -1428,21 +1426,12 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
             // #411: which part failed (the picture or the sound) and what it was read from, and what the picture streams as.
             val about = "${VideoLegs.lastFor(videoId, at)?.describe() ?: "which part failed isn't known"}; picture ${c.streams.pictureOf(videoId) ?: "not looked up"}" +
                 (runCatching { c.downloadCache.getCachedBytes("video:$videoId", 0, Long.MAX_VALUE) }.getOrDefault(0L).takeIf { it > 0 }?.let { "; Downloads hold $it bytes of it" } ?: "")
-            // #558: on 403/410 invalidate first so StreamResolver records the refused client and tells us if another way is left.
-            val refused = httpCode == 403 || httpCode == 410
-            if (refused) c.streams.invalidate(videoId, refused = true)
-            val refusalTries = if (videoRetryAllowed(videoRetriedAt[videoId], at)) 0 else (videoRefusalRetries[videoId] ?: 0)
-            val retry = videoRetry(
-                httpCode, parse, network, videoRetriedAt[videoId], at,
-                refusalTries = refusalTries,
-                hasAnotherWay = !refused || c.streams.hasAnotherWay(videoId),
-            )
+            val retry = videoRetry(httpCode, parse, network, videoRetriedAt[videoId], at)
             if (retry != null) {
                 videoRetriedAt[videoId] = at
-                if (refused) videoRefusalRetries[videoId] = refusalTries + 1
                 AudioDiagnostics.log("video", "video $videoId failed (${httpCode ?: if (parse) "unreadable" else error.errorCodeName}; $about): trying its streams afresh")
                 // #514: a server answering 5xx isn't a refused link: another way first, not the same one over IPv4 only.
-                if (!refused) c.streams.invalidate(videoId, refused = false, unavailable = retry.serverBusy)
+                c.streams.invalidate(videoId, refused = !retry.serverBusy, unavailable = retry.serverBusy)
                 AudioDiagnostics.session.reResolve()
                 val pos = player.currentPosition
                 if (retry.forgetCachedSound) {

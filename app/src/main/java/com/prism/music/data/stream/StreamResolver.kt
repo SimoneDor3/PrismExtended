@@ -595,24 +595,17 @@ class StreamResolver(
         // The same refusal told twice (a video's data source and the player both do): the step it started stands.
         if (refused && was == null && ipv4Retry.containsKey(videoId)) return
         if (refused && was != null && ipv4Step(videoId, was)) return
-        // The account's (or signed-out TV/embed) link was turned away (#188 #192 #558): remember that client as refused
-        // for this video so the next lookup moves on to the other clients in AccountClients.order instead of repeating it.
-        if (refused && was?.client != null) {
-            refusedClients.computeIfAbsent(videoId) { ConcurrentHashMap.newKeySet() }.add(was.client)
-            if (was.via.startsWith("account")) {
-                if (accountRefused.add(videoId)) {
-                    needsAccount -= videoId
-                    Log.i("PrismStream", "$videoId: the account's link was refused (${was.via}); trying the other ways first")
-                    runCatching { com.prism.music.playback.AudioDiagnostics.log("stream", "$videoId: the account's link was refused (${was.via}); trying the other ways first") }
-                } else {
-                    diag("$videoId: ${was.via} was refused too; trying the next client")
-                }
-            } else {
-                diag("$videoId: ${was.via} was refused; trying the next client")
+        // The account's own link was the one turned away (its web client's links stop after the first megabyte without
+        // a PO token, GitHub #188 #192): asking as the account again gets the same, so the other ways are tried first
+        // from now on. Before, such a song stayed "account only" and every try failed ~1 minute in.
+        if (refused && was?.via?.startsWith("account") == true) {
+            if (accountRefused.add(videoId)) {
+                needsAccount -= videoId
+                Log.i("PrismStream", "$videoId: the account's link was refused (${was.via}); trying the other ways first")
+                runCatching { com.prism.music.playback.AudioDiagnostics.log("stream", "$videoId: the account's link was refused (${was.via}); trying the other ways first") }
             }
             return
         }
-        if (refused && was?.via == "NewPipe") newPipeRefused.add(videoId)
         // Turned away a second time (the direct link and then NewPipe's): a song only the account may play, such as
         // music the listener uploaded themselves (GitHub #101, "response code: 403"). Asked for as the account from then on.
         if (refused && !directRefused.add(videoId) && settings.current.isLoggedIn && videoId !in accountRefused) {
@@ -713,32 +706,11 @@ class StreamResolver(
     /** Songs whose direct ([directFormats]) links were turned away: looked up through NewPipe from then on. */
     private val directRefused = ConcurrentHashMap.newKeySet<String>()
 
-    /** Songs whose NewPipe links were turned away: don't ask NewPipe again for them until the network changes. */
-    private val newPipeRefused = ConcurrentHashMap.newKeySet<String>()
-
     /** Songs whose account link was turned away: the anonymous ways come first for them ([invalidate]). */
     private val accountRefused = ConcurrentHashMap.newKeySet<String>()
 
-    /** #558: per-video clients whose links were already refused (403/410) after any IPv4 step, so the next try moves on. */
-    private val refusedClients = ConcurrentHashMap<String, MutableSet<InnerTube.PlayerClient>>()
-
     /** Whether [videoId]'s account link was turned away this session ([invalidate]); playback falls back sooner then. */
     fun accountWasRefused(videoId: String): Boolean = videoId in accountRefused
-
-    /**
-     * #558: whether there is still an untried way left for [songId] after a refusal; false lets a music video fall back
-     * to its song quickly instead of asking already-refused clients again.
-     */
-    fun hasAnotherWay(songId: String): Boolean {
-        val videoId = versionOf(songId) ?: songId
-        if (ipv4Retry.containsKey(videoId)) return true
-        val now = System.currentTimeMillis()
-        if (settings.current.isLoggedIn && clientsFor(videoId).isNotEmpty()) return true
-        if (videoId !in directRefused && now >= directOffUntil) return true
-        if (videoId !in newPipeRefused && now >= newPipeBlockedUntil) return true
-        if (!settings.current.isLoggedIn && signedOutClientsFor(videoId).isNotEmpty()) return true
-        return false
-    }
 
     /** Resolves a song ahead of time (e.g. the next one in the queue) so it starts straight away. */
     fun prefetch(videoId: String) {
@@ -752,8 +724,6 @@ class StreamResolver(
     fun anotherNetwork() {
         refusedSongs.clear()
         busyWays.clear()
-        refusedClients.clear()
-        newPipeRefused.clear()
     }
 
     /** Songs whose link's server kept answering 5xx, and the ways those links came by (#514). */
@@ -894,20 +864,11 @@ class StreamResolver(
         runCatching { com.prism.music.playback.AudioDiagnostics.log("premium", line) }
     }
 
-    private fun clientsFor(videoId: String, busy: Set<String> = emptySet()): List<InnerTube.PlayerClient> =
-        AccountClients.without(refusedClients[videoId].orEmpty(), busy)
-
-    private fun signedOutClientsFor(videoId: String): List<InnerTube.PlayerClient> =
-        SIGNED_OUT_CLIENTS.filter { it !in refusedClients[videoId].orEmpty() }
-
-    private fun videoWanted(forVideo: Boolean): ((Formats) -> Boolean)? =
-        if (forVideo) { fs -> fs.videoOnly.isNotEmpty() || fs.muxed.isNotEmpty() } else null
-
     private fun load(videoId: String, forVideo: Boolean = false): Formats {
         val signedIn = settings.current.isLoggedIn
         // #408: the way whose link was just refused, asked once more over IPv4 only, so the link and its stream leave by
         // the same family; when it can't answer, the ladder goes on as before.
-        ipv4Retry.remove(videoId)?.let { way -> tryWay(videoId, StreamWay(way, ipv4 = true), signedIn, forVideo)?.let { return it } }
+        ipv4Retry.remove(videoId)?.let { way -> tryWay(videoId, StreamWay(way, ipv4 = true), signedIn)?.let { return it } }
         val afterRefusal = videoId in directRefused || videoId in accountRefused
         return inOrder(videoId, forVideo, signedIn).let { if (afterRefusal && !it.afterRefusal) it.copy(afterRefusal = true) else it }
     }
@@ -916,16 +877,15 @@ class StreamResolver(
      * One way, as [way] says (over IPv4 only, when it does), for the IPv4-only step and the way remembered for this
      * network. Null when it has nothing to play; never throws.
      */
-    private fun tryWay(videoId: String, way: StreamWay, signedIn: Boolean, forVideo: Boolean = false): Formats? {
+    private fun tryWay(videoId: String, way: StreamWay, signedIn: Boolean): Formats? {
         val f = try {
             when {
-                way.name == StreamWay.DIRECT -> directFormats(videoId, signedIn, way.ipv4, forVideo)
-                way.name == StreamWay.NEWPIPE -> if (System.currentTimeMillis() < newPipeBlockedUntil || videoId in newPipeRefused) null
+                way.name == StreamWay.DIRECT -> directFormats(videoId, signedIn, way.ipv4)
+                way.name == StreamWay.NEWPIPE -> if (System.currentTimeMillis() < newPipeBlockedUntil) null
                 else anonymousFormats(videoId, way.ipv4).takeIf { it.audio.isNotEmpty() || it.hlsUrl != null }
                 way.name.startsWith(StreamWay.ACCOUNT) && signedIn -> {
                     val client = AccountClients.order.firstOrNull { it.name == way.name.removePrefix(StreamWay.ACCOUNT) }
-                    val clients = client?.let { AccountClients.order(it).filter { c -> c !in refusedClients[videoId].orEmpty() } }.orEmpty()
-                    if (clients.isEmpty()) null else signedInFormats(videoId, clients, wanted = videoWanted(forVideo), ipv4 = way.ipv4)
+                    client?.let { signedInFormats(videoId, AccountClients.order(it), ipv4 = way.ipv4) }
                 }
                 else -> null
             }
@@ -941,41 +901,33 @@ class StreamResolver(
      * The way remembered for this network ([WayMemory]), first; not when it's the usual first step anyway, nor one
      * this song's own link was refused by.
      */
-    private fun remembered(videoId: String, signedIn: Boolean, busy: Set<String>, forVideo: Boolean = false): Formats? {
+    private fun remembered(videoId: String, signedIn: Boolean, busy: Set<String>): Formats? {
         val way = ways.get(networkNow()) ?: return null
         if (way == StreamWay(StreamWay.DIRECT, false)) return null
         if (way.name in busy) return null
         if (way.name == StreamWay.DIRECT && videoId in directRefused) return null
-        if (way.name == StreamWay.NEWPIPE && videoId in newPipeRefused) return null
         if (way.name.startsWith(StreamWay.ACCOUNT) && (videoId in accountRefused || !signedIn)) return null
-        return tryWay(videoId, way, signedIn, forVideo)
+        return tryWay(videoId, way, signedIn)
     }
 
     /** The ladder as it was before 1.8.7, with the way remembered for this network after Premium quality's ask. */
     private fun inOrder(videoId: String, forVideo: Boolean, signedIn: Boolean): Formats {
         val busy = busyWays.of(videoId)
-        val wanted = videoWanted(forVideo)
-        if (signedIn && videoId in needsAccount) {
-            val clients = clientsFor(videoId, busy)
-            if (clients.isEmpty()) throw StreamException(tr(R.string.couldn_t_load_this_track))
-            return signedInFormats(videoId, clients, wanted = wanted)
-        }
+        if (signedIn && videoId in needsAccount) return signedInFormats(videoId, AccountClients.lastly(busy))
         // #514: this song's link from [busy]'s ways kept getting 5xx from its server: the other ways first.
-        if (busy.isNotEmpty()) otherWays(videoId, signedIn, busy, forVideo)?.let { return it }
+        if (busy.isNotEmpty()) otherWays(videoId, signedIn, busy)?.let { return it }
         // A music video looked up for its picture or its length (each song's, ahead of time) never has Premium's formats:
         // its ask slowed it down for nothing and counted as a miss, so that songs in the cache with videos asked for
         // around them paused Premium for the next hour.
         if (!forVideo && videoId !in accountRefused) premiumFormats(videoId)?.let { return it }
-        remembered(videoId, signedIn, busy, forVideo)?.let { return it }
+        remembered(videoId, signedIn, busy)?.let { return it }
         // While YouTube is blocking NewPipe here, signed-in playback goes straight to the account's own clients
-        // (each song would otherwise wait for NewPipe to be refused first). #558: skip clients already refused for it.
+        // (each song would otherwise wait for NewPipe to be refused first).
         if (signedIn && System.currentTimeMillis() < newPipeBlockedUntil) {
-            val clients = clientsFor(videoId, busy)
-            if (clients.isNotEmpty()) runCatching { signedInFormats(videoId, clients, wanted = wanted) }.getOrNull()?.let { return it }
+            runCatching { signedInFormats(videoId) }.getOrNull()?.let { return it }
         }
-        if (videoId !in directRefused) directFormats(videoId, signedIn, forVideo = forVideo)?.let { return it }
+        if (videoId !in directRefused) directFormats(videoId, signedIn)?.let { return it }
         return try {
-            if (videoId in newPipeRefused) throw StreamException(tr(R.string.no_playable_audio_stream_was_found))
             anonymousFormats(videoId).also { if (it.audio.isEmpty() && it.hlsUrl == null) throw StreamException(tr(R.string.no_playable_audio_stream_was_found)) }
         } catch (e: Exception) {
             val restricted = e is ContentNotAvailableException
@@ -987,18 +939,14 @@ class StreamResolver(
             val why = if (blocked) BLOCKED else e.message ?: tr(R.string.couldn_t_load_this_track)
             // #531: signed out, neither the visionOS app nor NewPipe (which asks as visionOS too) plays "made for kids"
             // videos; the older TV app as a Samsung TV does, without an account (yt-dlp's first client signed out).
-            if (!signedIn) signedOutFormats(videoId, forVideo)?.let { return it }
+            if (!signedIn) signedOutFormats(videoId)?.let { return it }
             when {
                 // Anything YouTube won't play (or NewPipe can't get) anonymously is asked for as the user.
-                signedIn -> {
-                    val clients = clientsFor(videoId, busy)
-                    if (clients.isEmpty()) throw StreamException(why, e)
-                    try {
-                        signedInFormats(videoId, clients, wanted = wanted).also { if (restricted) needsAccount += videoId }
-                    } catch (signed: StreamException) {
-                        Log.w("StreamResolver", "Signed-in playback of $videoId failed too: ${signed.message}")
-                        throw if (restricted) signed else StreamException(why, e)
-                    }
+                signedIn -> try {
+                    signedInFormats(videoId).also { if (restricted) needsAccount += videoId }
+                } catch (signed: StreamException) {
+                    Log.w("StreamResolver", "Signed-in playback of $videoId failed too: ${signed.message}")
+                    throw if (restricted) signed else StreamException(why, e)
                 }
                 e is AgeRestrictedContentException -> throw StreamException(tr(R.string.sign_in_to_play_age_restricted), e)
                 e is YoutubeMusicPremiumContentException -> throw StreamException(tr(R.string.this_song_needs_youtube_music_premium), e)
@@ -1013,13 +961,13 @@ class StreamResolver(
      * Null when none of them has a link: the usual ladder then runs, the busy way included, so a song is never left
      * without a try; the player's own retries bound how often.
      */
-    private fun otherWays(videoId: String, signedIn: Boolean, busy: Set<String>, forVideo: Boolean = false): Formats? {
-        val clients = clientsFor(videoId).filter { StreamWay.ACCOUNT + it.name !in busy }
+    private fun otherWays(videoId: String, signedIn: Boolean, busy: Set<String>): Formats? {
+        val clients = AccountClients.order.filter { StreamWay.ACCOUNT + it.name !in busy }
         if (signedIn && videoId !in accountRefused && clients.isNotEmpty()) {
-            runCatching { signedInFormats(videoId, clients, wanted = videoWanted(forVideo)) }.getOrNull()?.let { return it }
+            runCatching { signedInFormats(videoId, clients) }.getOrNull()?.let { return it }
         }
-        if (StreamWay.DIRECT !in busy && videoId !in directRefused) directFormats(videoId, signedIn, forVideo = forVideo)?.let { return it }
-        if (StreamWay.NEWPIPE !in busy && videoId !in newPipeRefused && System.currentTimeMillis() >= newPipeBlockedUntil) {
+        if (StreamWay.DIRECT !in busy && videoId !in directRefused) directFormats(videoId, signedIn)?.let { return it }
+        if (StreamWay.NEWPIPE !in busy && System.currentTimeMillis() >= newPipeBlockedUntil) {
             runCatching { anonymousFormats(videoId) }.getOrNull()?.takeIf { it.audio.isNotEmpty() || it.hlsUrl != null }?.let { return it }
         }
         diag("$videoId: no way but ${busy.joinToString()} had a link; asking the usual way again")
@@ -1028,22 +976,18 @@ class StreamResolver(
 
     /**
      * #531 (1.8.7.6): signed out, the last way, when the visionOS app and NewPipe had nothing to play: the older TV app as
-     * a Samsung TV ([SIGNED_OUT_CLIENT]), then the embedded player (#558), asked without an account. YouTube answers
-     * "made for kids" videos there (the visionOS app gets "This video is not available" for them), with ciphered links
-     * solved as the account's are. Null when none has anything either; the song then fails as before, with the same message.
+     * a Samsung TV ([SIGNED_OUT_CLIENT]), asked without an account. YouTube answers "made for kids" videos there (the
+     * visionOS app gets "This video is not available" for them), with ciphered links solved as the account's are. Null
+     * when it has nothing either; the song then fails as before, with the same message.
      */
-    private fun signedOutFormats(videoId: String, forVideo: Boolean = false): Formats? {
-        val clients = signedOutClientsFor(videoId)
-        if (clients.isEmpty()) return null
-        return try {
-            signedInFormats(videoId, clients, wanted = videoWanted(forVideo), signedOut = true)
-                .also { diag("$videoId: no link from the visionOS app or NewPipe; signed out, ${it.client?.name ?: SIGNED_OUT_CLIENT.name} has one") }
-        } catch (e: Exception) {
-            // Not one of the account's refusals: nothing is kept of it ([RefusedSongs] is about the account's clients).
-            refusedNow -= videoId
-            diag("$videoId: signed out, ${clients.joinToString { it.name }} had no link either (${e.message?.take(120)})")
-            null
-        }
+    private fun signedOutFormats(videoId: String): Formats? = try {
+        signedInFormats(videoId, listOf(SIGNED_OUT_CLIENT), signedOut = true)
+            .also { diag("$videoId: no link from the visionOS app or NewPipe; signed out, ${SIGNED_OUT_CLIENT.name} has one") }
+    } catch (e: Exception) {
+        // Not one of the account's refusals: nothing is kept of it ([RefusedSongs] is about the account's clients).
+        refusedNow -= videoId
+        diag("$videoId: signed out, ${SIGNED_OUT_CLIENT.name} had no link either (${e.message?.take(120)})")
+        null
     }
 
     /** The pauses between asks while a signed-out TV link isn't served yet ([awaitServed]); about half a minute in all. */
@@ -1089,7 +1033,7 @@ class StreamResolver(
      * a live stream without its HLS manifest): NewPipe then resolves it as before. Songs that need an account
      * (age-restricted, Premium-only) go straight to the signed-in clients when signed in.
      */
-    private fun directFormats(videoId: String, signedIn: Boolean, ipv4: Boolean = false, forVideo: Boolean = false): Formats? {
+    private fun directFormats(videoId: String, signedIn: Boolean, ipv4: Boolean = false): Formats? {
         if (System.currentTimeMillis() < directOffUntil) return null
         val res = try {
             innerTube.visionOsPlayer(videoId, api(ipv4))
@@ -1105,11 +1049,7 @@ class StreamResolver(
             if (reason?.contains("bot", ignoreCase = true) == true) {
                 directOffUntil = System.currentTimeMillis() + BLOCK_BACKOFF_MS
             } else if (signedIn && status == "LOGIN_REQUIRED") {
-                val clients = clientsFor(videoId)
-                if (clients.isNotEmpty()) {
-                    runCatching { signedInFormats(videoId, clients, wanted = videoWanted(forVideo), ipv4 = ipv4) }.getOrNull()
-                        ?.let { needsAccount += videoId; return it }
-                }
+                runCatching { signedInFormats(videoId, ipv4 = ipv4) }.getOrNull()?.let { needsAccount += videoId; return it }
             }
             return null
         }
@@ -1174,10 +1114,6 @@ class StreamResolver(
         /** [order] with the clients whose links' servers kept answering 5xx ([busy]'s ways, #514) last; as it is without any. */
         fun lastly(busy: Set<String>): List<InnerTube.PlayerClient> =
             if (busy.isEmpty()) order else order.sortedBy { StreamWay.ACCOUNT + it.name in busy }
-
-        /** #558: [order] without clients already refused for this video, and with [busy]'s ways last. */
-        fun without(refused: Set<InnerTube.PlayerClient>, busy: Set<String> = emptySet()): List<InnerTube.PlayerClient> =
-            lastly(busy).filter { it !in refused }
 
         const val RETRY_PAUSE_MS = 300L
     }
@@ -1348,9 +1284,6 @@ class StreamResolver(
 
         /** #531: the client asked signed out when nothing else had a link (yt-dlp's first client signed out, 2026). */
         internal val SIGNED_OUT_CLIENT = InnerTube.PlayerClient.TV_SAMSUNG
-
-        /** #558: signed-out fallback clients, in order, when visionOS and NewPipe both refuse. */
-        internal val SIGNED_OUT_CLIENTS = listOf(SIGNED_OUT_CLIENT, InnerTube.PlayerClient.WEB_EMBEDDED)
 
         /** #531: [awaitServed]'s pauses, 30 s in all (the PC's slowest signed-out TV link was served after 23 s). */
         internal val SERVED_PAUSES_MS = listOf(1000L, 1000L, 2000L, 2000L, 3000L, 3000L, 4000L, 4000L, 5000L, 5000L)
