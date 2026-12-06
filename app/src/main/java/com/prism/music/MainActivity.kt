@@ -736,6 +736,9 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
                                 c.blends.pending.value = code
                             }
                         }
+                        composable(Routes.COMMUNITY_LOOKS) {
+                            ScreenBackdrop(BackdropScreen.SETTINGS) { com.prism.music.ui.screens.settings.CommunityLooksScreen(bottomPadding) }
+                        }
                         composable(Routes.LOOK_SCAN) {
                             com.prism.music.ui.screens.BlendScanScreen(tr(R.string.point_at_a_prism_look_s), com.prism.music.data.looks.LookCode::findIn) { code ->
                                 navController.popBackStack()

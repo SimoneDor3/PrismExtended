@@ -105,6 +105,7 @@ abstract class ThemeLooksPageHarness {
                                 composable("page") { StoredSettings(page) }
                                 composable(Routes.BACKGROUNDS) { Box(Modifier.fillMaxSize()) }
                                 composable(Routes.LOOK_SCAN) { Box(Modifier.fillMaxSize()) }
+                                composable(Routes.COMMUNITY_LOOKS) { Box(Modifier.fillMaxSize()) }
                             } else StoredSettings(page)
                         }
                     }
