@@ -194,6 +194,10 @@ object MadeForYou {
         if (disliked.isEmpty() || !isMadeForYouPlaylist(playlistId)) songs
         else songs.filterNot { it.id in disliked }
 
+    /** A radio's queue without disliked songs; the first song stays when [keepFirst] (the listener asked for it). */
+    fun filterRadio(songs: List<com.prism.music.data.model.Song>, disliked: Set<String>, keepFirst: Boolean): List<com.prism.music.data.model.Song> =
+        if (disliked.isEmpty()) songs else songs.filterIndexed { i, s -> (keepFirst && i == 0) || s.id !in disliked }
+
     const val DAY = 86_400_000.0
     private const val SITTING_GAP_MS = 30 * 60_000L
     /**

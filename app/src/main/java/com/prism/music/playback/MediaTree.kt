@@ -174,8 +174,8 @@ class MediaTree(private val c: AppContainer) {
                 folder("fy:${m.id}", m.title, m.subtitle, m.covers.firstOrNull(), MediaMetadata.MEDIA_TYPE_PLAYLIST)
             }
         }
-        parentId.startsWith("fy:") -> c.forYou.mix(parentId.removePrefix("fy:"))?.let { songList(parentId, it.title, it.songs) } ?: emptyList()
-        parentId.startsWith(HOLIDAY) -> c.seasonal.mix(parentId.removePrefix(HOLIDAY))?.let { songList(parentId, it.title, it.songs) } ?: emptyList()
+        parentId.startsWith("fy:") -> c.forYou.mix(parentId.removePrefix("fy:"))?.let { songList(parentId, it.title, com.prism.music.data.foryou.MadeForYou.filterDisliked(it.id, it.songs, c.library.dislikedIds.value)) } ?: emptyList()
+        parentId.startsWith(HOLIDAY) -> c.seasonal.mix(parentId.removePrefix(HOLIDAY))?.let { songList(parentId, it.title, com.prism.music.data.foryou.MadeForYou.filterDisliked(it.id, it.songs, c.library.dislikedIds.value)) } ?: emptyList()
         parentId == LIKED -> songList(parentId, tr(R.string.liked_songs), c.library.likedShown.value)
         parentId == RECENT -> songList(parentId, tr(R.string.recently_played), c.library.recent.value)
         parentId == DOWNLOADS -> songList(parentId, tr(R.string.downloads), c.downloads.completedSongs())
