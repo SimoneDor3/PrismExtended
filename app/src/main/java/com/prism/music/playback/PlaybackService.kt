@@ -190,6 +190,8 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
     private var extrasJob: Job? = null
 
     private lateinit var lockScreen: com.prism.music.ui.lockscreen.LockScreenGate
+    /** L2's bubble: stopped by hand in [onDestroy], before the player goes, not left to the scope's end. */
+    private var floatingLyrics: com.prism.music.ui.floating.FloatingLyrics? = null
 
     /**
      * #569: another of the per-icon services ([PlaybackServices]) was already running in this process when this one was
@@ -312,7 +314,7 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
         applySkipSilence()
         lockScreen = com.prism.music.ui.lockscreen.LockScreenGate(this, c.settings.flow, player, scope).also { it.start() }
         // L2 floating lyrics (off by default): taken down with [scope] as the service ends.
-        com.prism.music.ui.floating.FloatingLyrics.startFor(this, c, player, scope)
+        floatingLyrics = com.prism.music.ui.floating.FloatingLyrics.startFor(this, c, player, scope)
 
         sessionPlayer = LyricsOverlayPlayer(player)
         carLyrics = CarLyrics(this, c, player, sessionPlayer, scope)
@@ -855,6 +857,9 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
         // (each session has its own id now, so the two can't collide, #569).
         if (PlaybackServices.running == this::class.java) PlaybackServices.running = null
         lockScreen.stop()
+        // Before player.release() and the scope's end: the window and the receiver go now, whatever a busy child still does.
+        floatingLyrics?.stop()
+        floatingLyrics = null
         PlaybackServices.failForTest = null
         PlaybackServices.taskRemovedForTest = null
         if (PlaybackServices.playerForTest === player) PlaybackServices.playerForTest = null

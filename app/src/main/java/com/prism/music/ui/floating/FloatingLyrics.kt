@@ -1,10 +1,13 @@
 package com.prism.music.ui.floating
 
 import android.content.BroadcastReceiver
+import android.content.ComponentCallbacks
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.res.Configuration
 import android.graphics.PixelFormat
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
@@ -26,6 +29,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -65,7 +69,7 @@ internal object FloatingLyricsRules {
         if (lines.none { it.isSung }) return null
         val idx = CarLyricsCard.lineAt(lines, ms)
         val next = lines.drop(idx + 1).firstOrNull { it.isSung }?.text?.trim()
-        val line = lines.getOrNull(idx)?.takeIf { it.isSung && !(it.endMs > 0 && ms > it.endMs + LINE_HOLD_MS) }
+        val line = lines.getOrNull(idx)?.takeIf { it.isSung && !(it.endMs > 0 && ms >= it.endMs + LINE_HOLD_MS) }
         return Shown(line?.text?.trim() ?: BREAK, next)
     }
 
@@ -76,6 +80,9 @@ internal object FloatingLyricsRules {
         val starts = lines.drop(idx + 1).firstOrNull { it.timeMs > ms }?.timeMs
         return listOfNotNull(ends, starts).minOrNull()?.minus(ms)
     }
+
+    /** The window took the bubble down: it had attached it, and it isn't attached now (just added isn't yet attached). */
+    fun windowLost(attachedBefore: Boolean, attached: Boolean): Boolean = attachedBefore && !attached
 
     private val LyricLine.isSung get() = !isGap && text.isNotBlank()
 
@@ -114,12 +121,16 @@ class FloatingLyrics internal constructor(
     private val player: Player,
     private val scope: CoroutineScope,
     private val prismInFront: StateFlow<Boolean>,
+    /** Prism's own screen was opened (not the lock screen's player): the only thing that undoes Close. */
+    private val prismOpened: Flow<Unit> = emptyFlow(),
     private val lyricsOf: suspend (MediaItem) -> Lyrics?,
     private val position: () -> Long,
     private val savePlace: (String) -> Unit,
     private val openPrism: () -> Unit,
     private val isTv: Boolean,
     private val canDraw: () -> Boolean = { canDrawOverlays(context) },
+    /** The screen's size in px (tests: set by hand). */
+    private val screen: (() -> Pair<Int, Int>)? = null,
     /** Where the lyrics are looked up (tests: right where they're asked for). */
     private val loadOn: kotlin.coroutines.CoroutineContext = Dispatchers.IO,
 ) : Player.Listener {
@@ -135,7 +146,7 @@ class FloatingLyrics internal constructor(
          */
         fun startFor(service: Context, c: AppContainer, player: Player, scope: CoroutineScope): FloatingLyrics =
             FloatingLyrics(
-                service, c.settings.flow, player, scope, c.visible,
+                service, c.settings.flow, player, scope, c.visible, c.prismOpened,
                 lyricsOf = { item -> item.toSong()?.let { c.lyrics.auto(it) } },
                 position = { c.player.lyricPosition },
                 savePlace = { c.settings.setFloatingLyricsPlace(it) },
@@ -165,6 +176,8 @@ class FloatingLyrics internal constructor(
     /** Close was tapped: away until Prism is next opened. */
     private var closed = false
     private var registered = false
+    private var stopped = false
+    private var openedJob: Job? = null
 
     /** The song whose lyrics are loaded (its media id), and its timed lyrics (null: none, or still looking). */
     private var lyricsFor: String? = null
@@ -203,19 +216,25 @@ class FloatingLyrics internal constructor(
         frontJob = scope.launch(Dispatchers.Main) {
             prismInFront.collect { front ->
                 inFront = front
-                // Opening Prism undoes Close.
-                if (front) closed = false
                 update()
             }
         }
-        // Taken down with the service's scope: the service has nothing more to call.
+        // Opening Prism undoes Close; the lock screen's player (also "in front") doesn't.
+        openedJob = scope.launch(Dispatchers.Main) {
+            prismOpened.collect { closed = false; update() }
+        }
+        // Backstop only: the service stops it by hand in onDestroy, before the player is released.
         scope.coroutineContext[Job]?.invokeOnCompletion {
             if (Looper.myLooper() == Looper.getMainLooper()) stop() else handler.post { stop() }
         }
     }
 
+    /** Takes everything down at once; safe to call again (the service calls it, then the scope's end does). */
     fun stop() {
+        if (stopped) return
+        stopped = true
         player.removeListener(this)
+        openedJob?.cancel()
         settingsJob?.cancel()
         frontJob?.cancel()
         loadJob?.cancel()
@@ -240,6 +259,7 @@ class FloatingLyrics internal constructor(
     private fun switchedOn() = enabled && !isTv && canDraw()
 
     private fun update() {
+        if (stopped) return
         handler.removeCallbacks(pausedTooLong)
         val now = SystemClock.elapsedRealtime()
         val playing = wantsToPlay()
@@ -311,7 +331,8 @@ class FloatingLyrics internal constructor(
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             PixelFormat.TRANSLUCENT,
         ).apply {
-            gravity = Gravity.TOP or Gravity.START
+            // LEFT, not START: x is a distance from the left edge, so a drag follows the finger in right-to-left layouts too.
+            gravity = Gravity.TOP or Gravity.LEFT
             x = start.first
             y = start.second
             title = "Prism floating lyrics"
@@ -324,6 +345,7 @@ class FloatingLyrics internal constructor(
         }
         bubble = view
         params = lp
+        registerCallbacks()
         // A place saved on a bigger screen, or before the phone turned, is brought back on once it's measured.
         view.post { keepOnScreen() }
     }
@@ -333,7 +355,30 @@ class FloatingLyrics internal constructor(
         val view = bubble ?: return
         bubble = null
         params = null
+        unregisterCallbacks()
         runCatching { windows.removeView(view) }
+    }
+
+    /** A turn or a resize while it's up: the bubble is brought back on the screen. */
+    private val configCallbacks = object : ComponentCallbacks {
+        override fun onConfigurationChanged(newConfig: Configuration) {
+            handler.post { keepOnScreen() }
+        }
+        @Deprecated("Deprecated in Java")
+        override fun onLowMemory() {}
+    }
+    private var callbacksOn = false
+
+    private fun registerCallbacks() {
+        if (callbacksOn) return
+        callbacksOn = true
+        context.registerComponentCallbacks(configCallbacks)
+    }
+
+    private fun unregisterCallbacks() {
+        if (!callbacksOn) return
+        callbacksOn = false
+        runCatching { context.unregisterComponentCallbacks(configCallbacks) }
     }
 
     private fun startPlace(): Pair<Int, Int> {
@@ -342,6 +387,12 @@ class FloatingLyrics internal constructor(
     }
 
     private fun screenSize(): Pair<Int, Int> {
+        screen?.let { return it() }
+        // The window's own bounds follow a turn or a resized display; the resources' metrics can lag.
+        if (Build.VERSION.SDK_INT >= 30) {
+            val b = windows.currentWindowMetrics.bounds
+            if (b.width() > 0 && b.height() > 0) return b.width() to b.height()
+        }
         val m = context.resources.displayMetrics
         return m.widthPixels to m.heightPixels
     }
@@ -353,7 +404,7 @@ class FloatingLyrics internal constructor(
         val (x, y) = FloatingLyricsRules.onScreen(lp.x + dx, lp.y + dy, view.width, view.height, w, h)
         lp.x = x
         lp.y = y
-        runCatching { windows.updateViewLayout(view, lp) }
+        if (runCatching { windows.updateViewLayout(view, lp) }.isFailure) hide()
     }
 
     private fun placed() {
@@ -371,13 +422,16 @@ class FloatingLyrics internal constructor(
         if (x == lp.x && y == lp.y) return
         lp.x = x
         lp.y = y
-        runCatching { windows.updateViewLayout(view, lp) }
+        if (runCatching { windows.updateViewLayout(view, lp) }.isFailure) hide()
     }
 
     /** The line as it stands, then a wake-up for when it next changes (only while the music moves). */
     private fun refreshText() {
         handler.removeCallbacks(tick)
         val view = bubble ?: return
+        // The permission went while it was up (or the window is gone): nothing is drawn or ticked on a detached view.
+        if (!canDraw()) { update(); return }
+        if (FloatingLyricsRules.windowLost(view.attachedBefore, view.isAttachedToWindow)) { hide(); return }
         val l = lines ?: return
         val pos = position()
         FloatingLyricsRules.shownAt(l, pos)?.let { view.show(it) }

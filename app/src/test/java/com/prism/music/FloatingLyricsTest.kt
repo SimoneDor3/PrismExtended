@@ -22,7 +22,15 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.concurrent.CountDownLatch
+import android.content.res.Configuration
+import android.view.Gravity
+import android.view.View
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -70,6 +78,8 @@ class FloatingLyricsTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val settings = MutableStateFlow(AppSettings(lyrics = LyricsPrefs(floating = true)))
     private val front = MutableStateFlow(false)
+    private val prismOpened = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    private var screenSize = 1_080 to 2_000
     private var allowed = true
     private var positionMs = 0L
     private val saved = mutableListOf<String>()
@@ -92,13 +102,14 @@ class FloatingLyricsTest {
 
     private fun start(tv: Boolean = false) {
         gate = FloatingLyrics(
-            app, settings, player, scope, front,
+            app, settings, player, scope, front, prismOpened,
             lyricsOf = { lyricsFor(it.mediaId) },
             position = { positionMs },
             savePlace = { saved += it },
             openPrism = { opened++ },
             isTv = tv,
             canDraw = { allowed },
+            screen = { screenSize },
             loadOn = Dispatchers.Unconfined,
         ).also { it.start() }
         idle()
@@ -224,11 +235,149 @@ class FloatingLyricsTest {
         change { playing = false }
         change { playing = true }
         assertFalse("still closed with the next song or play", up())
+        prismOpened.tryEmit(Unit)
+        idle()
+        assertTrue("opening Prism undoes Close", up())
+    }
+
+    @Test fun theLockScreenPlayerComingAndGoingKeepsItClosed() {
+        start()
+        bubbles().single().performAccessibilityAction(closeAction(), null)
+        idle()
+        assertFalse(up())
+        // The lock screen's player is a screen of Prism's (in front), but it isn't Prism being opened.
         front.value = true
         idle()
         front.value = false
         idle()
-        assertTrue("opening Prism undoes Close", up())
+        assertFalse("still closed after the lock screen's player", up())
+        change { playing = false }
+        change { playing = true }
+        assertFalse(up())
+        prismOpened.tryEmit(Unit)
+        idle()
+        assertTrue(up())
+    }
+
+    @Test fun stoppedByHandItIsGoneAtOnceEvenWithAChildStillBusy() {
+        start()
+        assertTrue(up())
+        val release = CountDownLatch(1)
+        // A child that can't be cancelled: the scope's end (and its completion callback) waits for it.
+        scope.launch(Dispatchers.Default) { withContext(NonCancellable) { release.await() } }
+        scope.cancel()
+        idle()
+        gate!!.stop()
+        assertTrue("the service's onDestroy takes it down, not the scope's end", windows.views.isEmpty())
+        assertFalse(gate!!.showing)
+        release.countDown()
+        idle()
+        gate!!.stop() // again, as the scope finally ends: harmless
+        assertTrue(windows.views.isEmpty())
+        gate = null
+    }
+
+    @org.robolectric.annotation.Config(sdk = [34], application = Application::class, qualifiers = "ar-rtl")
+    @Test fun dragFollowsTheFingerInARightToLeftLayoutToo() {
+        settings.value = AppSettings(lyrics = LyricsPrefs(floating = true, floatingPlace = "40,100"))
+        start()
+        val bubble = bubbles().single()
+        assertEquals(View.LAYOUT_DIRECTION_RTL, app.resources.configuration.layoutDirection)
+        bubble.measure(View.MeasureSpec.makeMeasureSpec(300, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(100, View.MeasureSpec.EXACTLY))
+        bubble.layout(0, 0, 300, 100)
+        val lp = bubble.layoutParams as WindowManager.LayoutParams
+        assertEquals(
+            "x counts from the left edge in either direction",
+            Gravity.LEFT, Gravity.getAbsoluteGravity(lp.gravity, View.LAYOUT_DIRECTION_RTL) and Gravity.HORIZONTAL_GRAVITY_MASK,
+        )
+        val t = SystemClock.uptimeMillis()
+        bubble.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 100f, 100f, 0))
+        bubble.dispatchTouchEvent(MotionEvent.obtain(t, t + 16, MotionEvent.ACTION_MOVE, 160f, 180f, 0))
+        bubble.dispatchTouchEvent(MotionEvent.obtain(t, t + 32, MotionEvent.ACTION_UP, 160f, 180f, 0))
+        idle()
+        assertEquals("dragged right, it goes right", listOf("100,180"), saved)
+        // And not off the right edge: the measured width counts.
+        val t2 = SystemClock.uptimeMillis()
+        bubble.dispatchTouchEvent(MotionEvent.obtain(t2, t2, MotionEvent.ACTION_DOWN, 100f, 100f, 0))
+        bubble.dispatchTouchEvent(MotionEvent.obtain(t2, t2 + 16, MotionEvent.ACTION_MOVE, 2_100f, 100f, 0))
+        bubble.dispatchTouchEvent(MotionEvent.obtain(t2, t2 + 32, MotionEvent.ACTION_UP, 2_100f, 100f, 0))
+        idle()
+        assertEquals("the right edge is its edge", 1_080 - bubble.width, lp.x)
+        assertTrue(bubble.width > 0)
+    }
+
+    @Test fun aTurnBringsTheBubbleBackOnTheScreen() {
+        settings.value = AppSettings(lyrics = LyricsPrefs(floating = true, floatingPlace = "900,1800"))
+        start()
+        val bubble = bubbles().single()
+        bubble.measure(View.MeasureSpec.makeMeasureSpec(200, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(100, View.MeasureSpec.EXACTLY))
+        bubble.layout(0, 0, 200, 100)
+        val lp = bubble.layoutParams as WindowManager.LayoutParams
+        assertEquals(900 to 1_800, lp.x to lp.y)
+        screenSize = 2_000 to 1_080 // turned sideways
+        app.onConfigurationChanged(Configuration(app.resources.configuration))
+        idle()
+        assertEquals(900 to 980, lp.x to lp.y)
+        screenSize = 600 to 800 // a smaller display
+        app.onConfigurationChanged(Configuration(app.resources.configuration))
+        idle()
+        assertEquals(600 - bubble.width to 800 - bubble.height, lp.x to lp.y)
+        // Down, nothing is left listening.
+        settings.value = AppSettings()
+        idle()
+        screenSize = 100 to 100
+        app.onConfigurationChanged(Configuration(app.resources.configuration))
+        idle()
+        assertTrue(windows.views.isEmpty())
+    }
+
+    @Test fun thePermissionTakenAwayWhileItIsUpTakesItDownAtTheNextTick() {
+        positionMs = 1_200
+        start()
+        assertTrue(up())
+        allowed = false
+        pass(1_100)
+        assertFalse("no ticker keeps drawing on a window it may not have", up())
+        assertTrue(windows.views.isEmpty())
+        allowed = true
+        change { playing = false }
+        change { playing = true }
+        assertTrue("and it comes back once allowed again", up())
+    }
+
+    @Test fun aWindowThatWentAwayIsToldFromOneNotYetAttached() {
+        // Right after addView it isn't attached yet (the first frame does that): not a lost window.
+        assertFalse(FloatingLyricsRules.windowLost(attachedBefore = false, attached = false))
+        assertFalse(FloatingLyricsRules.windowLost(attachedBefore = true, attached = true))
+        assertTrue("attached once, not any more: the system took it down", FloatingLyricsRules.windowLost(attachedBefore = true, attached = false))
+    }
+
+    @Test fun theLastLineIsNotStuckAtExactlyItsHoldEnd() {
+        positionMs = 22_000 + FloatingLyricsRules.LINE_HOLD_MS - 100
+        start()
+        assertEquals("Third line", gate!!.shownText!!.line)
+        positionMs = 22_000 + FloatingLyricsRules.LINE_HOLD_MS
+        pass(200)
+        assertEquals(FloatingLyricsRules.BREAK, gate!!.shownText!!.line)
+        assertNull("nothing more to wake for", FloatingLyricsRules.nextChangeIn(timed.lines, positionMs))
+        assertEquals(FloatingLyricsRules.Shown(FloatingLyricsRules.BREAK, null), FloatingLyricsRules.shownAt(timed.lines, 22_000 + FloatingLyricsRules.LINE_HOLD_MS))
+    }
+
+    @Test fun theBubbleSpeaksOnceAndNeverTheBreakMark() {
+        positionMs = 1_200
+        start()
+        val bubble = bubbles().single()
+        assertEquals("First line\nSecond line", bubble.contentDescription.toString())
+        for (i in 0 until bubble.childCount) {
+            assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_NO, bubble.getChildAt(i).importantForAccessibility)
+        }
+        positionMs = 30_000
+        pass(2_000)
+        assertNull("a break with nothing to come says nothing", bubble.contentDescription)
+        bubble.showClose()
+        val close = (0 until bubble.childCount).map { bubble.getChildAt(it) }.last() as android.widget.TextView
+        assertTrue("Close is at least 48 dp tall", close.minHeight >= 48 * app.resources.displayMetrics.density)
+        assertTrue("and 48 dp wide", close.minWidth >= 48 * app.resources.displayMetrics.density)
     }
 
     @Test fun dragMovesItAndItStaysWhereItWasLeft() {

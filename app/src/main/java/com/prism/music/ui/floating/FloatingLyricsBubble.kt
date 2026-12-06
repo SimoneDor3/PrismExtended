@@ -45,6 +45,8 @@ internal class FloatingLyricsBubble(
         maxLines = 2
         ellipsize = TextUtils.TruncateAt.END
         maxWidth = dp(260)
+        // The bubble speaks for them (one description, below): the texts aren't read a second time.
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
     private val nextView = TextView(context).apply {
         setTextColor(Color.WHITE)
@@ -54,6 +56,7 @@ internal class FloatingLyricsBubble(
         ellipsize = TextUtils.TruncateAt.END
         maxWidth = dp(260)
         isVisible = false
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
     private val closeView = TextView(context).apply {
         text = tr(R.string.close)
@@ -63,8 +66,12 @@ internal class FloatingLyricsBubble(
         gravity = Gravity.CENTER
         background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(0x33FFFFFF) }
         setPadding(dp(14), dp(6), dp(14), dp(6))
-        minHeight = dp(32)
+        // At least 48 dp to touch.
+        minHeight = dp(48)
+        minWidth = dp(48)
         isVisible = false
+        // Its action is on the bubble (TalkBack's Close), so it isn't a second stop.
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         setOnClickListener { onClose() }
     }
 
@@ -85,6 +92,7 @@ internal class FloatingLyricsBubble(
 
     init {
         orientation = VERTICAL
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
         background = GradientDrawable().apply { cornerRadius = dp(18).toFloat(); setColor(0xE6161618.toInt()) }
         setPadding(dp(14), dp(10), dp(14), dp(10))
         addView(lineView)
@@ -100,7 +108,8 @@ internal class FloatingLyricsBubble(
         lineView.text = s.line
         nextView.text = s.next.orEmpty()
         nextView.isVisible = s.next != null
-        contentDescription = listOfNotNull(s.line.takeIf { it != FloatingLyricsRules.BREAK }, s.next).joinToString("\n")
+        // The break mark "♪" isn't spoken: a break with nothing to come is silent.
+        contentDescription = listOfNotNull(s.line.takeIf { it != FloatingLyricsRules.BREAK }, s.next).joinToString("\n").ifBlank { null }
     }
 
     /** Close shows for a few seconds: the long press's answer. */
@@ -128,6 +137,17 @@ internal class FloatingLyricsBubble(
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (dragging) { dragging = false; onMovedEnd() }
         }
         return true
+    }
+
+    /**
+     * Whether the window has attached this view at least once: right after `addView` it hasn't yet (Android attaches on the
+     * first frame), so only "attached before, not any more" means the window is gone.
+     */
+    internal var attachedBefore = false
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        attachedBefore = true
     }
 
     override fun onDetachedFromWindow() {
