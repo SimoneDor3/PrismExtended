@@ -153,3 +153,6 @@
 {"t": "2026-12-06T22:43:32+01:00", "kind": "test", "text": "S0.5 phone check passed: the phone lists the PC under Prism devices (owner)", "item": "mvp", "slice": "S0.5"}
 {"t": "2026-12-06T22:44:46+01:00", "kind": "decision", "text": "D-030 accepted: YouTube Music test recordings stay on the owner's PC"}
 {"t": "2026-12-06T22:44:54+01:00", "kind": "build", "text": "Tester: S0.4", "item": "mvp", "phase": "TESTS", "slice": "S0.4", "agent": "tdd-guide", "role": "Tester", "model": "sonnet", "status": "working"}
+{"t": "2026-12-06T22:45:39+01:00", "kind": "build", "text": "S0.4 tester: gap, plan names no ytm interface or recording names; to the planner", "item": "mvp", "phase": "TESTS", "slice": "S0.4", "agent": "tdd-guide", "model": "sonnet", "status": "failed"}
+{"t": "2026-12-06T22:45:39+01:00", "kind": "build", "text": "Planner: S0.4", "item": "mvp", "phase": "PLAN", "slice": "S0.4", "agent": "planner", "role": "Planner", "model": "opus", "status": "working"}
+{"t": "2026-12-06T22:47:25+01:00", "kind": "build", "text": "S0.4 planner: interface, 20 recording names and ids.json set in plan; cookie guard in recorder", "item": "mvp", "phase": "PLAN", "slice": "S0.4", "agent": "planner", "model": "opus", "status": "done"}
