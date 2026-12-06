@@ -6126,4 +6126,15 @@
     <string name="screen_speed_60">60 Hz</string>
     <string name="screen_speed_info">What refresh rate Prism asks your screen for while it\'s open. Performance mode and battery saver pause Fastest; 60 Hz saves battery.</string>
     <string name="screen_speed_keywords">refresh rate hz 60 90 120 smooth scrolling fps battery</string>
+    <string name="lyric_share_count">%1$d of %2$d lines</string>
+    <string name="lyric_share_max">You can pick up to %1$d lines</string>
+    <string name="lyric_share_story">Story</string>
+    <string name="lyric_share_square">Square</string>
+    <string name="lyric_share_colors">Cover colors</string>
+    <string name="lyric_share_blur">Blurred cover</string>
+    <string name="lyric_share_button">Share</string>
+    <string name="lyric_share_cancel">Cancel</string>
+    <string name="lyric_share_chooser">Share lyric lines</string>
+    <string name="lyric_share_pick">Pick to share</string>
+    <string name="lyric_share_failed">Couldn\'t make the picture</string>
 </resources>
