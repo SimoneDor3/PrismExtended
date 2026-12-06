@@ -152,7 +152,7 @@ object Parser {
         val videoId = r.str("playlistItemData", "videoId") ?: watch.str("videoId")
         val restRuns = cols.drop(1).flatten()
         val browse = r.obj("navigationEndpoint")
-        // I169: YouTube Music marks unreleased / unplayable album tracks with GREY_OUT (or a disabled play button).
+        // I169: YouTube Music greys out unreleased / region-locked tracks (GREY_OUT, or a disabled play button). Only a hint: the row keeps its real id.
         val unavailable = r.str("musicItemRendererDisplayPolicy") == "MUSIC_ITEM_RENDERER_DISPLAY_POLICY_GREY_OUT" ||
             r.obj("overlay", "musicItemThumbnailOverlayRenderer", "content", "musicPlayButtonRenderer").str("disabled") == "true"
 
@@ -169,7 +169,7 @@ object Parser {
                 )
             )
         }
-        if ((videoId != null || unavailable) && pageType(browse) == null) {
+        if (videoId != null && pageType(browse) == null) {
             val duration = r.arr("fixedColumns")?.firstOrNull()
                 ?.obj("musicResponsiveListItemFixedColumnRenderer", "text").text()
                 ?: restRuns.map { it.str("text") ?: "" }.lastOrNull { durationRegex.matches(it.trim()) }
@@ -182,10 +182,9 @@ object Parser {
             // its subtitle after the artist ("Jack Johnson • 120M views • 3:08").
             val plays = cols.drop(2).map { c -> c.joinToString("") { it.str("text") ?: "" } }.firstOrNull { it.any(Char::isDigit) }?.let(SearchRank::count)
                 ?: if (!isVideoType(vt)) null else countAfterArtist(cols.getOrNull(1)?.joinToString("") { it.str("text") ?: "" }.orEmpty(), skip = 1)
-            val resolvedId = videoId ?: "unreleased:${r.obj("index").text().orEmpty()}:$title"
             return SongItem(
                 Song(
-                    id = resolvedId,
+                    id = videoId,
                     title = title,
                     artists = artistsFromRuns(cols.getOrNull(1) ?: emptyList()),
                     album = albumFromRuns(restRuns),

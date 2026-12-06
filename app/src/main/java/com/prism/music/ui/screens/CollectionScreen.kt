@@ -534,10 +534,10 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
     val playable = remember(visible, ready) { playableCollectionSongs(visible, ready) }
     val playFrom: (List<Song>, Song, QueueSource) -> Unit = { list, s, src ->
         when {
-            s.unavailable -> Toast.makeText(context, tr(R.string.song_not_out_yet), Toast.LENGTH_SHORT).show()
             ready != null && s.id !in ready -> Toast.makeText(context, tr(R.string.you_re_offline_and_this_song), Toast.LENGTH_SHORT).show()
             else -> {
-                val q = playableCollectionSongs(list, ready)
+                // A tap on a greyed row still tries it (the stream resolver can often play it); the other greyed ones stay out.
+                val q = playableCollectionSongs(list, ready, keep = s)
                 c.player.playTapped(q, q.indexOfFirst { it.id == s.id }.coerceAtLeast(0), src)
             }
         }
@@ -646,7 +646,7 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
     // Songs marked to skip don't stand between a list and counting as downloaded (#221).
     val skipped by c.downloadSkips.ids.collectAsState()
     val skippedCount = page.songs.count { com.prism.music.download.PlaylistDownloads.isSkipped(it.id, skipped, standIns) }
-    val allDownloaded = com.prism.music.download.PlaylistDownloads.allDownloaded(page.songs, skipped, standIns) { downloads.forRow(it, standIns)?.state == Download.STATE_COMPLETED }
+    val allDownloaded = com.prism.music.download.PlaylistDownloads.allDownloaded(page.songs.filter { !it.unavailable }.ifEmpty { page.songs }, skipped, standIns) { downloads.forRow(it, standIns)?.state == Download.STATE_COMPLETED }
     // Kept downloaded (#298): whatever the open page has loaded comes down as it loads.
     val keepable = type == CollectionType.PRISM || (type == CollectionType.PLAYLIST && com.prism.music.download.PlaylistDownloads.canKeep(page.id))
     val keptNow = keepable && com.prism.music.download.PlaylistDownloads.keepKey(page.id) in settings.behavior.keptPlaylists
@@ -1600,7 +1600,7 @@ private fun DownloadedCollections(visible: List<Song>, sort: SortMode, query: St
         // A single's page is one song: that's already in the list below.
         val (keptAlbums, keptPlaylists) = kept.orEmpty()
             // Songs marked to skip don't keep a list out of here (#221).
-            .filter { (_, p) -> p.songs.size >= 2 && com.prism.music.download.PlaylistDownloads.allDownloaded(p.songs, skipped, standIns) { it in done || standIns[it] in done } && matches(p) }
+            .filter { (_, p) -> p.songs.size >= 2 && com.prism.music.download.PlaylistDownloads.allDownloaded(p.songs.filter { !it.unavailable }.ifEmpty { p.songs }, skipped, standIns) { it in done || standIns[it] in done } && matches(p) }
             .distinctBy { it.second.id }
             .partition { it.second.kind == CollectionKind.ALBUM }
         // One card per album name and artist: YouTube lists some albums twice (two editions, two ids), and the songs
@@ -2164,9 +2164,9 @@ private fun downloadsSheetItems(ask: (String, () -> Unit) -> Unit): List<SheetIt
     }
 }
 
-/** Songs from [songs] that may enter the queue from a collection page (excluding unreleased tracks and offline-missing ones). */
-internal fun playableCollectionSongs(songs: List<Song>, ready: Set<String>?): List<Song> =
-    songs.filter { !it.unavailable && (ready == null || it.id in ready) }
+/** Songs from [songs] that may enter the queue from a collection page (leaving out greyed tracks, except the one tapped ([keep]), and offline-missing ones). */
+internal fun playableCollectionSongs(songs: List<Song>, ready: Set<String>?, keep: Song? = null): List<Song> =
+    songs.filter { (!it.unavailable || it.id == keep?.id) && (ready == null || it.id in ready) }
 
 /** Whether a collection row should be drawn dimmed (unreleased / unavailable, or not on the phone while offline). */
 internal fun isCollectionRowDimmed(song: Song, ready: Set<String>?): Boolean =

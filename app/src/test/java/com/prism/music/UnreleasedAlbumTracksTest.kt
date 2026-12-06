@@ -1,6 +1,7 @@
 package com.prism.music
 
 import com.prism.music.data.innertube.Parser
+import com.prism.music.data.model.Song
 import com.prism.music.data.model.SongItem
 import com.prism.music.playback.OfflineQueue
 import com.prism.music.ui.screens.isCollectionRowDimmed
@@ -10,90 +11,75 @@ import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * 1.8.9.5 I169: album songs that aren't out yet (marked GREY_OUT or disabled in YouTube Music's album browse) are
- * parsed with `unavailable = true`, shown dimmed on the album page, and left out of the queue.
+ * 1.8.9.5 I169: an album track YouTube greys out (GREY_OUT, or a disabled play button) keeps its real id and is marked
+ * `unavailable`: shown dimmed and left out of a whole list that is queued, but a tap on that row still tries to play it.
+ * A greyed row without any video id isn't listed, as before.
  */
 class UnreleasedAlbumTracksTest {
-    private fun parseRow(json: String): SongItem {
-        val obj = Json.parseToJsonElement(json).jsonObject
-        val item = Parser.responsive(obj) as? SongItem
-        assertNotNull("Expected SongItem for $json", item)
-        return item!!
+    private fun row(videoId: String?, title: String, grey: Boolean, disabledButton: Boolean = false): String {
+        val policy = if (grey) """"musicItemRendererDisplayPolicy": "MUSIC_ITEM_RENDERER_DISPLAY_POLICY_GREY_OUT",""" else ""
+        val id = if (videoId != null) """"playlistItemData": {"videoId": "$videoId"},""" else ""
+        val overlay = if (disabledButton) """"overlay": {"musicItemThumbnailOverlayRenderer": {"content": {"musicPlayButtonRenderer": {"disabled": "true"}}}},""" else ""
+        return """
+        {
+          $policy $id $overlay
+          "flexColumns": [
+            {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "$title"}]}}},
+            {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "Artist"}]}}}
+          ],
+          "fixedColumns": [{"musicResponsiveListItemFixedColumnRenderer": {"text": {"runs": [{"text": "3:20"}]}}}]
+        }
+        """.trimIndent()
     }
 
-    @Test
-    fun greyedOutAlbumTrackIsMarkedUnavailableDimmedAndNotQueued() {
-        val released = parseRow(
-            """
-            {
-              "playlistItemData": {"videoId": "vidReleased1"},
-              "flexColumns": [
-                {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "Lead Single", "navigationEndpoint": {"watchEndpoint": {"videoId": "vidReleased1"}}}]}}},
-                {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "Artist"}]}}}
-              ],
-              "fixedColumns": [
-                {"musicResponsiveListItemFixedColumnRenderer": {"text": {"runs": [{"text": "3:20"}]}}}
-              ]
-            }
-            """.trimIndent(),
-        ).song
+    private fun parse(json: String) = Parser.responsive(Json.parseToJsonElement(json).jsonObject)
 
-        val unreleasedWithId = parseRow(
-            """
-            {
-              "musicItemRendererDisplayPolicy": "MUSIC_ITEM_RENDERER_DISPLAY_POLICY_GREY_OUT",
-              "playlistItemData": {"videoId": "vidUnreleased2"},
-              "index": {"runs": [{"text": "2"}]},
-              "flexColumns": [
-                {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "Coming Soon"}]}}},
-                {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "Artist"}]}}}
-              ],
-              "fixedColumns": [
-                {"musicResponsiveListItemFixedColumnRenderer": {"text": {"runs": [{"text": "4:05"}]}}}
-              ]
-            }
-            """.trimIndent(),
-        ).song
+    @Test fun greyedTrackWithAVideoIdKeepsItAndIsUnavailable() {
+        val grey = (parse(row("vidGrey2", "Coming Soon", grey = true)) as SongItem).song
+        val disabled = (parse(row("vidGrey3", "Disabled", grey = false, disabledButton = true)) as SongItem).song
+        val normal = (parse(row("vidOk1", "Single", grey = false)) as SongItem).song
+        assertEquals("vidGrey2", grey.id); assertTrue(grey.unavailable)
+        assertEquals("vidGrey3", disabled.id); assertTrue(disabled.unavailable)
+        assertEquals("vidOk1", normal.id); assertFalse(normal.unavailable)
+    }
 
-        val unreleasedNoId = parseRow(
-            """
-            {
-              "musicItemRendererDisplayPolicy": "MUSIC_ITEM_RENDERER_DISPLAY_POLICY_GREY_OUT",
-              "index": {"runs": [{"text": "3"}]},
-              "flexColumns": [
-                {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "Mystery Bonus"}]}}},
-                {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "Artist"}]}}}
-              ],
-              "fixedColumns": [
-                {"musicResponsiveListItemFixedColumnRenderer": {"text": {"runs": [{"text": "2:55"}]}}}
-              ]
-            }
-            """.trimIndent(),
-        ).song
+    @Test fun greyedTrackWithoutAVideoIdIsNotListed() {
+        assertNull(parse(row(null, "Mystery Bonus", grey = true)))
+    }
 
-        assertFalse(released.unavailable)
-        assertTrue(unreleasedWithId.unavailable)
-        assertTrue(unreleasedNoId.unavailable)
-        assertEquals("vidUnreleased2", unreleasedWithId.id)
-        assertTrue(unreleasedNoId.id.startsWith("unreleased:"))
+    private val ok1 = Song(id = "a", title = "A")
+    private val grey = Song(id = "g", title = "G", unavailable = true)
+    private val ok2 = Song(id = "b", title = "B")
+    private val album = listOf(ok1, grey, ok2)
 
-        // Dimmed online: only unreleased tracks are dimmed.
-        assertFalse(isCollectionRowDimmed(released, ready = null))
-        assertTrue(isCollectionRowDimmed(unreleasedWithId, ready = null))
-        assertTrue(isCollectionRowDimmed(unreleasedNoId, ready = null))
+    @Test fun playOnAnAlbumQueuesTheOthersAndTheRowIsDimmed() {
+        assertEquals(listOf("a", "b"), playableCollectionSongs(album, ready = null).map { it.id })
+        assertTrue(isCollectionRowDimmed(grey, null))
+        assertFalse(isCollectionRowDimmed(ok1, null))
+        val (kept, at) = OfflineQueue.withoutGreyed(album, 0)!!
+        assertEquals(listOf("a", "b"), kept.map { it.id }); assertEquals(0, at)
+    }
 
-        // Queuing: only released tracks enter the queue.
-        val albumTracks = listOf(released, unreleasedWithId, unreleasedNoId)
-        val queued = playableCollectionSongs(albumTracks, ready = null)
-        assertEquals(listOf("vidReleased1"), queued.map { it.id })
+    @Test fun aTapOnTheGreyedRowStillStartsIt() {
+        val q = playableCollectionSongs(album, null, keep = grey)
+        assertEquals(listOf("a", "g", "b"), q.map { it.id })
+        val (kept, at) = OfflineQueue.withoutGreyed(album, 1)!!
+        assertEquals("g", kept[at].id)
+        assertEquals(3, kept.size)
+    }
 
-        // PlayerConnection's filter skips unavailable tracks too.
-        val (kept, at) = OfflineQueue.playable(albumTracks, startIndex = 1) { !it.unavailable }!!
-        assertEquals(listOf("vidReleased1"), kept.map { it.id })
-        assertEquals(0, at)
+    @Test fun aDirectQueueOfOnlyThatSongStartsIt() {
+        val (kept, at) = OfflineQueue.withoutGreyed(listOf(grey), 0)!!
+        assertEquals(listOf("g"), kept.map { it.id }); assertEquals(0, at)
+    }
+
+    @Test fun shuffleLeavesGreyedOutEvenWhenTheStartIndexLandsOnIt() {
+        val (kept, _) = OfflineQueue.withoutGreyed(album, 1, shuffle = true)!!
+        assertEquals(listOf("a", "b"), kept.map { it.id })
     }
 }

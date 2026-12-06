@@ -21,6 +21,17 @@ object OfflineQueue {
     }
 
     /**
+     * I169: [songs] without the tracks YouTube greys out (`unavailable`), and where [startIndex] lands in what's left. The
+     * song tapped to start ([startIndex], not when shuffling) stays even when greyed, as Prism's stream resolver can
+     * often play it. A list that is all greyed, or has none, comes back as it is.
+     */
+    fun withoutGreyed(songs: List<Song>, startIndex: Int, shuffle: Boolean = false): Pair<List<Song>, Int>? {
+        if (songs.none { it.unavailable } || songs.all { it.unavailable }) return songs to startIndex.coerceIn(0, (songs.size - 1).coerceAtLeast(0))
+        val tappedId = if (shuffle) null else songs.getOrNull(startIndex)?.takeIf { it.unavailable }?.id
+        return playable(songs, startIndex) { !it.unavailable || it.id == tappedId }
+    }
+
+    /**
      * From [from], steps with [step] (the player's next or previous window, in play order; a negative number ends it)
      * to the first place [ok] accepts. Null when there is none that way.
      */

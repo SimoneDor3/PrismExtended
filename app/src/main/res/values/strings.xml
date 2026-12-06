@@ -6109,8 +6109,6 @@
     <string name="spot_session_followed_artists_data">Spotify data download</string>
     <string name="spot_session_followed_artists_data_sub">Open Bring your history to import from your Spotify export</string>
     <string name="spot_session_followed_artists_own_app_sub">Connect with Spotify\'s official API (needs Spotify Premium)</string>
-    <!-- 1.8.9.5 (I169): Unreleased album track -->
-    <string name="song_not_out_yet">This song isn\'t out yet</string>
     <!-- 1.8.9.5 (I127, #579): Cached songs row search keywords -->
     <string name="dd_saved_while_playing_keywords">cached songs cache offline saved while playing</string>
 </resources>

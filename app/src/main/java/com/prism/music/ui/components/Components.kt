@@ -1089,7 +1089,10 @@ internal suspend fun removeFromPlaylistWithUndo(
         if (removed.isEmpty()) return
         c.prismLibrary.removeAll(playlist.id, idSet)
         c.looks.offerUndo(tr(R.string.removed_from, playlist.title)) {
-            c.prismLibrary.add(playlist.id, removed)
+            // Back where they were: the list as it was, then whatever was added to it since.
+            val now = c.prismLibrary.list(playlist.id)?.songs.orEmpty()
+            val had = current.map { it.id }.toSet()
+            c.prismLibrary.replace(playlist.id, current + now.filter { it.id !in had })
         }
         return
     }
