@@ -377,6 +377,7 @@ object LookLabels {
             "nav_labels" to e(com.prism.music.data.prefs.NavLabels.entries) { it.label },
             "nav_bar_size" to e(com.prism.music.data.prefs.NavBarSize.entries) { it.label },
             "nav_bar_fill" to e(com.prism.music.data.prefs.NavBarFill.entries) { it.label },
+            "nav_bar_tint" to e(com.prism.music.data.prefs.NavBarTint.entries) { it.label },
             "start_tab" to e(com.prism.music.data.prefs.NavTab.entries) { it.label },
             "mini_player_style" to e(com.prism.music.data.prefs.MiniPlayerStyle.entries) { it.label },
             "mini_progress" to e(com.prism.music.data.prefs.MiniProgress.entries) { it.label },
@@ -425,7 +426,7 @@ object LookLabels {
     private val percent = setOf(
         "text_scale", "lyrics_scale", "backdrop_dim", "player_backdrop_show", "surface_tint_strength", "mesh_speed", "mesh_intensity", "player_blur",
         "scrubber_thickness", "mini_fill_strength", "lyrics_blur_amount", "lyrics_spacing", "lyrics_others_alpha", "lyrics_backing_size", "lyrics_extra_size",
-        "corner_scale", "glass_blur", "glass_frost", "player_gradient_depth",
+        "corner_scale", "glass_blur", "glass_frost", "player_gradient_depth", "canvas_brightness",
     )
     private val colors = setOf("accent", "accent_light", "surface_color", "lyrics_sung_custom", "lyrics_other_custom", "lyrics_bg_color", "lyrics_bg_color2")
 

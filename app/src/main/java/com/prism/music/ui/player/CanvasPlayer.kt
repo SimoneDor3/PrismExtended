@@ -419,6 +419,22 @@ internal fun canvasMoves(
 /** #550: battery saver holds Canvas still now (it is on, and "Move in battery saver" is off). */
 internal fun heldBySaver(powerSave: Boolean, movesInSaver: Boolean): Boolean = powerSave && !movesInSaver
 
+/**
+ * D89/I153/I202 (1.8.9.5): why Canvas is held still now (null when nothing holds it). Shown on the player menu's
+ * Canvas row so a paused loop isn't taken for a bug.
+ */
+internal fun canvasHeldReason(
+    performancePaused: Boolean,
+    powerSave: Boolean,
+    hot: Boolean,
+    movesInSaver: Boolean = false,
+): String? = when {
+    performancePaused -> com.prism.music.tr(com.prism.music.R.string.performance_mode)
+    heldBySaver(powerSave, movesInSaver) -> com.prism.music.tr(com.prism.music.R.string.canvas_held_battery_saver)
+    hot -> com.prism.music.tr(com.prism.music.R.string.canvas_held_hot)
+    else -> null
+}
+
 /** The phone asking to be spared: battery saver on, or running hot (Android 10+ says so; "severe" and up counts). */
 internal data class PhoneStrain(val powerSave: Boolean = false, val hot: Boolean = false)
 

@@ -212,7 +212,7 @@ class PlayerPageTest {
         "scrubber_style", "scrubber_color", "scrubber_thickness", "scrubber_thumb", "crossfade_shape", "volume_matches_progress", "player_times", "show_track_length",
         "player_title_align", "player_title_size", "player_title_weight", "player_title_scroll", "player_artist_links",
         "cover_size", "player_art_corners", "cover_shape_player", "full_bleed_artwork", "video_full_bleed", "bleed_fit", "bleed_roomy", "art_shrink_on_pause",
-        "cover_flight", "cover_flight_back", "canvas_enabled", "canvas_fills_background",
+        "cover_flight", "cover_flight_back", "canvas_enabled", "canvas_fills_background", "canvas_brightness",
         "player_hidden_parts", "player_handle", "show_playing_from", "lyrics_on_player", "show_quality", "best_part_button", "player_shuffle_repeat", "hide_volume_bar",
         "show_output_device", "player_nav_band", "crossfade_mark", "blend_covers", "player_deck", "player_buttons", "show_video_switch", "volume_control",
         "player_menu_hidden", "player_menu_tiles", "panel_player", "scroll_shows_controls", "player_remembers_page", "lyrics_steady",

@@ -129,6 +129,7 @@ class SettingsReachTest {
         // Seeds of the 1.6.3 migration to offline_gb: read once, never written.
         Allowed("cache_size_mb", Why.LEGACY, "the song cache's size before 1.6.3, read once to seed offline_gb"),
         Allowed("smart_download_gb", Why.LEGACY, "Smart Downloads' space before 1.6.3, read once to seed offline_gb"),
+        Allowed("smooth_scrolling", Why.LEGACY, "replaced by screen_speed in 1.8.9.5 (read once until screen_speed is set)"),
         // The sign-in: set by signing in and out (the account card on the root and on Accounts & sharing), never as a row.
         Allowed("cookie", Why.ACCOUNT, "the YouTube Music sign-in"),
         Allowed("visitor_data", Why.ACCOUNT, "YouTube's visitor id (a token)"),
@@ -151,12 +152,8 @@ class SettingsReachTest {
         // line out (a key with a row and a line here fails). None may be left at the freeze: see theBuildWeeksKeysAreHomed.
         Allowed("floating_lyrics", Why.PENDING, "L2 floating lyrics: Lyrics & Sing"),
         Allowed("floating_lyrics_place", Why.PENDING, "L2: where the bubble was dragged (becomes ELSEWHERE, in the bubble's file)"),
-        Allowed("nav_bar_tint", Why.PENDING, "I184 tab bar color: Tabs & mini player"),
-        Allowed("canvas_brightness", Why.PENDING, "I138 canvas brightness: Player, Canvas"),
-        Allowed("screen_speed", Why.PENDING, "I139 screen speed: the root's Performance group (replaces smooth_scrolling's row)"),
         Allowed("library_hidden_tabs", Why.PENDING, "I167 Library tabs shown: Home & Library"),
         Allowed("library_folders_last", Why.PENDING, "I168 folders last: Library's sort sheet (becomes ELSEWHERE) or Home & Library"),
-        Allowed("speed_dial_rows", Why.PENDING, "I196 speed dial rows: Home & Library"),
     )
 
     /**

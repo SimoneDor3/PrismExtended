@@ -971,11 +971,18 @@ data class ViewLook(
     val navBarTint: NavBarTint = NavBarTint.USUAL,
 )
 
-/** I184 (1.8.9.5): the tab bar's color ([ViewLook.navBarTint]). Labels come with its row. */
-enum class NavBarTint { USUAL, ACCENT }
+/** I184 (1.8.9.5): the tab bar's color ([ViewLook.navBarTint]). */
+enum class NavBarTint(val label: String) {
+    USUAL(tr(R.string.nav_bar_tint_usual)),
+    ACCENT(tr(R.string.nav_bar_tint_accent)),
+}
 
 /** I139 (1.8.9.5): what the screen is asked for ([BehaviorPrefs.screenSpeed]). PHONE is today's "Smoother scrolling" off. */
-enum class ScreenSpeed { PHONE, FASTEST, HZ60 }
+enum class ScreenSpeed(val label: String) {
+    PHONE(tr(R.string.screen_speed_phone)),
+    FASTEST(tr(R.string.screen_speed_fastest)),
+    HZ60(tr(R.string.screen_speed_60)),
+}
 
 /** #488, #559 (1.8.8.5): how rows in the queue and in song lists are set apart. */
 enum class ListRows(val label: String) { PLAIN(tr(R.string.list_rows_plain)), LINES(tr(R.string.list_rows_lines)), ALTERNATING(tr(R.string.list_rows_alternating)) }
@@ -1325,6 +1332,11 @@ enum class PlayerBackground(val label: String) {
      * ([ViewLook.gradientDepth]). Only when picked.
      */
     GRADIENT(tr(R.string.cover_gradient)),
+    /**
+     * I125 (#682, 1.8.9.5): the cover's main color in lighter and darker shades, nothing blurred, deepening down the
+     * screen ([ViewLook.gradientDepth]). Only when picked.
+     */
+    ONE_COLOR(tr(R.string.one_color)),
 }
 enum class TransportStyle(val label: String) { GLYPHS(tr(R.string.classic)), BUTTON(tr(R.string.transport_filled_play)), OUTLINE(tr(R.string.rings)) }
 /** How wide the player's cover is: [extra] is how far it reaches into each side margin. */
@@ -2128,6 +2140,7 @@ data class AppSettings(
             behavior = behavior.copy(
                 canvas = if (!canvas) behavior.canvas else behavior.canvas.copy(enabled = false, fillsBackground = false, useVideos = false, spotifyFirst = false),
                 smoothScrolling = false,
+                screenSpeed = if (behavior.screenSpeed == ScreenSpeed.FASTEST) ScreenSpeed.PHONE else behavior.screenSpeed,
             ),
             visualizer = if (visualizerPaused) VisualizerStyle.OFF else visualizer,
             meshSpeed = if (moving) 0f else meshSpeed,
