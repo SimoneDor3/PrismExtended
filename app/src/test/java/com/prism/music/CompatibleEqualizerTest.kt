@@ -86,6 +86,8 @@ class CompatibleEqualizerTest {
         settle()
         assertEquals("back: $events", listOf("dynamics"), made())
         assertEquals("back: $events", listOf("equalizer"), released())
+        // Second read: and the plain one goes first, for phones with room for one equalizer a session.
+        assertTrue("plain let go before the 10-band one is made: $events", events.indexOf("release equalizer 42") < events.indexOf("make dynamics 42"))
         // Switching while nothing asks for an equalizer makes nothing, and lets go of what's left.
         events.clear()
         e.apply(EqSettings(enabled = false))
@@ -136,5 +138,7 @@ class CompatibleEqualizerTest {
         val many = FloatArray(12) { 20f * Math.pow(2.0, it.toDouble()).toFloat() }
         assertEquals(12, AudioEffects.legacyLevels(many, gains, -1500, 1500).size)
         assertEquals(0, AudioEffects.legacyLevels(FloatArray(0), gains, -1500, 1500).size)
+        // A range reported upside down still gives levels, no exception (second read).
+        assertEquals(centers.size, AudioEffects.legacyLevels(centers, gains, 1500, -1500).size)
     }
 }

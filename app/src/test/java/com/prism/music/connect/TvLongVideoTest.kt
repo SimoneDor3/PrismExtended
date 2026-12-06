@@ -307,5 +307,9 @@ class TvLongVideoTest {
         assertTrue(TvSync.tvDone(a.id, 179_000, w.copy(songId = b.id, positionMs = 300)))
         assertTrue(TvSync.tvDone(a.id, 179_000, w.copy(positionMs = 220_000)))
         assertTrue(TvSync.tvDone(a.id, 179_000, w.copy(positionMs = 1_000)))
+        // Second read: a short song on repeat one is "back at the start" too; and a hold has an end.
+        assertTrue(TvSync.tvDone(a.id, 9_000, w.copy(positionMs = 1_000, durationMs = 20_000)))
+        assertEquals(50_000L, TvSync.maxHoldMs(220_000, 180_000))
+        assertEquals(10_000L, TvSync.maxHoldMs(170_000, 180_000))
     }
 }

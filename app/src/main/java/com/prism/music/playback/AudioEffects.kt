@@ -328,14 +328,18 @@ class AudioEffects(
             tenBand = false
         } else if (sdk >= 28 && !compatible && !dynamicsFailed) {
             // Made only when asked for: one already made is kept for the session and switched off below.
-            val dp = dynamics ?: if (!asks.equalizer) null else make("dynamics") { session ->
-                DynamicsProcessing(
-                    0, session,
-                    DynamicsProcessing.Config.Builder(
-                        DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION, 2,
-                        true, 10, false, 0, false, 0, true,
-                    ).build()
-                )
+            val dp = dynamics ?: if (!asks.equalizer) null else {
+                // Some phones have room for one equalizer a session: the plain one goes before the 10-band one is made.
+                letGo(equalizer, "equalizer"); equalizer = null
+                make("dynamics") { session ->
+                    DynamicsProcessing(
+                        0, session,
+                        DynamicsProcessing.Config.Builder(
+                            DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION, 2,
+                            true, 10, false, 0, false, 0, true,
+                        ).build()
+                    )
+                }
             }?.also { dynamics = it }
             // The plain Equalizer of "Compatible equalizer" (switched off now) goes once the 10-band one is there, or when
             // nothing asks for an equalizer. It stays only while Android refuses the 10-band one (it's used then).
@@ -485,7 +489,8 @@ class AudioEffects(
                 val mine = EqPresets.frequencies.indices.filter { owner[it] == band }
                 val db = if (mine.isNotEmpty()) mine.map { gainsDb[it] }.average().toFloat()
                 else gainsDb[EqPresets.frequencies.indices.minBy { dist(EqPresets.frequencies[it], centersHz[band]) }]
-                (db * 100).roundToInt().coerceIn(minMb, maxMb)
+                // A phone reporting its range upside down still gets a level (never an exception that leaves it off).
+                (db * 100).roundToInt().coerceIn(minOf(minMb, maxMb), maxOf(minMb, maxMb))
             }
         }
 

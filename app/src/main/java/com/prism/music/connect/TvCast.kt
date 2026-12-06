@@ -188,10 +188,16 @@ internal class TvCast(
         p.setPlaybackSpeed(TvSync.HOLD_SPEED)
         Log.i(TAG, "${renderer.name}: its video runs ${w!!.durationMs - p.duration} ms past the song: the phone waits for it")
         // The TV gone quiet meanwhile: not waited for any more.
+        // Held no longer than the TV's extra time and a margin: a TV that stops a little short of its video's end (and
+        // keeps reporting) doesn't hold the phone for good (second read).
+        val heldSince = SystemClock.elapsedRealtime()
+        val maxHold = TvSync.maxHoldMs(w!!.durationMs, p.duration)
         holdJob = scope.launch {
             while (isActive && holding) {
                 delay(1_000)
-                if (SystemClock.elapsedRealtime() - lastWhereAt > TvSync.HOLD_STALE_MS) letGoHold(moveOn = false)
+                val now = SystemClock.elapsedRealtime()
+                if (now - lastWhereAt > TvSync.HOLD_STALE_MS) letGoHold(moveOn = false)
+                else if (now - heldSince > maxHold) letGoHold(moveOn = true)
             }
         }
     }
@@ -261,7 +267,8 @@ internal class TvCast(
         val p = player() ?: return
         val id = p.currentMediaItem?.mediaId
         val longer = TvSync.longerOnTv(id, p.duration, w)
-        if (holding) {
+        // A report from before the phone's last seek or pick says nothing about the TV being done (second read).
+        if (holding && w.seq >= syncSeq) {
             when {
                 TvSync.tvDone(id, p.currentPosition, w) -> letGoHold(moveOn = true)
                 // Still in its video: the phone waits at its end, not following the TV past it.

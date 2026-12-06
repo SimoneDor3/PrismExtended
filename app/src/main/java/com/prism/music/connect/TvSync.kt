@@ -113,7 +113,12 @@ object TvSync {
      * its own end (the last song), or back at its start (repeat one).
      */
     fun tvDone(songId: String?, phoneMs: Long, w: TvWhere): Boolean =
-        w.songId != songId || (w.durationMs > 0 && w.positionMs >= w.durationMs - RUN_OUT_MS) || w.positionMs + TV_BACK_MS < phoneMs
+        w.songId != songId || (w.durationMs > 0 && w.positionMs >= w.durationMs - RUN_OUT_MS) ||
+            // Back at its start (repeat one): for a short song, half of where the phone is counts as "back".
+            w.positionMs + minOf(TV_BACK_MS, phoneMs / 2) < phoneMs
+
+    /** The longest the phone is held for a TV video of [tvDurationMs] over a song of [songDurationMs]: its extra time and 10 s. */
+    fun maxHoldMs(tvDurationMs: Long, songDurationMs: Long): Long = (tvDurationMs - songDurationMs).coerceAtLeast(0) + 10_000
 
     /**
      * A song picked on the TV as the phone's queue index now: the sent window's ([picked]) if the phone's queue still
