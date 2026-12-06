@@ -739,6 +739,12 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
                         AudioDiagnostics.session.underrun()
                         AudioDiagnostics.log("underrun", "the ending song's player ran dry: buffer $bufferSizeMs ms, last fed $elapsedSinceLastFeedMs ms before")
                     }
+
+                    // I85: it has the same renderers, Prism's ALAC decoder after the phone's. If the phone's fails here
+                    // first (a skip-blend's head), the blend gives up as on any error and the fallback is on from then.
+                    override fun onPlayerError(eventTime: AnalyticsListener.EventTime, error: PlaybackException) {
+                        if (AlacFallback.takeOver(error)) AudioDiagnostics.log("error", "the second player's ALAC decoder failed (${error.errorCodeName}): Prism's own decoder plays ALAC from now on")
+                    }
                 })
                 // The ending song in the key it was playing in (Sing): the blend used to drop back to the original key.
                 pitchNow().takeIf { p -> p != 1f }?.let { p -> it.playbackParameters = androidx.media3.common.PlaybackParameters(1f, p) }
@@ -1359,11 +1365,23 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
             }
             return
         }
-        // An Apple Lossless file this phone has no decoder for (#135): the lossless add-on's file is set aside and the
-        // song's stream plays; a file of your own says so and stays put rather than being skipped.
+        // An Apple Lossless file this phone has no decoder for (#135) and Prism's own (I85) can't play either: the lossless
+        // add-on's file is set aside and the song's stream plays; a file of your own says so and stays put rather than
+        // being skipped.
         val format = (error as? androidx.media3.exoplayer.ExoPlaybackException)?.takeIf { it.type == androidx.media3.exoplayer.ExoPlaybackException.TYPE_RENDERER }?.rendererFormat
         if (format?.sampleMimeType?.contains("alac", true) == true) {
             val idx = player.currentMediaItemIndex
+            // I85 (#657): the phone's decoder failed on it (a vivo's starts, then throws on the first frame). Prism's
+            // own decoder takes ALAC from now on and the song plays on from where it stopped, once per song: a file
+            // Prism's decoder can't play either goes on below. Lossless add-on files too: they're the listener's own
+            // files, chosen for their sound, and the stream below is the lesser copy.
+            val alacKey = "alac:$id"
+            if (alacKey !in retries && AlacFallback.takeOver(error)) {
+                retries[alacKey] = 1
+                AudioDiagnostics.log("error", "$id: this phone's ALAC decoder failed (${error.errorCodeName}): Prism's own decoder plays it")
+                playOnFrom(idx, id, player.currentPosition)
+                return
+            }
             if (id.startsWith(Song.LOCAL_PREFIX)) {
                 AudioDiagnostics.log("error", "$id is ALAC and this phone can't decode it (${error.errorCodeName})")
                 c.player.reportError(tr(R.string.this_phone_can_t_play_apple))
