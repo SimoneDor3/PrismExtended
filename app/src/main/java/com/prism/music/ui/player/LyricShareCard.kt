@@ -19,6 +19,7 @@ import android.text.TextPaint
 import android.text.TextUtils
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -180,8 +181,9 @@ object LyricShare {
             if (tiny !== cover) tiny.recycle()
             canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), Paint().apply { color = Color.argb(150, 0, 0, 0) })
         } else {
-            val top = shade(base, 0.62f)
-            val bottom = shade(base, 0.22f)
+            // Dark enough for white words whatever the cover (a white or yellow one too).
+            val top = readable(shade(base, 0.62f))
+            val bottom = readable(shade(base, 0.22f))
             canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), Paint().apply { shader = LinearGradient(0f, 0f, w * 0.35f, h.toFloat(), top, bottom, Shader.TileMode.CLAMP) })
         }
     }
@@ -201,6 +203,18 @@ object LyricShare {
         }
         if (s !== cover) s.recycle()
         return best or 0xFF000000.toInt()
+    }
+
+    /** [color] darkened until white text on it reads (relative luminance at most 0.18, about 4.5:1 with white). */
+    internal fun readable(color: Int): Int {
+        val hsv = FloatArray(3)
+        Color.colorToHSV(color, hsv)
+        var c = color
+        while (androidx.core.graphics.ColorUtils.calculateLuminance(c) > 0.18 && hsv[2] > 0.05f) {
+            hsv[2] *= 0.9f
+            c = Color.HSVToColor(hsv)
+        }
+        return c
     }
 
     private fun shade(color: Int, v: Float): Int {
@@ -223,8 +237,8 @@ object LyricShare {
                 try {
                     File(context.cacheDir, "share").apply { mkdirs() }.resolve("lyrics.png").also { f -> f.outputStream().use { card.compress(Bitmap.CompressFormat.PNG, 100, it) } }
                 } finally {
+                    // The cover is the image loader's own (it may be in its memory cache): not ours to free.
                     card.recycle()
-                    cover?.recycle()
                 }
             }
         }.getOrNull() ?: return false
@@ -234,7 +248,9 @@ object LyricShare {
                 .putExtra(Intent.EXTRA_STREAM, uri)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             send.clipData = ClipData.newRawUri(null, uri)
-            context.startActivity(Intent.createChooser(send, chooserTitle))
+            val chooser = Intent.createChooser(send, chooserTitle)
+            if (context !is android.app.Activity) chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(chooser)
         }.isSuccess
     }
 }
@@ -255,7 +271,7 @@ internal fun LyricShareBar(
     @Composable
     fun Pill(label: String, on: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) = Text(
         label, color = white, style = androidx.compose.material3.MaterialTheme.typography.labelLarge,
-        modifier = modifier.clip(RoundedCornerShape(50)).background(white.copy(alpha = if (on) 0.28f else 0.1f)).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
+        modifier = modifier.clip(RoundedCornerShape(50)).background(white.copy(alpha = if (on) 0.28f else 0.1f)).selectable(selected = on, onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
     )
     Column(
         modifier.fillMaxWidth().padding(12.dp).clip(RoundedCornerShape(20.dp)).background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.82f)).padding(14.dp),

@@ -1390,6 +1390,8 @@ fun LyricsPanel(
     var picked by remember(state.song.id, lines) { mutableStateOf(emptyList<Int>()) }
     var shareShape by remember { mutableStateOf(LyricCardShape.STORY) }
     var shareGround by remember { mutableStateOf(LyricCardGround.COLORS) }
+    // One picture at a time: a second tap on Share while one is being made does nothing.
+    var sharing by remember { mutableStateOf(false) }
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val pickLine: (Int) -> Unit = { i ->
         if (lines.getOrNull(i)?.let { LyricShare.canPick(it, synced) } == true) {
@@ -1522,12 +1524,13 @@ fun LyricsPanel(
                     // The line being sung reads as selected (TalkBack, and the tests: #308).
                     .semantics { selected = isActive }
                     .then(
-                        if (synced) Modifier.combinedClickable(press, indication = null, enabled = !hidden, onLongClick = { pickLine(index) }) {
+                        if (synced) Modifier.combinedClickable(press, indication = null, enabled = !hidden, onLongClickLabel = tr(R.string.lyric_share_pick), onLongClick = { pickLine(index) }) {
                             if (picked.isNotEmpty()) pickLine(index) else { c.player.seekToLyric(line.timeMs); browsing = false }
                         }
-                        // Plain lyrics don't seek; a tap there still brings the controls back, as before.
-                        else Modifier.pointerInput(index) {
-                            detectTapGestures(onLongPress = { pickLine(index) }, onTap = { if (picked.isNotEmpty()) pickLine(index) else onRevealControls() })
+                        // Plain lyrics don't seek; a tap there still brings the controls back, as before. A clickable
+                        // (not a bare gesture) so TalkBack can pick a line too.
+                        else Modifier.combinedClickable(press, indication = null, onLongClickLabel = tr(R.string.lyric_share_pick), onLongClick = { pickLine(index) }) {
+                            if (picked.isNotEmpty()) pickLine(index) else onRevealControls()
                         },
                     )
                     // A picked line is marked by a soft light behind it.
@@ -1620,12 +1623,19 @@ fun LyricsPanel(
     if (!controlsOpen && picked.isEmpty()) ControlsReveal(Modifier.align(Alignment.BottomCenter), onRevealControls)
     if (picked.isNotEmpty()) LyricShareBar(
         count = picked.size, shape = shareShape, onShape = { shareShape = it }, ground = shareGround, onGround = { shareGround = it },
-        onShare = {
-            val texts = LyricShare.texts(lines, picked)
+        onShare = share@{
+            if (sharing) return@share
+            // What the page shows: the translation with "Show only the translation", the romanized line with "Instead".
+            val texts = picked.sorted().mapNotNull { i ->
+                lines.getOrNull(i)?.let { l ->
+                    displayedLyricLine(l, roman?.getOrNull(i), romanInstead, translatedLine(translation, i, l.text), translateOnly).line.text.trim().takeIf { it.isNotEmpty() }
+                }
+            }
             val song = state.song
             val art = com.prism.music.data.PlaylistCovers.artOf(song)
+            sharing = true
             scope.launch {
-                val ok = LyricShare.share(context, texts, song.title, song.artistText, art, shareShape, shareGround, tr(R.string.lyric_share_chooser))
+                val ok = try { LyricShare.share(context, texts, song.title, song.artistText, art, shareShape, shareGround, tr(R.string.lyric_share_chooser)) } finally { sharing = false }
                 if (ok) picked = emptyList() else android.widget.Toast.makeText(context, tr(R.string.lyric_share_failed), android.widget.Toast.LENGTH_SHORT).show()
             }
         },

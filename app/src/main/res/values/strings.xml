@@ -6112,5 +6112,6 @@
     <string name="lyric_share_button">Share</string>
     <string name="lyric_share_cancel">Cancel</string>
     <string name="lyric_share_chooser">Share lyric lines</string>
+    <string name="lyric_share_pick">Pick to share</string>
     <string name="lyric_share_failed">Couldn\'t make the picture</string>
 </resources>

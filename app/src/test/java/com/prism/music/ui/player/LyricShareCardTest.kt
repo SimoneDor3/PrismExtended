@@ -118,6 +118,18 @@ class LyricShareCardTest {
 
     @Test
     fun usesPrismsOwnFont() {
-        assertNotNull(LyricShare.typeface(ctx, 700))
+        // Outfit itself loads (the card's typeface isn't the system fallback), whatever font the app is set to.
+        assertNotNull(androidx.core.content.res.ResourcesCompat.getFont(ctx, com.prism.music.R.font.outfit))
+        assertTrue(LyricShare.typeface(ctx, 700) != android.graphics.Typeface.DEFAULT)
+    }
+
+    @Test
+    fun whiteWordsReadOnALightCoversColors() {
+        for (c in listOf(Color.WHITE, Color.YELLOW, Color.rgb(255, 230, 240), Color.rgb(20, 40, 160))) {
+            val bg = LyricShare.readable(c)
+            assertTrue("white text reads on ${Integer.toHexString(c)} -> ${Integer.toHexString(bg)}", androidx.core.graphics.ColorUtils.calculateLuminance(bg) <= 0.18)
+        }
+        // A dark color is left as it is.
+        assertEquals(Color.rgb(20, 40, 160), LyricShare.readable(Color.rgb(20, 40, 160)))
     }
 }
