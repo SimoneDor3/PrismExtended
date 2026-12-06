@@ -143,12 +143,15 @@ object OwnSections {
                     val (kind, id) = key.removePrefix(HomeSections.PIN_PREFIX).split(':', limit = 2)
                     when (kind) {
                         "album" -> c.ytm.album(id).songs
-                        "playlist" -> c.prismLibrary.list(id)?.songs ?: if (PrismLibrary.isPrismList(id)) emptyList() else c.ytm.playlistAll(id, 100).songs
+                        "playlist" -> c.prismLibrary.list(id)?.songs ?: if (PrismLibrary.isPrismList(id)) emptyList() else com.prism.music.data.foryou.MadeForYou.filterDisliked(id, c.ytm.playlistAll(id, 100).songs, c.library.dislikedIds.value)
                         "artist" -> c.ytm.artist(id).shelves.firstOrNull { s -> s.items.any { it is SongItem } }
                             ?.items?.filterIsInstance<SongItem>()?.map { it.song }.orEmpty()
                         "mix" -> c.radio(null, id).songs
                         // One of Prism's holiday mixes (1.8.0): nothing outside its season.
-                        HomeSections.HOLIDAY_PIN -> c.seasonal.mix(com.prism.music.data.seasonal.HolidayMixes.PREFIX + id)?.songs.orEmpty()
+                        HomeSections.HOLIDAY_PIN -> {
+                            val hid = com.prism.music.data.seasonal.HolidayMixes.PREFIX + id
+                            com.prism.music.data.foryou.MadeForYou.filterDisliked(hid, c.seasonal.mix(hid)?.songs.orEmpty(), c.library.dislikedIds.value)
+                        }
                         else -> emptyList()
                     }.take(50)
                 }

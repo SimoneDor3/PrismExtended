@@ -198,8 +198,12 @@ class MediaTree(private val c: AppContainer) {
         // A recent search, run again as the car's own search runs.
         parentId.startsWith(SEARCHED) -> searchItems(parentId.removePrefix(SEARCHED))
         parentId.startsWith(PRISM_LIST) -> c.prismLibrary.list(parentId.removePrefix(PRISM_LIST))?.let { songList(parentId, it.title, it.songs) } ?: emptyList()
-        parentId.startsWith("pl:") -> runCatching { c.ytm.playlistAll(parentId.removePrefix("pl:"), 200) }.getOrNull()
-            ?.let { songList(parentId, it.title, it.songs) } ?: emptyList()
+        parentId.startsWith("pl:") -> {
+            val id = parentId.removePrefix("pl:")
+            runCatching { c.ytm.playlistAll(id, 200) }.getOrNull()
+                ?.let { songList(parentId, it.title, com.prism.music.data.foryou.MadeForYou.filterDisliked(id, it.songs, c.library.dislikedIds.value)) }
+                ?: emptyList()
+        }
         parentId.startsWith("al:") -> runCatching { c.ytm.album(parentId.removePrefix("al:")) }.getOrNull()
             ?.let { songList(parentId, it.title, withoutGreyed(it.songs)) } ?: emptyList()
         parentId.startsWith("mix:") -> runCatching {
