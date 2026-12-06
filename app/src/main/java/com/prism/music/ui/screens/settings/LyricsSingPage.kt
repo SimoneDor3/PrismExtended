@@ -89,6 +89,8 @@ val lyricsSingLookKeys: List<String> = listOf(
     "lyrics_motion", "lyrics_word_by_word", "lyrics_card", "lyrics_halo", "lyrics_bold_lines",
     // The Lyrics source button is a look setting too (a Look carries it): the page's reset puts it back by its key.
     "lyrics_source_button",
+    // 1.8.9.5 L1: captions on music videos (the "Where lyrics show" sheet).
+    "lyrics_on_videos",
     // The lyrics font came from Text & icons, which let go of it.
     "lyrics_font",
 )
@@ -161,6 +163,7 @@ val lyricsSingIndex: List<SettingEntry> by lazy {
             SettingEntry(page, g.sources, tr(R.string.read_lyrics_from_your_music_files), tr(R.string.flac_mp3_tags_embed)),
             SettingEntry(page, g.sources, tr(R.string.lyrics_source_button), tr(R.string.change_lyrics_source)),
             SettingEntry(page, g.sources, tr(R.string.ls_offset), tr(R.string.ls_offset_keywords)),
+            SettingEntry(page, g.sources, tr(R.string.ls_where_lyrics_show), tr(R.string.look_lyrics_on_videos) + " " + tr(R.string.ls_where_lyrics_show_keywords)),
             // Sing and music files
             SettingEntry(page, g.sing, tr(R.string.ls_sing_button), tr(R.string.ls_sing_button_keywords)),
             SettingEntry(page, g.sing, tr(R.string.sing_s_voice_separation), tr(R.string.karaoke_vocals_remove_instrumental_download_mode)),
@@ -355,6 +358,7 @@ internal fun lyricsSingChanges(s: AppSettings, d: AppSettings): List<String> = b
     line(R.string.ls_source_order, order(s), order(d))
     line(R.string.lyrics_source_button, lsOnOff(s.lyrics.sourceButton), lsOnOff(d.lyrics.sourceButton))
     line(R.string.ls_offset, lyricsOffsetText(s.behavior.lyricsOffsetMs), lyricsOffsetText(d.behavior.lyricsOffsetMs))
+    line(R.string.ls_where_lyrics_show, lsWhereValue(s), lsWhereValue(d))
     // Sing and music files
     line(R.string.ls_sing_button, lsOnOff(s.lyrics.singButton), lsOnOff(d.lyrics.singButton))
     line(R.string.get_songs_ready_while_sing_is, lsOnOff(s.singAlwaysReady), lsOnOff(d.singAlwaysReady))

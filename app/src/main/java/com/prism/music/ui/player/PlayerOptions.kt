@@ -266,6 +266,13 @@ fun PlayerOptionsSheet(
             c.romanizer.setOverride(song.id, !romanOn)
         })
     }
+    // 1.8.9.5 (L1): captions on the playing music video, switched here while one plays (the same switch as in Settings).
+    if (videoMode) {
+        val onVideos = settings.lyrics.onVideos
+        put(MenuAction.LYRICS_ON_VIDEOS, ActionItem(
+            PrismIcons.Lyrics, tr(R.string.look_lyrics_on_videos), value = if (onVideos) tr(R.string.on_2) else tr(R.string.off), active = onVideos, keepOpen = true,
+        ) { c.settings.setLyricsOnVideos(!onVideos) })
+    }
     put(MenuAction.LYRICS_AGAIN, ActionItem(PrismIcons.Refresh, tr(R.string.download_lyrics_again)) { onRedownloadLyrics(); toast(tr(R.string.downloading_lyrics_again)) })
     // Into your own FLAC / MP3 file, for other players (#16).
     if (local || c.downloads.downloads.value[song.id]?.lossless == true) put(MenuAction.LYRICS_INTO_FILE, ActionItem(PrismIcons.Download, tr(R.string.save_lyrics_into_the_file)) { c.lyricsToFiles.request(listOf(song)) })
@@ -479,6 +486,7 @@ internal fun menuIcon(a: MenuAction): ImageVector = when (a) {
     MenuAction.REPORT_WRONG_LYRICS -> PrismIcons.Edit
     MenuAction.TRANSLATE -> PrismIcons.Translate
     MenuAction.ROMANIZE -> PrismIcons.Romanize
+    MenuAction.LYRICS_ON_VIDEOS -> PrismIcons.Lyrics
     MenuAction.LYRICS_AGAIN -> PrismIcons.Refresh
     MenuAction.LYRICS_INTO_FILE -> PrismIcons.Download
     MenuAction.OPEN_LYRICS -> PrismIcons.Lyrics
@@ -527,6 +535,7 @@ internal fun menuLabel(a: MenuAction): String = when (a) {
     MenuAction.REPORT_WRONG_LYRICS -> tr(R.string.report_wrong_lyrics)
     MenuAction.TRANSLATE -> tr(R.string.translate_lyrics)
     MenuAction.ROMANIZE -> tr(R.string.romanize_lyrics)
+    MenuAction.LYRICS_ON_VIDEOS -> tr(R.string.look_lyrics_on_videos)
     MenuAction.LYRICS_AGAIN -> tr(R.string.download_lyrics_again)
     MenuAction.LYRICS_INTO_FILE -> tr(R.string.save_lyrics_into_the_file)
     MenuAction.OPEN_LYRICS -> tr(R.string.show_lyrics)
