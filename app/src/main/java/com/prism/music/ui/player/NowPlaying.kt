@@ -156,10 +156,14 @@ internal val ART_BOX_BOTTOM_PAD = 10.dp
 internal val ART_BOX_BOTTOM_PAD_ROOMY = 8.dp
 /** How far the title may drop below the cover toward the scrubber, when the screen has room to spare. */
 private val TITLE_DROP_MAX = 24.dp
-/** What the like and ⋯ buttons beside the title take up (a centred title is balanced against it). */
-private val TITLE_BUTTONS_WIDTH = 98.dp
-/** The heart beside the title and the space after it, left out when the buttons row has Like. */
-private val LIKE_GLYPH_ROOM = 48.dp
+/** Width of one circle button beside the title, the gap between buttons, and the gap after the title. */
+private val TITLE_GLYPH_SIZE = 40.dp
+private val TITLE_GLYPH_GAP = 8.dp
+private val TITLE_BUTTONS_LEAD = 10.dp
+
+/** Exact width taken by the header buttons shown beside the title, so a centred title balances against it. */
+internal fun titleHeaderButtonsWidth(count: Int): Dp =
+    if (count <= 0) 0.dp else TITLE_BUTTONS_LEAD + TITLE_GLYPH_SIZE * count + TITLE_GLYPH_GAP * (count - 1)
 /** The space under each part of the deck when another follows it (as the deck was laid out before it could be arranged). */
 private val DECK_GAP_AFTER = mapOf(
     com.prism.music.data.prefs.DeckPart.STRIP to 0.dp, com.prism.music.data.prefs.DeckPart.SCRUBBER to 8.dp,
@@ -1443,7 +1447,13 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
                             settings.shows(PlayerPart.BUTTONS) &&
                             layout != com.prism.music.data.prefs.PlayerLayout.MINIMAL && layout != com.prism.music.data.prefs.PlayerLayout.COVER &&
                             !lyricsOpen && !queueOpen && !statsOpen
-                        if (centred) Spacer(Modifier.width(if (heartBelow) TITLE_BUTTONS_WIDTH - LIKE_GLYPH_ROOM else TITLE_BUTTONS_WIDTH))
+                        val smartPicks by c.queue.smartPicks.collectAsState()
+                        val showSmartPick = song.id in smartPicks
+                        val showHeaderLike = !heartBelow && inHeader(PlayerPart.LIKE) && !song.isRss
+                        val showHeaderMenu = settings.showsMenuButton() || collapsePastHalf
+                        val headerButtonCount = (if (showSmartPick) 1 else 0) + (if (showHeaderLike) 1 else 0) + (if (showHeaderMenu) 1 else 0)
+                        val balanceWidth = titleHeaderButtonsWidth(headerButtonCount)
+                        if (centred && balanceWidth > 0.dp) Spacer(Modifier.width(balanceWidth))
                         val scrolls = playerTitleScrolls(collapse.value < 0.01f, covered, settings.player.titleScroll, isPlaying)
                         // "Cover and title blend too" (1.8.8): the song before's title and artist fade out over the new ones.
                         val titleFrom = blendingFrom(song.id)
@@ -1496,22 +1506,21 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
                             }
                         }
                         // The title's buttons go with the controls over a full-screen canvas; the title and the artist stay.
-                        Row(Modifier.graphicsLayer { alpha = ctl() }, verticalAlignment = Alignment.CenterVertically) {
-                        Spacer(Modifier.width(10.dp))
+                        if (headerButtonCount > 0) Row(Modifier.graphicsLayer { alpha = ctl() }, verticalAlignment = Alignment.CenterVertically) {
+                        Spacer(Modifier.width(TITLE_BUTTONS_LEAD))
                         // A Smart Shuffle pick: keep it in the playlist, or turn it down.
-                        val smartPicks by c.queue.smartPicks.collectAsState()
-                        if (song.id in smartPicks) {
+                        if (showSmartPick) {
                             SmartPickButton(song)
-                            Spacer(Modifier.width(8.dp))
+                            if (showHeaderLike || showHeaderMenu) Spacer(Modifier.width(TITLE_GLYPH_GAP))
                         }
                         val isLiked = song.id in liked
-                        if (!heartBelow && inHeader(PlayerPart.LIKE) && !song.isRss) {
+                        if (showHeaderLike) {
                             CircleGlyph(if (isLiked) PrismIcons.HeartFilled else PrismIcons.Heart, if (isLiked) tr(R.string.remove_from_liked) else tr(R.string.widget_like), isLiked, com.prism.music.ui.tour.TourAnchor.PLAYER_LIKE.mark) {
                                 c.library.toggleLike(song)
                             }
-                            Spacer(Modifier.width(8.dp))
+                            if (showHeaderMenu) Spacer(Modifier.width(TITLE_GLYPH_GAP))
                         }
-                        if (settings.showsMenuButton() || collapsePastHalf) CircleGlyph(PrismIcons.More, tr(R.string.song_options)) { showActions = true }
+                        if (showHeaderMenu) CircleGlyph(PrismIcons.More, tr(R.string.song_options)) { showActions = true }
                         }
                     }
                     // The thin progress line kept under the title while the controls are away.

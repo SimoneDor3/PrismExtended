@@ -30,6 +30,7 @@ import com.prism.music.ui.screens.FolderScreen
 import com.prism.music.ui.screens.LibTab
 import com.prism.music.ui.screens.LibraryScreen
 import com.prism.music.ui.screens.SongsFromSheet
+import com.prism.music.ui.screens.songsFromLabel
 import com.prism.music.ui.screens.artistSortKey
 import com.prism.music.ui.screens.libraryStartPage
 import com.prism.music.ui.screens.loadFolderSongs
@@ -365,5 +366,38 @@ class Library1895Test {
         compose.onNodeWithTag("fromSelectNone").performClick()
         compose.waitForIdle()
         compose.onNodeWithTag("fromDone").assertIsNotEnabled()
+    }
+
+    // ---------------------------------------------------------------- I97 update (#760)
+
+    @Test fun songsFromSummaryReflectsRealSelectionAndShowsNoneWhenEmpty() {
+        assertEquals(tr(R.string.none_chosen), songsFromLabel(SongsFrom(liked = false, playlists = emptyList())))
+
+        val playlists = listOf(PlaylistItem("VLPL1", "Road", "5 songs", null))
+        compose.setContent {
+            PrismTheme(AppSettings(), artworkColor = null) {
+                SongsFromSheet(
+                    current = SongsFrom(liked = false, playlists = listOf("PL1")),
+                    playlists = playlists,
+                    onDismiss = {},
+                    onDone = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+        compose.onNodeWithTag("fromSummary").assertIsDisplayed()
+        assertTrue(compose.onAllNodesWithText(trp(R.plurals.n_playlists, 1)).fetchSemanticsNodes().isNotEmpty())
+
+        compose.onNodeWithTag("fromSelectNone").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("fromDone").assertIsNotEnabled()
+        assertTrue(
+            "Expected summary to show '${tr(R.string.none_chosen)}' when nothing is picked",
+            compose.onAllNodesWithText(tr(R.string.none_chosen)).fetchSemanticsNodes().isNotEmpty(),
+        )
+        assertTrue(
+            "Summary must not still say '1 playlist' when nothing is picked",
+            compose.onAllNodesWithText(trp(R.plurals.n_playlists, 1)).fetchSemanticsNodes().isEmpty(),
+        )
     }
 }

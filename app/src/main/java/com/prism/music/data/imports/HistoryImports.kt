@@ -311,7 +311,10 @@ class HistoryImports(private val c: AppContainer) {
      * message in [LastFmPreview.error].
      */
     suspend fun previewLastFm(): LastFmPreview = withContext(Dispatchers.IO) {
-        if (c.lastFm.user.value == null) return@withContext LastFmPreview()
+        if (c.lastFm.user.value == null) {
+            AudioDiagnostics.log("imports", "lastfm peek: not connected")
+            return@withContext LastFmPreview(error = com.prism.music.tr(com.prism.music.R.string.imp_lastfm_err_user))
+        }
         val from = LastFmHistory.fromSeconds(c.db.imports().newest(ImportSource.LASTFM.key), lastFmFinished())
         try {
             val peek = LastFmPeek.peek(
@@ -328,8 +331,10 @@ class HistoryImports(private val c: AppContainer) {
         } catch (e: com.prism.music.data.lastfm.LastFm.LastFmError) {
             AudioDiagnostics.log("imports", "lastfm peek failed: code=${e.code} ${e.message}")
             LastFmPreview(error = lastFmPreviewError(e))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
-            AudioDiagnostics.log("imports", "lastfm peek failed: $e")
+            AudioDiagnostics.log("imports", "lastfm peek failed: ${e::class.java.simpleName}: ${e.message}")
             LastFmPreview(error = lastFmPreviewError(e))
         }
     }
@@ -565,7 +570,7 @@ class HistoryImports(private val c: AppContainer) {
                 else -> com.prism.music.tr(com.prism.music.R.string.imp_lastfm_err_api, e.code, e.apiMessage)
             }
             is java.io.IOException -> com.prism.music.tr(com.prism.music.R.string.imp_lastfm_err_network)
-            else -> com.prism.music.tr(com.prism.music.R.string.imp_cant_read)
+            else -> com.prism.music.tr(com.prism.music.R.string.imp_lastfm_err_unreadable)
         }
 
         /**
