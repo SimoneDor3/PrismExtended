@@ -151,8 +151,6 @@ class SettingsReachTest {
         // line out (a key with a row and a line here fails). None may be left at the freeze: see theBuildWeeksKeysAreHomed.
         Allowed("floating_lyrics", Why.PENDING, "L2 floating lyrics: Lyrics & Sing"),
         Allowed("floating_lyrics_place", Why.PENDING, "L2: where the bubble was dragged (becomes ELSEWHERE, in the bubble's file)"),
-        Allowed("car_lyrics_translation", Why.PENDING, "L3 the car's translated line: Car"),
-        Allowed("lyrics_motion_speed", Why.PENDING, "L5 lyric animation speed: Lyrics & Sing, the Animation sheet"),
         Allowed("eq_compatible", Why.PENDING, "I103 compatible equalizer: the Equalizer screen or Sound quality"),
         Allowed("nav_bar_tint", Why.PENDING, "I184 tab bar color: Tabs & mini player"),
         Allowed("canvas_brightness", Why.PENDING, "I138 canvas brightness: Player, Canvas"),

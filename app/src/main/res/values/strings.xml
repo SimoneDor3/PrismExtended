@@ -6091,4 +6091,13 @@
     <string name="selftest_fix_solver_sig">YouTube\'s player script didn\'t unlock the test link. Check for a Prism update.</string>
     <!-- 1.8.9.5 (C8, I172): Last.fm love requires Pro -->
     <string name="lastfm_love_needs_pro">Last.fm only allows this with a Pro subscription.</string>
+    <!-- 1.8.9.5 (L5, I174): Lyric animation speed -->
+    <string name="lyrics_motion_speed">Animation speed</string>
+    <string name="lyrics_motion_speed_info">How fast each word animates as it\'s sung. 1× matches the song\'s timing.</string>
+    <string name="lyrics_motion_speed_keywords">animation speed faster slower sweep karaoke</string>
+    <!-- 1.8.9.5 (L3, #700): Translated line on Android Auto -->
+    <string name="car_translated_line">Translated line</string>
+    <string name="car_translated_line_info">Shows the translated lyric under the original line on Android Auto while lyric translation is on.</string>
+    <string name="car_translated_line_keywords">android auto car translation translated lyrics</string>
+    <string name="car_needs_translation">Turn on Lyrics in the car and Translate into first</string>
 </resources>
