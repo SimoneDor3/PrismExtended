@@ -985,6 +985,7 @@
     <string name="google_and_others">Google and others</string>
     <string name="protocol_buffers_lite">Protocol Buffers (lite)</string>
     <string name="bsd_3_clause">BSD 3-Clause</string>
+    <string name="java_apple_lossless_decoder">Java Apple Lossless Decoder (Apple Lossless files)</string>
     <string name="checker_framework_qualifiers">Checker Framework qualifiers</string>
     <string name="checker_framework_developers">Checker Framework developers</string>
     <string name="kuromoji_japanese_readings_for_romanized_lyrics">Kuromoji (Japanese readings for romanized lyrics)</string>

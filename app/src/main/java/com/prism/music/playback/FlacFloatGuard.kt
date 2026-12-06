@@ -10,6 +10,7 @@ import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.Renderer
+import androidx.media3.exoplayer.RendererCapabilities
 import androidx.media3.exoplayer.audio.AudioRendererEventListener
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.MediaCodecAudioRenderer
@@ -47,6 +48,8 @@ object FloatRequest {
  * The audio renderer of every player Prism builds (the main one and Mix's second player, which also plays the
  * skip-blend's tail and the transition editor's previews): Media3's own, except that a decoder is asked for float
  * only by [FloatRequest]'s rule. The sink offers float only in Lossless mode, so the request is only ever taken away.
+ * Once the phone's own decoder has failed on an Apple Lossless file (I85), it leaves the ALAC Prism's decoder plays to
+ * [AlacFallbackRenderer], which [install] puts right after it.
  */
 @UnstableApi
 class FlacFloatGuardRenderer(
@@ -68,8 +71,16 @@ class FlacFloatGuardRenderer(
         return mediaFormat
     }
 
+    override fun supportsFormat(mediaCodecSelector: MediaCodecSelector, format: Format): Int =
+        if (AlacFallback.takes(format)) RendererCapabilities.create(C.FORMAT_UNSUPPORTED_SUBTYPE)
+        else super.supportsFormat(mediaCodecSelector, format)
+
     companion object {
-        /** Swaps the stock audio renderer [DefaultRenderersFactory.buildAudioRenderers] made for this one. */
+        /**
+         * Swaps the stock audio renderer [DefaultRenderersFactory.buildAudioRenderers] made for this one, with Prism's
+         * ALAC decoder after it on the same sink (I85). The track selector picks the first renderer that takes a
+         * format, so the phone's decoder plays ALAC until it has failed on it.
+         */
         fun install(
             out: ArrayList<Renderer>,
             context: Context,
@@ -80,7 +91,9 @@ class FlacFloatGuardRenderer(
             listener: AudioRendererEventListener,
         ) {
             val i = out.indexOfFirst { it is MediaCodecAudioRenderer }
-            if (i >= 0) out[i] = FlacFloatGuardRenderer(context, selector, enableDecoderFallback, handler, listener, sink)
+            if (i < 0) return
+            out[i] = FlacFloatGuardRenderer(context, selector, enableDecoderFallback, handler, listener, sink)
+            out.add(i + 1, AlacFallbackRenderer(handler, listener, sink))
         }
     }
 }
