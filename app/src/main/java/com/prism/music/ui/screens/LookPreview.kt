@@ -173,6 +173,11 @@ fun MiniPlayerScreen(c: ThemeColors, song: Song?) {
                     ?: com.prism.music.ui.player.CoverGradient(hues[0].toArgb(), hues[1].toArgb()),
                 s.view.gradientDepth,
             )
+            PlayerBackground.ONE_COLOR -> com.prism.music.ui.player.CoverGradientBackdrop(
+                (com.prism.music.ui.player.rememberCoverGradient(song?.thumbnail)
+                    ?: com.prism.music.ui.player.CoverGradient(hues[0].toArgb(), hues[0].toArgb())).oneColor(),
+                s.view.gradientDepth,
+            )
         }
         // Settings → Player (1.7.4): the layout, the title, the parts under it in their order, the buttons.
         val layout = s.player.layout

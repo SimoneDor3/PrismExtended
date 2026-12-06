@@ -6100,4 +6100,22 @@
     <string name="car_translated_line_info">Shows the translated lyric under the original line on Android Auto while lyric translation is on.</string>
     <string name="car_translated_line_keywords">android auto car translation translated lyrics</string>
     <string name="car_needs_translation">Turn on Lyrics in the car and Translate into first</string>
+    <!-- 1.8.9.5 (§5 picks A): Canvas brightness, Canvas held-still reason, Tab bar color, Speed dial rows, Screen speed -->
+    <string name="canvas_brightness_info">How bright a full-screen canvas shows through its darkening. Lower makes the controls easier to read; 100% is the usual look.</string>
+    <string name="canvas_brightness_keywords">canvas brightness dark light dim scrim visibility</string>
+    <string name="canvas_held_battery_saver">Battery saver</string>
+    <string name="canvas_held_hot">Hot phone</string>
+    <string name="nav_bar_tint_usual">Usual</string>
+    <string name="nav_bar_tint_accent">Match the accent</string>
+    <string name="nav_bar_tint_info">Tints the tab bar\'s fill with your accent color.</string>
+    <string name="nav_bar_tint_keywords">tab bar navigation color accent tint fill</string>
+    <string name="speed_dial_rows">Speed dial rows</string>
+    <string name="speed_dial_rows_info">How many rows of tiles each Speed dial page shows on Home.</string>
+    <string name="speed_dial_rows_keywords">speed dial rows tiles home grid 3 5 6</string>
+    <string name="screen_speed">Screen speed</string>
+    <string name="screen_speed_phone">Phone decides</string>
+    <string name="screen_speed_fastest">Fastest</string>
+    <string name="screen_speed_60">60 Hz</string>
+    <string name="screen_speed_info">What refresh rate Prism asks your screen for while it\'s open. Performance mode and battery saver pause Fastest; 60 Hz saves battery.</string>
+    <string name="screen_speed_keywords">refresh rate hz 60 90 120 smooth scrolling fps battery</string>
 </resources>
