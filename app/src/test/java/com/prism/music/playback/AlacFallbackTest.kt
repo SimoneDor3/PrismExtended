@@ -70,7 +70,11 @@ import kotlin.math.sin
 class AlacFallbackTest {
     private val context: Context = RuntimeEnvironment.getApplication()
 
-    @Before fun fresh() = AlacFallback.resetForTest()
+    @Before fun fresh() {
+        AlacFallback.resetForTest()
+        // These phones have an ALAC decoder (Robolectric lists none); the no-decoder tests say otherwise.
+        AlacFallback.platformLookup = { true }
+    }
 
     @After fun clean() {
         AlacFallback.resetForTest()
@@ -339,6 +343,108 @@ class AlacFallbackTest {
             Thread.sleep(10)
         }
         return Run(player, capture, decoders, errors)
+    }
+
+    // ---- I85 second read: long frames, damaged frames, which errors count, phones with no ALAC decoder -------------
+
+    @Test fun framesLongerThan4096SamplesDecodeToTheirSamples() {
+        // ffmpeg's encoder only makes 4096-sample frames, so this one is written by hand: an uncompressed mono frame
+        // of 8192 samples (the format's frame length says 8192), after a normal frame so the buffers are reused.
+        val mono = readMp4(fixture("mono16.m4a"))
+        val setup = mono.format.initializationData[0].copyOf().also { it[0] = 0; it[1] = 0; it[2] = 0x20; it[3] = 0 }
+        val format = mono.format.buildUpon().setInitializationData(listOf(setup)).build()
+        assertEquals(8192, checkNotNull(AlacConfig.of(format)).frameLength)
+        val samples = ShortArray(8192) { i -> (sin(2 * PI * 440 * i / 44_100) * 12_000).toInt().toShort() }
+        val bits = StringBuilder("000" + "0000" + "0".repeat(12) + "1" + "00" + "1")
+        bits.append("0".repeat(18) + "1" + "0".repeat(13)) // 8192 as 32 bits
+        for (v in samples) bits.append(String.format("%16s", Integer.toBinaryString(v.toInt() and 0xffff)).replace(' ', '0'))
+        while (bits.length % 8 != 0) bits.append('0')
+        val frame = ByteArray(bits.length / 8) { i -> bits.substring(i * 8, i * 8 + 8).toInt(2).toByte() }
+        val expected = ByteBuffer.allocate(8192 * 2).order(ByteOrder.LITTLE_ENDIAN).also { b -> samples.forEach { b.putShort(it) } }.array()
+        val pcm = decode(Track(format, listOf(frame)))
+        assertArrayEquals(expected, pcm)
+        // The same decoder after it: a cut frame is an error, not the long frame's leftovers.
+        val failure = runCatching { decode(Track(format, listOf(frame, mono.samples[1].copyOf(12)))) }.exceptionOrNull()
+        assertTrue("$failure", failure is AlacDecoderException)
+    }
+
+    @Test fun twentyFourBitMonoDecodesToItsSamples() {
+        val track = readMp4(fixture("mono24.m4a"))
+        val config = checkNotNull(AlacConfig.of(track.format))
+        assertEquals(24, config.bitDepth); assertEquals(1, config.channels)
+        assertArrayEquals(sine(48_000, 24, 1, 10_000), decode(track))
+    }
+
+    /** The tone the two new fixtures were made from (440 Hz left, 660 Hz right, half scale). */
+    private fun sine(rate: Int, bits: Int, channels: Int, frames: Int): ByteArray {
+        val full = (1L shl (bits - 1)) - 1
+        val out = ByteArrayOutputStream()
+        for (n in 0 until frames) for (ch in 0 until channels) {
+            val v = Math.rint(sin(2 * PI * (if (ch == 0) 440.0 else 660.0) * n / rate) * 0.5 * full).toLong()
+            for (b in 0 until bits / 8) out.write((v shr (8 * b)).toInt() and 0xff)
+        }
+        return out.toByteArray()
+    }
+
+    @Test fun aCutFrameAfterALargeOneIsAnErrorNotSound() {
+        val track = readMp4(fixture("stereo16.m4a"))
+        val large = track.samples.maxByOrNull { it.size }!!
+        // The same decoder: a large frame, then the start of one (its end reads as zeros: before, stale bytes and silence).
+        for (cut in listOf(6, 20, 200)) {
+            val frame = track.samples[1].copyOf(cut)
+            val failure = runCatching { decode(Track(track.format, listOf(large, frame))) }.exceptionOrNull()
+            assertTrue("cut at $cut: $failure", failure is AlacDecoderException)
+        }
+    }
+
+    @Test fun aDamagedSampleCountIsAnErrorNotOldSamples() {
+        val track = readMp4(fixture("mono16.m4a"))
+        // A mono frame that says its sample count follows (hassize) and then gives 0xC0000001, 0 and 99999.
+        fun frame(count: Long): ByteArray {
+            val bits = StringBuilder("000" + "0000" + "0".repeat(12) + "1" + "00" + "0")
+            bits.append(java.lang.Long.toBinaryString(count or (1L shl 32)).substring(1))
+            while (bits.length % 8 != 0) bits.append('0')
+            return ByteArray(bits.length / 8 + 64) { i -> if (i < bits.length / 8) bits.substring(i * 8, i * 8 + 8).toInt(2).toByte() else 0 }
+        }
+        for (count in listOf(0xC0000001L, 0L, 99_999L)) {
+            val failure = runCatching { decode(Track(track.format, listOf(track.samples[0], frame(count)))) }.exceptionOrNull()
+            assertTrue("count $count: $failure", failure is AlacDecoderException)
+        }
+    }
+
+    @Test fun aDisconnectOrAReclaimedCodecDoesNotTurnItOn() {
+        fun failure(code: Int) = ExoPlaybackException.createForRenderer(IllegalStateException("x"), "MediaCodecAudioRenderer", 1, stereo16, C.FORMAT_HANDLED, false, code)
+        for (code in listOf(PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED, PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED,
+            PlaybackException.ERROR_CODE_DECODING_RESOURCES_RECLAIMED, PlaybackException.ERROR_CODE_UNSPECIFIED)) {
+            assertFalse("code $code", AlacFallback.takeOver(failure(code)))
+            assertFalse(AlacFallback.active)
+        }
+        for (code in listOf(PlaybackException.ERROR_CODE_DECODER_INIT_FAILED, PlaybackException.ERROR_CODE_DECODER_QUERY_FAILED,
+            PlaybackException.ERROR_CODE_DECODING_FAILED, PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES,
+            PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED)) {
+            AlacFallback.resetForTest()
+            assertTrue("code $code", AlacFallback.takeOver(failure(code)))
+        }
+    }
+
+    @Test fun aPhoneWithNoAlacDecoderPlaysThroughPrismsFromTheFirstFrame() {
+        AlacFallback.platformLookup = { false }
+        val run = play("stereo16.m4a", MediaCodecSelector { _, _, _ -> emptyList() })
+        try {
+            assertEquals(listOf(AlacDecoder.NAME), run.decoders)
+            assertTrue(run.errors.isEmpty())
+            assertFalse("no failure was needed", AlacFallback.active)
+            assertArrayEquals(source(44_100, 16, 2, 13_230), run.sink.pcm.toByteArray())
+        } finally {
+            run.player.release()
+        }
+    }
+
+    @Test fun thePlatformListIsAskedOncePerRun() {
+        var asked = 0
+        AlacFallback.platformLookup = { asked++; false }
+        assertTrue(AlacFallback.wanted()); assertTrue(AlacFallback.wanted())
+        assertEquals(1, asked)
     }
 
     // ---- (b) with the phone's decoder failing, the file plays through Prism's decoder --------------------------------

@@ -16,6 +16,7 @@ import androidx.media3.exoplayer.ExoPlaybackException
 import androidx.media3.exoplayer.audio.AudioRendererEventListener
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DecoderAudioRenderer
+import androidx.media3.exoplayer.mediacodec.MediaCodecUtil
 import com.beatofthedrum.alacdecoder.AlacDecodeUtils
 import com.beatofthedrum.alacdecoder.AlacFile
 import java.nio.ByteOrder
@@ -42,6 +43,34 @@ object AlacFallback {
     @Volatile var active = false
         private set
 
+    /** Whether the platform lists an ALAC decoder at all; a lookup the tests replace. */
+    internal var platformLookup: () -> Boolean = { realLookup() }
+
+    private fun realLookup(): Boolean =
+        try {
+            MediaCodecUtil.getDecoderInfos(MimeTypes.AUDIO_ALAC, false, false).isNotEmpty()
+        } catch (e: MediaCodecUtil.DecoderQueryException) {
+            true // Couldn't ask: leave ALAC to the phone, as before.
+        }
+
+    /** The answer of [platformLookup], kept for the run (a system update needs a restart anyway). */
+    @Volatile private var platformHasDecoder: Boolean? = null
+
+    /** A phone with no ALAC decoder at all (#135): Prism's plays ALAC from the first frame, with no failure to wait for. */
+    private fun noPlatformDecoder(): Boolean = !(platformHasDecoder ?: platformLookup().also { platformHasDecoder = it })
+
+    /** Whether Prism's decoder is the one for ALAC now: the phone's failed on it, or the phone has none. */
+    fun wanted(): Boolean = active || noPlatformDecoder()
+
+    /** The renderer errors that mean the decoder couldn't do the job. Not a lost output (a Bluetooth or USB disconnect) and not a reclaimed codec, which the player handles by playing on. */
+    private val decoderErrors = setOf(
+        PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
+        PlaybackException.ERROR_CODE_DECODER_QUERY_FAILED,
+        PlaybackException.ERROR_CODE_DECODING_FAILED,
+        PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES,
+        PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
+    )
+
     /**
      * After [error], whether the song should be tried again through Prism's decoder: the phone's decoder failed on an
      * ALAC file this decoder can play. The fallback is then on. A failure of Prism's own decoder, or of a file it can't
@@ -50,16 +79,17 @@ object AlacFallback {
     fun takeOver(error: PlaybackException): Boolean {
         val e = error as? ExoPlaybackException ?: return false
         if (e.type != ExoPlaybackException.TYPE_RENDERER || e.rendererName == AlacFallbackRenderer.NAME) return false
+        if (e.errorCode !in decoderErrors) return false
         if (AlacConfig.of(e.rendererFormat ?: return false) == null) return false
         active = true
         return true
     }
 
     /** Whether the phone's renderer should leave [format] to Prism's decoder: the fallback is on and can play it. */
-    fun takes(format: Format): Boolean = active && AlacConfig.of(format) != null
+    fun takes(format: Format): Boolean = wanted() && AlacConfig.of(format) != null
 
     /** Tests only: back to the start of a run. */
-    internal fun resetForTest() { active = false }
+    internal fun resetForTest() { active = false; platformHasDecoder = null; platformLookup = { realLookup() } }
 }
 
 /**
@@ -112,6 +142,9 @@ class AlacDecoder(val config: AlacConfig, maxInputSize: Int) :
     /** The frame read, with room past its end: the bit reader looks up to three bytes ahead. */
     private var frame = ByteArray(maxOf(maxInputSize, 0) + PAD)
 
+    /** How much of [frame] the last frame filled, so the next one clears what it left behind. */
+    private var dirtyEnd = 0
+
     /** The decoded frame: 16-bit samples one per entry, 24-bit ones one byte per entry, with room for the mono case's extra writes. */
     private val samples = IntArray(config.frameLength * config.channels * (config.bitDepth / 8) + 8)
 
@@ -133,7 +166,9 @@ class AlacDecoder(val config: AlacConfig, maxInputSize: Int) :
         if (size == 0) return AlacDecoderException("Empty frame")
         if (frame.size < size + PAD) frame = ByteArray(size + PAD)
         data.get(frame, 0, size)
-        frame.fill(0, size, size + PAD)
+        // Nothing of an earlier, longer frame stays past this one's end: a cut or damaged frame reads zeros, never old bytes.
+        frame.fill(0, size, minOf(frame.size, maxOf(size + PAD, dirtyEnd)))
+        dirtyEnd = size
         // The frame's first element: 0 a mono one, 1 a stereo pair. Anything else would leave the last frame's samples.
         val element = (frame[0].toInt() and 0xff) ushr 5
         if (element > 1 || element + 1 > config.channels) return AlacDecoderException("Unsupported ALAC element $element for ${config.channels} channels")
@@ -143,6 +178,8 @@ class AlacDecoder(val config: AlacConfig, maxInputSize: Int) :
             // A damaged frame reads past its buffers; a prediction type or depth the decoder doesn't know throws.
             return AlacDecoderException("Couldn't decode an ALAC frame", e)
         }
+        // The bit reader looks ahead into the padding: a frame that read past its own end was cut or damaged.
+        if (AlacDecodeUtils.bitsRead(alac) > size * 8L) return AlacDecoderException("An ALAC frame ran past its end")
         val entries = if (config.bitDepth == 16) bytes / 2 else bytes
         if (bytes <= 0 || entries > samples.size) return AlacDecoderException("Bad ALAC frame size $bytes")
         val out = outputBuffer.init(inputBuffer.timeUs, bytes).order(ByteOrder.LITTLE_ENDIAN)
@@ -174,7 +211,7 @@ class AlacFallbackRenderer(handler: Handler?, listener: AudioRendererEventListen
         if (!MimeTypes.AUDIO_ALAC.equals(format.sampleMimeType, ignoreCase = true)) return C.FORMAT_UNSUPPORTED_TYPE
         val config = AlacConfig.of(format) ?: return C.FORMAT_UNSUPPORTED_SUBTYPE
         return when {
-            !AlacFallback.active -> C.FORMAT_UNSUPPORTED_SUBTYPE
+            !AlacFallback.wanted() -> C.FORMAT_UNSUPPORTED_SUBTYPE
             format.cryptoType != C.CRYPTO_TYPE_NONE -> C.FORMAT_UNSUPPORTED_DRM
             !sinkSupportsFormat(config.pcmFormat()) -> C.FORMAT_UNSUPPORTED_SUBTYPE
             else -> C.FORMAT_HANDLED

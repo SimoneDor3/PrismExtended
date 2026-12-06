@@ -10,12 +10,19 @@
 ** Prism 1.8.9.5 (I85): vendored from https://github.com/soiaf/Java-Apple-Lossless-decoder (afd5bf30, 2014); the
 ** license text ships as assets/licenses/alac-java.txt. Changed here, each marked "Prism:": the class is public; an
 ** unknown prediction type or sample size throws instead of printing and handing back the last frame's samples; and
-** a frame with no predictor no longer copies its buffer onto itself (sized in bytes, it overran frames over 4096).
+** a frame with no predictor no longer copies its buffer onto itself (sized in bytes, it overran frames over 4096);
+** a damaged sample count throws; bitsRead tells the caller how far a frame read.
 */
 package com.beatofthedrum.alacdecoder;
 
 public class AlacDecodeUtils
 {
+
+	/** Prism: the bits the last decode_frame read from its buffer (the bit reader looks ahead, so a damaged frame can pass its end). */
+	public static long bitsRead(AlacFile alac)
+	{
+		return (long) alac.ibIdx * 8 + alac.input_buffer_bitaccumulator;
+	}
 
 	public static void alac_set_info(AlacFile alac, int[] inputbuffer)
 	{
@@ -638,6 +645,7 @@ public class AlacDecodeUtils
 				/* now read the number of samples,
 				 * as a 32bit integer */
 				outputsamples = readbits(alac, 32);
+				if (outputsamples <= 0 || outputsamples > alac.setinfo_max_samples_per_frame) throw new IllegalStateException("bad sample count " + outputsamples); // Prism: a damaged count (negative, or past the frame's size) gave a tiny size and old samples
 				outputsize = outputsamples * alac.bytespersample;
 			}
 
@@ -827,7 +835,8 @@ public class AlacDecodeUtils
 			{
 				/* now read the number of samples,
 				 * as a 32bit integer */
-				outputsamples = readbits(alac, 32);	
+				outputsamples = readbits(alac, 32);
+				if (outputsamples <= 0 || outputsamples > alac.setinfo_max_samples_per_frame) throw new IllegalStateException("bad sample count " + outputsamples); // Prism: a damaged count (negative, or past the frame's size) gave a tiny size and old samples
 				outputsize = outputsamples * alac.bytespersample;
 			}
 
