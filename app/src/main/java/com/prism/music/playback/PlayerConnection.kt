@@ -436,6 +436,15 @@ class PlayerConnection(private val context: Context, private val c: AppContainer
     }
 
     private fun startFiltered(songs: List<Song>, startIndex: Int, source: QueueSource, shuffle: Boolean, rest: (suspend () -> List<Song>?)?) {
+        // C5 (I124, I177): with no network only what plays without one goes in the queue, so play, shuffle and skip never
+        // land on a song that would wait for a stream that can't come. Later pages of a long list are filtered the same way.
+        if (!c.network.isOnline() && songs.any { !c.availableOffline(it.id) }) {
+            val (kept, at) = OfflineQueue.playable(songs, startIndex) { c.availableOffline(it.id) }
+                ?: run { reportError(tr(R.string.you_re_offline_check_your_connection)); return }
+            val offlineRest = rest?.let { r -> suspend { r()?.filter { c.availableOffline(it.id) } } }
+            startFiltered(kept, at, source, shuffle, offlineRest)
+            return
+        }
         // #216: with the explicit filter on, explicit songs don't go in (a tapped one gives way to the next that may play).
         val mode = c.settings.current.behavior.explicitContent
         if (mode != com.prism.music.data.prefs.ExplicitContent.SHOW && songs.any { it.explicit }) {
@@ -452,7 +461,10 @@ class PlayerConnection(private val context: Context, private val c: AppContainer
         // #383: a playlist's videos, as YouTube pairs them with their songs (one request), for when each comes up.
         val pairsFrom = playlistToPair(everywhere, source, c.settings.current.isLoggedIn)
         // Live streams play as they are: they have no "song version" to swap in.
-        if ((shuffle && !everywhere) || !tapped.isVideo || tapped.isLive || tapped.isEpisode) {
+        // I238: a song on the phone starts from its file at once, not after a lookup of its song or video that weak data
+        // makes slow (the lookup waits up to 4 s). A video saved on the phone keeps its own way in below.
+        val onPhone = c.availableOffline(tapped.id) && !c.downloads.videoSaved(tapped.id)
+        if ((shuffle && !everywhere) || !tapped.isVideo || tapped.isLive || tapped.isEpisode || onPhone) {
             if (pairsFrom != null) scope.launch { pairPlaylist(pairsFrom, tapped.id, source.title) }
             startQueue(songs, first, source, shuffle, null, rest = rest)
             return
