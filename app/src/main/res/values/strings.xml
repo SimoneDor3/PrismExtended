@@ -6103,4 +6103,13 @@
     <string name="car_translated_line_info">Shows the translated lyric under the original line on Android Auto while lyric translation is on.</string>
     <string name="car_translated_line_keywords">android auto car translation translated lyrics</string>
     <string name="car_needs_translation">Turn on Lyrics in the car and Translate into first</string>
+    <!-- 1.8.9.5 Library: I167, I168, I170, I201 -->
+    <string name="hl_library_tabs">Tabs in Library</string>
+    <string name="hl_library_tabs_info">Choose which tabs show at the top of Library. Playlists always shows.</string>
+    <string name="hl_library_tabs_keywords">hide show library tabs songs albums artists history downloads</string>
+    <string name="folders_first">Folders: First</string>
+    <string name="folders_last">Folders: Last</string>
+    <string name="add_folder_to_queue">Add folder to queue</string>
+    <string name="select_all">Select all</string>
+    <string name="select_none">Select none</string>
 </resources>

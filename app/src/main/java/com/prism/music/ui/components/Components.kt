@@ -1180,7 +1180,14 @@ fun PagerChips(labels: List<String>, pager: androidx.compose.foundation.pager.Pa
 }
 /** "⇅ Title" — opens a menu of sort orders; the current one is ticked. */
 @Composable
-fun <T> SortButton(options: List<T>, selected: T, label: (T) -> String, modifier: Modifier = Modifier, onSelect: (T) -> Unit) {
+fun <T> SortButton(
+    options: List<T>,
+    selected: T,
+    label: (T) -> String,
+    modifier: Modifier = Modifier,
+    extra: (@Composable androidx.compose.foundation.layout.ColumnScope.(close: () -> Unit) -> Unit)? = null,
+    onSelect: (T) -> Unit,
+) {
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
         Row(
@@ -1198,6 +1205,10 @@ fun <T> SortButton(options: List<T>, selected: T, label: (T) -> String, modifier
                     onClick = { onSelect(o); open = false },
                     trailingIcon = if (o == selected) ({ Icon(PrismIcons.Check, null, tint = MaterialTheme.colorScheme.primary) }) else null,
                 )
+            }
+            if (extra != null) {
+                androidx.compose.material3.HorizontalDivider()
+                extra { open = false }
             }
         }
     }
@@ -1231,10 +1242,18 @@ fun goToArtists(song: Song, go: (String) -> Unit): List<ActionItem> =
 
 /** A list's count on the left and its [SortButton] on the right. */
 @Composable
-fun <T> SortBar(count: String, options: List<T>, selected: T, label: (T) -> String, modifier: Modifier = Modifier, onSelect: (T) -> Unit) {
+fun <T> SortBar(
+    count: String,
+    options: List<T>,
+    selected: T,
+    label: (T) -> String,
+    modifier: Modifier = Modifier,
+    extra: (@Composable androidx.compose.foundation.layout.ColumnScope.(close: () -> Unit) -> Unit)? = null,
+    onSelect: (T) -> Unit,
+) {
     Row(modifier.fillMaxWidth().padding(start = 8.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(count, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-        SortButton(options, selected, label, onSelect = onSelect)
+        SortButton(options, selected, label, extra = extra, onSelect = onSelect)
     }
 }
 

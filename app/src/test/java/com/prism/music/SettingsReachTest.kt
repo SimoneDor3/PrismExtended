@@ -116,6 +116,7 @@ class SettingsReachTest {
         Allowed("app_volume", Why.ELSEWHERE, "a level, not a setting: the player's volume slider (its choice, volume_control, has a row on Player)", "PlayerControls.kt" to "setAppVolume"),
         Allowed("queue_locked", Why.ELSEWHERE, "the queue's state: the lock button in the queue's header", "PlayerQueue.kt" to "setQueueLocked"),
         Allowed("dj_flow", Why.ELSEWHERE, "picked where DJ mode is switched on: the DJ chips in the queue", "PlayerQueue.kt" to "setDjFlow"),
+        Allowed("library_folders_last", Why.ELSEWHERE, "folders first or last: Library's Playlists sort menu", "LibraryScreen.kt" to "setLibraryFoldersLast"),
         // Prism TV's own settings pages (the phone's map leaves the TV's screens alone, plan §2.2).
         Allowed("tv_ambient_minutes", Why.TV, "TV pages: Settings on the TV", "TvSettingsPages.kt" to "setTvAmbientMinutes"),
         Allowed("tv_ambient_black", Why.TV, "TV pages: Settings on the TV", "TvSettingsPages.kt" to "setTvAmbientBlack"),
@@ -154,8 +155,6 @@ class SettingsReachTest {
         Allowed("nav_bar_tint", Why.PENDING, "I184 tab bar color: Tabs & mini player"),
         Allowed("canvas_brightness", Why.PENDING, "I138 canvas brightness: Player, Canvas"),
         Allowed("screen_speed", Why.PENDING, "I139 screen speed: the root's Performance group (replaces smooth_scrolling's row)"),
-        Allowed("library_hidden_tabs", Why.PENDING, "I167 Library tabs shown: Home & Library"),
-        Allowed("library_folders_last", Why.PENDING, "I168 folders last: Library's sort sheet (becomes ELSEWHERE) or Home & Library"),
         Allowed("speed_dial_rows", Why.PENDING, "I196 speed dial rows: Home & Library"),
     )
 
