@@ -269,6 +269,12 @@ fun DownloadsDataPage(bottomPadding: Dp, find: String? = null, showBack: Boolean
             val downloads by c.downloadState.collectAsState()
             val count = remember(downloads) { c.downloads.completedSongs().size }
             LinkRow(tr(R.string.manage_downloads), value = if (count == 0) tr(R.string.no_downloads_yet) else songCount(count)) { nav.go(Routes.DOWNLOADS) }
+            // #579 (I127): songs cached in full while playing, opened from Downloads & data as well as Library.
+            LinkRow(
+                tr(R.string.saved_while_playing),
+                value = tr(R.string.saved_while_playing_tile),
+                info = tr(R.string.saved_while_playing_info),
+            ) { nav.go(Routes.SAVED) }
             SwitchRow(tr(R.string.download_on_wi_fi_only), s.downloadWifiOnly, changed = wifiChanged) { prefs.setDownloadWifiOnly(it) }
             SwitchRow(
                 tr(R.string.download_liked_songs_automatically), s.downloadLikes,
@@ -493,6 +499,7 @@ val downloadsDataIndex: List<SettingEntry> by lazy {
     with(SettingNeeds) {
         listOf(
             SettingEntry(page, downloads, tr(R.string.manage_downloads), tr(R.string.offline_delete)),
+            SettingEntry(page, downloads, tr(R.string.saved_while_playing), tr(R.string.dd_saved_while_playing_keywords)),
             SettingEntry(page, downloads, tr(R.string.download_on_wi_fi_only), tr(R.string.cellular_mobile_data)),
             SettingEntry(page, downloads, tr(R.string.download_liked_songs_automatically), tr(R.string.offline_likes)),
             SettingEntry(page, downloads, tr(R.string.keep_playlists_downloaded), tr(R.string.keep_playlists_keywords)),
