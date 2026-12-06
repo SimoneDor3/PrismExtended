@@ -274,7 +274,8 @@ class HomeLibraryPageTest : HomePagesHarness() {
         assertTrue(SettingsPageId.HOME_LIBRARY.value(d), LibraryView.LIST.label in SettingsPageId.HOME_LIBRARY.value(d))
 
         val lines = resetLines(confirm = true)
-        assertEquals(lines.joinToString("\n"), 19, lines.size)
+        // 20 since 1.8.9.5, as above: every changed row has its reset line.
+        assertEquals(lines.joinToString("\n"), 20, lines.size)
         assertTrue(lines.toString(), lines.any { it.startsWith("$fullWidth: ${FullWidthPictures.ALBUMS_AND_PLAYLISTS.label} → ${FullWidthPictures.PLAYLISTS.label}") })
         until("the reset") { it.behavior == d.behavior && it.view == d.view }
         until("the reset") {
