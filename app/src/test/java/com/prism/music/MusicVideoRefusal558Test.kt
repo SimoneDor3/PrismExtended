@@ -222,29 +222,177 @@ class MusicVideoRefusal558Test {
 
     // ------------------------------------------------------------------ the refusals' memory
 
-    @Test fun theMemoryHasATimeLimitAnAccountAndOnlyMusicVideos() {
-        var now = 1_000L
-        val v = VideoRefusals { now }
-        assertFalse("a song's refusal isn't kept", v.note("song", "account:TV_SAMSUNG", "acc", null))
-        assertTrue(v.ways("song", "acc").isEmpty())
-        v.asVideo("vid")
-        val lookup = Any()
-        assertTrue(v.note("vid", "account:TV_SAMSUNG", "acc", lookup))
-        assertTrue(v.note("vid", "visionOS", "acc", lookup))
+    @Test fun theMemoryKeepsEachAccountsWaysAndEveryRefusedLookup() {
+        val v = VideoRefusals { 1_000L }
+        assertTrue("nothing noted", v.ways("vid", "acc").isEmpty())
+        val first = Any()
+        v.note("vid", "account:TV_SAMSUNG", "acc", first)
+        v.note("vid", "visionOS", "acc", first)
         assertEquals(setOf("account:TV_SAMSUNG", "visionOS"), v.ways("vid", "acc"))
-        assertTrue(v.refusedFrom("vid", lookup))
-        assertFalse(v.refusedFrom("vid", Any()))
         assertTrue("another sign-in asks afresh", v.ways("vid", "other").isEmpty())
-        now += VideoRefusals.FOR_MS + 1
-        assertTrue("forgotten after its time", v.ways("vid", "acc").isEmpty())
-        v.note("vid", "NewPipe", "acc", null)
-        assertEquals(setOf("NewPipe"), v.ways("vid", "acc"))
+        assertEquals("and asking for it forgets nothing of this one's", setOf("account:TV_SAMSUNG", "visionOS"), v.ways("vid", "acc"))
+        // Two lookups' refusals told one after the other (the late one last): both are known as refused (item 5).
+        val second = Any()
+        v.note("vid", "NewPipe", "acc", second)
+        v.note("vid", "visionOS", "acc", first)
+        assertTrue(v.refusedFrom("vid", first))
+        assertTrue("the earlier lookup isn't hidden by the later report", v.refusedFrom("vid", second))
+        assertFalse(v.refusedFrom("vid", Any()))
+        repeat(VideoRefusals.LOOKUPS) { v.note("vid", "NewPipe", "acc", Any()) }
+        assertFalse("only the last ${VideoRefusals.LOOKUPS} lookups are kept", v.refusedFrom("vid", first))
         v.clear()
         assertTrue(v.ways("vid", "acc").isEmpty())
-        // At most VIDEOS ids are known as music videos; the oldest goes first.
-        repeat(VideoRefusals.VIDEOS) { v.asVideo("v$it") }
-        assertFalse(v.isVideo("vid"))
-        assertTrue(v.isVideo("v${VideoRefusals.VIDEOS - 1}"))
+    }
+
+    @Test fun theMemoryForgetsAfterItsTime() {
+        var now = 1_000L
+        val v = VideoRefusals { now }
+        v.note("vid", "account:TV_SAMSUNG", "acc", Any())
+        now += VideoRefusals.FOR_MS - 1
+        assertEquals("kept until its time is up", setOf("account:TV_SAMSUNG"), v.ways("vid", "acc"))
+        now += 1
+        assertTrue("forgotten when it is", v.ways("vid", "acc").isEmpty())
+        v.note("vid", "NewPipe", "acc", Any())
+        assertEquals("a new refusal starts afresh", setOf("NewPipe"), v.ways("vid", "acc"))
+        now += VideoRefusals.FOR_MS / 2
+        v.note("vid", "visionOS", "acc", Any())
+        now += VideoRefusals.FOR_MS / 2 + 1
+        assertEquals("kept for its time after the last one", setOf("NewPipe", "visionOS"), v.ways("vid", "acc"))
+    }
+
+    // ------------------------------------------------------------------ the same id as a music video and as a song (item 1)
+
+    @Test fun theSameIdAsAudioOnlyAfterItsVideoEndedPlaysTheSongsWay() {
+        val yt = fake(true, "VISIONOS" to StreamFakeYouTube.BOT)
+        var r: ResolvedStream? = video(yt, "vidSame")
+        while (r != null) {
+            refuse(yt, "vidSame", r, 403)
+            r = runCatching { video(yt, "vidSame") }.getOrNull()
+        }
+        noWayLeft(yt, "vidSame")
+        // The player goes back to the song: the same id, audio only. It's looked up the song's way (main's), not the video's.
+        val song = yt.streams.resolve("vidSame")
+        assertEquals("the song's usual way: ${yt.asked}", "TV_SAMSUNG", Uri.parse(song.audioUrl).getQueryParameter("c"))
+        // And its own 410 goes the song's way: asked the same way again.
+        yt.streams.fetched(song.audioUrl.toHttpUrl(), 410, null)
+        yt.streams.invalidate("vidSame", refused = false)
+        yt.streams.invalidate("vidSame", refused = false)
+        assertEquals("TV_SAMSUNG", Uri.parse(yt.streams.resolve("vidSame").audioUrl).getQueryParameter("c"))
+    }
+
+    @Test fun aSongTakingAMusicVideosLookupKeepsItsRefusalsASongs() {
+        val yt = fake(true, "VISIONOS" to StreamFakeYouTube.BOT)
+        // Looked up ahead as a music video, then played as a song (audio only): the song takes that lookup.
+        video(yt, "vidPre")
+        val song = yt.streams.resolve("vidPre")
+        yt.streams.fetched(song.audioUrl.toHttpUrl(), 410, null)
+        yt.streams.invalidate("vidPre", refused = false)
+        yt.streams.invalidate("vidPre", refused = false)
+        // Not noted as the music video's: its next lookup asks the usual first client again.
+        assertEquals("TV_SAMSUNG", client(video(yt, "vidPre")))
+    }
+
+    @Test fun theSoundBesideTheVideoIsTheVideosLookup() {
+        val yt = fake(true, "VISIONOS" to StreamFakeYouTube.BOT)
+        refuse(yt, "vidLeg", video(yt, "vidLeg"), 410)
+        // After a refusal the sound's leg may ask first: it goes the video's ways too, and the picture shares its lookup.
+        val sound = yt.streams.resolve("vidLeg", videoLeg = true)
+        assertEquals("WEB_EMBEDDED", Uri.parse(sound.audioUrl).getQueryParameter("c"))
+        assertEquals("WEB_EMBEDDED", client(video(yt, "vidLeg")))
+        assertEquals("the refused client isn't asked again: ${yt.asked}", 1, count(yt, "TV_SAMSUNG"))
+    }
+
+    // ------------------------------------------------------------------ the video's ways write no song state (item 2)
+
+    @Test fun theIpv4StepAsksTheRefusedWayAloneNeverARefusedOne() {
+        val yt = fake(true, "VISIONOS" to StreamFakeYouTube.BOT)
+        refuse(yt, "vidStep", video(yt, "vidStep"), 410)
+        val web = video(yt, "vidStep")
+        assertEquals("WEB_EMBEDDED", client(web))
+        // WEB_EMBEDDED's 403 starts its IPv4-only step, which finds nothing; the other unrefused clients have nothing.
+        for (c in listOf("WEB_EMBEDDED", "TV_OLD", "TV", "WEB_REMIX")) yt.status[c] = StreamFakeYouTube.UNPLAYABLE
+        refuse(yt, "vidStep", web, 403)
+        noWayLeft(yt, "vidStep")
+        assertEquals("the refused TV_SAMSUNG is never asked again (the step fell back to it): ${yt.asked}", 1, count(yt, "TV_SAMSUNG"))
+    }
+
+    @Test fun everyClientRefusingTheVideosStepDoesNotShutOutItsSong() {
+        val yt = fake(true, "VISIONOS" to StreamFakeYouTube.BOT)
+        var r = video(yt, "vidShut")
+        // Every client refused by a 410 but the last, whose 403 starts an IPv4-only step that every client says no to.
+        while (client(r) != "WEB_REMIX") { refuse(yt, "vidShut", r, 410); r = video(yt, "vidShut") }
+        for (c in listOf("TV_SAMSUNG", "WEB_EMBEDDED", "TV_OLD", "TV", "WEB_REMIX")) yt.status[c] = StreamFakeYouTube.UNPLAYABLE
+        refuse(yt, "vidShut", r, 403)
+        noWayLeft(yt, "vidShut")
+        // That isn't "a song every account client refused" ([RefusedSongs]): the song of the same id is asked, and plays.
+        yt.status.clear()
+        yt.status["VISIONOS"] = StreamFakeYouTube.BOT
+        assertEquals("TV_SAMSUNG", Uri.parse(yt.streams.resolve("vidShut").audioUrl).getQueryParameter("c"))
+    }
+
+    @Test fun aSignInAnswerOnTheVideosWaysDoesNotMakeItsSongAccountOnly() {
+        // The visionOS app has nothing (no bot check, so it's still asked), and the account's first client answers.
+        val yt = fake(true, "VISIONOS" to StreamFakeYouTube.UNAVAILABLE)
+        val first = video(yt, "vidAge")
+        assertEquals("TV_SAMSUNG", client(first))
+        refuse(yt, "vidAge", first, 410)
+        // The visionOS app now says "sign in": the video's ways go on to the clients it hasn't refused.
+        yt.status["VISIONOS"] = StreamFakeYouTube.SIGN_IN
+        assertEquals("WEB_EMBEDDED", client(video(yt, "vidAge")))
+        yt.streams.invalidate("vidAge")
+        // Not noted as needing the account: the song of the same id asks the visionOS app first, as ever.
+        yt.status.remove("VISIONOS")
+        assertEquals("VISIONOS", Uri.parse(yt.streams.resolve("vidAge").audioUrl).getQueryParameter("c"))
+    }
+
+    @Test fun theVideosWaysAreNeverKeptAsTheNetworksWay() {
+        val yt = fake(true)
+        refuse(yt, "vidMem", video(yt, "vidMem"), 403)
+        val step = video(yt, "vidMem")
+        assertTrue("its IPv4-only step", ipv4(step))
+        // It plays: a song's link from that step would be kept as this network's way (songs then asked over IPv4 only
+        // first); a music video's isn't.
+        yt.streams.fetched(step.videoUrl!!.toHttpUrl(), 200, null)
+        yt.streams.fetched(step.audioUrl.toHttpUrl(), 200, null)
+        val song = Uri.parse(yt.streams.resolve("songAfter").audioUrl)
+        assertEquals("VISIONOS", song.getQueryParameter("c"))
+        assertNull("not over IPv4 only", song.getQueryParameter("prism_v4"))
+    }
+
+    // ------------------------------------------------------------------ the lookup's own account and network (item 3)
+
+    @Test fun aRefusalIsHeldAgainstTheAccountTheLinkWasLookedUpAs() {
+        val yt = fake(true, "VISIONOS" to StreamFakeYouTube.BOT)
+        val r = video(yt, "vidAcc")
+        assertEquals("TV_SAMSUNG", client(r))
+        // Signed out before the refusal came: it's the account's TV_SAMSUNG that was refused, not the signed-out one.
+        yt.close()
+        refuse(yt, "vidAcc", r, 410)
+        assertEquals("signed out, #531's TV app is asked: ${yt.asked}", "TV_SAMSUNG", client(video(yt, "vidAcc")))
+    }
+
+    @Test fun aLinkLookedUpOnTheLastNetworkIsNotHeldAgainstThisOne() {
+        val yt = fake(true, "VISIONOS" to StreamFakeYouTube.BOT)
+        val r = video(yt, "vidMove")
+        yt.streams.networkNow = { "net-2" }
+        yt.streams.anotherNetwork()
+        refuse(yt, "vidMove", r, 410)
+        assertEquals("the usual first client on the new network: ${yt.asked}", "TV_SAMSUNG", client(video(yt, "vidMove")))
+    }
+
+    // ------------------------------------------------------------------ an expired link (item 4)
+
+    @Test fun anExpiredLinksRefusalIsNotARefusalOfItsWay() {
+        val yt = fake(true, "VISIONOS" to StreamFakeYouTube.BOT)
+        yt.streams.servedPausesMs = emptyList()
+        // Its links run out at once (a video paused for hours): their 410 says nothing of the way.
+        yt.expiresIn = 600
+        refuse(yt, "vidOld", video(yt, "vidOld"), 410)
+        assertEquals("asked the same way afresh: ${yt.asked}", "TV_SAMSUNG", client(video(yt, "vidOld")))
+        // The same with links that hadn't run out: the next client.
+        yt.expiresIn = 21600
+        refuse(yt, "vidNew", video(yt, "vidNew"), 410)
+        assertEquals("WEB_EMBEDDED", client(video(yt, "vidNew")))
     }
 
     // ------------------------------------------------------------------ the player: the end is at once

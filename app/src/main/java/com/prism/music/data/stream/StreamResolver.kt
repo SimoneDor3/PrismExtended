@@ -454,49 +454,40 @@ internal class BusyWays(private val now: () -> Long = System::currentTimeMillis)
 /**
  * #558 (1.8.9.5): the ways ([StreamWay.name]) whose links for a music video YouTube just refused (403 or 410), as the
  * stream itself told them ([StreamResolver.fetched]), so that video's next lookups ask only the ways it hasn't refused,
- * and end when none is left. Only ids asked for as music videos ([asVideo], the last [VIDEOS] of them) are kept: a song's
- * refusals never come here. Kept for [FOR_MS] after the last one, for the [account] they were refused to; another network
- * starts afresh ([clear]). [lookup]: the lookup the last refused link came from, so a refusal told late (after the next
- * lookup) isn't taken for the next lookup's.
+ * and end when none is left. Only refusals of lookups made for a music video come here (the caller sees to it): a
+ * song's never do, even with the same id. Kept for [FOR_MS] after the last one, for the [account] of the lookups they
+ * were refused to; another network starts afresh ([clear]). [lookups]: the lookups the refused links came from (the
+ * last [LOOKUPS]), so a refusal told late (after the next lookup) isn't taken for the next lookup's, and two told at
+ * once don't hide each other.
  */
 internal class VideoRefusals(private val now: () -> Long = System::currentTimeMillis) {
-    private class Entry(val until: Long, val account: String, val ways: Set<String>, val lookup: Any?)
+    private class Entry(val until: Long, val account: String, val ways: Set<String>, val lookups: List<Any>)
 
     private val entries = ConcurrentHashMap<String, Entry>()
-    private val videos = object : LinkedHashMap<String, Boolean>(16, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Boolean>?) = size > VIDEOS
-    }
 
-    /** [id] is asked for as a music video (its picture, or its length as one). */
-    @Synchronized fun asVideo(id: String) { videos[id] = true }
-
-    @Synchronized fun isVideo(id: String): Boolean = videos.containsKey(id)
-
-    /** [way]'s link for [id] was refused to [account]; false (nothing kept) when [id] isn't a music video. */
-    fun note(id: String, way: String, account: String, lookup: Any?): Boolean {
-        if (!isVideo(id)) return false
+    /** [way]'s link for the music video [id], from [lookup], was refused to [account]. */
+    fun note(id: String, way: String, account: String, lookup: Any) {
         entries.compute(id) { _, e ->
-            Entry(now() + FOR_MS, account, e?.takeIf { now() < it.until && it.account == account }?.ways.orEmpty() + way, lookup)
+            val kept = e?.takeIf { now() < it.until && it.account == account }
+            Entry(now() + FOR_MS, account, kept?.ways.orEmpty() + way, (kept?.lookups.orEmpty().filter { it !== lookup } + lookup).takeLast(LOOKUPS))
         }
-        return true
     }
 
-    /** The ways [id]'s links were lately refused by, to [account]; empty: none (a song's, always). */
+    /** The ways [id]'s links were lately refused by, to [account]; empty: none. Another account's stay kept for it. */
     fun ways(id: String, account: String): Set<String> {
         val e = entries[id] ?: return emptySet()
-        if (now() < e.until && e.account == account) return e.ways
-        entries.remove(id, e)
-        return emptySet()
+        if (now() >= e.until) { entries.remove(id, e); return emptySet() }
+        return if (e.account == account) e.ways else emptySet()
     }
 
-    /** Whether [id]'s last refused link came from [lookup]. */
-    fun refusedFrom(id: String, lookup: Any): Boolean = entries[id]?.lookup === lookup
+    /** Whether one of [id]'s refused links came from [lookup]. */
+    fun refusedFrom(id: String, lookup: Any): Boolean = entries[id]?.lookups?.any { it === lookup } == true
 
     fun clear() = entries.clear()
 
     companion object {
         const val FOR_MS = 10 * 60_000L
-        const val VIDEOS = 64
+        const val LOOKUPS = 8
     }
 }
 
@@ -579,7 +570,23 @@ class StreamResolver(
         val asked: String? = null,
         /** Came after this song's link was refused (or the way remembered for this network): remembered there if it plays. */
         val afterRefusal: Boolean = false,
+        /**
+         * #558: looked up for a music video (its picture, its sound beside it, or its length as one). Only such a lookup's
+         * refusals count as a music video's ([VideoRefusals]); a song's lookup of the same id goes main's way.
+         */
+        val video: Boolean = false,
+        /** #558: the account ([account]) and network ([networkNow]) it was looked up on, so a refusal is held against them. */
+        val account: String = "",
+        val net: String = "",
+        /** #558: came by a refused music video's own ways ([videoWays], its IPv4-only step): never kept as this network's way. */
+        val byVideoWays: Boolean = false,
     ) {
+        /** #558: a song took this lookup too (from the cache, or joining it): its refusals go a song's way, as on main. */
+        @Volatile var song = false
+
+        /** #558: a lookup only music-video requests took, whose refusals count as the music video's. */
+        val forVideoOnly: Boolean get() = video && !song
+
         /** The way it was got by, for the way memory ([WayMemory]). */
         val way: StreamWay
             get() = StreamWay(
@@ -647,18 +654,23 @@ class StreamResolver(
             was?.let { busyWays.note(videoId, it.way.name) }
             return
         }
-        // #558: a music video whose link YouTube refused ([fetched] noted the way, a 410 too): its next lookup asks the
-        // ways it hasn't refused ([videoWays]), and none of a song's steps below are taken (a second report of the same
-        // refusal made it "only the account plays it", and the account's first client was asked again and again). The
-        // IPv4-only step and the way kept for this network go as for a song, only for the lookup whose link was refused,
-        // and the step only where it can ask (signed out, the TV app's step can't, so its 403 started it over and over).
-        if (videoRefusals.ways(videoId, account()).isNotEmpty()) {
-            if (refused && was != null && videoRefusals.refusedFrom(videoId, was)) {
-                if (!was.way.name.startsWith(StreamWay.ACCOUNT) || settings.current.isLoggedIn) ipv4Step(videoId, was)
-                else forgetWay(videoId, was.way, networkNow())
+        // #558: a music video's lookup whose link YouTube refused ([fetched] noted the way, a 410 too): its next lookup
+        // asks the ways it hasn't refused ([videoWays]), and none of a song's steps below are taken (a second report of
+        // the same refusal made it "only the account plays it", and the account's first client was asked again and
+        // again), nor is the way kept for this network forgotten (TV_SAMSUNG served #558's songs). Only the IPv4-only
+        // step goes as for a song, for the lookup whose link was refused, and only where it can ask (signed out, the TV
+        // app's step can't, so its 403 started it over and over). Its later reports (was == null) are the same refusal's.
+        // A song's lookup, even of the same id, goes on below exactly as before #558.
+        if (was != null) {
+            if (was.forVideoOnly && videoRefusals.ways(videoId, was.account).isNotEmpty()) {
+                videoGone += videoId
+                if (refused && videoRefusals.refusedFrom(videoId, was) &&
+                    (!was.way.name.startsWith(StreamWay.ACCOUNT) || !was.via.startsWith("signed out") && settings.current.isLoggedIn)
+                ) ipv4Step(videoId, was, video = true)
+                return
             }
-            return
-        }
+            videoGone -= videoId
+        } else if (videoId in videoGone) return
         // The same refusal told twice (a video's data source and the player both do): the step it started stands.
         if (refused && was == null && ipv4Retry.containsKey(videoId)) return
         if (refused && was != null && ipv4Step(videoId, was)) return
@@ -687,6 +699,15 @@ class StreamResolver(
      */
     private val ipv4Retry = ConcurrentHashMap<String, String>()
 
+    /** #558: the same for music videos' lookups ([load]'s video step), kept apart so a song of the same id never takes it. */
+    private val videoIpv4Retry = ConcurrentHashMap<String, String>()
+
+    /**
+     * #558: ids whose last forgotten lookup was a music video's refused one ([invalidate]): the same refusal's later
+     * reports, which come with nothing in the cache, change nothing. A song's lookup of the id takes it out.
+     */
+    private val videoGone = ConcurrentHashMap.newKeySet<String>()
+
     /** Networks where a link asked for over IPv4 only was refused too: no IPv4-only step there for the rest of the session. */
     private val ipv4NoHelp = ConcurrentHashMap.newKeySet<String>()
 
@@ -706,23 +727,19 @@ class StreamResolver(
      * asked over IPv4 only is, once, before the ladder moves on (true: it will be). A link that was asked so and refused
      * anyway says IPv4 doesn't help on this network: no more IPv4-only steps there.
      */
-    private fun ipv4Step(videoId: String, was: Formats): Boolean {
+    private fun ipv4Step(videoId: String, was: Formats, video: Boolean = false): Boolean {
         val net = networkNow()
         val way = was.way
-        forgetWay(videoId, way, net)
+        // #558: a music video's refusal says nothing of the way songs take on this network.
+        if (!video && ways.refused(net, way)) diag("$videoId: the link from $way was refused; it's no longer tried first on this network")
         if (was.ipv4) {
             if (ipv4NoHelp.add(net)) diag("$videoId: refused over IPv4 only too; no more IPv4-only tries on this network")
             return false
         }
         if (net in ipv4NoHelp || was.live) return false
-        ipv4Retry[videoId] = way.name
+        (if (video) videoIpv4Retry else ipv4Retry)[videoId] = way.name
         diag("$videoId: the link from $way was refused; asking that way once more over IPv4 only")
         return true
-    }
-
-    /** [videoId]'s link from [way] was refused: [way] is no longer tried first on [net] ([WayMemory]). */
-    private fun forgetWay(videoId: String, way: StreamWay, net: String) {
-        if (ways.refused(net, way)) diag("$videoId: the link from $way was refused; it's no longer tried first on this network")
     }
 
     /**
@@ -736,7 +753,7 @@ class StreamResolver(
         if (code == 403 || code == 410) {
             diag("${e?.songId ?: url.queryParameter("id") ?: "?"}: refused (HTTP $code), link from ${e?.way ?: "?"}: $families")
             // #558: a music video's link: that way isn't asked again for it for a while ([VideoRefusals]).
-            if (e != null) videoRefusals.note(e.songId, e.way.name, account(), e.formats)
+            if (e != null) (e.formats as? Formats)?.let { videoRefused(e, it, code) }
             return
         }
         if (serverBusy(code)) { busyLink(e, url, code); return }
@@ -747,6 +764,25 @@ class StreamResolver(
         val net = networkNow()
         if (ways.get(net) != e.way) diag("${e.songId}: ${e.way} plays here after a refusal; it's tried first on this network from now on")
         ways.worked(net, e.way)
+    }
+
+    /**
+     * #558: [e]'s link, from lookup [f], was refused: noted against [f]'s way for the music video, only when [f] was made
+     * for the video alone ([Formats.forVideoOnly]: a song's lookup of the same id goes main's way), held against the
+     * account it was looked up as. Not when the link had run out (a video paused for hours: the usual fresh lookup takes
+     * it), nor when it was looked up on another network than this one (an old link refused after the move).
+     */
+    private fun videoRefused(e: LinkBook.Entry, f: Formats, code: Int) {
+        if (!f.forVideoOnly) return
+        if (System.currentTimeMillis() >= f.expiresAtMs) {
+            diag("${e.songId}: its music video's link from ${e.way} had run out (HTTP $code); not counted against that way")
+            return
+        }
+        if (f.net.isNotEmpty() && f.net != networkNow()) {
+            diag("${e.songId}: its music video's link from ${e.way} was looked up on another network (HTTP $code); not counted")
+            return
+        }
+        videoRefusals.note(e.songId, e.way.name, f.account, f)
     }
 
     /**
@@ -766,7 +802,7 @@ class StreamResolver(
 
     /** [url], one of [f]'s links for [videoId], as it's handed out: marked when it was asked over IPv4 only, and noted. */
     private fun handOut(videoId: String, f: Formats, url: String): String {
-        if (links.note(url, LinkBook.Entry(videoId, f.way, f.asked, remember = f.afterRefusal || f.ipv4, formats = f))) {
+        if (links.note(url, LinkBook.Entry(videoId, f.way, f.asked, remember = (f.afterRefusal || f.ipv4) && !f.byVideoWays, formats = f))) {
             diag("$videoId: link from ${f.way}: ${NetFamily.linkLine(f.asked, NetFamily.ofLink(url))}")
         }
         return if (f.ipv4) Ipv4Links.mark(url) else url
@@ -799,6 +835,7 @@ class StreamResolver(
         refusedSongs.clear()
         busyWays.clear()
         videoRefusals.clear()
+        videoIpv4Retry.clear()
     }
 
     /** Music videos whose links YouTube refused lately, and the ways those links came by (#558). */
@@ -812,19 +849,22 @@ class StreamResolver(
 
     private fun account() = settings.current.let { "${it.cookie.hashCode()}/${it.authUser}" }
 
-    /** [forVideo]: looked up for its picture (a music video), which never has Premium's formats ([load]). */
-    private fun formats(videoId: String, forVideo: Boolean = false): Formats {
+    /**
+     * [forVideo]: looked up for its picture (a music video), which never has Premium's formats ([load]). [videoLeg]: for
+     * the sound beside a music video's picture: asked as a song is ([load]), but a music video's lookup for #558.
+     */
+    private fun formats(videoId: String, forVideo: Boolean = false, videoLeg: Boolean = false): Formats {
         // An episode from a feed is no YouTube video, and its id never goes there (everything asked of YouTube comes
         // through here). It plays through AppContainer's own route; a prefetch or a scan asking for it just gets nothing.
         if (videoId.startsWith(com.prism.music.data.model.Song.RSS_PREFIX)) throw StreamException(tr(R.string.no_playable_audio_stream_was_found))
-        if (forVideo) videoRefusals.asVideo(videoId)
-        cache[videoId]?.let { if (System.currentTimeMillis() < it.expiresAtMs) return it }
+        val video = forVideo || videoLeg
+        cache[videoId]?.let { if (System.currentTimeMillis() < it.expiresAtMs) return it.takenBy(videoId, video) }
         refusedSongs.reasonFor(videoId, account())?.let { throw StreamException(it) }
         val mine = CompletableFuture<Formats>()
         val running = inflight.putIfAbsent(videoId, mine)
         if (running != null) {
             return try {
-                running.get()
+                running.get().takenBy(videoId, video)
             } catch (e: ExecutionException) {
                 throw (e.cause as? StreamException) ?: StreamException(e.cause?.message ?: tr(R.string.couldn_t_load_this_track), e.cause)
             }
@@ -833,7 +873,10 @@ class StreamResolver(
             val started = System.nanoTime()
             NetFamily.clearLast()
             // The family the (last) player request went out by, for the diagnostics (#408).
-            val f = load(videoId, forVideo).let { it.copy(asked = NetFamily.last()) }
+            val who = account()
+            val net = networkNow()
+            val f = load(videoId, forVideo, video, who).let { it.copy(asked = NetFamily.last(), video = video, account = who, net = net) }
+            if (!video) videoGone -= videoId
             NetFamily.clearLast()
             refusedNow -= videoId
             val took = (System.nanoTime() - started) / 1_000_000
@@ -849,6 +892,15 @@ class StreamResolver(
         } finally {
             inflight.remove(videoId, mine)
         }
+    }
+
+    /** #558: a song's request took [this] lookup ([Formats.song]); a music video's leaves it as it is. */
+    private fun Formats.takenBy(videoId: String, video: Boolean): Formats {
+        if (!video) {
+            song = true
+            videoGone -= videoId
+        }
+        return this
     }
 
     /** Until when NewPipe is skipped: YouTube was turning its anonymous web clients away from this IP ("not a bot"). */
@@ -943,8 +995,18 @@ class StreamResolver(
         runCatching { com.prism.music.playback.AudioDiagnostics.log("premium", line) }
     }
 
-    private fun load(videoId: String, forVideo: Boolean = false): Formats {
+    private fun load(videoId: String, forVideo: Boolean = false, video: Boolean = forVideo, who: String = account()): Formats {
         val signedIn = settings.current.isLoggedIn
+        // #558: a music video YouTube lately refused links for: its refused way once more over IPv4 only (that way alone),
+        // then the ways it hasn't refused, then an end. None of it writes a song's state, nor the way kept for the network.
+        if (video) {
+            val step = videoIpv4Retry.remove(videoId)
+            val refused = videoRefusals.ways(videoId, who)
+            if (refused.isNotEmpty()) {
+                step?.let { way -> tryWay(videoId, StreamWay(way, ipv4 = true), signedIn, video = true)?.let { return it.copy(byVideoWays = true) } }
+                return videoWays(videoId, signedIn, refused).copy(byVideoWays = true)
+            }
+        }
         // #408: the way whose link was just refused, asked once more over IPv4 only, so the link and its stream leave by
         // the same family; when it can't answer, the ladder goes on as before.
         ipv4Retry.remove(videoId)?.let { way -> tryWay(videoId, StreamWay(way, ipv4 = true), signedIn)?.let { return it } }
@@ -956,15 +1018,16 @@ class StreamResolver(
      * One way, as [way] says (over IPv4 only, when it does), for the IPv4-only step and the way remembered for this
      * network. Null when it has nothing to play; never throws.
      */
-    private fun tryWay(videoId: String, way: StreamWay, signedIn: Boolean): Formats? {
+    private fun tryWay(videoId: String, way: StreamWay, signedIn: Boolean, video: Boolean = false): Formats? {
         val f = try {
             when {
-                way.name == StreamWay.DIRECT -> directFormats(videoId, signedIn, way.ipv4)
+                // #558 ([video]): a music video's step asks that way alone: no account clients after a "sign in" answer.
+                way.name == StreamWay.DIRECT -> directFormats(videoId, signedIn, way.ipv4, accountClients = if (video) emptyList() else AccountClients.order)
                 way.name == StreamWay.NEWPIPE -> if (System.currentTimeMillis() < newPipeBlockedUntil) null
                 else anonymousFormats(videoId, way.ipv4).takeIf { it.audio.isNotEmpty() || it.hlsUrl != null }
                 way.name.startsWith(StreamWay.ACCOUNT) && signedIn -> {
                     val client = AccountClients.order.firstOrNull { it.name == way.name.removePrefix(StreamWay.ACCOUNT) }
-                    client?.let { signedInFormats(videoId, AccountClients.order(it), ipv4 = way.ipv4) }
+                    client?.let { signedInFormats(videoId, if (video) listOf(it) else AccountClients.order(it), ipv4 = way.ipv4, song = !video) }
                 }
                 else -> null
             }
@@ -991,8 +1054,6 @@ class StreamResolver(
 
     /** The ladder as it was before 1.8.7, with the way remembered for this network after Premium quality's ask. */
     private fun inOrder(videoId: String, forVideo: Boolean, signedIn: Boolean): Formats {
-        // #558: a music video YouTube lately refused links for: the ways it hasn't refused, then an end. Never a song.
-        videoRefusals.ways(videoId, account()).takeIf { it.isNotEmpty() }?.let { return videoWays(videoId, signedIn, it) }
         val busy = busyWays.of(videoId)
         if (signedIn && videoId in needsAccount) return signedInFormats(videoId, AccountClients.lastly(busy))
         // #514: this song's link from [busy]'s ways kept getting 5xx from its server: the other ways first.
@@ -1066,14 +1127,15 @@ class StreamResolver(
      */
     private fun videoWays(videoId: String, signedIn: Boolean, refused: Set<String>): Formats {
         val clients = if (signedIn) AccountClients.lastly(busyWays.of(videoId)).filter { StreamWay.ACCOUNT + it.name !in refused } else emptyList()
-        if (StreamWay.DIRECT !in refused) directFormats(videoId, signedIn, accountClients = clients)?.let { return it }
+        // A "sign in" answer goes on to no client here (that would note it as needing the account, a song's state): the
+        // account's clients come below, after NewPipe.
+        if (StreamWay.DIRECT !in refused) directFormats(videoId, signedIn, accountClients = emptyList())?.let { return it }
         if (StreamWay.NEWPIPE !in refused) newPipeFormats(videoId)?.let { return it }
         if (clients.isNotEmpty()) {
             try {
-                return signedInFormats(videoId, clients, wanted = { it.videoOnly.isNotEmpty() || it.muxed.isNotEmpty() })
+                // Not kept as a song refused by every client ([RefusedSongs], song = false): the end below says it.
+                return signedInFormats(videoId, clients, wanted = { it.videoOnly.isNotEmpty() || it.muxed.isNotEmpty() }, song = false)
             } catch (e: Exception) {
-                // Not kept as a song refused by every client ([RefusedSongs]): the end below says it.
-                refusedNow -= videoId
                 diag("$videoId: ${clients.joinToString { it.name }} had no link for its music video either (${e.message?.take(120)})")
             }
         }
@@ -1155,7 +1217,7 @@ class StreamResolver(
      */
     private fun directFormats(
         videoId: String, signedIn: Boolean, ipv4: Boolean = false,
-        /** The account's clients a "sign in" answer goes on to (#558: a music video's not refused yet); all, for a song. */
+        /** The account's clients a "sign in" answer goes on to (#558: none for a refused music video's ways); all, for a song. */
         accountClients: List<InnerTube.PlayerClient> = AccountClients.order,
     ): Formats? {
         if (System.currentTimeMillis() < directOffUntil) return null
@@ -1246,11 +1308,12 @@ class StreamResolver(
      * The player response as the signed-in user: [order], the first with links wins. With [wanted], the first with links
      * that it likes wins, else the first with links. What each client answered goes in [answers], with no links in it.
      * [signedOut] (#531): asked with no account at all ([signedOutFormats]); its links wait until they're served.
+     * [song] (#558): false for a refused music video's ways, whose "every client refused" is never kept as a song's.
      */
     private fun signedInFormats(
         videoId: String, order: List<InnerTube.PlayerClient> = AccountClients.order,
         wanted: ((Formats) -> Boolean)? = null, answers: MutableList<String>? = null, ipv4: Boolean = false,
-        signedOut: Boolean = false,
+        signedOut: Boolean = false, song: Boolean = true,
     ): Formats {
         val player = try {
             solver.currentPlayer()
@@ -1309,7 +1372,7 @@ class StreamResolver(
         }
         firstWithLinks?.let { return it }
         liveWithoutHls?.let { return it }
-        if (allRefused) refusedNow += videoId
+        if (allRefused && song) refusedNow += videoId
         throw StreamException(reason ?: tr(R.string.couldn_t_load_this_track))
     }
 
@@ -1566,10 +1629,11 @@ class StreamResolver(
     /** What [videoId]'s picture was last streamed as ([resolve] with its video), or null when it hasn't been. */
     fun pictureOf(videoId: String): String? = pictures[videoId]
 
-    fun resolve(songId: String, withVideo: Boolean = false): ResolvedStream {
+    /** [videoLeg] (#558): the sound beside a music video's picture (`prism://audio/<id>?leg=video`), a music video's lookup. */
+    fun resolve(songId: String, withVideo: Boolean = false, videoLeg: Boolean = false): ResolvedStream {
         // A picked version's sound plays under the song's own key (a song's video keeps its own picture).
         val videoId = if (withVideo) songId else versionOf(songId) ?: songId
-        val f = formats(videoId, forVideo = withVideo)
+        val f = formats(videoId, forVideo = withVideo, videoLeg = videoLeg)
         // A live stream's "file" is only its newest few seconds: the player has to take it as HLS instead.
         if (f.live) throw LiveStreamException(videoId)
         // Premium quality on and its formats here (#373 #179 #148): on Wi-Fi the best of them, whatever the quality
@@ -1587,7 +1651,7 @@ class StreamResolver(
             cache.remove(videoId)
             Log.i("PrismStream", "$videoId: the account's link couldn't be unlocked (${e.message}); playing the usual stream")
             runCatching { com.prism.music.playback.AudioDiagnostics.log("stream", "$videoId: the account's link couldn't be unlocked; playing the usual stream instead") }
-            return resolve(videoId, withVideo)
+            return resolve(videoId, withVideo, videoLeg)
         }
         val video = if (withVideo) {
             // Data saver on mobile data (#40): music videos at 480p at most.

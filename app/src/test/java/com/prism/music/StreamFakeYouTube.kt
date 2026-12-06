@@ -30,6 +30,9 @@ internal class StreamFakeYouTube(private val context: Context, account: Boolean,
     val asked: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf<String>())
     private val answer = AtomicInteger()
 
+    /** How long each answer's links last, in seconds (YouTube's `expiresInSeconds`; 600 or less: run out at once). */
+    @Volatile var expiresIn = 21600
+
     /** How many playable answers were given so far. */
     fun answers(): Int = answer.get()
 
@@ -48,6 +51,7 @@ internal class StreamFakeYouTube(private val context: Context, account: Boolean,
                     "OK" -> playable(id, name, answer.incrementAndGet())
                     BOT -> """{"playabilityStatus":{"status":"LOGIN_REQUIRED","reason":"Sign in to confirm you’re not a bot"}}"""
                     UNAVAILABLE -> """{"playabilityStatus":{"status":"ERROR","reason":"This video is unavailable"}}"""
+                    SIGN_IN -> """{"playabilityStatus":{"status":"LOGIN_REQUIRED","reason":"Sign in to confirm your age"}}"""
                     else -> """{"playabilityStatus":{"status":"UNPLAYABLE","reason":"The page needs to be reloaded."}}"""
                 }
             }
@@ -88,7 +92,7 @@ internal class StreamFakeYouTube(private val context: Context, account: Boolean,
 
     private fun playable(id: String, client: String, n: Int): String {
         fun url(itag: Int) = "https://rr1---sn-test.googlevideo.com/videoplayback?id=o-$id&ei=answer$n&itag=$itag&expire=9999999999&clen=1000&c=$client"
-        return """{"playabilityStatus":{"status":"OK"},"streamingData":{"expiresInSeconds":"21600","adaptiveFormats":[""" +
+        return """{"playabilityStatus":{"status":"OK"},"streamingData":{"expiresInSeconds":"$expiresIn","adaptiveFormats":[""" +
             """{"itag":251,"mimeType":"audio/webm; codecs=\"opus\"","url":"${url(251)}","averageBitrate":"130000","contentLength":"1000","approxDurationMs":"200000"},""" +
             """{"itag":137,"mimeType":"video/mp4; codecs=\"avc1.640028\"","url":"${url(137)}","bitrate":"4000000","contentLength":"1000","height":1080,"width":1920,"fps":24}""" +
             """]},"videoDetails":{"lengthSeconds":"200"}}"""
@@ -98,5 +102,6 @@ internal class StreamFakeYouTube(private val context: Context, account: Boolean,
         const val BOT = "BOT"
         const val UNPLAYABLE = "UNPLAYABLE"
         const val UNAVAILABLE = "UNAVAILABLE"
+        const val SIGN_IN = "SIGN_IN"
     }
 }
