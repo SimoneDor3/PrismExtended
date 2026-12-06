@@ -104,4 +104,44 @@ class QueueTaps1895Test {
             player.getMediaItemAt(t.getPreviousWindowIndex(player.currentMediaItemIndex, Player.REPEAT_MODE_OFF, true)).mediaId
         })
     }
+
+    private fun ids() = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).mediaId }
+
+    @Test fun i197ShuffledTheSongsHeardStayInTheOrderHeard() {
+        c.player.playQueue(list, 0, playlist)
+        c.player.toggleShuffle()
+        val order = comingFromNow()
+        repeat(3) { player.seekToNextMediaItem() }
+        assertEquals(order[3], player.currentMediaItem?.mediaId)
+        c.player.playRadio(list.first { it.id == order[3] })
+        c.player.refreshForTest()
+        assertFalse(player.shuffleModeEnabled)
+        assertEquals("only what was heard, in the order heard", order.take(4), ids())
+        assertEquals(order[3], player.currentMediaItem?.mediaId)
+    }
+
+    @Test fun i197ARadioFromAnotherSongKeepsWhatWasPlayedAndThePlayingOne() {
+        c.player.playQueue(list, 2, playlist)
+        c.player.playRadio(Song("r1", "Radio seed"))
+        c.player.refreshForTest()
+        assertEquals(listOf("s0", "s1", "s2", "r1"), ids())
+        assertEquals("r1", player.currentMediaItem?.mediaId)
+        assertEquals(listOf(0, 1, 2), c.player.played.value)
+    }
+
+    @Test fun i231OnTheListenersQueuedSongsAreNotPassedOverInTheOrderAdded() {
+        c.settings.setQueueTapSkips(true)
+        c.settings.setAddToQueue(com.prism.music.data.prefs.AddToQueue.NEXT_IN_ORDER)
+        settled { it.behavior.queueTapSkips && it.behavior.addToQueue == com.prism.music.data.prefs.AddToQueue.NEXT_IN_ORDER }
+        shuffledAtTheFirst()
+        c.player.addToQueue(Song("q1", "Queued one"))
+        val before = comingFromNow()
+        val at = before.indexOf("q1")
+        assertEquals("the queued song comes next", 1, at)
+        val tapped = before[4]
+        c.player.skipTo((0 until player.mediaItemCount).first { player.getMediaItemAt(it).mediaId == tapped })
+        val after = comingFromNow()
+        assertEquals("the queued song follows the tapped one", listOf(tapped, "q1"), after.take(2))
+        for (skipped in before.subList(2, 4)) assertFalse("$skipped is passed over", skipped in after)
+    }
 }

@@ -469,16 +469,21 @@ private fun LazyListScope.queueSection(
                     val down = awaitFirstDown(requireUnconsumed = false)
                     var travelled = 0f
                     var started = false
-                    dragPointer(down.id) { change ->
-                        change.consume()
-                        val dy = change.position.y - change.previousPosition.y
-                        travelled += kotlin.math.abs(dy)
-                        drag += dy
-                        // The player's controls go once it is a drag and not a tap (R11).
-                        if (!started && travelled >= dragStartPx) { started = true; held = true; rows.onDragStart() }
-                        cross()
+                    try {
+                        dragPointer(down.id) { change ->
+                            val dy = change.position.y - change.previousPosition.y
+                            travelled += kotlin.math.abs(dy)
+                            drag += dy
+                            // The player's controls go once it is a drag and not a tap (R11); until then a tap, a long
+                            // press or a sideways swipe on the row still reaches the row.
+                            if (!started && travelled >= dragStartPx) { started = true; held = true; rows.onDragStart() }
+                            if (started) change.consume()
+                            cross()
+                        }
+                    } finally {
+                        // Also when the gesture is cancelled (the queue locked, picking songs): nothing stays lifted.
+                        held = false; drag = 0f; commit()
                     }
-                    held = false; drag = 0f; commit()
                 }
             },
         )
