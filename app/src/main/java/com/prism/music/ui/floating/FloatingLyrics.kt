@@ -64,6 +64,16 @@ internal object FloatingLyricsRules {
     /** What the bubble says: the sung [line], and the [next] one (dimmer), null when none is left. */
     data class Shown(val line: String, val next: String?)
 
+    /**
+     * Whether [lines] can follow the music: at least one sung line, and the sung lines don't all share one time. A "synced"
+     * set stamped at a single moment (a sync saved with one line tapped: the rest take its time) can't follow anything: the
+     * bubble sat on the break mark for the rest of the song, so such lyrics show no bubble, like plain ones.
+     */
+    fun follows(lines: List<LyricLine>): Boolean {
+        val sung = lines.filter { it.isSung }
+        return sung.isNotEmpty() && sung.map { it.timeMs }.distinct().size > 1
+    }
+
     /** The bubble's text at [ms] of the song (the lyrics' time). Null: nothing to show (no lines). */
     fun shownAt(lines: List<LyricLine>, ms: Long): Shown? {
         if (lines.none { it.isSung }) return null
@@ -297,7 +307,7 @@ class FloatingLyrics internal constructor(
         loadJob = scope.launch(Dispatchers.Main) {
             val found = withContext(loadOn) { runCatching { lyricsOf(item) }.getOrNull() }
             if (lyricsFor != item.mediaId) return@launch
-            lines = found?.takeIf { it.synced }?.lines?.takeIf { l -> FloatingLyricsRules.shownAt(l, 0) != null }
+            lines = found?.takeIf { it.synced }?.lines?.takeIf { l -> FloatingLyricsRules.follows(l) }
             update()
         }
     }
