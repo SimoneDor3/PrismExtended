@@ -889,6 +889,9 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
         try { player.replaceKeepingOrder(idx, item) } finally { swappingInPlace = null }
     }
 
+    /** The queue place the last song change landed on, to tell Next from Previous ([OfflineQueue.passOver]). */
+    private var lastWindow = C.INDEX_UNSET
+
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
         // Song ↔ video and the like swap the item but it's still the same listen: the play time
         // keeps adding up, and nothing that starts a new song (history, lyrics, prefetch) runs again.
@@ -932,16 +935,19 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
             return
         }
         // Offline, songs that aren't on the phone are passed over too (#55): they'd play as far as any cached start
-        // goes and then cut to the next song.
-        if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && !song.isLive && !c.network.online.value && !c.availableOffline(song.id)) {
+        // goes and then cut to the next song. C5 (I124, I177): on Next and Previous too, each the way it was going.
+        val before = lastWindow
+        lastWindow = player.currentMediaItemIndex
+        val skipping = reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO || reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK
+        if (skipping && !song.isLive && !c.network.online.value && !c.availableOffline(song.id)) {
             // Straight to the next one that is (in play order), not just the next: that one may not be here either.
             val tl = player.currentTimeline
-            var i = tl.getNextWindowIndex(player.currentMediaItemIndex, Player.REPEAT_MODE_OFF, player.shuffleModeEnabled)
-            while (i != C.INDEX_UNSET) {
-                val next = player.getMediaItemAt(i)
-                if (next.toSong()?.isLive == true || c.availableOffline(next.mediaId)) { untrack(); player.seekTo(i, 0); return }
-                i = tl.getNextWindowIndex(i, Player.REPEAT_MODE_OFF, player.shuffleModeEnabled)
-            }
+            val shuffled = player.shuffleModeEnabled
+            val back = reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK && before >= 0 && before < tl.windowCount &&
+                tl.getPreviousWindowIndex(before, Player.REPEAT_MODE_OFF, shuffled) == player.currentMediaItemIndex
+            val step = { i: Int -> (if (back) tl.getPreviousWindowIndex(i, Player.REPEAT_MODE_OFF, shuffled) else tl.getNextWindowIndex(i, Player.REPEAT_MODE_OFF, shuffled)).let { if (it == C.INDEX_UNSET) -1 else it } }
+            val to = OfflineQueue.passOver(player.currentMediaItemIndex, step) { i -> player.getMediaItemAt(i).let { it.toSong()?.isLive == true || c.availableOffline(it.mediaId) } }
+            if (to != null) { untrack(); player.seekTo(to, 0); return }
         }
         trackedSong = song
         // For "No repeats this session": heard, however briefly (a quick skip never reaches the history).
