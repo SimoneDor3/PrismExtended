@@ -133,3 +133,5 @@
 {"t": "2026-12-06T00:09:36+01:00", "kind": "build", "text": "S0.3 done: mpv plays (0.1 s load to sound), visionOS path 0.4-2.4 s, yt-dlp+QuickJS-NG fallback 7-12 s, Deno dropped", "item": "mvp", "phase": "DONE", "slice": "3/50", "tests": "16/16", "agent": "builder", "role": "builder", "model": "opus", "status": "done"}
 {"t": "2026-12-06T00:13:35+01:00", "kind": "build", "text": "Owner approved the S0.2 Welcome renders (D-017)", "item": "mvp", "phase": "DONE", "slice": "2/50", "agent": "builder", "role": "builder", "model": "opus", "status": "done"}
 {"t": "2026-12-06T00:15:00+01:00", "kind": "decision", "text": "D-029 accepted: Accent button keeps #7C5CFF behind white text"}
+{"t": "2026-12-06T17:59:08+01:00", "kind": "build", "text": "plan and crew of mvp approved by the owner", "item": "mvp"}
+{"t": "2026-12-06T17:59:08+01:00", "kind": "build", "text": "Crew: QA added (chef:qa, sonnet), owner's yes; next S0.5 before S0.4", "command": "/chef:start continue"}

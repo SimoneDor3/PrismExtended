@@ -247,6 +247,7 @@ to it after approval needs a new yes.
 | Code reviewer | ponytail-review | sonnet | Keeping the code simple is judgement, not depth; every slice |
 | Language reviewer | rust-reviewer | sonnet | Idiomatic Rust, errors, async; opus for S0.3/S2.1 (unsafe/FFI), S1.2, S6.5, S6.7 (tokio concurrency) |
 | UI reviewer | a11y-architect | opus | With design:design-critique, design:accessibility-review and browser-qa: built screens against the approved mockups, states and accessibility, on every [UI] slice (S0.2, S1.5, S2.5, S2.7 to S2.11, S3.4, S3.5, S4.3, S4.4, S4.6, S5.4, S6.6 to S6.8, S7.1, UI fixes in S7.2). Flags defects only; deeper focus checks on S2.5 (shortcuts, media keys), S4.4 (keyboard reorder), S4.6 (Settings search, list/page navigation). Visual PNG comparison needs the strongest image reasoning |
+| QA | qa | sonnet | Added 2026-12-06 with Chef 0.6.0 (owner's yes): uses the running app like a listener and checks every AC and screen state with evidence, never the code; at each checkpoint and on [UI] slices |
 | Build-fix | rust-build-resolver | sonnet | Compile and link errors; the libmpv link (S0.3) and Rune rev bumps are the likely calls |
 | Test coverage | pr-test-analyzer | sonnet | Coverage gaps against the ACs, at the end of each milestone |
 | Silent failures | silent-failure-hunter | sonnet | Swallowed errors in fallbacks: S2.1, S2.3, S2.8, S3.2a/b, S5.1, S6.5, S6.7 |
