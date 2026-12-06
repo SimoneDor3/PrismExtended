@@ -298,4 +298,17 @@ class LyricsSyncTest {
         val early = LyricsSyncSession.fromPlainText("line one\nline two\nline three").setLineTime(2, 3_000L)
         assertEquals(listOf(0L, 0L, 3_000L), Lrc.parse(early.toLrc()).filter { !it.isGap }.map { it.timeMs })
     }
+
+    /** Two taps across a long instrumental: the lines after them go on at most 10 s a line, so none runs off LRC's clock. */
+    @Test fun thePaceAfterTheTapsIsCapped() {
+        val text = (1..400).joinToString("\n") { "line $it" }
+        val session = LyricsSyncSession.fromPlainText(text).setLineTime(0, 1_000L).setLineTime(1, 181_000L)
+        val times = Lrc.parse(session.toLrc()).filter { !it.isGap }.map { it.timeMs }
+        assertEquals(400, times.size)
+        assertEquals(181_000L + 10_000L, times[2])
+        assertEquals(181_000L + 398 * 10_000L, times.last())
+        // Out of order taps (a line re-stamped earlier) still give every line a time, never a negative one.
+        val odd = LyricsSyncSession.fromPlainText("line one\nline two\nline three").setLineTime(0, 9_000L).setLineTime(1, 2_000L)
+        assertTrue(Lrc.parse(odd.toLrc()).filter { !it.isGap }.all { it.timeMs >= 0 })
+    }
 }

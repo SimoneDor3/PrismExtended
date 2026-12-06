@@ -247,6 +247,9 @@ class FloatingLyricsTest {
         assertFalse("lines at one time can't follow the music", up())
         assertFalse(FloatingLyricsRules.follows(oneStamp.lines))
         assertTrue(FloatingLyricsRules.follows(timed.lines))
+        // A song with one sung line (an interlude, a chant) still follows; an opening pair at one time doesn't stop a sync.
+        assertTrue(FloatingLyricsRules.follows(listOf(LyricLine(12_000, "line one"))))
+        assertTrue(FloatingLyricsRules.follows(listOf(LyricLine(5_000, "line one"), LyricLine(5_000, "line two"), LyricLine(9_000, "line three"))))
     }
 
     @Test fun closeHidesItUntilPrismIsNextOpened() {

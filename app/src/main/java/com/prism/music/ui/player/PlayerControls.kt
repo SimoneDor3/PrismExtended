@@ -1028,9 +1028,12 @@ fun PlayerActionRow(
                     // follows the cover's own 420 ms curve. Reduce motion swaps them at once.
                     val fade = UpNextPillMotion.fadeMs(settings.reduceMotion)
                     val size = UpNextPillMotion.sizeMs(settings.reduceMotion)
-                    (fadeIn(tween(fade, easing = UpNextPillMotion.EASING)) togetherWith fadeOut(tween(fade, easing = UpNextPillMotion.EASING)))
+                    (fadeIn(tween(fade, delayMillis = UpNextPillMotion.FADE_DELAY_MS, easing = UpNextPillMotion.EASING)) togetherWith
+                        fadeOut(tween(fade, easing = UpNextPillMotion.EASING)))
                         .using(SizeTransform(clip = false) { _, _ -> tween(size, easing = UpNextPillMotion.EASING) })
                 },
+                // Both rows centered while they cross-fade, so the narrower one isn't left-aligned over the wider.
+                contentAlignment = Alignment.Center,
                 label = "pill",
             ) { modes ->
                 if (modes) Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {

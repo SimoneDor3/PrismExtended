@@ -92,7 +92,7 @@ data class LyricsSyncSession(
         if (timedIndices.isEmpty()) return ""
         val firstIdx = timedIndices.first(); val lastIdx = timedIndices.last()
         val pace = if (lastIdx > firstIdx) {
-            ((lines[lastIdx].timeMs!! - lines[firstIdx].timeMs!!) / (lastIdx - firstIdx)).coerceAtLeast(MIN_LINE_MS)
+            ((lines[lastIdx].timeMs!! - lines[firstIdx].timeMs!!) / (lastIdx - firstIdx)).coerceIn(MIN_LINE_MS, MAX_LINE_MS)
         } else DEFAULT_LINE_MS
         var nextPos = 0
         val resolved = lines.indices.map { i ->
@@ -126,6 +126,11 @@ data class LyricsSyncSession(
         const val DEFAULT_LINE_MS = 4_000L
         /** The least pace taken from the taps, so lines past the ends never pile onto one moment. */
         const val MIN_LINE_MS = 500L
+        /**
+         * The most: two taps across a long instrumental would otherwise send the lines past the last one far beyond the
+         * song (and past LRC's 999 minutes, which a parse then drops).
+         */
+        const val MAX_LINE_MS = 10_000L
 
         /** Section headers in plain lyrics (e.g. Genius's `[Verse 1]`, `[Chorus]`), skipped when syncing. */
         private val SECTION_HEADER = Regex("^\\[[^\\]]+]$")
