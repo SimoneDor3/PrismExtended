@@ -98,23 +98,162 @@ The findings go back to BUILD.
   - **Ported (about 800 of the 3,800 Kotlin lines):** `Json.kt` (all). `Models.kt:9-108` (refs, `Song` without `isLive`, the `BrowseItem` kinds Song, Album, Playlist, Artist and Podcast) and `parseDuration` (`Models.kt:401`). `Parser.kt:21-127`, `:145-206` (`responsive`), `:242-333` (`card`, `twoRow`), `:413-416` (`continuation`), `:426-512` (uploads). `SearchRank.count` (`SearchRank.kt:169`). `InnerTube.kt:38-227` and `:295-313` (constants, hl/gl, `onBehalfOfUser`, SAPISIDHASH, context, headers, client-version fetch, `post` with the 400 plain-context retry, `postAnonymous`, `postOnce`). `SearchFilter` (`YouTubeMusic.kt:30-45`, without LIVE). The reading halves of `YouTubeMusic.kt:160-164`, `:403-419`, `:507-522`, `:558-595`, `:626-627`, `:756-774` (songs and continuation only), `:1183-1224`, `:1328`.
   - **Interface:**
     - `Cargo.toml`: remove `ytmapi-rs`. Add `reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "gzip"] }`, `serde_json = { version = "1", features = ["preserve_order"] }`, `regex = "1"`, `sha1 = "0.10"`, `tokio = { version = "1", features = ["sync"] }`. Dev-deps stay as they are.
-    - `ytm::json`: `at<'a>(v: Option<&'a Value>, keys: &[&str]) -> Option<&'a Value>`; `str_at(v, keys) -> Option<String>` (as Kotlin `str`: numbers and bools give their text, JSON null gives `None`); `obj`, `arr`; `text(Option<&Value>) -> Option<String>` (`simpleText` or joined `runs`); `runs(Option<&Value>) -> Vec<&Map<String, Value>>`; `best_thumbnail(Option<&Value>) -> Option<String>`; `find_first<'a>(v: &'a Value, key: &str) -> Option<&'a Value>`; `find_all<'a>(v: &'a Value, key: &str) -> Vec<&'a Map<String, Value>>` (depth-first in document order, matches not searched inside).
-    - `ytm::model` (`Debug, Clone, PartialEq, Serialize`; snake_case field names; this serde output is the parity shape): `ArtistRef { name, id: Option<String> }`, `AlbumRef { title, id: Option<String> }`; `Song { id, title, artists: Vec<ArtistRef>, album: Option<AlbumRef>, duration_sec: u32, thumbnail: Option<String>, is_video, explicit, is_episode, podcast_id: Option<String>, is_upload }`; `#[serde(tag = "kind", rename_all = "snake_case")] enum BrowseItem { Song { song, plays: Option<u64> }, Album { id, title, subtitle, thumbnail, playlist_id }, Playlist { id, title, subtitle, thumbnail, is_mix, seed_video_id, params }, Artist { id, title, subtitle, thumbnail }, Podcast { id, title, subtitle, thumbnail } }` with `id()` and `title()`; `Page<T> { items: Vec<T>, next: Option<String> }`; `UploadRows { items: Vec<Song>, rows: usize, next: Option<String>, entities: Map<String, String> }`.
-    - `ytm::parser`: `canonical(&str) -> String`, `parse_plays`, `count`, `parse_duration(Option<&str>) -> u32`, `is_video_type`, `artists_from_runs`, `album_from_runs`, `responsive(&Map) -> Option<BrowseItem>`, `two_row`, `card`, `continuation(Option<&Value>) -> Option<String>`, `upload_song_rows(&Value) -> UploadRows`.
-    - `ytm::read` (offline, no cookie; the calls the tests make; never panic, wrong shape gives empty): `read_json(body: &str) -> Result<Value, YtError>` (keeps serde_json's recursion limit, never disables it); `library_page(&Value) -> Page<BrowseItem>` (twoRow items then responsive items, distinct by id); `library_albums(&Value)` and `library_artists(&Value) -> Vec<BrowseItem>` (the Album or Artist items of `library_page`); `playlist_songs(&Value) -> Page<Song>` (liked songs and playlist rows); `songs(&Value) -> Vec<Song>` (history); `search(&Value) -> Page<BrowseItem>`; `search_top(&Value) -> (Option<BrowseItem>, Vec<BrowseItem>)` (the card, plus song rows that are not videos); `suggestions(&Value) -> (Vec<String>, Vec<BrowseItem>)`; `uploads(&Value) -> UploadRows`; `lyrics_browse_id(&Value) -> Option<String>` (the `MPLY` tab of a `next` answer).
-    - `ytm::req` (pure body builders, endpoint plus JSON without `context`): `browse(id, params: Option<&str>)`, `continuation(token) -> (Value, String /*url query*/)`, `search(query, filter: SearchFilter)`, `suggestions(input)`, `next(video_id, playlist_id, params, continuation)`; `enum SearchFilter { Songs, Videos, Albums, Artists, FeaturedPlaylists, Playlists, Podcasts, Episodes }` with `params()` (unfiltered search is `None`).
-    - `ytm::client`: `Session { cookie, visitor_data, data_sync_id, auth_user: u32 }` with a hand-written `Debug` that prints no cookie; `Locale { hl, gl }` with `Locale::new(hl, gl)` (validation as `InnerTube.kt:82-90`, else `en`/`US`); `authorization(cookie: &str, now_secs: u64) -> Option<String>`; `enum YtError { Network, Http { status: u16, message: Option<String> }, Json, NotSignedIn }` (`Display` and `Debug` never hold a body, header or cookie); `InnerTube::new(session: Option<Session>, locale: Locale)`; `async post_raw(endpoint, body, query) -> Result<String, YtError>`, `async post(...) -> Result<Value, YtError>`, `async post_anonymous(...)`; `async browse(id, params)` (on 404, once without the account, `YouTubeMusic.kt:403-416`); `async continue_browse(token)`; `payload(&self, body: Value, anonymous: bool) -> Value`; `visitor_data() -> String`, `signed_in() -> bool`. Client version and visitor id are fetched once through a `tokio::sync::OnceCell`; on failure the constant stays. Request timeout: a named constant of 20 s.
-  - **Recordings (D-030):** `core/examples/record_ytm.rs`, rewritten on `ytm::client`. Unchanged: env `PRISM_YTM_COOKIE`, the secret guard (every cookie value of 8 characters or more, quoted and unquoted; refuse and drop a body that holds one), SAPISID required, staged writes, fixed failure labels only, exit non-zero naming what is missing. Locale from `PRISM_YTM_HL` and `PRISM_YTM_GL`, default `en`/`US`. It records `post_raw` bodies exactly as returned and prints only the name, the byte count and the item count from `ytm::read`. Searches and suggestions go out anonymously, as on Android (`YouTubeMusic.kt:518`, `:576`). Output goes to `desktop/core/tests/fixtures/ytm/`, which is gitignored. Re-record every file: the earlier ytmapi-rs bodies came from different requests.
+    - Below, `Map` is `serde_json::Map<String, Value>`. `ytm/mod.rs` declares `pub mod json; pub mod model; pub mod parser; pub mod read; pub mod req; pub mod client;` and `pub use client::YtError;`.
+    - `ytm::json`, all free functions, none panics:
+      - `at<'a>(v: Option<&'a Value>, keys: &[&str]) -> Option<&'a Value>`
+      - `str_at(v: Option<&Value>, keys: &[&str]) -> Option<String>`: as Kotlin `str`. Strings, numbers and bools give their text; JSON null and missing give `None`.
+      - `obj<'a>(v: Option<&'a Value>, keys: &[&str]) -> Option<&'a Map>`
+      - `arr<'a>(v: Option<&'a Value>, keys: &[&str]) -> Option<&'a Vec<Value>>`
+      - `text(v: Option<&Value>) -> Option<String>`: `simpleText`, else the joined `runs[].text`. `None` if `v` is not an object or has neither.
+      - `runs<'a>(v: Option<&'a Value>) -> Vec<&'a Map>`
+      - `best_thumbnail(v: Option<&Value>) -> Option<String>`: the last `url` of the first `thumbnails` array found.
+      - `find_first<'a>(v: &'a Value, key: &str) -> Option<&'a Value>`
+      - `find_all<'a>(v: &'a Value, key: &str) -> Vec<&'a Map>`: depth-first, in document order. Only object values count, and a match is not searched inside.
+    - `ytm::model`:
+      - Every type derives `Debug, Clone, PartialEq, Serialize` with snake_case field names. This serde output is the parity shape. Every field is always written, and `None` is written as `null`.
+      - `ArtistRef { name: String, id: Option<String> }`
+      - `AlbumRef { title: String, id: Option<String> }`
+      - `Song { id: String, title: String, artists: Vec<ArtistRef>, album: Option<AlbumRef>, duration_sec: u32, thumbnail: Option<String>, is_video: bool, explicit: bool, is_episode: bool, podcast_id: Option<String>, is_upload: bool }`
+      - `#[serde(tag = "kind", rename_all = "snake_case")] enum BrowseItem`. The variants:
+        - `Song { song: Song, plays: Option<u64> }`
+        - `Album { id: String, title: String, subtitle: String, thumbnail: Option<String>, playlist_id: Option<String> }`
+        - `Playlist { id: String, title: String, subtitle: String, thumbnail: Option<String>, is_mix: bool, seed_video_id: Option<String>, params: Option<String> }`
+        - `Artist { id: String, title: String, subtitle: String, thumbnail: Option<String> }`
+        - `Podcast { id: String, title: String, subtitle: String, thumbnail: Option<String> }`
+      - `BrowseItem::id(&self) -> &str` and `title(&self) -> &str`. A Song item gives its song's id and title.
+      - `Page<T> { items: Vec<T>, next: Option<String> }`
+      - `TopPage { card: Option<BrowseItem>, songs: Vec<BrowseItem> }`
+      - `Suggestions { texts: Vec<String>, items: Vec<BrowseItem> }`
+      - `UploadRows { items: Vec<Song>, rows: usize, next: Option<String>, entities: BTreeMap<String, String> }`
+    - `ytm::parser`:
+      - `canonical(subtitle: &str) -> String`
+      - `parse_plays(text: &str) -> Option<u64>`
+      - `count(text: &str) -> u64`: `SearchRank.count`; 0 when there is no number.
+      - `parse_duration(text: Option<&str>) -> u32`
+      - `is_video_type(vt: Option<&str>) -> bool`
+      - `artists_from_runs(runs: &[&Map]) -> Vec<ArtistRef>`
+      - `album_from_runs(runs: &[&Map]) -> Option<AlbumRef>`
+      - `responsive(r: &Map) -> Option<BrowseItem>`, `two_row(r: &Map) -> Option<BrowseItem>`, `card(r: &Map) -> Option<BrowseItem>`
+      - `continuation(root: Option<&Value>) -> Option<String>`
+      - `upload_song_rows(root: &Value) -> UploadRows`: no album argument; the album case comes with S2.9.
+    - `ytm::read`: offline, no cookie. These are the calls the tests make. They never panic; a wrong shape gives an empty result.
+      - `read_json(body: &str) -> Result<Value, YtError>`: `YtError::Json` on failure. It keeps serde_json's recursion limit and never disables it.
+      - `library_page(res: &Value) -> Page<BrowseItem>`: `find_all` twoRow items, then responsive items, distinct by id keeping the first. `next` is `parser::continuation(Some(res))`.
+      - `library_albums(res: &Value) -> Vec<BrowseItem>` and `library_artists(res: &Value) -> Vec<BrowseItem>`: the Album or Artist items of `library_page`.
+      - `playlist_songs(res: &Value) -> Page<Song>`: `YouTubeMusic.kt:160-164`, `:763-770`.
+      - `songs(res: &Value) -> Vec<Song>`: `:626-627`.
+      - `search(res: &Value) -> Page<BrowseItem>`: `:591-594`.
+      - `search_top(res: &Value) -> TopPage`: `:559-563`.
+      - `suggestions(res: &Value) -> Suggestions`: `:519-521`.
+      - `uploads(res: &Value) -> UploadRows`
+      - `lyrics_browse_id(res: &Value) -> Option<String>`: `:936-939`.
+    - `ytm::req`: pure builders, no network, no `context`.
+      - `pub struct Request { pub endpoint: &'static str, pub body: Value, pub query: String }`. `query` is the URL suffix after `?prettyPrint=false`. It is `""` except for continuations.
+      - The endpoint strings live only here: `pub const BROWSE: &str = "browse"; pub const SEARCH: &str = "search"; pub const SUGGESTIONS: &str = "music/get_search_suggestions"; pub const NEXT: &str = "next";`.
+      - `browse(browse_id: &str, params: Option<&str>) -> Request`: body `{"browseId"[, "params"]}` (`:404-407`).
+      - `continuation(endpoint: &'static str, token: &str) -> Request`: body `{"continuation": token}`, query `&ctoken={token}&continuation={token}&type=next`. Used for `BROWSE` (`:418-419`) and `SEARCH` (`:586-590`).
+      - `search(query: &str, filter: SearchFilter) -> Request`: body `{"query"[, "params"]}`, with `"params"` present only when `filter.params()` is `Some` (`:586-589`, `:564`).
+      - `suggestions(input: &str) -> Request`: body `{"input"}` (`:509`).
+      - `next(video_id: Option<&str>, playlist_id: Option<&str>, params: Option<&str>, continuation: Option<&str>) -> Request`. Body keys in this order: `videoId`, `playlistId` and `params` when `Some`, `continuation` when `Some`, then `"isAudioOnly": true`, `"enablePersistentPlaylistPanel": true`, `"tunerSettingValue": "AUTOMIX_SETTING_NORMAL"` (`:902-912` with `token = null`).
+      - `#[derive(Debug, Clone, Copy, PartialEq, Eq)] enum SearchFilter { Top, Songs, Videos, Albums, Artists, FeaturedPlaylists, Playlists, Podcasts, Episodes }`. `Top` is the unfiltered search, as Android's `TOP`. There is no `Option<SearchFilter>`.
+      - `params(self) -> Option<&'static str>` returns the string exactly as sent in the body. `%3D` is already decoded to `=`, as Android's `replace("%3D", "=")` does (`:588`):
+
+        | Filter | `params()` |
+        |---|---|
+        | `Top` | `None` |
+        | `Songs` | `"EgWKAQIIAWoMEA4QChADEAQQCRAF"` |
+        | `Videos` | `"EgWKAQIQAWoMEA4QChADEAQQCRAF"` |
+        | `Albums` | `"EgWKAQIYAWoMEA4QChADEAQQCRAF"` |
+        | `Artists` | `"EgWKAQIgAWoMEA4QChADEAQQCRAF"` |
+        | `FeaturedPlaylists` | `"EgeKAQQoADgBagwQDhAKEAMQBBAJEAU="` |
+        | `Playlists` | `"EgeKAQQoAEABagwQDhAKEAMQBBAJEAU="` |
+        | `Podcasts` | `"EgWKAQJQAWoMEA4QChADEAQQCRAF"` |
+        | `Episodes` | `"EgWKAQJIAWoMEA4QChADEAQQCRAF"` |
+
+    - `ytm::client`:
+      - `pub const ORIGIN: &str = "https://music.youtube.com"`. It is used in the `Origin`, `Referer` and `X-Origin` headers and in SAPISIDHASH, whatever the base URL.
+      - `pub const USER_AGENT` (`InnerTube.kt:41-42`), `pub const DEFAULT_CLIENT_VERSION: &str = "1.20260928.13.00"` (`:63`), `pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(20)`.
+      - `pub struct Session { pub cookie: String, pub visitor_data: String, pub data_sync_id: String, pub auth_user: u32 }`, `Clone`, with a hand-written `Debug` that prints no cookie.
+      - `pub struct Locale { pub hl: String, pub gl: String }`, with `Locale::new(hl: &str, gl: &str) -> Locale` (validation as `InnerTube.kt:82-90`, else `en`/`US`).
+      - `authorization(cookie: &str, now_secs: u64) -> Option<String>`. It returns `"SAPISIDHASH {ts}_{sha1_hex(\"{ts} {sapisid} {ORIGIN}\")}"`. `sapisid` is the cookie's `SAPISID`, else `__Secure-3PAPISID`. It is `None` when the cookie has neither.
+      - `#[derive(Debug)] enum YtError { Network, Http { status: u16, message: Option<String> }, Json, NotSignedIn }`, which implements `Display` and `std::error::Error`. `message` is YouTube's `error.message` only. No variant holds a body, header or cookie.
+      - `InnerTube` is `Send + Sync`. Its interior state is: the plain-context flag as an `AtomicBool`, the client version and fetched visitor id in a `tokio::sync::OnceCell`.
+      - `InnerTube::new(session: Option<Session>, locale: Locale) -> InnerTube` is `with_base_url(session, locale, ORIGIN)`.
+      - `InnerTube::with_base_url(session: Option<Session>, locale: Locale, base_url: &str) -> InnerTube` is public and test-visible. Requests go to `POST {base_url}/youtubei/v1/{endpoint}?prettyPrint=false{query}`. The one-time version fetch is `GET {base_url}/`. A plain `http://127.0.0.1:<port>` base is accepted.
+      - `async post_raw(&self, req: &Request) -> Result<String, YtError>`, `async post(&self, req: &Request) -> Result<Value, YtError>`. Both go as the account, with the 400 rule of `InnerTube.kt:198-216`: on a 400 when not plain, set plain and retry once. If the retry fails, clear plain and return the first error.
+      - `async post_anonymous_raw(&self, req: &Request) -> Result<String, YtError>`, `async post_anonymous(&self, req: &Request) -> Result<Value, YtError>`: no cookie, no auth, no `onBehalfOfUser`, no retry (`:223-227`).
+      - `async browse(&self, browse_id: &str, params: Option<&str>) -> Result<Value, YtError>`: on 404, once anonymously; that failing returns the first error (`YouTubeMusic.kt:403-416`).
+      - `async continue_browse(&self, token: &str) -> Result<Value, YtError>`
+      - `payload(&self, body: &Value, anonymous: bool) -> Value`: `{"context": …}` followed by the body's keys. The context is as `InnerTube.kt:125-139`, with the current client version (`DEFAULT_CLIENT_VERSION` until fetched). It never fetches.
+      - `visitor_data(&self) -> String`, `signed_in(&self) -> bool`.
+      - Before the first `post*`, the client version and visitor id are fetched once; on failure the constant stays.
+  - **Recordings (D-030):** `core/examples/record_ytm.rs`, rewritten on `ytm::client`. Unchanged: env `PRISM_YTM_COOKIE`, the secret guard (every cookie value of 8 characters or more, quoted and unquoted; refuse and drop a body that holds one), SAPISID required, staged writes, fixed failure labels only, exit non-zero naming what is missing. Locale from `PRISM_YTM_HL` and `PRISM_YTM_GL`, default `en`/`US`. It records `post_raw(&req::…)` bodies (searches and suggestions with `post_anonymous_raw`) exactly as returned and prints only the name, the byte count and the item count from `ytm::read`. Searches and suggestions go out anonymously, as on Android (`YouTubeMusic.kt:518`, `:576`). Output goes to `desktop/core/tests/fixtures/ytm/`, which is gitignored. Re-record every file: the earlier ytmapi-rs bodies came from different requests.
   - **Fixtures:** one file per request, `desktop/core/tests/fixtures/ytm/<name>.json`, holding the raw body exactly as returned. Nothing else is saved: no request, no headers. The 22 names and their requests: `library_playlists` (`FEmusic_liked_playlists`), `liked_songs` (`VLLM`), `history` (`FEmusic_history`), `library_albums` (`FEmusic_liked_albums`), `library_artists` (`FEmusic_library_corpus_artists`), `library_track_artists` (`FEmusic_library_corpus_track_artists`), `library_uploads` (`FEmusic_library_privately_owned_tracks`), `playlist` (`VL` + id), `album`, `artist`, `home` (`FEmusic_home`), `search_all` (no filter), `search_songs`, `search_albums`, `search_artists`, `search_featured_playlists`, `search_community_playlists`, `search_podcasts` (search.md chips: All, Songs, Albums, Artists, Playlists, Podcasts), `search_suggestions`, `watch_playlist` (`next`, videoId plus `RDAMVM`+id), `lyrics` (browse of the `MPLY` id), plus `ids.json`. The pages, `home`, `watch_playlist` and `lyrics` are read by later slices (S2.8a, S2.11, S2.2, S3.2a).
   - **`ids.json`:** `{ "playlist_id", "album_id", "artist_channel_id", "artist_name", "video_id", "lyrics_id", "search_query" }`, taken through `ytm::read`: the first Playlist whose id starts `PL` or `OLAK`, the first Album, the first Artist of `library_artists` (id and name), the first liked song, `lyrics_browse_id(watch_playlist)`. `search_query` comes from `PRISM_YTM_QUERY`, else the artist name.
-  - **Kotlin parity (`app/src/test/java/com/prism/music/desktop/InnerTubeParityTest.kt`, same pattern as `LinkVectorsTest`):** it calls Android's real `YouTubeMusic` methods through `FakeYouTube`, which answers each request from the input body named for it and answers continuations with 404, so each method returns one page: `libraryPlaylists`, `likedSongs`, `history`, `libraryAlbums`, `libraryArtists`, `uploadedSongsPage`, `playlist(id).songs`, `search` per filter, `youtubeTop`, `searchSuggestionsWithItems`. It sets `Locale.setDefault(Locale.US)`, writes `<name>.expected.json` in the model's serde shape, and writes `requests.json` (`[{endpoint, body}]` from `FakeYouTube.sent`, `context` removed).
-    - Committed set, `desktop/core/tests/fixtures/parity/ytm/`, hand-written bodies with invented data only: `library_grid` (twoRow playlists, including one with 2 subtitle runs, the shape ytmapi-rs broke on, a station and a `VL` id), `library_rows` (responsive `MPLA` artists), `song_rows` (a song with an album, a video, an explicit song, an upload, an episode marked as a song), `search_shelf` (rows with plays), `search_top` (a card plus rows), `suggestions`; plus the 7 files of `app/src/test/resources/uploads-handwritten/`, read in place, their expected files written beside the others.
+  - **Kotlin parity (`app/src/test/java/com/prism/music/desktop/InnerTubeParityTest.kt`, same pattern as `LinkVectorsTest`):** it calls Android's real `YouTubeMusic` methods through `FakeYouTube`, which answers each request from the input body named for it and answers continuations with 404, so each method returns one page: `libraryPlaylists`, `likedSongs`, `history`, `libraryAlbums`, `libraryArtists`, `uploadedSongsPage`, `playlist(id).songs`, `search` per filter, `youtubeTop`, `searchSuggestionsWithItems`. It sets `Locale.setDefault(Locale.US)` and writes `<name>.expected.json` in the model's serde shape.
+    - **Input, Kotlin call, Rust reader, and the expected JSON written**, for the committed set in `desktop/core/tests/fixtures/parity/ytm/` (hand-written bodies, invented data only):
+
+      | Input | Contents | Kotlin call | Rust reader | Expected JSON |
+      |---|---|---|---|---|
+      | `library_grid` | twoRow playlists, including one with 2 subtitle runs (the shape ytmapi-rs broke on), a station and a `VL` id | `libraryPlaylists()` | `library_page(v).items` | array |
+      | `library_albums` | twoRow albums plus one playlist | `libraryAlbums()` | `library_albums(v)` | array |
+      | `library_rows` | responsive `MPLA` artists, answered for `FEmusic_library_corpus_artists`; track artists get 404 | `libraryArtists()` | `library_artists(v)` | array |
+      | `playlist_rows` | a playlist shelf with a continuation | `playlist("PLtest").songs` and `.continuation` | `playlist_songs(v)` | `{items, next}` |
+      | `song_rows` | a song with an album, a video, an explicit song, an upload, an episode marked as a song | `history()` | `songs(v)` | array of Song |
+      | `search_shelf` | rows with plays | `search(q, SONGS)` | `search(v)` | `{items, next}` |
+      | `search_top` | a card plus rows | `youtubeTop(q)` | `search_top(v)` | `{card, songs}` |
+      | `suggestions` | text suggestions plus items | `searchSuggestionsWithItems(q)` | `suggestions(v)` | `{texts, items}` |
+      | `uploads-tracks`, `uploads-tracks-next`, `uploads-no-uploads`, `uploads-other-shape` | the same-named files of `app/src/test/resources/uploads-handwritten/`, read in place | `Parser.uploadSongRows` | `uploads(v)` | `{items, rows, next, entities}` |
+
+      `uploads-artists`, `uploads-releases` and `uploads-release-detail` wait for S2.9.
+    - `requests.json` is written by the same test from `FakeYouTube.sent`:
+      - Shape: `{ "context": <the first request's context>, "requests": [{ "name", "endpoint", "body" }] }`, with `context` removed from each body.
+      - FakeYouTube's settings have no visitor id and no data sync id, so the Rust side builds the context with `Session { cookie: "SAPISID=abc; __Secure-3PAPISID=abc", visitor_data: "", data_sync_id: "", auth_user: 0 }` and `Locale::new("en", "US")`.
+      - Each `name` maps to one Kotlin call and one Rust builder:
+
+        | `name` | Kotlin call | Rust builder |
+        |---|---|---|
+        | `browse_library` | `libraryPlaylists()` | `browse("FEmusic_liked_playlists", None)` |
+        | `browse_liked` | `likedSongs()` | `browse("VLLM", None)` |
+        | `browse_continuation` | the next page `libraryPlaylists()` asks for, when `library_grid` carries the token `TOKEN` | `continuation(BROWSE, "TOKEN")` |
+        | `search_top` | `youtubeTop("test query")` | `search("test query", Top)` |
+        | `search_<filter>` | `search("test query", <filter>)`, one per filter: songs, videos, albums, artists, featured_playlists, playlists, podcasts, episodes | `search("test query", <Filter>)` |
+        | `search_continuation` | `search("test query", SONGS, "TOKEN")` | `continuation(SEARCH, "TOKEN")` |
+        | `suggestions` | `searchSuggestionsWithItems("test query")` | `suggestions("test query")` |
+        | `next_radio` | `next("dQw4w9WgXcQ", "RDAMVMdQw4w9WgXcQ")` | `next(Some("dQw4w9WgXcQ"), Some("RDAMVMdQw4w9WgXcQ"), None, None)` |
+
+      - `FakeYouTube` does not keep the URL query, so the Rust test asserts `query` literally.
     - Local set: runs only if `desktop/core/tests/fixtures/ytm/library_playlists.json` exists (`Assume`), and writes `<name>.expected.json` into that gitignored directory (outputs of the owner's data stay local, D-030).
   - **Tests:**
-    - CI, `core/tests/ytm_parity.rs`: every committed `fixtures/parity/ytm/<name>.json` read by its `ytm::read` function, serialised, equals `<name>.expected.json` (order included); the `req` builders equal `requests.json`; `authorization("SAPISID=abc", 1700000000)` equals a fixed SHA-1 vector; `sources_unchanged`: SHA-256 (CRLF normalised to LF) of the ported Kotlin files (`Json.kt`, `Parser.kt`, `InnerTube.kt`, `YouTubeMusic.kt`, `SearchRank.kt`, `Models.kt`) equals `fixtures/parity/ytm/sources.json`, else fails with "Android InnerTube changed: mirror the fix, then update sources.json".
-    - CI, `core/tests/ytm_client.rs`: a local `std::net::TcpListener` answers 400 then 200; the retry carries neither `onBehalfOfUser` nor `visitorData`; a second 400 gives `Http { status: 400 }`; no `YtError` text holds the cookie.
+    - CI, `core/tests/ytm_parity.rs`:
+      - Every row of the committed-set table: the Rust reader on `<input>.json`, through `serde_json::to_value`, equals `<input>.expected.json`. Array order is checked.
+      - Every `requests.json` entry equals its builder's `endpoint` and `body`.
+      - `payload(&json!({}), false)["context"]`, built with the session and locale above, equals `requests.json`'s `context`.
+      - `authorization("SAPISID=abc", 1700000000)` equals `"SAPISIDHASH 1700000000_" + sha1_hex("1700000000 abc https://music.youtube.com")`, with the hex written literally in the test.
+      - `sources_unchanged`: `sources_unchanged`: SHA-256 (CRLF normalised to LF) of the ported Kotlin files (`Json.kt`, `Parser.kt`, `InnerTube.kt`, `YouTubeMusic.kt`, `SearchRank.kt`, `Models.kt`) equals `fixtures/parity/ytm/sources.json`, else fails with "Android InnerTube changed: mirror the fix, then update sources.json".
+    - CI, `core/tests/ytm_client.rs`:
+      - Setup: a `std::net::TcpListener` on `127.0.0.1:0`, served from a thread. It answers every request with `Connection: close`: a `GET /` gives 200 with an empty body, and each `POST` gives the next scripted answer.
+      - The client is `InnerTube::with_base_url(Some(Session { cookie: "SAPISID=abcSECRET123", visitor_data: "VISITOR", data_sync_id: "BRAND||USER", auth_user: 0 }), Locale::new("en", "US"), &format!("http://{addr}"))`, called through `post(&req::browse("FEmusic_home", None))`.
+      - Script 400 (`{"error":{"message":"Request contains an invalid argument."}}`), then 200 `{}`: the first POST body has `context.user.onBehalfOfUser == "BRAND"` and `context.client.visitorData == "VISITOR"`; the second has neither; the result is `Ok`.
+      - Script 400, then 400: the result is `Err(Http { status: 400, .. })`. The next call goes out with the context that is not plain.
+      - Script 404 on `browse`, then 200: the second POST carries no `Cookie` header.
+      - No `YtError` from these runs holds `abcSECRET123` in `Display` or `Debug`.
     - CI, `core/tests/ytm_edges.rs`, rewritten on `read_json` and `ytm::read`: malformed input (truncated, `not json`, NUL, BOM, 20 MB, depth 100 000) gives `Err`; valid JSON of the wrong shape gives `Ok` with an empty result and no panic, as Android's readers do; 16 threads, the same answer twice, and error text never echoing the body stay.
-    - Local, `core/tests/ytm.rs`, `#[ignore = "needs local ytm recordings"]`, one test per library and search file: the reader returns a non-empty result (`library_uploads` may be empty: the owner's account has none); every item has a non-empty id and title; if `<name>.expected.json` exists, the output equals it.
+    - Local, `core/tests/ytm.rs`, `#[ignore = "needs local ytm recordings"]`, one test per library and search file, each with its reader:
+
+      | File | Reader |
+      |---|---|
+      | `library_playlists` | `library_page` |
+      | `liked_songs` | `playlist_songs` |
+      | `history` | `songs` |
+      | `library_albums` | `library_albums` |
+      | `library_artists`, `library_track_artists` | `library_artists` |
+      | `library_uploads` | `uploads` |
+      | `search_all` | `search_top` (card or songs non-empty) |
+      | the other 6 `search_*` | `search` |
+      | `search_suggestions` | `suggestions` (texts non-empty) |
+
+      For each, the reader returns a non-empty result (`library_uploads` may be empty: the owner's account has none); every item has a non-empty id and title; if `<name>.expected.json` exists, the output equals it.
   - **Owner run, in this order:** 1. `cargo run -p prism_core --example record_ytm`; 2. `./gradlew testDebugUnitTest --tests "*InnerTubeParity*"`; 3. `cargo test -p prism_core -- --ignored`.
 - **S0.5: Link crypto, wire and mDNS.** `core/src/link/*`; Kotlin `app/src/test/.../connect/LinkVectorsTest.kt` writes `fixtures/link/vectors.json`. ACs: F-009 AC-001 (protocol part). Tests: CT byte-equality with the Kotlin vectors (X25519, HKDF, proof, Passkey commit/opens, SealedChannel seal/open, transcript string); manual check that the phone lists the PC. Depends on S0.1.
 
