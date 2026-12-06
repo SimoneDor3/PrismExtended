@@ -127,7 +127,14 @@ class LyricsOverlayPlayer(player: Player) : ForwardingSimpleBasePlayer(player) {
     /** Fades a pause or play in (1.7.8, A5): true when it took the change over, false to make it at once. */
     var gentle: ((play: Boolean) -> Boolean)? = null
 
+    /**
+     * I41: told of every pause asked through the session (the app, the notification, media buttons, Android Auto), even
+     * one that changes nothing because the music is already paused (so no `onPlayWhenReadyChanged` would tell of it).
+     */
+    var pauseAsked: (() -> Unit)? = null
+
     override fun handleSetPlayWhenReady(playWhenReady: Boolean): com.google.common.util.concurrent.ListenableFuture<*> {
+        if (!playWhenReady) pauseAsked?.invoke()
         if (gentle?.invoke(playWhenReady) == true) return com.google.common.util.concurrent.Futures.immediateVoidFuture()
         return super.handleSetPlayWhenReady(playWhenReady)
     }

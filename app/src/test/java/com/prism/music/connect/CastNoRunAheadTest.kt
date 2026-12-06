@@ -50,10 +50,14 @@ class CastNoRunAheadTest {
     private var player: ExoPlayer? = null
     private lateinit var fake: FakeRenderer
 
+    /** I41: what Cast told the service about the phone's own sound (who holds audio focus is decided there). */
+    private val soundHere = mutableListOf<Boolean>()
+
     private val hooks = object : Cast.Hooks {
         override fun beforeCasting() = Unit
         override fun afterCasting() = Unit
         override fun remoteChanged() = Unit
+        override fun phoneSoundChanged(here: Boolean) { soundHere += here }
     }
 
     private fun audioOff(p: Player) = C.TRACK_TYPE_AUDIO in p.trackSelectionParameters.disabledTrackTypes
@@ -97,6 +101,7 @@ class CastNoRunAheadTest {
 
     @Before fun setUp() {
         opened.clear()
+        soundHere.clear()
         fake = FakeRenderer()
     }
 
@@ -129,6 +134,7 @@ class CastNoRunAheadTest {
         waitFor("casting") { c.cast.state.value is CastState.Casting }
 
         assertTrue("phone audio track must be disabled while casting", audioOff(p))
+        assertEquals("the service is told the phone's sound is off (audio focus let go)", listOf(false), soundHere)
         assertEquals(0f, p.volume)
         assertTrue("prepare gate must be engaged while casting", c.cast.prepareGate.isGated)
         assertTrue(C.TRACK_TYPE_VIDEO in p.trackSelectionParameters.disabledTrackTypes)
@@ -156,6 +162,7 @@ class CastNoRunAheadTest {
         c.cast.disconnect(keepPlaying = true)
         assertEquals(CastState.Idle, c.cast.state.value)
         assertFalse("phone audio track must come back on disconnect", audioOff(p))
+        assertEquals("and that it's back", listOf(false, true), soundHere)
         assertEquals(1f, p.volume)
         assertFalse("prepare gate must disengage on disconnect", c.cast.prepareGate.isGated)
         assertTrue(C.TRACK_TYPE_VIDEO in p.trackSelectionParameters.disabledTrackTypes)
