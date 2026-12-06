@@ -52,6 +52,8 @@ object VisualizerTap : TeeAudioProcessor.AudioBufferSink {
         teeRate = sampleRateHz.takeIf { it > 0 } ?: 44_100
         teeChannels = channelCount.coerceAtLeast(1)
         teeEncoding = encoding
+        // Kept current even when nobody listens (an earlier float feed left its own rate here).
+        rate = teeRate
     }
 
     /**
@@ -62,39 +64,48 @@ object VisualizerTap : TeeAudioProcessor.AudioBufferSink {
 
     override fun handleBuffer(buffer: ByteBuffer) {
         testTap?.invoke(buffer.duplicate().order(ByteOrder.nativeOrder()), teeEncoding, teeChannels)
+        if (rate != teeRate) rate = teeRate
         if (listeners.get() <= 0) return
-        take(buffer, teeEncoding, teeChannels, teeRate)
+        take(buffer, buffer.position(), buffer.limit(), teeEncoding, teeChannels, teeRate)
     }
 
     /**
      * I106 (#673): samples that skip Prism's chain (Lossless float output), with their own format. Reads [buffer]
-     * from its position to its limit without moving either, and only while a visualizer is on screen.
+     * from [from] to [to] without moving its position or limit, and only while a visualizer is on screen.
      */
-    fun feed(buffer: ByteBuffer, encoding: Int, channelCount: Int, sampleRateHz: Int) {
+    fun feed(buffer: ByteBuffer, from: Int, to: Int, encoding: Int, channelCount: Int, sampleRateHz: Int) {
         if (listeners.get() <= 0 || channelCount <= 0) return
-        take(buffer, encoding, channelCount, sampleRateHz.takeIf { it > 0 } ?: 44_100)
+        take(buffer, from, to, encoding, channelCount, sampleRateHz.takeIf { it > 0 } ?: 44_100)
     }
 
-    private fun take(buffer: ByteBuffer, encoding: Int, ch: Int, sampleRateHz: Int) {
-        val b = buffer.duplicate().order(ByteOrder.nativeOrder())
+    private fun take(buffer: ByteBuffer, from: Int, to: Int, encoding: Int, ch: Int, sampleRateHz: Int) {
         val bytes = when (encoding) {
             C.ENCODING_PCM_16BIT -> 2
-            C.ENCODING_PCM_24BIT -> 3
-            C.ENCODING_PCM_32BIT, C.ENCODING_PCM_FLOAT -> 4
+            C.ENCODING_PCM_24BIT, C.ENCODING_PCM_24BIT_BIG_ENDIAN -> 3
+            C.ENCODING_PCM_32BIT, C.ENCODING_PCM_32BIT_BIG_ENDIAN,
+            C.ENCODING_PCM_FLOAT, C.ENCODING_PCM_FLOAT_BIG_ENDIAN -> 4
+            C.ENCODING_PCM_DOUBLE, C.ENCODING_PCM_DOUBLE_BIG_ENDIAN -> 8
             else -> return
         }
-        val frames = b.remaining() / (bytes * ch)
-        var at = b.position()
+        val big = encoding == C.ENCODING_PCM_24BIT_BIG_ENDIAN || encoding == C.ENCODING_PCM_32BIT_BIG_ENDIAN ||
+            encoding == C.ENCODING_PCM_FLOAT_BIG_ENDIAN || encoding == C.ENCODING_PCM_DOUBLE_BIG_ENDIAN
+        // Absolute reads only, so the caller's buffer is untouched; the duplicate just carries the byte order.
+        val b = buffer.duplicate().order(if (big) ByteOrder.BIG_ENDIAN else ByteOrder.LITTLE_ENDIAN)
+        val frames = (to - from) / (bytes * ch)
+        var at = from
         var w = written
         repeat(frames) {
             var sum = 0f
             for (c in 0 until ch) {
                 sum += when (encoding) {
                     C.ENCODING_PCM_16BIT -> b.getShort(at) / 32768f
-                    // Little-endian, as Media3 hands PCM to its sink.
+                    // Media3 hands PCM to its sink little-endian; the big-endian 24-bit one reads its bytes the other way.
                     C.ENCODING_PCM_24BIT -> ((b.get(at).toInt() and 0xFF) or ((b.get(at + 1).toInt() and 0xFF) shl 8) or
                         (b.get(at + 2).toInt() shl 16)) / 8_388_608f
-                    C.ENCODING_PCM_32BIT -> b.getInt(at) / 2_147_483_648f
+                    C.ENCODING_PCM_24BIT_BIG_ENDIAN -> ((b.get(at + 2).toInt() and 0xFF) or ((b.get(at + 1).toInt() and 0xFF) shl 8) or
+                        (b.get(at).toInt() shl 16)) / 8_388_608f
+                    C.ENCODING_PCM_32BIT, C.ENCODING_PCM_32BIT_BIG_ENDIAN -> b.getInt(at) / 2_147_483_648f
+                    C.ENCODING_PCM_DOUBLE, C.ENCODING_PCM_DOUBLE_BIG_ENDIAN -> b.getDouble(at).toFloat()
                     else -> b.getFloat(at)
                 }
                 at += bytes

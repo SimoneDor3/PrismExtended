@@ -11,6 +11,7 @@ import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.AudioTrackAudioOutputProvider
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.audio.ForwardingAudioOutputProvider
+import androidx.media3.exoplayer.audio.ForwardingAudioSink
 import androidx.media3.exoplayer.audio.TeeAudioProcessor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -163,6 +164,156 @@ class HiResVisualizerTest {
             assertEquals(28_800L, VisualizerTap.framesHeard - before)
             assertTrue(VisualizerTap.window(FloatArray(1024)))
             assertTrue(loudestBand() < Spectrum.BANDS / 3)
+        } finally {
+            VisualizerTap.stop()
+            sink.reset()
+        }
+    }
+
+    /** [seconds] of a [hz] tone, stereo, in any PCM [encoding] Media3 names, at half scale. */
+    private fun toneAs(encoding: Int, hz: Double, seconds: Double, rate: Int = 48_000): ByteBuffer {
+        val big = encoding == C.ENCODING_PCM_24BIT_BIG_ENDIAN || encoding == C.ENCODING_PCM_32BIT_BIG_ENDIAN ||
+            encoding == C.ENCODING_PCM_FLOAT_BIG_ENDIAN || encoding == C.ENCODING_PCM_DOUBLE_BIG_ENDIAN
+        val bytes = when (encoding) {
+            C.ENCODING_PCM_16BIT -> 2
+            C.ENCODING_PCM_24BIT, C.ENCODING_PCM_24BIT_BIG_ENDIAN -> 3
+            C.ENCODING_PCM_DOUBLE, C.ENCODING_PCM_DOUBLE_BIG_ENDIAN -> 8
+            else -> 4
+        }
+        val frames = (rate * seconds).toInt()
+        val b = ByteBuffer.allocateDirect(frames * 2 * bytes).order(if (big) ByteOrder.BIG_ENDIAN else ByteOrder.LITTLE_ENDIAN)
+        for (i in 0 until frames) {
+            val x = sin(2 * PI * hz * i / rate) * 0.5
+            repeat(2) {
+                when (encoding) {
+                    C.ENCODING_PCM_16BIT -> b.putShort((x * Short.MAX_VALUE).toInt().toShort())
+                    C.ENCODING_PCM_24BIT -> { val v = (x * 8_388_607).roundToInt(); b.put(v.toByte()); b.put((v shr 8).toByte()); b.put((v shr 16).toByte()) }
+                    C.ENCODING_PCM_24BIT_BIG_ENDIAN -> { val v = (x * 8_388_607).roundToInt(); b.put((v shr 16).toByte()); b.put((v shr 8).toByte()); b.put(v.toByte()) }
+                    C.ENCODING_PCM_32BIT, C.ENCODING_PCM_32BIT_BIG_ENDIAN -> b.putInt((x * 2_147_483_647.0).toInt())
+                    C.ENCODING_PCM_FLOAT, C.ENCODING_PCM_FLOAT_BIG_ENDIAN -> b.putFloat(x.toFloat())
+                    else -> b.putDouble(x)
+                }
+            }
+        }
+        b.flip()
+        return b
+    }
+
+    @Test fun everyEncodingThatSkipsTheChainIsDecodedWithTheRightByteOrder() {
+        val encodings = listOf(
+            C.ENCODING_PCM_24BIT, C.ENCODING_PCM_24BIT_BIG_ENDIAN, C.ENCODING_PCM_32BIT, C.ENCODING_PCM_32BIT_BIG_ENDIAN,
+            C.ENCODING_PCM_FLOAT, C.ENCODING_PCM_FLOAT_BIG_ENDIAN, C.ENCODING_PCM_DOUBLE, C.ENCODING_PCM_DOUBLE_BIG_ENDIAN,
+        )
+        for (encoding in encodings) {
+            fun band(hz: Double): Int {
+                ShadowSystemClock.advanceBy(Duration.ofMillis(400))
+                VisualizerTap.listen()
+                try {
+                    val buffer = toneAs(encoding, hz, 0.5)
+                    val limit = buffer.limit()
+                    val before = VisualizerTap.framesHeard
+                    VisualizerTap.feed(buffer, 0, limit, encoding, 2, 48_000)
+                    assertEquals("frames heard, encoding $encoding", 24_000L, VisualizerTap.framesHeard - before)
+                    // Read in place: the caller's buffer is left as it was.
+                    assertEquals(0, buffer.position())
+                    assertEquals(limit, buffer.limit())
+                    assertTrue(VisualizerTap.window(FloatArray(1024)))
+                    return loudestBand()
+                } finally {
+                    VisualizerTap.stop()
+                }
+            }
+            val low = band(110.0)
+            val high = band(5_000.0)
+            assertTrue("encoding $encoding: 110 Hz peaked in band $low", low < Spectrum.BANDS / 3)
+            assertTrue("encoding $encoding: 5 kHz peaked in band $high", high > Spectrum.BANDS * 2 / 3)
+        }
+    }
+
+    @Test fun theRateStaysCurrentWithoutAListener() {
+        // A float feed (48 kHz) leaves its rate; the chain's tee then announces 44.1 kHz while nobody listens, as the
+        // in-app GaplessAppTest sees it (it reads sampleRate with no visualizer on screen).
+        ShadowSystemClock.advanceBy(Duration.ofMillis(400))
+        VisualizerTap.listen()
+        try {
+            val buffer = toneAs(C.ENCODING_PCM_FLOAT, 440.0, 0.2)
+            VisualizerTap.feed(buffer, 0, buffer.limit(), C.ENCODING_PCM_FLOAT, 2, 48_000)
+            assertEquals(48_000, VisualizerTap.sampleRate)
+        } finally {
+            VisualizerTap.stop()
+        }
+        assertFalse(VisualizerTap.listening)
+        VisualizerTap.flush(44_100, 2, C.ENCODING_PCM_16BIT)
+        assertEquals(44_100, VisualizerTap.sampleRate)
+        // And a tee buffer without a listener keeps it so.
+        VisualizerTap.flush(96_000, 2, C.ENCODING_PCM_16BIT)
+        VisualizerTap.handleBuffer(tone16(440.0, 0.1, 96_000))
+        assertEquals(96_000, VisualizerTap.sampleRate)
+    }
+
+    /** An inner sink that takes only [sliceFrames] frames a call, and returns false until the buffer is drained. */
+    private class Slicing(inner: AudioSink, private val sliceBytes: Int) : ForwardingAudioSink(inner) {
+        var calls = 0
+        val positionsAfter = mutableListOf<Int>()
+        override fun handleBuffer(buffer: ByteBuffer, presentationTimeUs: Long, encodedAccessUnitCount: Int): Boolean {
+            calls++
+            buffer.position(buffer.position() + minOf(sliceBytes, buffer.remaining()))
+            positionsAfter += buffer.position()
+            return !buffer.hasRemaining()
+        }
+    }
+
+    private fun partialWrites(encoding: Int) {
+        ShadowSystemClock.advanceBy(Duration.ofMillis(400))
+        val bytesPerFrame = if (encoding == C.ENCODING_PCM_32BIT || encoding == C.ENCODING_PCM_FLOAT) 8 else 6
+        val slicing = Slicing(DefaultAudioSink.Builder(context).setEnableFloatOutput(true).build(), 4_000 * bytesPerFrame)
+        val sink = VisualizerSink(slicing, floatOutput = true)
+        VisualizerTap.listen()
+        try {
+            sink.configure(AudioSink.AudioSinkConfig.Builder(pcm(encoding)).build())
+            val buffer = toneAs(encoding, 440.0, 0.6)
+            val limit = buffer.limit()
+            val before = VisualizerTap.framesHeard
+            var tries = 0
+            while (!sink.handleBuffer(buffer, 0, 1)) check(++tries < 50)
+            assertTrue("calls ${slicing.calls}", slicing.calls > 1)
+            // The buffer is as the inner sink left it: every slice moved the position, the limit never moved.
+            assertEquals(slicing.calls, slicing.positionsAfter.size)
+            assertEquals(limit, buffer.position())
+            assertEquals(limit, buffer.limit())
+            assertEquals(slicing.positionsAfter.sorted(), slicing.positionsAfter)
+            // Every frame exactly once, whatever the slicing.
+            assertEquals(28_800L, VisualizerTap.framesHeard - before)
+        } finally {
+            VisualizerTap.stop()
+            sink.reset()
+        }
+    }
+
+    @Test fun aBufferTakenInSlicesIsHeardOnceInFloat() = partialWrites(C.ENCODING_PCM_FLOAT)
+
+    @Test fun aBufferTakenInSlicesIsHeardOnceIn32Bit() = partialWrites(C.ENCODING_PCM_32BIT)
+
+    @Test fun switchingFrom24BitTo16BitWithoutAFlushLeavesOnlyTheTeeToHear() {
+        // The sink is configured again with no flush between (a song ending into one of another depth). The inner sink
+        // here takes everything but runs no chain, so any frame counted after the switch would be the wrapper's: the
+        // 16-bit buffer must add none (in the real sink the chain's tee hears it, once).
+        ShadowSystemClock.advanceBy(Duration.ofMillis(400))
+        val inner = Slicing(DefaultAudioSink.Builder(context).setEnableFloatOutput(true).build(), Int.MAX_VALUE)
+        val sink = VisualizerSink(inner, floatOutput = true)
+        VisualizerTap.listen()
+        try {
+            sink.configure(AudioSink.AudioSinkConfig.Builder(pcm(C.ENCODING_PCM_24BIT)).build())
+            val before = VisualizerTap.framesHeard
+            assertTrue(sink.handleBuffer(tone24(440.0, 0.2), 0, 1))
+            assertEquals(9_600L, VisualizerTap.framesHeard - before)
+            sink.configure(AudioSink.AudioSinkConfig.Builder(pcm(C.ENCODING_PCM_16BIT)).build())
+            assertTrue(sink.handleBuffer(tone16(440.0, 0.2), 200_000, 1))
+            assertEquals(9_600L, VisualizerTap.framesHeard - before)
+            // And back to hi-res: the wrapper hears again.
+            sink.configure(AudioSink.AudioSinkConfig.Builder(pcm(C.ENCODING_PCM_24BIT)).build())
+            assertTrue(sink.handleBuffer(tone24(440.0, 0.2), 400_000, 1))
+            assertEquals(19_200L, VisualizerTap.framesHeard - before)
         } finally {
             VisualizerTap.stop()
             sink.reset()

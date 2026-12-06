@@ -40,12 +40,7 @@ class VisualizerSink(sink: AudioSink, private val floatOutput: Boolean) : Forwar
         val from = buffer.position()
         val handled = super.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount)
         val to = buffer.position()
-        if (to > from) {
-            val taken = buffer.duplicate()
-            taken.limit(to)
-            taken.position(from)
-            VisualizerTap.feed(taken, encoding, ch, rate)
-        }
+        if (to > from) VisualizerTap.feed(buffer, from, to, encoding, ch, rate)
         return handled
     }
 
