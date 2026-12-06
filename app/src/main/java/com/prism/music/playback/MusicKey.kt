@@ -228,4 +228,186 @@ object KeyDetector {
         if (x == 0.0 && y == 0.0) return 0.0
         return atan2(y, x) / (2 * PI) * 100
     }
+
+    /**
+     * Streaming key detector for full-song scans: processes one FFT frame at a time as decoded PCM arrives, keeping
+     * only each frame's energy, tuning vector, and 10-cent sub-semitone bass/treble histograms (~1 KB/frame instead of
+     * ~22 KB/frame for raw spectra, ~0.5 MB for a 6-minute song instead of ~11.5 MB).
+     */
+    class Stream(private val rate: Int) {
+        private val n: Int = run {
+            var v = 1
+            while (v * 2 <= rate * 0.75) v *= 2
+            v * 2
+        }
+        private val hop = n / 2
+        private val fft = Fft(n)
+        private val window = DoubleArray(n) { 0.5 - 0.5 * cos(2 * PI * it / n) }
+        private val df = rate.toDouble() / n
+        private val lo = (LOW_HZ / df).toInt().coerceAtLeast(1)
+        private val hi = minOf((HIGH_HZ / df).toInt(), n / 2 - 2)
+        private val width = hi + 2
+        private val re = DoubleArray(n)
+        private val im = DoubleArray(n)
+        private val mag = DoubleArray(width)
+        private val prefix = DoubleArray(width + 1)
+        private val buf = FloatArray(n)
+        private var bufLen = 0
+        private var totalSamples = 0L
+
+        private val binSub = IntArray(hi + 1)
+        private val binBass = BooleanArray(hi + 1)
+
+        init {
+            for (k in lo..hi) {
+                val midi0 = 69 + 12 * ln(k * df / 440.0) / ln(2.0)
+                binSub[k] = Math.floorMod((midi0 * SUB_PER_SEMI).roundToInt(), SUB_BINS)
+                binBass[k] = k * df < BASS_TOP_HZ
+            }
+        }
+
+        private var energies = DoubleArray(256)
+        private var tuneX = DoubleArray(256)
+        private var tuneY = DoubleArray(256)
+        private val frameChunks = ArrayList<FloatArray>()
+        private var frames = 0
+
+        fun add(pcm: FloatArray, length: Int = pcm.size) {
+            totalSamples += length
+            var src = 0
+            while (src < length) {
+                val take = minOf(length - src, n - bufLen)
+                System.arraycopy(pcm, src, buf, bufLen, take)
+                bufLen += take
+                src += take
+                if (bufLen == n) {
+                    processFrame()
+                    System.arraycopy(buf, hop, buf, 0, n - hop)
+                    bufLen = n - hop
+                }
+            }
+        }
+
+        private fun processFrame() {
+            for (i in 0 until n) { re[i] = buf[i] * window[i]; im[i] = 0.0 }
+            fft.transform(re, im)
+            var e = 0.0
+            for (k in 0 until width) {
+                val m = sqrt(re[k] * re[k] + im[k] * im[k])
+                mag[k] = m
+                e += m * m
+            }
+            // Whiten in place (depends only on this frame).
+            prefix[0] = 0.0
+            for (k in 0 until width) prefix[k + 1] = prefix[k] + mag[k]
+            for (k in 0 until width) {
+                if (k < lo || k > hi) { mag[k] = 0.0; continue }
+                val half = maxOf(2, (k * 0.12).roundToInt())
+                val a = maxOf(0, k - half); val b = minOf(width - 1, k + half)
+                val mean = (prefix[b + 1] - prefix[a]) / (b - a + 1)
+                mag[k] = (mag[k] - mean).coerceAtLeast(0.0)
+            }
+            // Tuning vector for this frame.
+            var fx = 0.0; var fy = 0.0
+            for (k in maxOf(lo, 2)..hi - 1) {
+                val v = mag[k]
+                if (v <= 0 || v < mag[k - 1] || v < mag[k + 1]) continue
+                val a = mag[k - 1]; val c = mag[k + 1]
+                val denom = a - 2 * v + c
+                val shift = if (denom != 0.0) 0.5 * (a - c) / denom else 0.0
+                val freq = (k + shift) * df
+                if (freq < 100) continue
+                val cents = 1200 * ln(freq / 440.0) / ln(2.0)
+                val angle = 2 * PI * cents / 100
+                fx += v * cos(angle); fy += v * sin(angle)
+            }
+            if (frames == energies.size) {
+                val next = energies.size * 2
+                energies = energies.copyOf(next)
+                tuneX = tuneX.copyOf(next)
+                tuneY = tuneY.copyOf(next)
+            }
+            energies[frames] = e
+            tuneX[frames] = fx
+            tuneY[frames] = fy
+
+            val cIdx = frames / CHUNK_FRAMES
+            val cOff = (frames % CHUNK_FRAMES) * FRAME_FLOATS
+            if (cIdx == frameChunks.size) frameChunks.add(FloatArray(CHUNK_FRAMES * FRAME_FLOATS))
+            val chunk = frameChunks[cIdx]
+            val trebleOff = cOff + SUB_BINS
+            for (k in lo..hi) {
+                val v = mag[k].toFloat()
+                if (v <= 0f) continue
+                val s = binSub[k]
+                if (binBass[k]) chunk[cOff + s] += v else chunk[trebleOff + s] += v
+            }
+            frames++
+        }
+
+        fun finish(): MusicKey? {
+            if (totalSamples < n.toLong() * 8 || frames == 0) return null
+            val loud = energies.copyOf(frames).also { it.sort() }[frames / 2] * 0.05
+            var tx = 0.0; var ty = 0.0
+            for (f in 0 until frames) if (energies[f] >= loud) { tx += tuneX[f]; ty += tuneY[f] }
+            val tuning = if (tx == 0.0 && ty == 0.0) 0.0 else atan2(ty, tx) / (2 * PI) * 100
+
+            val coverB = DoubleArray(12); val coverT = DoubleArray(12)
+            for (k in lo..hi) {
+                val midi = 69 + 12 * ln(k * df / 440.0) / ln(2.0) - tuning / 100
+                val nearest = midi.roundToInt()
+                val weight = 1 - 2 * abs(midi - nearest)
+                if (weight <= 0) continue
+                val pc = Math.floorMod(nearest, 12)
+                if (binBass[k]) coverB[pc] += weight else coverT[pc] += weight
+            }
+            val subPc = IntArray(SUB_BINS) { -1 }
+            val subW = DoubleArray(SUB_BINS)
+            for (s in 0 until SUB_BINS) {
+                val midi = s.toDouble() / SUB_PER_SEMI - tuning / 100.0
+                val nearest = midi.roundToInt()
+                val weight = 1.0 - 2.0 * abs(midi - nearest)
+                if (weight > 0) { subPc[s] = Math.floorMod(nearest, 12); subW[s] = weight }
+            }
+
+            val bass = DoubleArray(12); val treble = DoubleArray(12)
+            val fb = DoubleArray(12); val ft = DoubleArray(12)
+            for (f in 0 until frames) {
+                if (energies[f] < loud) continue
+                val chunk = frameChunks[f / CHUNK_FRAMES]
+                val cOff = (f % CHUNK_FRAMES) * FRAME_FLOATS
+                val trebleOff = cOff + SUB_BINS
+                fb.fill(0.0); ft.fill(0.0)
+                for (s in 0 until SUB_BINS) {
+                    val pc = subPc[s]
+                    if (pc < 0) continue
+                    val w = subW[s]
+                    val vb = chunk[cOff + s]
+                    if (vb > 0f) fb[pc] += vb * w
+                    val vt = chunk[trebleOff + s]
+                    if (vt > 0f) ft[pc] += vt * w
+                }
+                var sb = 0.0; var st = 0.0
+                for (i in 0 until 12) {
+                    if (coverB[i] > 0) fb[i] /= coverB[i] else fb[i] = 0.0
+                    if (coverT[i] > 0) ft[i] /= coverT[i] else ft[i] = 0.0
+                    sb += fb[i]; st += ft[i]
+                }
+                if (sb > 0) for (i in 0 until 12) bass[i] += fb[i] / sb
+                if (st > 0) for (i in 0 until 12) treble[i] += ft[i] / st
+            }
+            frameChunks.clear()
+            val sb = bass.sum(); val st = treble.sum()
+            if (st <= 0) return null
+            val chroma = DoubleArray(12) { treble[it] / st + if (sb > 0) BASS_WEIGHT * bass[it] / sb else 0.0 }
+            return best(chroma)
+        }
+
+        private companion object {
+            const val SUB_PER_SEMI = 10
+            const val SUB_BINS = 12 * SUB_PER_SEMI
+            const val FRAME_FLOATS = SUB_BINS * 2
+            const val CHUNK_FRAMES = 64
+        }
+    }
 }
