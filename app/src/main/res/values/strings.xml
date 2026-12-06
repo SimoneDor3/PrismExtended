@@ -4118,6 +4118,9 @@
     <string name="eq_custom">Custom</string>
     <!-- #519: on the Equalizer screen, when Android refuses the effects the equalizer needs. -->
     <string name="eq_refused">Android is refusing sound effects right now. Restarting the phone fixes it.</string>
+    <string name="compatible_equalizer">Compatible equalizer</string>
+    <string name="compatible_equalizer_info">Try this if there\'s no sound while the equalizer is on. It uses Android\'s plain equalizer, which works on more phones but has fewer bands (most have 5), so neighboring sliders are combined. Prism never turns this on by itself.</string>
+    <string name="compatible_equalizer_keywords">no sound silent equalizer compatibility plain 5 band</string>
     <string name="audio_quality_x">%1$s quality</string>
     <!-- A Look's areas, as listed in "Changes your theme, colors and icons". -->
     <string name="area_theme">theme</string>
