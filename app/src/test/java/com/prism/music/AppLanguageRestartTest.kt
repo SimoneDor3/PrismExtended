@@ -110,6 +110,23 @@ class AppLanguageRestartTest {
         assertFalse(AppLanguage.changed(context, "", config("fr-FR")))
     }
 
+    // Second read (Neon high, 1.8.9.5): the Language page's own pick, and a configuration with no language.
+    @Test fun pickingTheSameLanguageWrittenAnotherWayIsNoRestart() {
+        assertTrue(AppLanguage.alreadyPicked("id", "in"))
+        assertTrue(AppLanguage.alreadyPicked("zh-TW", "zh-Hant-TW"))
+        assertTrue(AppLanguage.alreadyPicked("en", "en-US"))
+        assertTrue(AppLanguage.alreadyPicked(AppLanguage.PHONE, AppLanguage.PHONE))
+        assertFalse(AppLanguage.alreadyPicked("ja", "en-US"))
+        assertFalse(AppLanguage.alreadyPicked("en", AppLanguage.PHONE))
+        assertFalse(AppLanguage.alreadyPicked(AppLanguage.PHONE, "en"))
+    }
+
+    @Test fun aConfigurationWithNoLanguageNeverThrows() {
+        val empty = Configuration().apply { setLocales(LocaleList.getEmptyLocaleList()) }
+        AppLanguage.changed(context, "en-US", empty)
+        AppLanguage.afterChange(context, "en-US", empty, restart = { }, clock = { 0L })
+    }
+
     @Test @Config(sdk = [32]) fun belowAndroid13APickedLanguageIgnoresThePhones() {
         context.getSharedPreferences("language", Context.MODE_PRIVATE).edit().putString("tag", "zh-TW").commit()
         assertFalse(AppLanguage.changed(context, "zh-CN", config("fr-FR")))

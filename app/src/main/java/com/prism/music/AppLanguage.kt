@@ -31,17 +31,27 @@ object AppLanguage {
     /** The picked language's tag ("es", "pt-BR"), or [PHONE]. */
     fun picked(c: Context): String =
         if (Build.VERSION.SDK_INT >= 33) {
-            c.getSystemService(android.app.LocaleManager::class.java)?.applicationLocales?.toLanguageTags().orEmpty()
+            // Second read (I205): a phone maker's LocaleManager that throws reads as "follow the phone", never a crash.
+            runCatching { c.getSystemService(android.app.LocaleManager::class.java)?.applicationLocales?.toLanguageTags() }.getOrNull().orEmpty()
         } else prefs(c).getString("tag", PHONE).orEmpty()
 
     /** Switches to [tag] ([PHONE] to follow the phone) and restarts Prism in it. */
     fun pick(c: Context, tag: String) {
-        if (tag == picked(c)) return
+        if (alreadyPicked(tag, picked(c))) return
+        // A pick by hand is a real change: the loop guard of [afterChange] starts over.
+        prefs(c).edit().remove("restart_for").remove("restart_at").commit()
         if (Build.VERSION.SDK_INT >= 33) {
             c.getSystemService(android.app.LocaleManager::class.java)?.applicationLocales = LocaleList.forLanguageTags(tag)
         } else prefs(c).edit().putString("tag", tag).commit()
         restart(c)
     }
+
+    /** Whether [tag] is already the picked language [now] (the same language written another way counts: no restart). */
+    internal fun alreadyPicked(tag: String, now: String): Boolean =
+        tag == now || (tag != PHONE && now != PHONE && same(tag, first(now)))
+
+    /** A configuration's first language tag, or "" when it has none. */
+    private fun firstTag(conf: Configuration): String = if (conf.locales.isEmpty) "" else conf.locales[0].toLanguageTag()
 
     /** Prism started again in the language it's in now (text read once, like menus' labels, is read again). */
     fun restart(c: Context) {
@@ -56,8 +66,8 @@ object AppLanguage {
      * picked in Prism is applied by [wrap], not here).
      */
     fun shown(c: Context): String =
-        if (Build.VERSION.SDK_INT >= 33) first(picked(c)).ifEmpty { c.resources.configuration.locales[0].toLanguageTag() }
-        else android.content.res.Resources.getSystem().configuration.locales[0].toLanguageTag()
+        if (Build.VERSION.SDK_INT >= 33) first(picked(c)).ifEmpty { firstTag(c.resources.configuration) }
+        else firstTag(android.content.res.Resources.getSystem().configuration)
 
     /**
      * Whether a configuration change brings another language than [was] (Prism's language changed outside Prism:
@@ -74,7 +84,7 @@ object AppLanguage {
         if (was.isEmpty()) return false
         val picked = picked(c)
         if (Build.VERSION.SDK_INT < 33 && picked != PHONE) return false
-        val tag = (if (Build.VERSION.SDK_INT >= 33) first(picked) else "").ifEmpty { now.locales[0].toLanguageTag() }
+        val tag = (if (Build.VERSION.SDK_INT >= 33) first(picked) else "").ifEmpty { firstTag(now) }
         return !same(was, tag)
     }
 
@@ -87,7 +97,7 @@ object AppLanguage {
         restart: (Context) -> Unit = ::restart, clock: () -> Long = System::currentTimeMillis,
     ): String {
         if (!changed(c, was, now)) return was
-        val to = (if (Build.VERSION.SDK_INT >= 33) first(picked(c)) else "").ifEmpty { now.locales[0].toLanguageTag() }
+        val to = (if (Build.VERSION.SDK_INT >= 33) first(picked(c)) else "").ifEmpty { firstTag(now) }
         val p = prefs(c)
         val at = clock()
         val again = p.getString("restart_for", null) == key(to) && at - p.getLong("restart_at", 0L) in 0 until RESTART_GUARD_MS
