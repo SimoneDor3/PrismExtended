@@ -438,9 +438,10 @@ class PlayerConnection(private val context: Context, private val c: AppContainer
     private fun startFiltered(songs: List<Song>, startIndex: Int, source: QueueSource, shuffle: Boolean, rest: (suspend () -> List<Song>?)?) {
         // C5 (I124, I177): with no network only what plays without one goes in the queue, so play, shuffle and skip never
         // land on a song that would wait for a stream that can't come. Later pages of a long list are filtered the same way.
-        if (!c.network.isOnline() && songs.any { !c.availableOffline(it.id) }) {
-            val (kept, at) = OfflineQueue.playable(songs, startIndex) { c.availableOffline(it.id) }
-                ?: run { reportError(tr(R.string.you_re_offline_check_your_connection)); return }
+        // When none of them is on the phone the queue starts as it always did (the player says it's offline), rather
+        // than not starting at all.
+        if (songs.any { !c.availableOffline(it.id) } && songs.any { c.availableOffline(it.id) } && !c.network.isOnline()) {
+            val (kept, at) = OfflineQueue.playable(songs, startIndex) { c.availableOffline(it.id) } ?: return
             val offlineRest = rest?.let { r -> suspend { r()?.filter { c.availableOffline(it.id) } } }
             startFiltered(kept, at, source, shuffle, offlineRest)
             return
