@@ -5462,6 +5462,9 @@
     <string name="dd_sections_in_local_files">Sections in Local files</string>
     <string name="dd_sections_keywords">local files sections tabs order songs favorites artists albums recently added edit</string>
     <string name="dd_space_used">%1$s used</string>
+    <string name="dd_clear_smart_what">This removes the songs Smart Downloads saved ahead and the ones kept from streaming.</string>
+    <string name="dd_clear_saved_covers_what">This removes every animated cover you saved from the player.</string>
+    <string name="dd_clear_recent_covers_what">This removes the animated covers kept from songs you played lately.</string>
     <string name="dd_use_mobile_data_for">Use mobile data for</string>
     <string name="dd_use_saving_covers">Saving animated covers</string>
     <string name="dd_use_measuring">Checking loudness and tempo</string>
