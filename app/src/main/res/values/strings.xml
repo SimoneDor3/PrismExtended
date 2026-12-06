@@ -83,6 +83,8 @@
     <string name="couldn_t_reach_github">Couldn\'t reach GitHub</string>
     <string name="from_the_community">Community</string>
     <string name="browse_community_looks">Browse community Looks</string>
+    <string name="community_looks">Community Looks</string>
+    <string name="search_community_looks">Search by name, author or note</string>
     <string name="looks_people_shared_on_github">Looks people shared on GitHub</string>
     <string name="the_list_is_downloaded_from_prism">The list is downloaded from Prism\'s GitHub repository when you open it (GitHub sees the download, nothing else is sent). Each Look shows as a preview first, and can only change how Prism looks.</string>
     <string name="couldn_t_load_the_gallery">Couldn\'t load the gallery</string>
