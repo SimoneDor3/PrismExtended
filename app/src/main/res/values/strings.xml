@@ -6145,4 +6145,13 @@
     <string name="spot_session_followed_artists_own_app_sub">Connect with Spotify\'s official API (needs Spotify Premium)</string>
     <!-- 1.8.9.5 (I127, #579): Cached songs row search keywords -->
     <string name="dd_saved_while_playing_keywords">cached songs cache offline saved while playing</string>
+    <!-- 1.8.9.5 Library: I167, I168, I170, I201 -->
+    <string name="hl_library_tabs">Tabs in Library</string>
+    <string name="hl_library_tabs_info">Choose which tabs show at the top of Library. Playlists always shows.</string>
+    <string name="hl_library_tabs_keywords">hide show library tabs songs albums artists history downloads</string>
+    <string name="folders_first">Folders: First</string>
+    <string name="folders_last">Folders: Last</string>
+    <string name="add_folder_to_queue">Add folder to queue</string>
+    <string name="select_all">Select all</string>
+    <string name="select_none">Select none</string>
 </resources>

@@ -116,6 +116,7 @@ class SettingsReachTest {
         Allowed("app_volume", Why.ELSEWHERE, "a level, not a setting: the player's volume slider (its choice, volume_control, has a row on Player)", "PlayerControls.kt" to "setAppVolume"),
         Allowed("queue_locked", Why.ELSEWHERE, "the queue's state: the lock button in the queue's header", "PlayerQueue.kt" to "setQueueLocked"),
         Allowed("dj_flow", Why.ELSEWHERE, "picked where DJ mode is switched on: the DJ chips in the queue", "PlayerQueue.kt" to "setDjFlow"),
+        Allowed("library_folders_last", Why.ELSEWHERE, "folders first or last: Library's Playlists sort menu", "LibraryScreen.kt" to "setLibraryFoldersLast"),
         // Prism TV's own settings pages (the phone's map leaves the TV's screens alone, plan §2.2).
         Allowed("tv_ambient_minutes", Why.TV, "TV pages: Settings on the TV", "TvSettingsPages.kt" to "setTvAmbientMinutes"),
         Allowed("tv_ambient_black", Why.TV, "TV pages: Settings on the TV", "TvSettingsPages.kt" to "setTvAmbientBlack"),
@@ -152,8 +153,6 @@ class SettingsReachTest {
         // line out (a key with a row and a line here fails). None may be left at the freeze: see theBuildWeeksKeysAreHomed.
         Allowed("floating_lyrics", Why.PENDING, "L2 floating lyrics: Lyrics & Sing"),
         Allowed("floating_lyrics_place", Why.PENDING, "L2: where the bubble was dragged (becomes ELSEWHERE, in the bubble's file)"),
-        Allowed("library_hidden_tabs", Why.PENDING, "I167 Library tabs shown: Home & Library"),
-        Allowed("library_folders_last", Why.PENDING, "I168 folders last: Library's sort sheet (becomes ELSEWHERE) or Home & Library"),
     )
 
     /**

@@ -111,10 +111,18 @@ fun HomeLibraryPage(bottomPadding: Dp, find: String? = null, showBack: Boolean =
     val columnsChanged = reset.add(tr(R.string.covers_across), s.library.columns, d.library.columns, { it.label }) { prefs.setLibraryColumns(it) }
     val detailsChanged = reset.add(tr(R.string.details_under_each_one), s.library.subtitles, d.library.subtitles, onOff) { prefs.setLibrarySubtitles(it) }
     val tabs = libraryTabs
+    val hideableTabs = tabs.filter { it.first != "PLAYLISTS" }
+    val hiddenTabsChanged = reset.add(
+        tr(R.string.hl_library_tabs), s.library.hiddenTabs, d.library.hiddenTabs,
+        { hidden -> shownWords(hideableTabs.filter { it.first !in hidden }.map { it.second }) },
+    ) { prefs.setLibraryHiddenTabs(it) }
+    val visibleTabs = tabs.filter { it.first == "PLAYLISTS" || it.first !in s.library.hiddenTabs }
     // "LOCAL" (On this phone) was a tab before Local files got its own page: Playlists stands in for it.
-    val startTab = s.library.startTab.takeIf { k -> tabs.any { it.first == k } } ?: "PLAYLISTS"
+    // A hidden tab falls back to Playlists too (I167, #711).
+    val startTab = s.library.startTab.takeIf { k -> visibleTabs.any { it.first == k } } ?: "PLAYLISTS"
     val tabName: (String) -> String = { k -> tabs.firstOrNull { it.first == k }?.second ?: k }
-    val startTabChanged = reset.add(tr(R.string.open_library_on), startTab, d.library.startTab, tabName) { prefs.setLibraryStartTab(it) }
+    // The stored tab is what Reset compares (a hidden one stays stored and shows as its fallback), so Reset puts it back too.
+    val startTabChanged = reset.add(tr(R.string.open_library_on), s.library.startTab, d.library.startTab, { k -> tabName(if (visibleTabs.any { it.first == k }) k else "PLAYLISTS") }) { prefs.setLibraryStartTab(it) }
     val songAndVideoChanged = reset.add(tr(R.string.a_song_and_its_video_as), s.mergeLikedVideos, d.mergeLikedVideos, onOff) { prefs.setMergeLikedVideos(it) }
     // 1.8.7.5: the two rows of show-chips no longer share the name "Show".
     val listsShowTitle = tr(R.string.hl_show_in_lists)
@@ -186,7 +194,16 @@ fun HomeLibraryPage(bottomPadding: Dp, find: String? = null, showBack: Boolean =
                 info = tr(R.string.in_the_grid_auto_fits_as), changed = columnsChanged,
             ) { prefs.setLibraryColumns(it) }
             SwitchRow(tr(R.string.details_under_each_one), s.library.subtitles, info = tr(R.string.song_counts_owners_and_years), changed = detailsChanged) { prefs.setLibrarySubtitles(it) }
-            PickListRow(tr(R.string.open_library_on), tabs.map { it.first }, startTab, tabName, changed = startTabChanged, searchable = false) { prefs.setLibraryStartTab(it) }
+            ShowChipsRow(
+                tr(R.string.hl_library_tabs),
+                hideableTabs.map { (key, label) ->
+                    ShowOption(label, key !in s.library.hiddenTabs) { show ->
+                        prefs.setLibraryHiddenTabs(if (show) s.library.hiddenTabs - key else s.library.hiddenTabs + key)
+                    }
+                },
+                info = tr(R.string.hl_library_tabs_info), changed = hiddenTabsChanged,
+            )
+            PickListRow(tr(R.string.open_library_on), visibleTabs.map { it.first }, startTab, tabName, changed = startTabChanged, searchable = false) { prefs.setLibraryStartTab(it) }
             // From Recommendations (plan §2.11): it is about what Liked songs lists.
             SwitchRow(
                 tr(R.string.a_song_and_its_video_as), s.mergeLikedVideos,
@@ -413,6 +430,7 @@ val homeLibraryIndex: List<SettingEntry> by lazy {
         SettingEntry(page, g.library, tr(R.string.hl_view), words(R.string.playlists_as, R.string.albums_as, R.string.artists_as, R.string.grid_list_view, R.string.hl_view_keywords)),
         SettingEntry(page, g.library, tr(R.string.covers_across), tr(R.string.columns_grid_two_three_four)),
         SettingEntry(page, g.library, tr(R.string.details_under_each_one), tr(R.string.subtitles_counts_song_count_owner_year)),
+        SettingEntry(page, g.library, tr(R.string.hl_library_tabs), tr(R.string.hl_library_tabs_keywords)),
         SettingEntry(page, g.library, tr(R.string.open_library_on), tr(R.string.start_tab)),
         SettingEntry(page, g.library, tr(R.string.a_song_and_its_video_as), words(R.string.merge_liked_music_video_duplicate_same, R.string.liked_songs)),
         // Lists: the two chips of Show by their own names.
