@@ -1383,11 +1383,11 @@ private fun OpenPlaylistLinkDialog(onDismiss: () -> Unit, onOpen: (String) -> Un
     )
 }
 
-/** Songs' "From" chip: "Liked songs", "Liked songs + 2 playlists", "3 playlists". */
+/** Songs' "From" chip and picker summary: "Liked songs", "Liked songs + 2 playlists", "3 playlists", or "None chosen". */
 internal fun songsFromLabel(from: com.prism.music.data.SongsFrom): String = listOfNotNull(
     tr(R.string.liked_songs).takeIf { from.liked },
     from.playlists.size.takeIf { it > 0 }?.let { trp(R.plurals.n_playlists, it) },
-).joinToString(" + ")
+).joinToString(" + ").ifEmpty { tr(R.string.none_chosen) }
 
 /** Library → Songs → From (1.8.3, #382; 1.8.9.5, #736): search, A to Z, scroll bar, Select all / none. Only a view. */
 @Composable
@@ -1398,9 +1398,13 @@ internal fun SongsFromSheet(
     onDone: (com.prism.music.data.SongsFrom) -> Unit,
 ) {
     val validIds = remember(playlists) { playlists.mapTo(HashSet()) { it.id } }
+    val byNorm = remember(playlists) { playlists.associateBy { it.id.removePrefix("VL") } }
     val clean = remember(current, validIds) { current.onlyIn(validIds) }
     var liked by remember(clean) { mutableStateOf(clean.liked) }
-    val picked = remember(clean) { androidx.compose.runtime.mutableStateListOf<String>().apply { addAll(clean.playlists) } }
+    val initialPicked = remember(clean, validIds, byNorm) {
+        clean.playlists.mapNotNull { id -> if (id in validIds) id else byNorm[id.removePrefix("VL")]?.id }.distinct()
+    }
+    val picked = remember(initialPicked) { androidx.compose.runtime.mutableStateListOf<String>().apply { addAll(initialPicked) } }
     var query by rememberSaveable { mutableStateOf("") }
     var sortAZ by rememberSaveable { mutableStateOf(false) }
     val likedLabel = tr(R.string.liked_songs)
@@ -1478,7 +1482,18 @@ internal fun SongsFromSheet(
                     description = tr(R.string.scroll_through_the_list), thumbOnly = true,
                 ) { _ -> listState.layoutInfo.visibleItemsInfo.firstNotNullOfOrNull { marks[it.key as? String] } }
             }
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.End) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    songsFromLabel(com.prism.music.data.SongsFrom(liked, picked.toList())),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(start = 8.dp).testTag("fromSummary"),
+                )
                 PrismTextButton(onClick = onDismiss) { Text(tr(R.string.cancel)) }
                 // Nothing ticked would be an empty tab: it needs one or the other.
                 PrismTextButton(onClick = { onDone(com.prism.music.data.SongsFrom(liked, picked.toList())); onDismiss() }, enabled = liked || picked.isNotEmpty(), modifier = Modifier.testTag("fromDone")) {
