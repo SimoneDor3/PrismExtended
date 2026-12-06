@@ -230,7 +230,7 @@ fun BringHistoryScreen(bottomPadding: Dp) {
                                 val peek = result.peek
                                 looking = false
                                 when {
-                                    peek == null -> message = result.error ?: tr(R.string.imp_cant_read)
+                                    peek == null -> message = result.error ?: tr(R.string.imp_lastfm_err_unreadable)
                                     peek.isEmpty -> message = peek.since?.let { tr(R.string.imp_lastfm_nothing_new, day(it)) } ?: tr(R.string.imp_lastfm_none)
                                     else -> lastFmPeek = peek
                                 }

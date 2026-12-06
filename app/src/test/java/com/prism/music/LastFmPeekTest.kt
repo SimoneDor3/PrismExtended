@@ -116,4 +116,11 @@ class LastFmPeekTest {
             assertEquals(tr(R.string.imp_lastfm_err_private), HistoryImports.lastFmPreviewError(e))
         }
     }
+
+    @Test fun parseFailureShowsPlainUnreadableReasonNotCantRead() {
+        val parseErr = kotlinx.serialization.SerializationException("Unexpected JSON token")
+        assertEquals(tr(R.string.imp_lastfm_err_unreadable), HistoryImports.lastFmPreviewError(parseErr))
+        val unexpected = IllegalStateException("bad payload")
+        assertEquals(tr(R.string.imp_lastfm_err_unreadable), HistoryImports.lastFmPreviewError(unexpected))
+    }
 }
