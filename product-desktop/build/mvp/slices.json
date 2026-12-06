@@ -8,7 +8,7 @@
   "S0.4": {
     "base": "31d9f6749ba8169941f9caee298a88307cae512e",
     "started": "2026-12-06",
-    "tests_locked": "321a6eaa7fd4caa5a9ee745dd82f950f9379d883",
-    "guarded": "321a6eaa7fd4caa5a9ee745dd82f950f9379d883"
+    "tests_locked": "704199150c23a2f22419ea9a362c3e6bfcd82051",
+    "guarded": null
   }
 }

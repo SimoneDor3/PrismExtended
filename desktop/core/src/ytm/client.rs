@@ -18,6 +18,10 @@ pub const ORIGIN: &str = "https://music.youtube.com";
 pub const USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
 pub const DEFAULT_CLIENT_VERSION: &str = "1.20260928.13.00";
 pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(20);
+/// A body over this is refused: no answer YouTube Music gives comes near it.
+const MAX_BODY: usize = 16 * 1024 * 1024;
+/// YouTube's `error.message` is cut to this many bytes in `YtError::Http`.
+const MAX_MESSAGE: usize = 512;
 
 static CLIENT_VERSION: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r#""INNERTUBE_CLIENT_VERSION":"([^"]+)""#).unwrap());
@@ -77,7 +81,7 @@ impl Locale {
 }
 
 /// `SAPISIDHASH {ts}_{sha1("{ts} {sapisid} {ORIGIN}")}`, with the cookie's `SAPISID`, else its `__Secure-3PAPISID`.
-/// `None` when the cookie has neither.
+/// `None` when the cookie has neither. An empty `SAPISID=` is signed as is, as `InnerTube.kt:119` does.
 pub fn authorization(cookie: &str, now_secs: u64) -> Option<String> {
     let (mut sapisid, mut secure) = (None, None);
     for part in cookie.split(';') {
@@ -100,7 +104,7 @@ pub fn authorization(cookie: &str, now_secs: u64) -> Option<String> {
 }
 
 /// What went wrong with a request. No variant holds a body, a header or the cookie; `message` is YouTube's own
-/// `error.message` only.
+/// `error.message` only, cut to `MAX_MESSAGE` bytes.
 #[derive(Debug)]
 pub enum YtError {
     Network,
@@ -141,11 +145,14 @@ struct Fetched {
 /// The InnerTube client. One per session; requests may run at once.
 pub struct InnerTube {
     http: reqwest::Client,
-    base_url: String,
+    /// `None` when the base given was refused (not https, nor http on 127.0.0.1 or localhost): every request then
+    /// fails with `YtError::Network`, so the cookie never goes out in plaintext.
+    base_url: Option<String>,
     session: Option<Session>,
     locale: Locale,
     /// Set when YouTube refused a request as "invalid argument" and its plain version went through: from then on
-    /// requests leave out the brand-account delegation, the visitor id and the locale.
+    /// requests leave out the brand-account delegation, the visitor id and the locale. One flag shared by requests
+    /// running at once, as Android's `plainContext` (`InnerTube.kt:211`).
     plain: AtomicBool,
     fetched: OnceCell<Fetched>,
 }
@@ -156,7 +163,8 @@ impl InnerTube {
     }
 
     /// Requests go to `{base_url}/youtubei/v1/…`, the version read to `{base_url}/`. `ORIGIN` stays in the headers
-    /// and the SAPISIDHASH whatever the base.
+    /// and the SAPISIDHASH whatever the base. A base that is not https, except http on 127.0.0.1 or localhost (the
+    /// tests' servers), is refused: requests then fail with `YtError::Network`.
     pub fn with_base_url(session: Option<Session>, locale: Locale, base_url: &str) -> InnerTube {
         let http = reqwest::Client::builder()
             .timeout(REQUEST_TIMEOUT)
@@ -164,7 +172,7 @@ impl InnerTube {
             .expect("the HTTP client builds");
         InnerTube {
             http,
-            base_url: base_url.trim_end_matches('/').to_owned(),
+            base_url: base_allowed(base_url).then(|| base_url.trim_end_matches('/').to_owned()),
             session,
             locale,
             plain: AtomicBool::new(false),
@@ -245,7 +253,9 @@ impl InnerTube {
     }
 
     /// Reads the live web client version (and a visitor id, when the session has none) once. Requests that arrive
-    /// together wait for it. On failure the constant stays.
+    /// together wait for it. On failure the constant stays for the client's life, and the page's HTTP status is not
+    /// checked (a page without the version leaves the constant): both as `InnerTube.kt:165-185`, whose
+    /// `versionChecked` is set in `finally`.
     async fn ensure_fetched(&self) {
         self.fetched
             .get_or_init(|| async {
@@ -253,15 +263,18 @@ impl InnerTube {
                     client_version: DEFAULT_CLIENT_VERSION.to_owned(),
                     visitor_data: String::new(),
                 };
+                let Some(base) = &self.base_url else {
+                    return f;
+                };
                 let page = self
                     .http
-                    .get(format!("{}/", self.base_url))
+                    .get(format!("{base}/"))
                     .header("User-Agent", USER_AGENT)
                     .send()
                     .await;
                 let Ok(html) = (match page {
-                    Ok(r) => r.text().await,
-                    Err(e) => Err(e),
+                    Ok(r) => read_body(r).await,
+                    Err(_) => Err(YtError::Network),
                 }) else {
                     return f;
                 };
@@ -281,11 +294,14 @@ impl InnerTube {
     }
 
     async fn post_once(&self, req: &Request, anonymous: bool) -> Result<String, YtError> {
+        let Some(base) = &self.base_url else {
+            return Err(YtError::Network);
+        };
         let plain = self.plain.load(Ordering::SeqCst);
         let payload = self.payload_with(&req.body, anonymous, plain);
         let url = format!(
-            "{}/youtubei/v1/{}?prettyPrint=false{}",
-            self.base_url, req.endpoint, req.query
+            "{base}/youtubei/v1/{}?prettyPrint=false{}",
+            req.endpoint, req.query
         );
         let mut b = self
             .http
@@ -302,12 +318,12 @@ impl InnerTube {
             b = b.header("X-Goog-Visitor-Id", visitor);
         }
         if let Some(s) = self.session.as_ref().filter(|_| !anonymous) {
-            b = b.header("Cookie", s.cookie.as_str());
+            b = b.header("Cookie", sensitive(&s.cookie)?);
             let now = SystemTime::now()
                 .duration_since(UNIX_EPOCH)
                 .map_or(0, |d| d.as_secs());
             if let Some(auth) = authorization(&s.cookie, now) {
-                b = b.header("Authorization", auth);
+                b = b.header("Authorization", sensitive(&auth)?);
             }
             b = b.header("X-Goog-AuthUser", s.auth_user.to_string());
         }
@@ -317,11 +333,15 @@ impl InnerTube {
             .await
             .map_err(|_| YtError::Network)?;
         let status = resp.status();
-        let text = resp.text().await.map_err(|_| YtError::Network)?;
+        let text = read_body(resp).await?;
         if !status.is_success() {
             let message = serde_json::from_str::<Value>(&text)
                 .ok()
-                .and_then(|v| json::str_at(Some(&v), &["error", "message"]));
+                .and_then(|v| json::str_at(Some(&v), &["error", "message"]))
+                .map(|mut m| {
+                    m.truncate(m.floor_char_boundary(MAX_MESSAGE));
+                    m
+                });
             return Err(YtError::Http {
                 status: status.as_u16(),
                 message,
@@ -331,7 +351,8 @@ impl InnerTube {
     }
 
     /// As the account, with the 400 rule of `InnerTube.kt:198-216`: on a 400 when not plain, set plain and retry once;
-    /// if the retry fails, clear plain and return the first error. The body comes back exactly as returned.
+    /// if the retry fails, clear plain and return the first error. The body comes back exactly as returned. Kept as
+    /// Android does: a request running at once with the retry sees plain set, and a failed retry clears it for all.
     pub async fn post_raw(&self, req: &Request) -> Result<String, YtError> {
         self.ensure_fetched().await;
         match self.post_once(req, false).await {
@@ -380,4 +401,39 @@ impl InnerTube {
     pub async fn continue_browse(&self, token: &str) -> Result<Value, YtError> {
         self.post(&req::continuation(req::BROWSE, token)).await
     }
+}
+
+/// https, or http on 127.0.0.1 or localhost.
+fn base_allowed(base: &str) -> bool {
+    let Ok(url) = reqwest::Url::parse(base) else {
+        return false;
+    };
+    match url.scheme() {
+        "https" => true,
+        "http" => matches!(url.host_str(), Some("127.0.0.1" | "localhost")),
+        _ => false,
+    }
+}
+
+/// A header value marked sensitive, so reqwest and its logs never print it. One that is not a valid header value
+/// (a line break) sends nothing and is a network error.
+fn sensitive(value: &str) -> Result<reqwest::header::HeaderValue, YtError> {
+    let mut v = reqwest::header::HeaderValue::from_str(value).map_err(|_| YtError::Network)?;
+    v.set_sensitive(true);
+    Ok(v)
+}
+
+/// The body as text, refused over `MAX_BODY`. Bytes that are not UTF-8 are replaced, as `Response::text` does.
+async fn read_body(mut resp: reqwest::Response) -> Result<String, YtError> {
+    if resp.content_length().is_some_and(|n| n > MAX_BODY as u64) {
+        return Err(YtError::Network);
+    }
+    let mut buf = Vec::new();
+    while let Some(chunk) = resp.chunk().await.map_err(|_| YtError::Network)? {
+        if buf.len() + chunk.len() > MAX_BODY {
+            return Err(YtError::Network);
+        }
+        buf.extend_from_slice(&chunk);
+    }
+    Ok(String::from_utf8_lossy(&buf).into_owned())
 }

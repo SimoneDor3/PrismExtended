@@ -44,7 +44,8 @@ pub fn browse(browse_id: &str, params: Option<&str>) -> Request {
     )
 }
 
-/// The next page of a `BROWSE` (`:418-419`) or `SEARCH` (`:586-590`) answer.
+/// The next page of a `BROWSE` (`:418-419`) or `SEARCH` (`:586-590`) answer. The token goes into the URL unencoded,
+/// as Android does.
 pub fn continuation(endpoint: &'static str, token: &str) -> Request {
     let mut r = request(endpoint, &[("continuation", text(Some(token)))]);
     r.query = format!("&ctoken={token}&continuation={token}&type=next");
