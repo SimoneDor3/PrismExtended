@@ -10,3 +10,4 @@ pub mod player {
     pub mod mpv;
 }
 pub mod stream;
+pub mod ytm;

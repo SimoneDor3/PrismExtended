@@ -80,6 +80,13 @@ fn inner(item: &Value) -> &Value {
     }
 }
 
+/// Field names only: a failing test must not print the owner's titles or ids.
+fn field_names(item: &Value) -> Vec<&str> {
+    item.as_object()
+        .map(|o| o.keys().map(String::as_str).collect())
+        .unwrap_or_default()
+}
+
 /// A list result: non-empty, and every item has a non-empty title and a non-empty id.
 fn check_items(name: &str, items: &[Value], title: &[&str], id: &[&str]) {
     assert!(!items.is_empty(), "{name}: the list is empty");
@@ -87,11 +94,13 @@ fn check_items(name: &str, items: &[Value], title: &[&str], id: &[&str]) {
         let item = inner(item);
         assert!(
             text(item, title).is_some(),
-            "{name}[{i}]: no non-empty {title:?} in {item}"
+            "{name}[{i}]: no non-empty {title:?}; fields: {:?}",
+            field_names(item)
         );
         assert!(
             text(item, id).is_some(),
-            "{name}[{i}]: no non-empty {id:?} in {item}"
+            "{name}[{i}]: no non-empty {id:?}; fields: {:?}",
+            field_names(item)
         );
     }
 }
@@ -99,7 +108,7 @@ fn check_items(name: &str, items: &[Value], title: &[&str], id: &[&str]) {
 fn check_list(name: &str, value: &Value, title: &[&str], id: &[&str]) {
     let items = value
         .as_array()
-        .unwrap_or_else(|| panic!("{name}: not a list: {value}"));
+        .unwrap_or_else(|| panic!("{name}: result is not a list"));
     check_items(name, items, title, id);
 }
 
@@ -169,7 +178,11 @@ fn s0_4_playlist() {
 fn s0_4_album() {
     let q = GetAlbumQuery::new(ytmapi_rs::common::AlbumID::from_raw(id("album_id")));
     let v = parsed("album", &q);
-    assert!(text(&v, &["title"]).is_some(), "album: no title in {v}");
+    assert!(
+        text(&v, &["title"]).is_some(),
+        "album: no title; fields: {:?}",
+        field_names(&v)
+    );
     check_list("album.tracks", &v["tracks"], &["title"], &["video_id"]);
 }
 
@@ -180,10 +193,15 @@ fn s0_4_artist() {
         "artist_channel_id",
     )));
     let v = parsed("artist", &q);
-    assert!(text(&v, &["name"]).is_some(), "artist: no name in {v}");
+    assert!(
+        text(&v, &["name"]).is_some(),
+        "artist: no name; fields: {:?}",
+        field_names(&v)
+    );
     assert!(
         text(&v, &["channel_id"]).is_some(),
-        "artist: no channel_id in {v}"
+        "artist: no channel_id; fields: {:?}",
+        field_names(&v)
     );
 }
 
@@ -209,14 +227,19 @@ fn s0_4_search_all() {
                 item,
                 &["title", "artist", "name", "playlist_name", "username"],
             );
-            assert!(t.is_some(), "search_all.{group}[{i}]: no title in {item}");
+            assert!(
+                t.is_some(),
+                "search_all.{group}[{i}]: no title; fields: {:?}",
+                field_names(item)
+            );
         }
     }
     assert!(total > 0, "search_all: every group is empty");
+    // Only groups the query returned are checked; a group the query is not sure to return may be absent.
     for group in ["songs", "albums", "artists"] {
-        let items = groups[group]
-            .as_array()
-            .unwrap_or_else(|| panic!("search_all has no {group} group"));
+        let Some(items) = groups.get(group).and_then(Value::as_array) else {
+            continue;
+        };
         let (t, i): (&[&str], &[&str]) = match group {
             "songs" => (&["title"], &["video_id"]),
             "albums" => (&["title"], &["album_id"]),
@@ -225,7 +248,8 @@ fn s0_4_search_all() {
         for (n, item) in items.iter().enumerate() {
             assert!(
                 text(item, t).is_some() && text(item, i).is_some(),
-                "search_all.{group}[{n}]: {item}"
+                "search_all.{group}[{n}]: missing {t:?} or {i:?}; fields: {:?}",
+                field_names(item)
             );
         }
     }
@@ -336,10 +360,14 @@ fn s0_4_watch_playlist() {
 fn s0_4_lyrics() {
     let q = GetLyricsQuery::new(LyricsID::from_raw(id("lyrics_id")));
     let v = parsed("lyrics", &q);
-    assert!(text(&v, &["lyrics"]).is_some(), "lyrics: no text in {v}");
+    assert!(
+        text(&v, &["lyrics"]).is_some(),
+        "lyrics: no text; fields: {:?}",
+        field_names(&v)
+    );
 }
 
-/// Every recording and `ids.json` is there, and none holds a cookie-shaped secret value (D-030).
+/// Every recording and `ids.json` is there, and no cookie value from `PRISM_YTM_COOKIE` (when set) appears in any recording (D-030).
 #[test]
 #[ignore = "needs local ytm recordings"]
 fn s0_4_all_recordings_present() {
@@ -365,6 +393,14 @@ fn s0_4_all_recordings_present() {
         "lyrics",
         "ids",
     ];
+    // Every cookie value (8 or more characters), with and without quotes, as the recorder guards.
+    let secrets: Vec<String> = std::env::var("PRISM_YTM_COOKIE")
+        .unwrap_or_default()
+        .split(';')
+        .filter_map(|p| p.trim().split_once('=').map(|(_, v)| v.trim().to_owned()))
+        .flat_map(|v| [v.clone(), v.trim_matches('"').to_owned()])
+        .filter(|v| v.len() >= 8)
+        .collect();
     for n in names {
         let b = body(n);
         assert!(!b.trim().is_empty(), "{n}.json is empty");
@@ -372,6 +408,10 @@ fn s0_4_all_recordings_present() {
         for marker in ["SAPISID", "__Secure-3PAPISID", "Cookie:", "Authorization:"] {
             assert!(!b.contains(marker), "{n}.json holds {marker}");
         }
+        assert!(
+            !secrets.iter().any(|s| b.contains(s.as_str())),
+            "{n}.json holds a cookie value from PRISM_YTM_COOKIE"
+        );
     }
 }
 
