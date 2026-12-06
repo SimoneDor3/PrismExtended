@@ -123,8 +123,10 @@ class AppLanguageRestartTest {
 
     @Test fun aConfigurationWithNoLanguageNeverThrows() {
         val empty = Configuration().apply { setLocales(LocaleList.getEmptyLocaleList()) }
-        AppLanguage.changed(context, "en-US", empty)
-        AppLanguage.afterChange(context, "en-US", empty, restart = { }, clock = { 0L })
+        assertFalse("no language is no change", AppLanguage.changed(context, "en-US", empty))
+        var restarts = 0
+        AppLanguage.afterChange(context, "en-US", empty, restart = { restarts++ }, clock = { 0L })
+        assertEquals(0, restarts)
     }
 
     @Test @Config(sdk = [32]) fun belowAndroid13APickedLanguageIgnoresThePhones() {

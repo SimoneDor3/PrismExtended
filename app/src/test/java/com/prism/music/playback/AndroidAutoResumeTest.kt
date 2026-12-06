@@ -102,6 +102,20 @@ class AndroidAutoResumeTest {
         assertEquals(2, after.index)
     }
 
+    /** Second read: a queue the listener cleared right before the service ends is saved cleared (not brought back). */
+    @Test fun aQueueClearedByTheListenerStaysCleared() {
+        val s = startService()
+        s.player.setMediaItems(songs.map { it.toMediaItem() }, 1, 7_000)
+        idle()
+        s.player.clearMediaItems()
+        service!!.destroy()
+        service = null
+        PlaybackServices.running = null
+        idle()
+        val after = InnerTube.json.decodeFromString(SavedQueue.serializer(), queueFile.readText())
+        assertEquals(emptyList<String>(), after.songs.map { it.id })
+    }
+
     /** A queue that was played and then ended with the service is still saved as it was (the usual path). */
     @Test fun aServiceThatPlayedSavesItsQueueWhenItEnds() {
         val s = startService()

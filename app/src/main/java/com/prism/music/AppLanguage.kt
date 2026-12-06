@@ -85,7 +85,8 @@ object AppLanguage {
         val picked = picked(c)
         if (Build.VERSION.SDK_INT < 33 && picked != PHONE) return false
         val tag = (if (Build.VERSION.SDK_INT >= 33) first(picked) else "").ifEmpty { firstTag(now) }
-        return !same(was, tag)
+        // A configuration with no language says nothing about a change.
+        return tag.isNotEmpty() && !same(was, tag)
     }
 
     /**

@@ -74,7 +74,7 @@ class LastFm(
 
     // Error 33 is remembered for a week, then love is tried again once (the listener may have taken Pro since).
     private val _loveUnavailable = MutableStateFlow(
-        (System.currentTimeMillis() - prefs.getLong(PREF_LOVE_UNAVAILABLE_AT, 0L)) < LOVE_RETRY_MS && prefs.contains(PREF_LOVE_UNAVAILABLE_AT),
+        (System.currentTimeMillis() - prefs.getLong(PREF_LOVE_UNAVAILABLE_AT, 0L)) in 0 until LOVE_RETRY_MS && prefs.contains(PREF_LOVE_UNAVAILABLE_AT),
     )
     /** True once Last.fm refused track.love/unlove with error 33 (Pro subscription required). */
     val loveUnavailable: StateFlow<Boolean> = _loveUnavailable
@@ -143,7 +143,7 @@ class LastFm(
 
     /** The song was liked or unliked here: loved or unloved on Last.fm too, when that's on. */
     fun liked(song: Song, liked: Boolean) {
-        if (_loveUnavailable.value && System.currentTimeMillis() - prefs.getLong(PREF_LOVE_UNAVAILABLE_AT, 0L) >= LOVE_RETRY_MS) _loveUnavailable.value = false
+        if (_loveUnavailable.value && (System.currentTimeMillis() - prefs.getLong(PREF_LOVE_UNAVAILABLE_AT, 0L)) !in 0 until LOVE_RETRY_MS) _loveUnavailable.value = false
         if (!available || _user.value == null || !_options.value.loveOnLike || _loveUnavailable.value || song.isEpisode) return
         scope.launch {
             runCatching { call(mapOf("method" to if (liked) "track.love" else "track.unlove", "artist" to artistOf(song), "track" to song.title), signed = true) }

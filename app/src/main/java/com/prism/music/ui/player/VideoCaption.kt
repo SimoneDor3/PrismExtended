@@ -107,8 +107,10 @@ internal fun VideoCaptionBody(
                     Modifier.fillMaxWidth()
                         // The TV's soft scrim: dark at the foot, fading to nothing above the words.
                         .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.62f))))
+                        // Only the words open the lyrics: the strip under them (over the video's buttons) stays theirs.
+                        .padding(bottom = bottom)
                         .clickable(onClick = onOpenLyrics)
-                        .padding(start = 16.dp, end = 16.dp, top = 28.dp, bottom = bottom)
+                        .padding(start = 16.dp, end = 16.dp, top = 28.dp)
                         .semantics { testTag = TAG_VIDEO_CAPTION },
                 ) {
                     if (shown.line.isWordSynced || !look.plainWhenLineTimed) {
