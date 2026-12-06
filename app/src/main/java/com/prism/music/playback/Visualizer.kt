@@ -28,20 +28,30 @@ object VisualizerTap : TeeAudioProcessor.AudioBufferSink {
     private val ring = FloatArray(RING)
     @Volatile private var written = 0L
     @Volatile private var lastAt = 0L
+    /** The rate of the samples last kept, for [Spectrum]. */
     @Volatile private var rate = 44_100
-    @Volatile private var channels = 2
-    @Volatile private var encoding = C.ENCODING_PCM_16BIT
+    // The format Prism's chain (the Tee) last announced. The Lossless float path ([VisualizerSink]) passes its own with
+    // each buffer, so neither can mislabel the other's samples while the sink switches between them.
+    @Volatile private var teeRate = 44_100
+    @Volatile private var teeChannels = 2
+    @Volatile private var teeEncoding = C.ENCODING_PCM_16BIT
 
     /** A visualizer came on screen; [stop] when it goes. */
     fun listen() { listeners.incrementAndGet() }
     fun stop() { listeners.decrementAndGet() }
 
+    /** Whether a visualizer is on screen: nothing is read from the audio otherwise. */
+    val listening: Boolean get() = listeners.get() > 0
+
     val sampleRate: Int get() = rate
 
+    /** How many frames it has kept so far (tests). */
+    val framesHeard: Long get() = written
+
     override fun flush(sampleRateHz: Int, channelCount: Int, encoding: Int) {
-        rate = sampleRateHz.takeIf { it > 0 } ?: 44_100
-        channels = channelCount.coerceAtLeast(1)
-        this.encoding = encoding
+        teeRate = sampleRateHz.takeIf { it > 0 } ?: 44_100
+        teeChannels = channelCount.coerceAtLeast(1)
+        teeEncoding = encoding
     }
 
     /**
@@ -51,34 +61,49 @@ object VisualizerTap : TeeAudioProcessor.AudioBufferSink {
     @Volatile var testTap: ((ByteBuffer, Int, Int) -> Unit)? = null
 
     override fun handleBuffer(buffer: ByteBuffer) {
-        testTap?.invoke(buffer.duplicate().order(ByteOrder.nativeOrder()), encoding, channels)
+        testTap?.invoke(buffer.duplicate().order(ByteOrder.nativeOrder()), teeEncoding, teeChannels)
         if (listeners.get() <= 0) return
+        take(buffer, teeEncoding, teeChannels, teeRate)
+    }
+
+    /**
+     * I106 (#673): samples that skip Prism's chain (Lossless float output), with their own format. Reads [buffer]
+     * from its position to its limit without moving either, and only while a visualizer is on screen.
+     */
+    fun feed(buffer: ByteBuffer, encoding: Int, channelCount: Int, sampleRateHz: Int) {
+        if (listeners.get() <= 0 || channelCount <= 0) return
+        take(buffer, encoding, channelCount, sampleRateHz.takeIf { it > 0 } ?: 44_100)
+    }
+
+    private fun take(buffer: ByteBuffer, encoding: Int, ch: Int, sampleRateHz: Int) {
         val b = buffer.duplicate().order(ByteOrder.nativeOrder())
-        val ch = channels
-        var w = written
-        when (encoding) {
-            C.ENCODING_PCM_16BIT -> {
-                val frames = b.remaining() / (2 * ch)
-                var at = b.position()
-                repeat(frames) {
-                    var sum = 0f
-                    for (c in 0 until ch) { sum += b.getShort(at) / 32768f; at += 2 }
-                    ring[(w % RING).toInt()] = sum / ch
-                    w++
-                }
-            }
-            C.ENCODING_PCM_FLOAT -> {
-                val frames = b.remaining() / (4 * ch)
-                var at = b.position()
-                repeat(frames) {
-                    var sum = 0f
-                    for (c in 0 until ch) { sum += b.getFloat(at); at += 4 }
-                    ring[(w % RING).toInt()] = sum / ch
-                    w++
-                }
-            }
+        val bytes = when (encoding) {
+            C.ENCODING_PCM_16BIT -> 2
+            C.ENCODING_PCM_24BIT -> 3
+            C.ENCODING_PCM_32BIT, C.ENCODING_PCM_FLOAT -> 4
             else -> return
         }
+        val frames = b.remaining() / (bytes * ch)
+        var at = b.position()
+        var w = written
+        repeat(frames) {
+            var sum = 0f
+            for (c in 0 until ch) {
+                sum += when (encoding) {
+                    C.ENCODING_PCM_16BIT -> b.getShort(at) / 32768f
+                    // Little-endian, as Media3 hands PCM to its sink.
+                    C.ENCODING_PCM_24BIT -> ((b.get(at).toInt() and 0xFF) or ((b.get(at + 1).toInt() and 0xFF) shl 8) or
+                        (b.get(at + 2).toInt() shl 16)) / 8_388_608f
+                    C.ENCODING_PCM_32BIT -> b.getInt(at) / 2_147_483_648f
+                    else -> b.getFloat(at)
+                }
+                at += bytes
+            }
+            ring[(w % RING).toInt()] = sum / ch
+            w++
+        }
+        if (frames == 0) return
+        rate = sampleRateHz
         written = w
         lastAt = SystemClock.uptimeMillis()
     }
