@@ -150,3 +150,6 @@
 {"t": "2026-12-06T18:33:56+01:00", "kind": "build", "text": "Builder: S0.5, round 2", "item": "mvp", "phase": "BUILD", "slice": "S0.5", "round": 2, "agent": "builder", "role": "Builder", "model": "sonnet", "status": "working"}
 {"t": "2026-12-06T18:35:30+01:00", "kind": "build", "text": "S0.5 round 2: fixes in; 75 passed, guard clean", "item": "mvp", "phase": "BUILD", "slice": "S0.5", "round": 2, "tests": "55/55", "agent": "builder", "model": "opus", "status": "done"}
 {"t": "2026-12-06T18:35:31+01:00", "kind": "build", "text": "S0.5 done: link crypto, wire, mDNS byte-equal with Kotlin; phone check waits on the owner", "item": "mvp", "phase": "DONE", "slice": "S0.5", "tests": "55/55"}
+{"t": "2026-12-06T22:43:32+01:00", "kind": "test", "text": "S0.5 phone check passed: the phone lists the PC under Prism devices (owner)", "item": "mvp", "slice": "S0.5"}
+{"t": "2026-12-06T22:44:46+01:00", "kind": "decision", "text": "D-030 accepted: YouTube Music test recordings stay on the owner's PC"}
+{"t": "2026-12-06T22:44:54+01:00", "kind": "build", "text": "Tester: S0.4", "item": "mvp", "phase": "TESTS", "slice": "S0.4", "agent": "tdd-guide", "role": "Tester", "model": "sonnet", "status": "working"}

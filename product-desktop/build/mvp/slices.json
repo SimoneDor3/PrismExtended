@@ -4,5 +4,9 @@
     "started": "2026-12-06",
     "tests_locked": "c07f414d4ea2f584250b249f3fa0387ce0a009eb",
     "guarded": null
+  },
+  "S0.4": {
+    "base": "31d9f6749ba8169941f9caee298a88307cae512e",
+    "started": "2026-12-06"
   }
 }
