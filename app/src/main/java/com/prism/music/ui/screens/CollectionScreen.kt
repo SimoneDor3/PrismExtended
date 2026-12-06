@@ -1710,7 +1710,12 @@ private fun EditPlaylistDialog(title: String, description: String, privacy: Stri
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-private fun AddSongsSheet(playlistId: String, playlistTitle: String, onDismiss: () -> Unit) {
+internal fun AddSongsSheet(
+    playlistId: String, playlistTitle: String,
+    /** The songs a search finds (tests give their own; the app asks YouTube Music). */
+    search: (suspend (String) -> List<Song>)? = null,
+    onDismiss: () -> Unit,
+) {
     val c = LocalContainer.current
     val local = com.prism.music.data.PrismLibrary.isPrismList(playlistId)
     val context = LocalContext.current
@@ -1729,8 +1734,10 @@ private fun AddSongsSheet(playlistId: String, playlistTitle: String, onDismiss: 
         kotlinx.coroutines.delay(350)
         searching = true
         try {
-            val found = withContext(Dispatchers.Default) { c.ytm.search(q, com.prism.music.data.innertube.SearchFilter.SONGS) }
-            results = found.items.filterIsInstance<com.prism.music.data.model.SongItem>().map { it.song }
+            results = withContext(Dispatchers.Default) {
+                search?.invoke(q) ?: c.ytm.search(q, com.prism.music.data.innertube.SearchFilter.SONGS).items
+                    .filterIsInstance<com.prism.music.data.model.SongItem>().map { it.song }
+            }
             searchedQuery = q
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
