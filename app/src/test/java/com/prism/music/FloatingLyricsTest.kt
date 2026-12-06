@@ -232,6 +232,23 @@ class FloatingLyricsTest {
         assertTrue(up())
     }
 
+    // L2 (A16 check): the owner's own sync of a song had one line stamped and every other line took that time, so the
+    // bubble sat on the break mark all the song while the lyrics were "synced".
+    @Test fun lyricsAllStampedAtOneTimeShowNoBubble() {
+        val oneStamp = Lyrics(
+            LyricsSource.USER, synced = true,
+            listOf(LyricLine(0, "", isGap = true, endMs = 72_440)) + (1..5).map { LyricLine(72_440, "line $it") },
+        )
+        lyricsFor = { id -> if (id == "two") oneStamp else timed }
+        player.songs = listOf("one", "two")
+        start()
+        assertTrue(up())
+        change { at = 1 }
+        assertFalse("lines at one time can't follow the music", up())
+        assertFalse(FloatingLyricsRules.follows(oneStamp.lines))
+        assertTrue(FloatingLyricsRules.follows(timed.lines))
+    }
+
     @Test fun closeHidesItUntilPrismIsNextOpened() {
         start()
         bubbles().single().showClose()

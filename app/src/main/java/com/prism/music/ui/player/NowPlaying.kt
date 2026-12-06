@@ -568,7 +568,7 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
     }
 
     // ---------------------------------------------------------------- Motion
-    val collapse = animateFloatAsState(if (lyricsOpen || queueOpen || statsOpen) 1f else 0f, tween(420, easing = FastOutSlowInEasing), label = "collapse")
+    val collapse = animateFloatAsState(if (lyricsOpen || queueOpen || statsOpen) 1f else 0f, tween(UpNextPillMotion.SIZE_MS, easing = FastOutSlowInEasing), label = "collapse")
     val p: () -> Float = { collapse.value }
     val collapsePastHalf = collapse.value >= 0.5f
     // Settings → Player → What's on the player (1.8.0): a hidden part leaves the player; the cover, title and buttons come

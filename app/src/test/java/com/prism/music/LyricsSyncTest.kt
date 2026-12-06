@@ -104,10 +104,11 @@ class LyricsSyncTest {
         val earlier = partial.nudgeAll(-250L)
         assertEquals(listOf(0L, 1_250L, 4_750L, null), earlier.lines.map { it.timeMs })
 
-        // Later by 500 ms: every stamped line shifts +500 ms; untimed trailing line keeps the last timed line's time.
+        // Later by 500 ms: every stamped line shifts +500 ms; the untimed trailing line carries on at the taps' pace
+        // ((5,250 - 500) / 2 = 2,375 ms a line), not on the last tapped line's time.
         val later = earlier.nudgeAll(500L)
         assertEquals(listOf(500L, 1_750L, 5_250L, null), later.lines.map { it.timeMs })
-        assertEquals("[00:00.50]One\n[00:01.75]Two\n[00:05.25]Three\n[00:05.25]Four", later.toLrc())
+        assertEquals("[00:00.50]One\n[00:01.75]Two\n[00:05.25]Three\n[00:07.63]Four", later.toLrc())
     }
 
     @Test fun singleLineAdjustmentUpdatesOnlyThatLine() {
@@ -275,9 +276,26 @@ class LyricsSyncTest {
             parsed.map { it.text },
         )
         val times = parsed.map { it.timeMs }
-        assertEquals(listOf(2_000L, 2_000L, 4_000L, 6_000L, 8_000L, 8_000L), times)
+        // Before the first tap and after the last, the lines carry on at the taps' pace (2,000 ms a line).
+        assertEquals(listOf(0L, 2_000L, 4_000L, 6_000L, 8_000L, 10_000L), times)
         for (i in 1 until times.size) {
             assertTrue("Times must be non-decreasing: $times", times[i] >= times[i - 1])
         }
+    }
+
+    /**
+     * 1.8.9.5 (found by the L2 check on the A16): a sync saved with one line tapped stamped every line at that line's
+     * time (77 lines at 1:12), so neither the player nor the floating bubble could follow it. The other lines now carry
+     * on a line every 4 s from the tapped one, earlier lines clamped at 0.
+     */
+    @Test fun oneTapSpreadsTheOtherLinesInsteadOfStampingThemAllAtOnce() {
+        val session = LyricsSyncSession.fromPlainText("line one\nline two\nline three\nline four\nline five")
+            .setLineTime(2, 72_440L)
+        val times = Lrc.parse(session.toLrc()).filter { !it.isGap }.map { it.timeMs }
+        assertEquals(listOf(64_440L, 68_440L, 72_440L, 76_440L, 80_440L), times)
+        assertEquals(5, times.distinct().size)
+        // Near the start, the earlier lines stop at 0 rather than going negative.
+        val early = LyricsSyncSession.fromPlainText("line one\nline two\nline three").setLineTime(2, 3_000L)
+        assertEquals(listOf(0L, 0L, 3_000L), Lrc.parse(early.toLrc()).filter { !it.isGap }.map { it.timeMs })
     }
 }
