@@ -124,6 +124,12 @@ internal fun resumptionOf(queueText: String?, place: QueuePlace?): Resumption? {
     return Resumption(q.songs, index.coerceIn(0, q.songs.lastIndex), position.coerceAtLeast(0), q.title, q.marked.toSet())
 }
 
+private val MUSIC_AUDIO_ATTRIBUTES: AudioAttributes = AudioAttributes.Builder()
+    .setUsage(C.USAGE_MEDIA)
+    .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+    .setSpatializationBehavior(C.SPATIALIZATION_BEHAVIOR_AUTO)
+    .build()
+
 @OptIn(UnstableApi::class)
 open class PlaybackService : MediaLibraryService(), Player.Listener {
     private val c by lazy { container }
@@ -149,6 +155,8 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
     private val muteWatch by lazy { MuteWatch(this, player) { c.settings.current.behavior.pauseOnMute } }
     /** "Pause when face down" (1.8.5): made only while the setting is on ([faceDownSetting]); null otherwise. */
     private var faceDown: FaceDown? = null
+    /** "Pause for navigation voice" (1.8.9.5, I41 #627): made only while the setting is on ([pauseOnDuckSetting]); null otherwise. */
+    private var pauseOnDuck: PauseOnDuckFocus? = null
     private val normalizer = NormalizerProcessor()
     /** 1.8.8.5: how loud the main player's sound is now, and the skip-blend head's ([SkipFade]'s level match). */
     private val mainLevel = LevelMeter()
@@ -291,12 +299,8 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
                 )
             )
             .setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(C.USAGE_MEDIA)
-                    .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
-                    .setSpatializationBehavior(C.SPATIALIZATION_BEHAVIOR_AUTO)
-                    .build(),
-                true,
+                MUSIC_AUDIO_ATTRIBUTES,
+                !c.settings.current.behavior.pauseOnDuck,
             )
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
@@ -393,6 +397,7 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
         sessionPlayer.gentle = ::gentle
         scope.launch { c.settings.flow.map { it.behavior.pauseOnMute }.distinctUntilChanged().collect { muteWatch.update() } }
         scope.launch { c.settings.flow.map { it.behavior.faceDownPause }.distinctUntilChanged().collect { faceDownSetting(it) } }
+        scope.launch { c.settings.flow.map { it.behavior.pauseOnDuck }.distinctUntilChanged().collect { pauseOnDuckSetting(it) } }
         scope.launch { c.settings.flow.map { it.audioDiagnostics }.distinctUntilChanged().collect { on -> AudioDiagnostics.setEnabled(on) { AudioDiagnostics.about(c) } } }
         // The buttons beside play follow Settings → Player → Buttons as soon as they're changed.
         scope.launch { c.settings.flow.map { it.sessionButtons }.distinctUntilChanged().drop(1).collect { updateButtons() } }
@@ -882,6 +887,7 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
         mix.release()
         muteWatch.release()
         faceDown?.release()
+        pauseOnDuck?.release()
         c.cast.detach(player)
         c.player.detach()
         carLyrics.stop()
@@ -2789,6 +2795,32 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
             override fun play() = player.play()
         }).also { faceDown = it; player.addListener(it) }
         f.update()
+    }
+
+    /**
+     * "Pause for navigation voice" (1.8.9.5, I41 #627) switched on or off (and at start): on, ExoPlayer hands audio
+     * focus to [PauseOnDuckFocus] (which requests focus with `willPauseWhenDucked = true` while keeping
+     * `AUDIO_CONTENT_TYPE_MUSIC`); off, [PauseOnDuckFocus] is released and ExoPlayer handles audio focus natively.
+     */
+    private fun pauseOnDuckSetting(on: Boolean) {
+        if (!on) {
+            pauseOnDuck?.let { player.removeListener(it); it.release() }
+            pauseOnDuck = null
+            player.setAudioAttributes(MUSIC_AUDIO_ATTRIBUTES, true)
+            return
+        }
+        player.setAudioAttributes(MUSIC_AUDIO_ATTRIBUTES, false)
+        val focus = pauseOnDuck ?: PauseOnDuckFocus(
+            PauseOnDuckFocus.PlatformFocus(this),
+            { c.settings.current.behavior.pauseOnDuck },
+            object : PauseOnDuckFocus.Controls {
+                override val playWhenReady get() = player.playWhenReady
+                override val playbackState get() = player.playbackState
+                override fun pause() = player.pause()
+                override fun play() = player.play()
+            },
+        ).also { pauseOnDuck = it; player.addListener(it) }
+        focus.sync()
     }
 
     private val audioManager by lazy { getSystemService(android.media.AudioManager::class.java) }
