@@ -107,6 +107,7 @@ fun Artwork(
     shape: Shape = RoundedCornerShape(12.dp),
     size: Int = 544,
     placeholderIcon: ImageVector = PrismIcons.Song,
+    onError: (() -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     Box(
@@ -121,6 +122,7 @@ fun Artwork(
             model = hiRes(url, size),
             contentDescription = null,
             contentScale = ContentScale.Crop,
+            onError = onError?.let { cb -> { cb() } },
             modifier = Modifier.fillMaxSize(),
         )
     }
@@ -644,7 +646,7 @@ internal fun CountsAsOpenWindow() {
 @Composable
 fun PrismSheet(
     onDismiss: () -> Unit,
-    containerColor: Color = androidx.compose.material3.BottomSheetDefaults.ContainerColor,
+    containerColor: Color = if (com.prism.music.ui.theme.LocalIsDark.current && com.prism.music.ui.theme.LocalAppSettings.current.pureBlack) Color.Black else androidx.compose.material3.BottomSheetDefaults.ContainerColor,
     contentColor: Color = androidx.compose.material3.contentColorFor(containerColor),
     dragHandle: (@Composable () -> Unit)? = { androidx.compose.material3.BottomSheetDefaults.DragHandle() },
     content: @Composable androidx.compose.foundation.layout.ColumnScope.(close: (then: () -> Unit) -> Unit) -> Unit,

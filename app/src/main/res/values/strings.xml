@@ -6103,4 +6103,6 @@
     <string name="car_translated_line_info">Shows the translated lyric under the original line on Android Auto while lyric translation is on.</string>
     <string name="car_translated_line_keywords">android auto car translation translated lyrics</string>
     <string name="car_needs_translation">Turn on Lyrics in the car and Translate into first</string>
+    <!-- 1.8.9.5 (I208): pointing to the per-song transition editor under Crossfade -->
+    <string name="crossfade_transition_editor_hint">To edit one transition by hand, open a playlist, tap ⋯ on a song, and choose Transition to the next song.</string>
 </resources>

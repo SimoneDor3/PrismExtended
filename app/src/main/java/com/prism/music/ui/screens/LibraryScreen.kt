@@ -552,11 +552,13 @@ fun LibraryScreen(bottomPadding: Dp) {
             val phoneHistory = if (tab == LibTab.HISTORY) {
                 val rows by remember(historyLimit) { c.db.plays().historyFlow(historyLimit, 0) /* #263: every kept play (how long one takes is the listener's pick) */ }.collectAsState(null)
                 val searcher = remember { com.prism.music.data.HistorySearch.Searcher(c.db.plays()) }
-                // Read again as the history changes (the list above emits for a new play or a removal), so a search stays true.
+                // Observe matched songs' plays live so removing a play (or Undo) updates immediately even for older plays (I161);
+                // read again as the history changes, so a song played for the first time joins the search.
                 val found by androidx.compose.runtime.produceState<List<com.prism.music.data.db.HistoryRow>?>(null, historyQuery, historyLimit, rows) {
                     if (historyQuery.isBlank()) { value = null; return@produceState }
                     kotlinx.coroutines.delay(200)
-                    value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { searcher.find(historyQuery, historyLimit, rows) }.getOrNull() }
+                    val ids = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { searcher.matchIds(historyQuery, rows) }.getOrNull() } ?: return@produceState
+                    com.prism.music.data.HistorySearch.rowsFlow(c.db.plays(), ids, historyLimit).collect { value = it }
                 }
                 val shownRows = if (historyQuery.isBlank()) rows else found ?: rows
                 remember(shownRows) { shownRows?.let { it.size to historyByDay(it) } }

@@ -256,7 +256,8 @@ fun PlaybackPage(bottomPadding: Dp, find: String? = null, showBack: Boolean = tr
  * "Last time: …" when the last blend didn't happen.
  */
 fun crossfadeInfo(last: MixRefusal?): String {
-    val base = tr(R.string.crossfade_choice_info) + "\n\n" + tr(R.string.automix_info)
+    // I208: where the per-song transition editor is, behind the ⓘ (settings show no visible notes).
+    val base = tr(R.string.crossfade_choice_info) + "\n\n" + tr(R.string.automix_info) + "\n\n" + tr(R.string.crossfade_transition_editor_hint)
     return if (last == null) base else base + "\n\n" + mixWhyLine(last.why)
 }
 

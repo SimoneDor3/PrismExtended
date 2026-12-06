@@ -406,6 +406,13 @@ interface PlayEventDao {
     )
     suspend fun historyOf(songIds: List<String>, limit: Int, minMs: Long): List<HistoryRow>
 
+    /** Live version of [historyOf] so removals and Undo while searching History update immediately (I161). */
+    @Query(
+        """SELECT e.id AS eventId, e.timestamp AS playedAt, e.playedMs AS playedFor, s.* FROM play_events e JOIN songs s ON s.id = e.songId
+           WHERE e.playedMs >= :minMs AND e.songId IN (:songIds) ORDER BY e.timestamp DESC LIMIT :limit"""
+    )
+    fun historyOfFlow(songIds: List<String>, limit: Int, minMs: Long): Flow<List<HistoryRow>>
+
     /** Plays by their own ids, as stored (History's "Remove from history" keeps them for Undo, #469). */
     @Query("SELECT * FROM play_events WHERE id IN (:ids)")
     suspend fun byIds(ids: List<Long>): List<PlayEventEntity>
