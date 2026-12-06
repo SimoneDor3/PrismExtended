@@ -1115,9 +1115,9 @@
     <string name="background_vocals">Background vocals</string>
     <string name="of_the_line">%1$s%% of the line</string>
     <string name="progress_line">Progress line</string>
-    <string name="split_light_under_the_line_being">Split light under the line being sung</string>
+    <string name="split_light_under_the_line_being">Progress line: a split light under the line being sung.</string>
     <string name="shadow">Shadow</string>
-    <string name="helps_the_words_read_over_photos">Helps the words read over photos and moving covers</string>
+    <string name="helps_the_words_read_over_photos">Shadow: helps the words read over photos and moving covers.</string>
     <string name="capitals">Capitals</string>
     <string name="every_line_in_capitals">EVERY LINE IN CAPITALS</string>
     <string name="the_line_being_sung">The line being sung</string>
@@ -2302,7 +2302,7 @@
     <string name="from_prism_s_next_start">From Prism\'s next start.</string>
     <string name="cast_mark">Cast mark</string>
     <string name="they_come_back_with_a_tap">They come back with a tap on the video</string>
-    <string name="while_a_music_video_plays_the">While a music video plays, the controls under it go after a few seconds, so the video has the screen. Paused, they stay.</string>
+    <string name="while_a_music_video_plays_the">Always shown: the controls under a music video stay. Hide controls: while a music video plays, they go after a few seconds, so the video has the screen; paused, they stay. Hide controls and buttons: the video\'s own buttons wait for a tap too.</string>
     <string name="opening_the_player_the_mini_player">Opening the player, the mini player\'s cover grows into it</string>
     <string name="instead_of_the_whole_player_sliding">Instead of the whole player sliding up, it fades in while the cover moves from the mini player to its place. Not with Reduce motion, and not for the record or tape layouts, full-bleed artwork or videos.</string>
     <string name="instead_of_the_time_left">Instead of the time left</string>
@@ -2432,7 +2432,7 @@
     <string name="korean_japanese_russian_and_greek_are">Korean, Japanese, Russian and Greek are spelled out on the phone (word by word with karaoke); other scripts by Google Translate, which is sent only the lyrics\' text. Turn it on or off for one song from the player\'s ⋯ menu.</string>
     <string name="so_other_players_show_them_too">So other players show them too</string>
     <string name="synced_lyrics_go_into_your_flac">Synced lyrics go into your FLAC, MP3 and M4A (AAC, ALAC) files\' tags (as LRC): Local files, and the lossless files played for songs. Lyrics already saved are used, others are looked up. Android asks once before any file is changed. For one song, use its ⋯ menu.</string>
-    <string name="tried_top_to_bottom_hold_one">Tried top to bottom; hold one to move it. Switch source per song from the player\'s ⋯.</string>
+    <string name="tried_top_to_bottom_hold_one">Tried top to bottom; hold one to move it. Switch source per song from the player\'s ⋯. You can also sync a song\'s lyrics yourself there.</string>
     <string name="on_the_car_s_player">On the car\'s player</string>
     <string name="in_place_of_the_song_title">In place of the song title and cover. The car\'s Lyrics button turns them on and off too.</string>
     <string name="lyrics_on_the_cover_only">Lyrics on the cover only</string>
@@ -2520,7 +2520,7 @@
     <string name="software_spatial_audio_a_wider_stage">Software spatial audio: a wider stage, sound placed outside your head and a sense of room. Built into Prism, so it needs no Dolby Atmos or spatial audio hardware.</string>
     <string name="t_10_bands_your_presets_headphone_correction">10 bands, your presets, headphone correction</string>
     <string name="how_the_ending_song_goes_down">How the ending song goes down and the next comes up over the crossfade. The line coming up is the next song.</string>
-    <string name="how_loud_normalize_volume_makes_every">How loud every song is made. Loud suits noisy places and quiet earbuds; Broadcast leaves the most room for big moments. Songs are only lifted by up to 6 dB.</string>
+    <string name="how_loud_normalize_volume_makes_every">The pick sets how loud every song is made. Loud suits noisy places and quiet earbuds; Broadcast leaves the most room for big moments. Songs are only lifted by up to 6 dB.</string>
     <string name="like_spotify_and_youtube">, like Spotify and YouTube</string>
     <string name="like_apple_music">, like Apple Music</string>
     <string name="like_tv_and_radio">, like TV and radio</string>
@@ -3850,7 +3850,7 @@
     <string name="supporters_line">The people who help keep Prism going</string>
     <string name="lyrics_source_ytm">YouTube Music (LyricFind)</string>
     <string name="equalizer_info">Shape the sound with presets or your own bands. It applies to everything Prism plays.</string>
-    <string name="rewind_on_december_1">Rewind, on December 1</string>
+    <string name="rewind_on_december_1">Rewind</string>
     <plurals name="buttons_and_n_more">
         <item quantity="one">%1$s and %2$d more</item>
         <item quantity="other">%1$s and %2$d more</item>
@@ -4608,7 +4608,7 @@
     <string name="lines_timed_as_a_whole_move_too">Lines timed as a whole move too</string>
     <string name="word_by_word_on_every_line_info">Some lyrics are timed by the line, not by the word. On, their words are timed by their length, the way a karaoke screen fills a line; off, such a line lights up all at once.</string>
     <string name="with_color_fills_white_fills_with_your_light">With Color fills, White fills the words with your light.</string>
-    <string name="glow_round_the_words">A soft light around the words being sung</string>
+    <string name="glow_round_the_words">Glow: a soft light around the words being sung.</string>
     <string name="glow_needs_android_12_or_later">Glow needs Android 12 or later; on this phone the words don\'t glow.</string>
     <string name="on_the_player">On the player</string>
     <string name="lyrics_animation_keywords">lyrics animation motion moving sweep fill grow bolder typewriter karaoke still none</string>
@@ -5497,7 +5497,7 @@
     <string name="gb_lyrics_in_notification_info">Shows the line being sung as the title on the lock screen, the notification and a watch, with or without a car.</string>
     <string name="gb_lyrics_in_notification_keywords">lock screen notification watch lyrics title line on this phone too</string>
     <string name="gb_value_double_tap">Double tap: %1$s</string>
-    <string name="car_style_info">How the line being sung shows in the car. It shapes the lyrics in the notification too. Karaoke and Line by line also show the line as the song\'s title, unless the title is kept.</string>
+    <string name="car_style_info">How the line being sung shows in the car. It shapes the lyrics in the notification too. Karaoke and Line by line also show the line as the song\'s title, unless Title only is picked.</string>
     <string name="car_long_lines">Long lines</string>
     <string name="car_long_lines_info">A lyric too long for the car\'s title carries on into the second line, in place of the song\'s name.</string>
     <string name="car_long_lines_keywords">android auto car lyrics long line wrap two lines title subtitle</string>
@@ -5548,6 +5548,7 @@
     <string name="ls_pick_your_colors_first">Pick Your colors as the background first</string>
     <string name="ls_offset_keywords">timing sync delay offset late early bluetooth speaker headphones lag</string>
     <string name="ls_source_order">Source order</string>
+    <string name="ls_source_order_keywords">sync lyrics yourself share LRCLIB report wrong lyrics</string>
     <string name="ls_offset">Lyrics earlier / later</string>
     <string name="ls_offset_earlier">%1$d ms earlier</string>
     <string name="ls_offset_later">%1$d ms later</string>

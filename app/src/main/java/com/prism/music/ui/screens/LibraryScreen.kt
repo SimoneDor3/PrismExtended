@@ -767,13 +767,18 @@ fun LibraryScreen(bottomPadding: Dp) {
                         }
                         item(span = { GridItemSpan(maxLineSpan) }) {
                             // The count and sort on a line of their own: beside the two buttons, on a 448 dp phone, the
-                            // count was squeezed into a column a letter wide.
-                            Column(Modifier.padding(end = 8.dp)) {
+                            // count was squeezed into a column a letter wide. I218 (#749): no padding at the end, so the chip row
+                            // scrolls to the screen's edge like the tab chips above it; in a list, where the grid adds no margin,
+                            // 8 dp more at the start, so the count and "Open a link" line up with the rows (16 dp) instead of
+                            // sitting 8 dp from the edge.
+                            Column(Modifier.padding(start = if (asList) 8.dp else 0.dp)) {
                             if (rearranging) Text(
                                 tr(R.string.hold_and_drag_or_the_grip), style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp, top = 4.dp, bottom = 4.dp),
                             ) else if (myPlaylists.size > 1 || (folders.isNotEmpty() && myPlaylists.isNotEmpty())) SortBar(
                                 trp(R.plurals.n_playlists, myPlaylists.size), PlaylistSort.entries, playlistSort, { it.label },
+                                // The sort keeps its 8 dp from the edge; only the chip row scrolls to it.
+                                modifier = Modifier.padding(end = 8.dp).testTag("playlistSortBar"),
                                 extra = if (folders.isEmpty()) null else ({ close ->
                                     listOf(false to R.string.folders_first, true to R.string.folders_last).forEach { (last, labelId) ->
                                         val selected = settings.library.foldersLast == last
@@ -787,7 +792,7 @@ fun LibraryScreen(bottomPadding: Dp) {
                             ) {
                                 c.library.setPlaylistSort(it.name)
                             }
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.keepsTouchRoom().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(start = 8.dp, top = 4.dp, bottom = 4.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("playlistChipRow").keepsTouchRoom().fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(start = 8.dp, top = 4.dp, bottom = 4.dp)) {
                                 // A playlist from a link (H7), without YouTube's share menu.
                                 if (!rearranging) com.prism.music.ui.components.PrismChip(false, { openingLink = true }, tr(R.string.open_a_link), icon = PrismIcons.Link)
                                 // A folder with nothing in it yet: until now one could only be made while moving a playlist.
