@@ -4,6 +4,7 @@ import android.app.Activity
 import android.os.Build
 import android.view.Display
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalConfiguration
@@ -52,8 +53,10 @@ internal fun hasFasterMode(modes: List<DisplayModeInfo>, currentId: Int): Boolea
 /** The modes of [display] and the id of the one it is in now. */
 internal fun displayModes(display: Display?): Pair<List<DisplayModeInfo>, Int> {
     if (display == null) return emptyList<DisplayModeInfo>() to 0
-    val modes = display.supportedModes.map { DisplayModeInfo(it.modeId, it.physicalWidth, it.physicalHeight, it.refreshRate) }
-    return modes to display.mode.modeId
+    // Some virtual or odd displays throw here: then the phone decides.
+    return runCatching {
+        display.supportedModes.map { DisplayModeInfo(it.modeId, it.physicalWidth, it.physicalHeight, it.refreshRate) } to display.mode.modeId
+    }.getOrElse { emptyList<DisplayModeInfo>() to 0 }
 }
 
 /** The display [activity]'s window is on. */
@@ -81,6 +84,14 @@ fun ScreenSpeedEffect(speed: ScreenSpeed) {
         if (attrs.preferredDisplayModeId != id) {
             attrs.preferredDisplayModeId = id
             window.attributes = attrs
+        }
+    }
+    // Leaving (the TV look, the screen torn down): back to the phone's own choice.
+    DisposableEffect(view) {
+        onDispose {
+            val window = (view.context as? Activity)?.window ?: return@onDispose
+            val attrs = window.attributes
+            if (attrs.preferredDisplayModeId != 0) { attrs.preferredDisplayModeId = 0; window.attributes = attrs }
         }
     }
 }

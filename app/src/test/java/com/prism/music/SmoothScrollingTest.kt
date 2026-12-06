@@ -129,6 +129,44 @@ class SmoothScrollingTest {
         assertTrue(light.behavior.smoothScrolling)
     }
 
+    @Test fun anOldSmootherScrollingOnBecomesFastestUntilScreenSpeedIsPicked() {
+        assertEquals(com.prism.music.data.prefs.ScreenSpeed.PHONE, stored.behavior.screenSpeed)
+        prefs.setSmoothScrolling(true)
+        compose.waitUntil(10_000) { stored.behavior.screenSpeed == com.prism.music.data.prefs.ScreenSpeed.FASTEST }
+        // A pick wins over the old switch, Phone decides too.
+        prefs.setScreenSpeed(com.prism.music.data.prefs.ScreenSpeed.PHONE)
+        compose.waitUntil(10_000) { stored.behavior.screenSpeed == com.prism.music.data.prefs.ScreenSpeed.PHONE }
+        assertTrue(stored.behavior.smoothScrolling)
+        // Performance mode pauses Fastest only.
+        val sixty = AppSettings(performanceMode = true, behavior = BehaviorPrefs(screenSpeed = com.prism.music.data.prefs.ScreenSpeed.HZ60))
+        assertEquals(com.prism.music.data.prefs.ScreenSpeed.HZ60, sixty.effective().behavior.screenSpeed)
+        val fastest = sixty.copy(behavior = BehaviorPrefs(screenSpeed = com.prism.music.data.prefs.ScreenSpeed.FASTEST))
+        assertEquals(com.prism.music.data.prefs.ScreenSpeed.PHONE, fastest.effective().behavior.screenSpeed)
+    }
+
+    @Test fun sixtyHertzStaysThroughBatterySaverAndLeavingLetsGo() {
+        ShadowDisplayManager.setSupportedModes(0, *fastPanel.toTypedArray())
+        val display = displayOf(compose.activity)!!
+        val current = display.mode
+        val sixty = display.supportedModes.first { it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight && it.refreshRate == 60f }
+        val shown = mutableStateOf(true)
+        compose.setContent { if (shown.value) com.prism.music.ui.ScreenSpeedEffect(com.prism.music.data.prefs.ScreenSpeed.HZ60) }
+        compose.waitForIdle()
+        assertEquals("60 Hz: the 60 Hz mode", sixty.modeId, requested())
+        val app = RuntimeEnvironment.getApplication()
+        shadowOf(app.getSystemService(Context.POWER_SERVICE) as PowerManager).setIsPowerSaveMode(true)
+        app.sendBroadcast(Intent(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED))
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        compose.waitForIdle()
+        assertEquals("battery saver leaves 60 Hz alone", sixty.modeId, requested())
+        shadowOf(app.getSystemService(Context.POWER_SERVICE) as PowerManager).setIsPowerSaveMode(false)
+        app.sendBroadcast(Intent(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED))
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        shown.value = false
+        compose.waitForIdle()
+        assertEquals("leaving: back to the phone's own choice", 0, requested())
+    }
+
     // ------------------------------------------------------------------ The window's request
 
     private val fastPanel by lazy {

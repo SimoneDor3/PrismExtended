@@ -121,7 +121,7 @@ class PicksA1895Test {
         assertTrue("brighter lifts mid scrim", bright[1] < def[1])
         assertTrue("darker deepens top scrim", dark[0] > def[0])
         assertTrue("darker deepens mid scrim", dark[1] > def[1])
-        // Every combination stays within 0..0.92 and bottom stays >= 0.45 for readable text.
+        // Every combination stays within 0..0.92, the bottom >= 0.55 for white text and the top >= 0.2 under the controls.
         for (b in listOf(0.5f, 1f, 1.5f)) {
             for (c in listOf(0f, 1f)) {
                 for (p in listOf(0f, 1f)) {
@@ -130,7 +130,8 @@ class PicksA1895Test {
                         for (i in 0..2) {
                             assertTrue("in range 0..0.92 (b=$b c=$c p=$p v=$v i=$i -> ${s[i]})", s[i] in 0f..0.92f)
                         }
-                        assertTrue("bottom stays readable (b=$b c=$c p=$p v=$v -> ${s[2]})", s[2] >= 0.45f)
+                        assertTrue("bottom stays readable (b=$b c=$c p=$p v=$v -> ${s[2]})", s[2] >= 0.55f)
+                        assertTrue("top keeps the controls readable (b=$b c=$c p=$p v=$v -> ${s[0]})", s[0] >= 0.2f * c)
                     }
                 }
             }
