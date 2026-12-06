@@ -6068,6 +6068,13 @@
     <string name="look_canvas_brightness">Canvas brightness</string>
     <string name="look_lyrics_on_videos">Lyrics on music videos</string>
     <string name="look_lyrics_motion_speed">Lyric animation speed</string>
+    <!-- 1.8.9.5 (L1, I193): captions on music videos; the "Where lyrics show" sheet -->
+    <string name="ls_where_lyrics_show">Where lyrics show</string>
+    <string name="ls_where_lyrics_show_info">Places lyrics can appear besides the lyrics page and the line on the player. Each one is off until you turn it on.</string>
+    <string name="ls_where_lyrics_show_keywords">captions subtitles music video clip karaoke on screen</string>
+    <string name="ls_where_value_videos">Music videos</string>
+    <string name="ls_where_value_none">Only on the player</string>
+    <string name="lyrics_on_videos_info">The line being sung shows along the bottom of a playing music video, word by word where the song has it, with its translation under it when translation is on. Tap it to open the lyrics.</string>
     <!-- 1.8.9.5 (C6, I190, #728): Last.fm history import preview -->
     <plurals name="imp_lastfm_count">
         <item quantity="one">%1$s scrobble</item>

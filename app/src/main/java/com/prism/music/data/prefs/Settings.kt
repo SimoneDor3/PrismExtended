@@ -1050,6 +1050,8 @@ enum class MenuAction(val group: MenuGroup, val fromPlayer: Boolean = false, val
     SING(MenuGroup.LYRICS), LYRICS_SOURCE(MenuGroup.LYRICS), LYRICS_TIMING(MenuGroup.LYRICS), SYNC_LYRICS(MenuGroup.LYRICS),
     SHARE_LYRICS_LRCLIB(MenuGroup.LYRICS), REPORT_WRONG_LYRICS(MenuGroup.LYRICS), TRANSLATE(MenuGroup.LYRICS),
     ROMANIZE(MenuGroup.LYRICS), LYRICS_AGAIN(MenuGroup.LYRICS), LYRICS_INTO_FILE(MenuGroup.LYRICS),
+    /** 1.8.9.5 (L1): "Lyrics on music videos", on or off, shown while a music video plays. */
+    LYRICS_ON_VIDEOS(MenuGroup.LYRICS),
     /** #345: "Show lyrics" can be folded away while the current lyric (or a cover gesture) opens them too. */
     OPEN_LYRICS(MenuGroup.PLAYING, true, foldable = true), OPEN_QUEUE(MenuGroup.PLAYING, true), VIDEO_SWITCH(MenuGroup.PLAYING, true),
     PREVIOUS(MenuGroup.PLAYING, true), NEXT(MenuGroup.PLAYING, true), DJ(MenuGroup.PLAYING, true), EQUALIZER(MenuGroup.PLAYING, true),

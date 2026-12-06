@@ -149,7 +149,6 @@ class SettingsReachTest {
         Allowed("lyrics_font_name", Why.WRITTEN_WITH, "the imported lyrics font's name: part of the Lyrics font pick", with = "lyrics_font"),
         // 1.8.9.5 build week only (plan §12.11): keys made first in one commit, each row added by its item, which takes its
         // line out (a key with a row and a line here fails). None may be left at the freeze: see theBuildWeeksKeysAreHomed.
-        Allowed("lyrics_on_videos", Why.PENDING, "L1 captions on music videos: Lyrics & Sing"),
         Allowed("floating_lyrics", Why.PENDING, "L2 floating lyrics: Lyrics & Sing"),
         Allowed("floating_lyrics_place", Why.PENDING, "L2: where the bubble was dragged (becomes ELSEWHERE, in the bubble's file)"),
         Allowed("car_lyrics_translation", Why.PENDING, "L3 the car's translated line: Car"),
