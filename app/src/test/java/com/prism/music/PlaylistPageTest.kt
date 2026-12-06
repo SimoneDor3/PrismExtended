@@ -3,6 +3,7 @@ package com.prism.music
 import android.app.Application
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
@@ -10,6 +11,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -27,6 +29,7 @@ import com.prism.music.ui.Navigator
 import com.prism.music.ui.screens.AddSongsSheet
 import com.prism.music.ui.screens.CollectionContent
 import com.prism.music.ui.screens.CollectionType
+import com.prism.music.ui.screens.HeaderDetails
 import com.prism.music.ui.screens.LiveCollection
 import com.prism.music.ui.theme.LocalContainer
 import com.prism.music.ui.theme.PrismTheme
@@ -124,5 +127,27 @@ class PlaylistPageTest {
         }
         // The icons in a row, left to right, never over one another.
         for (i in 0 until boxes.lastIndex) assertTrue("${names[i]} clear of ${names[i + 1]}", boxes[i].right <= boxes[i + 1].left)
+    }
+
+    @Test fun aPlaylistsLengthShowsWholeAtPhoneWidth() {
+        val p = CollectionPage(
+            "PL_long", CollectionKind.PLAYLIST, "Everything", "Mira Vale", thumbnail = null, songs = emptyList(), secondSubtitle = "3 days, 1 hour, 16 minutes",
+            playlistId = "PL_long", owned = true,
+        )
+        compose.setContent {
+            PrismTheme(AppSettings(), artworkColor = null) {
+                val nav = Navigator(androidx.navigation.compose.rememberNavController(), openPlayer = {})
+                CompositionLocalProvider(LocalContainer provides c, LocalNavigator provides nav) {
+                    HeaderDetails(p, centred = true, privacy = "UNLISTED", saved = null, onSaved = {})
+                }
+            }
+        }
+        val node = compose.onNodeWithTag("collectionLength").assertIsDisplayed()
+        compose.onNodeWithText("3 days, 1 hour, 16 minutes").assertIsDisplayed()
+        val root = compose.onRoot().getUnclippedBoundsInRoot()
+        assertTrue(node.getUnclippedBoundsInRoot().right <= root.width)
+        // Its own line, holding only the length (Robolectric's fake font metrics can't tell a cut line, so the line's own
+        // node, its whole text and its place inside the page are what is checked).
+        assertEquals(listOf("3 days, 1 hour, 16 minutes"), node.fetchSemanticsNode().config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)!!.map { it.text })
     }
 }

@@ -1479,7 +1479,7 @@ private fun Header(type: CollectionType, page: CollectionPage, art: String?, cov
  * (release type and year, explicit, visibility), the library bookmark, and the description.
  */
 @Composable
-private fun HeaderDetails(page: CollectionPage, centred: Boolean, privacy: String?, saved: Boolean?, onSaved: () -> Unit) {
+internal fun HeaderDetails(page: CollectionPage, centred: Boolean, privacy: String?, saved: Boolean?, onSaved: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val align = if (centred) TextAlign.Center else TextAlign.Start
     val nav = LocalNavigator.current
@@ -1510,7 +1510,7 @@ private fun HeaderDetails(page: CollectionPage, centred: Boolean, privacy: Strin
             }
             if (cleanedSubtitle.isNotBlank()) Text(
                 cleanedSubtitle, style = MaterialTheme.typography.titleSmall, color = scheme.primary,
-                fontWeight = FontWeight.Medium, textAlign = align, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                fontWeight = FontWeight.Medium, textAlign = align,
             )
         }
         val facts = buildList {
@@ -1518,8 +1518,11 @@ private fun HeaderDetails(page: CollectionPage, centred: Boolean, privacy: Strin
                 page.releaseKind?.let(::add)
                 page.year?.let { add(it.toString()) }
                 if (page.explicit) add(tr(R.string.explicit))
-            } else if (page.secondSubtitle.isNotBlank()) add(page.secondSubtitle.replace(" • ", " · "))
+            }
         }
+        // A playlist's length ("3 days, 1 hour, 16 minutes") has its own line and wraps whole: it never shares a
+        // line that cuts it short (#750, #659).
+        val length = if (page.kind == CollectionKind.ALBUM) "" else page.secondSubtitle.replace(" • ", " · ")
         if (facts.isNotEmpty() || privacyLabel != null) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
             if (privacyLabel != null) {
                 Icon(if (privacy == "PUBLIC") PrismIcons.Globe else if (privacy == "UNLISTED") PrismIcons.Link else PrismIcons.Lock, null, Modifier.size(14.dp), tint = scheme.onSurfaceVariant)
@@ -1527,9 +1530,13 @@ private fun HeaderDetails(page: CollectionPage, centred: Boolean, privacy: Strin
             }
             Text(
                 (listOfNotNull(privacyLabel) + facts).joinToString(" · "), style = MaterialTheme.typography.bodySmall,
-                color = scheme.onSurfaceVariant, textAlign = align,
+                color = scheme.onSurfaceVariant, textAlign = align, modifier = Modifier.weight(1f, fill = false),
             )
         }
+        if (length.isNotBlank()) Text(
+            length, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, textAlign = align,
+            modifier = Modifier.padding(top = 2.dp).testTag("collectionLength"),
+        )
         if (saved != null) {
             Row(
                 Modifier.padding(top = 10.dp).clip(RoundedCornerShape(50)).background(frostFill(1.4f)).clickable(onClick = onSaved)
