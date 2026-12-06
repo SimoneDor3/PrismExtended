@@ -86,7 +86,7 @@ val lyricsSingLookKeys: List<String> = listOf(
     "lyrics_extra_italic", "lyrics_extra_place", "lyrics_background", "lyrics_bg_color", "lyrics_bg_color2", "lyrics_everywhere",
     "lyrics_strip_align", "lyrics_strip_two_lines", "lyrics_gap_mark",
     // 1.8.0 lyrics look
-    "lyrics_motion", "lyrics_word_by_word", "lyrics_card", "lyrics_halo", "lyrics_bold_lines",
+    "lyrics_motion", "lyrics_motion_speed", "lyrics_word_by_word", "lyrics_card", "lyrics_halo", "lyrics_bold_lines",
     // The Lyrics source button is a look setting too (a Look carries it): the page's reset puts it back by its key.
     "lyrics_source_button",
     // The lyrics font came from Text & icons, which let go of it.
@@ -117,6 +117,7 @@ val lyricsSingIndex: List<SettingEntry> by lazy {
             // Style
             SettingEntry(page, g.style, tr(R.string.start_from), tr(R.string.lyrics_style) + " " + tr(R.string.prism_classic_karaoke_bold_card_glow) + " " + tr(R.string.lyrics_start_from_keywords)),
             SettingEntry(page, g.style, tr(R.string.animation), tr(R.string.lyrics_animation_keywords)),
+            SettingEntry(page, g.style, tr(R.string.lyrics_motion_speed), tr(R.string.lyrics_motion_speed_keywords), needs = needsAnimation),
             SettingEntry(page, g.style, tr(R.string.word_by_word_on_every_line), tr(R.string.lyrics_word_by_word_keywords), needs = needsAnimation),
             SettingEntry(page, g.style, tr(R.string.background), tr(R.string.behind_the_lyrics) + " " + tr(R.string.lyrics_background_dark_blurred_animated_cover) + " " + tr(R.string.bold_card)),
             SettingEntry(page, g.style, tr(R.string.your_colors), tr(R.string.top_color) + " " + tr(R.string.bottom_color), needs = needsYourColors),
@@ -266,6 +267,10 @@ internal fun lsSpacingText(v: Float) = worded(if (v < 0.85f) tr(R.string.tight) 
 internal fun lsAlphaText(v: Float) = worded(if (v < 0.35f) tr(R.string.faint) else if (v < 0.75f) tr(R.string.dimmed) else tr(R.string.bright), v)
 internal fun lsBlurText(v: Float) = if (v < 0.05f) tr(R.string.off) else lsPercent(v)
 internal fun lsBackingText(v: Float) = tr(R.string.of_the_line, (v * 100).roundToInt())
+internal fun lsMotionSpeedText(v: Float): String {
+    val snapped = (v * 10).roundToInt() / 10f
+    return if (snapped % 1f == 0f) "${snapped.toInt()}×" else "${snapped}×"
+}
 internal fun lsOnOff(on: Boolean) = if (on) tr(R.string.on_2) else tr(R.string.off)
 
 /** One step past 4 GB is "Unlimited" (#238). */
@@ -319,6 +324,7 @@ internal fun lyricsSingChanges(s: AppSettings, d: AppSettings): List<String> = b
     // Style
     line(R.string.start_from, p.style.label + if (p.changedFromStart) " · " + tr(R.string.with_your_changes) else "", q.style.label)
     line(R.string.animation, p.motionNow.label, q.motionNow.label)
+    line(R.string.lyrics_motion_speed, lsMotionSpeedText(p.motionSpeed), lsMotionSpeedText(q.motionSpeed))
     line(R.string.word_by_word_on_every_line, lsOnOff(p.wordByWordNow), lsOnOff(q.wordByWordNow))
     line(R.string.background, behind(p), behind(q))
     line(R.string.your_colors, colors(p), colors(q))

@@ -226,7 +226,7 @@ class CarPageTest : ListeningPageHarness(SettingsPageId.CAR) {
         show()
         val mine = SettingsIndex.entries.filter { it.page == SettingsPageId.CAR && !it.isPage }
         assertTrue(mine.all { it.group == auto || it.group == bluetoothCar })
-        assertEquals(6, mine.count { it.group == auto })
+        assertEquals(7, mine.count { it.group == auto })
         assertEquals(3, mine.count { it.group == bluetoothCar })
     }
 
@@ -304,6 +304,38 @@ class CarPageTest : ListeningPageHarness(SettingsPageId.CAR) {
     /** The page's longest state: a card style with the song's title kept (Long lines greyed). */
     @Test @Config(qualifiers = "w360dp-h900dp-xxhdpi") fun drawnWithTheTitleKept() =
         drawn("car-dark-title-kept", true) { it.copy(themeMode = ThemeMode.DARK, carLyricsStyle = CarLyricsStyle.KARAOKE, carLyricsKeepTitle = true) }
+
+    /** L3 (1.8.9.5, #700): "Translated line" is off by default, shows only while lyric translation is on, and resets. */
+    @Test fun translatedLineShowsOnlyWhileLyricTranslationIsOn() {
+        val translatedLine = t(R.string.car_translated_line)
+        show()
+        assertFalse("off by default", stored.behavior.carTranslation)
+        assertFalse("hidden while lyric translation is off", hasRow(translatedLine))
+        assertTrue("not part of a Look", "car_lyrics_translation" in container.settings.notLookNames)
+
+        container.settings.setLyricsTranslate(true)
+        until("lyric translation on") { it.lyrics.translate }
+        assertTrue("shown when lyric translation is on", hasRow(translatedLine))
+        assertEquals(SettingsTags.ROW_SWITCH, typeOf(translatedLine))
+        assertBudgets("with translated line")
+
+        tap(translatedLine)
+        until("car_lyrics_translation on") { it.behavior.carTranslation }
+
+        // Search entry requires both car/notification lyrics and lyric translation.
+        val d = AppSettings()
+        val entry = SettingsIndex.entries.single { it.page == SettingsPageId.CAR && it.title == translatedLine }
+        val needs = entry.needs!!
+        assertFalse(needs.on(d))
+        assertFalse(needs.on(d.copy(carLyrics = false, carLyricsOnPhone = false, lyrics = d.lyrics.copy(translate = true))))
+        assertTrue(needs.on(d.copy(carLyrics = true, lyrics = d.lyrics.copy(translate = true))))
+        assertTrue(needs.on(d.copy(carLyrics = false, carLyricsOnPhone = true, lyrics = d.lyrics.copy(translate = true))))
+
+        // Reset this page puts carTranslation back to off.
+        val lines = resetLines(confirm = true)
+        assertTrue(lines.toString(), lines.any { it.startsWith("$translatedLine:") })
+        until("reset carTranslation") { !it.behavior.carTranslation }
+    }
 
     /** The Style sheet's cards (no song playing: the cover's placeholder over what each style does). */
     @Test @Config(qualifiers = "w360dp-h900dp-xxhdpi") fun drawnStyleSheet() {

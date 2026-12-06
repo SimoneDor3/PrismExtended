@@ -137,7 +137,15 @@ internal fun LsStyleRows(d: AppSettings) {
 
     PickCardsRow(
         tr(R.string.animation), LyricsMotion.entries, p.motionNow, { it.label }, info = tr(R.string.animation_info),
-        changed = p.motionNow != q.motionNow, onPick = { prefs.setLyricsMotion(it) },
+        changed = p.motionNow != q.motionNow || p.motionSpeed != q.motionSpeed,
+        value = if (p.motionNow != LyricsMotion.NONE && p.motionSpeed != q.motionSpeed) p.motionNow.label + " · " + lsMotionSpeedText(p.motionSpeed) else null,
+        footer = if (p.motionNow == LyricsMotion.NONE) null else ({
+            SliderRow(
+                tr(R.string.lyrics_motion_speed), p.motionSpeed, 0.5f..2f, ::lsMotionSpeedText,
+                steps = 14, info = tr(R.string.lyrics_motion_speed_info), changed = p.motionSpeed != q.motionSpeed,
+            ) { prefs.setLyricsMotionSpeed((it * 10).roundToInt() / 10f) }
+        }),
+        onPick = { prefs.setLyricsMotion(it) },
     ) { motion -> LyricsSample(lookFor(p.copy(motion = motion)), Modifier.fillMaxWidth(), size = 0.7f, lines = 2) }
 
     if (p.motionNow != LyricsMotion.NONE) SwitchRow(
