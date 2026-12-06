@@ -451,6 +451,8 @@ data class BehaviorPrefs(
     val finishLyric: Boolean = false,
     /** 1.8.5: laying the phone screen-down pauses; picking it up within a few minutes plays on. */
     val faceDownPause: Boolean = false,
+    /** I41 (1.8.9.5, #627): pause the music instead of lowering it while navigation or another app speaks, then resume. */
+    val pauseOnDuck: Boolean = false,
     /** #464 (1.8.5): with the lyrics open, a tap on the small cover plays or pauses and a long press closes them; off, a tap closes them. */
     val lyricsCoverPlays: Boolean = false,
     /**
@@ -560,6 +562,8 @@ enum class ImmersiveCanvasSource {
 
 /** Gestures on the player's cover and on the mini player (1.8.7: moved out of [AppSettings] into a group of their own). */
 data class GesturePrefs(
+    /** I37 (1.8.9.5, #624): a single tap on the player's cover. Nothing by default; Cover layout and full-screen video still use a tap for the controls. */
+    val coverTap: PlayerGesture = PlayerGesture.NONE,
     val coverSwipeLeft: PlayerGesture = PlayerGesture.NEXT,
     val coverSwipeRight: PlayerGesture = PlayerGesture.PREVIOUS,
     val coverSwipeUp: PlayerGesture = PlayerGesture.QUEUE,
@@ -1129,7 +1133,7 @@ fun AppSettings.canHide(part: PlayerPart): Boolean = !(part == PlayerPart.VOLUME
 fun AppSettings.showsMenuButton(wide: Boolean = false): Boolean = shows(PlayerPart.MENU) ||
     (!shows(PlayerPart.TITLE) && !shows(PlayerPart.ARTIST) &&
         // The wide player's cover (a tablet, a phone on its side) only seeks and skips: no gesture opens the menu there.
-        (wide || PlayerGesture.MENU !in listOf(gestures.coverSwipeLeft, gestures.coverSwipeRight, gestures.coverSwipeUp, gestures.coverDoubleTap, gestures.coverLongPress)))
+        (wide || PlayerGesture.MENU !in listOf(gestures.coverTap, gestures.coverSwipeLeft, gestures.coverSwipeRight, gestures.coverSwipeUp, gestures.coverDoubleTap, gestures.coverLongPress)))
 
 /** The player's cover is drawn: shown, or (hidden) once it's shrinking into the header over the lyrics or the queue. */
 fun AppSettings.drawsCover(collapsedPastHalf: Boolean): Boolean = shows(PlayerPart.COVER) || collapsedPastHalf
@@ -1167,7 +1171,7 @@ fun AppSettings.menuFromPlayer(): List<MenuAction> {
  */
 fun AppSettings.lyricsElsewhere(): Boolean = shows(PlayerPart.LYRIC_LINE) || behavior.panelSwipes ||
     ((shows(PlayerPart.COVER) || behavior.gesturesEverywhere) &&
-        PlayerGesture.LYRICS in listOf(gestures.coverSwipeLeft, gestures.coverSwipeRight, gestures.coverSwipeUp, gestures.coverDoubleTap, gestures.coverLongPress))
+        PlayerGesture.LYRICS in listOf(gestures.coverTap, gestures.coverSwipeLeft, gestures.coverSwipeRight, gestures.coverSwipeUp, gestures.coverDoubleTap, gestures.coverLongPress))
 
 /**
  * The [MenuAction.fromPlayer] actions the listener may fold under "More" now (#345): "Show lyrics" while the lyrics are
@@ -1472,7 +1476,9 @@ enum class PlayerGesture(val label: String) {
     NEXT(tr(R.string.next_song)), PREVIOUS(tr(R.string.previous_song)), SEEK_BACK(tr(R.string.back_10_s)), SEEK_AHEAD(tr(R.string.ahead_10_s)),
     /** Double tap only: the cover's left half goes back, its right half ahead (#79). */
     SEEK_SIDES(tr(R.string.seek_by_side)),
-    PLAY_PAUSE(tr(R.string.play_pause_2)), LIKE(tr(R.string.widget_like)), QUEUE(tr(R.string.up_next)), LYRICS(tr(R.string.lyrics)), SLEEP(tr(R.string.sleep_timer)), VIDEO(tr(R.string.video)),
+    PLAY_PAUSE(tr(R.string.play_pause_2)), LIKE(tr(R.string.widget_like)), QUEUE(tr(R.string.up_next)), LYRICS(tr(R.string.lyrics)),
+    FULL_BLEED(tr(R.string.edge_to_edge_cover)), IMMERSIVE(tr(R.string.immersive_mode)),
+    SLEEP(tr(R.string.sleep_timer)), VIDEO(tr(R.string.video)),
     SING(tr(R.string.sing)), MENU(tr(R.string.song_menu)), STOP(tr(R.string.stop)),
     /** Mini player only (#149, 1.7.7): what a tap does, for swiping up. */
     OPEN(tr(R.string.open_the_player)),
@@ -1484,7 +1490,7 @@ enum class PlayerGesture(val label: String) {
             when (it) {
                 SEEK_SIDES -> double
                 STOP, OPEN -> mini
-                LYRICS, VIDEO, SING -> !mini
+                LYRICS, FULL_BLEED, IMMERSIVE, VIDEO, SING -> !mini
                 else -> true
             }
         }
@@ -2494,6 +2500,7 @@ class SettingsRepository(
                 lyricsGapMark to 's', lyricsMotionSpeed to 'f',
             ) + lyricsParts
         }
+        val coverTap = stringPreferencesKey("cover_tap")
         val coverSwipeLeft = stringPreferencesKey("cover_swipe_left")
         val coverSwipeRight = stringPreferencesKey("cover_swipe_right")
         val coverSwipeUp = stringPreferencesKey("cover_swipe_up")
@@ -2627,6 +2634,7 @@ class SettingsRepository(
         val milestoneNotify = booleanPreferencesKey("milestone_notify")
         val finishLyric = booleanPreferencesKey("finish_lyric")
         val faceDownPause = booleanPreferencesKey("face_down_pause")
+        val pauseOnDuck = booleanPreferencesKey("pause_on_duck")
         val lyricsCoverPlays = booleanPreferencesKey("lyrics_cover_plays")
         val smoothScrolling = booleanPreferencesKey("smooth_scrolling")
         /** #614 (1.8.8.5, [BehaviorPrefs.performanceKeeps]): part names, comma-separated. */
@@ -2783,7 +2791,7 @@ class SettingsRepository(
                 "home_customize_top_button", "home_podcasts_button", "font_stamp", "lyrics_font_name", "local_sections", "local_sort",
                 "library_start_tab", "library_tiles", "library_playlists_first",
                 // 1.7.4: what buttons and gestures do is how you use Prism, not how it looks.
-                "session_buttons", "cover_swipe_left", "cover_swipe_right", "cover_swipe_up", "cover_double_tap", "cover_long_press",
+                "session_buttons", "cover_tap", "cover_swipe_left", "cover_swipe_right", "cover_swipe_up", "cover_double_tap", "cover_long_press",
                 "mini_swipe_left", "mini_swipe_right", "mini_swipe_down", "mini_swipe_up",
                 // 1.7.8 ([BehaviorPrefs]).
                 "lock_screen_player", "lock_screen_layout", "lock_screen_volume", "lock_screen_like", "lock_screen_output", "lock_screen_paused", "lock_screen_hide_song",
@@ -2854,7 +2862,7 @@ class SettingsRepository(
                 // 1.8.9.5: a device permission (L2) and its place, the car (L3), the equalizer's kind (I103), the screen's
                 // refresh (I139, like smooth_scrolling), Library's tabs and folders (I167, I168), Home's contents (I196).
                 "floating_lyrics", "floating_lyrics_place", "car_lyrics_translation", "eq_compatible", "screen_speed",
-                "library_hidden_tabs", "library_folders_last", "speed_dial_rows",
+                "library_hidden_tabs", "library_folders_last", "speed_dial_rows", "pause_on_duck",
             )
         }
     }
@@ -3179,6 +3187,7 @@ class SettingsRepository(
                 milestoneNotify = p[K.milestoneNotify] ?: d.behavior.milestoneNotify,
                 finishLyric = p[K.finishLyric] ?: d.behavior.finishLyric,
                 faceDownPause = p[K.faceDownPause] ?: d.behavior.faceDownPause,
+                pauseOnDuck = p[K.pauseOnDuck] ?: d.behavior.pauseOnDuck,
                 lyricsCoverPlays = p[K.lyricsCoverPlays] ?: d.behavior.lyricsCoverPlays,
                 smoothScrolling = p[K.smoothScrolling] ?: d.behavior.smoothScrolling,
                 // Unset, it follows the old switch: on was the fastest mode.
@@ -3210,6 +3219,7 @@ class SettingsRepository(
                 newInstallLook = p[K.newInstallLook] ?: d.behavior.newInstallLook,
             ),
             gestures = GesturePrefs(
+                coverTap = p.enum(K.coverTap, d.gestures.coverTap),
                 coverSwipeLeft = p.enum(K.coverSwipeLeft, d.gestures.coverSwipeLeft),
                 coverSwipeRight = p.enum(K.coverSwipeRight, d.gestures.coverSwipeRight),
                 coverSwipeUp = p.enum(K.coverSwipeUp, d.gestures.coverSwipeUp),
@@ -4093,6 +4103,7 @@ class SettingsRepository(
     fun setMilestoneNotify(v: Boolean) = edit { it[K.milestoneNotify] = v }
     fun setFinishLyric(v: Boolean) = edit { it[K.finishLyric] = v }
     fun setFaceDownPause(v: Boolean) = edit { it[K.faceDownPause] = v }
+    fun setPauseOnDuck(v: Boolean) = edit { it[K.pauseOnDuck] = v }
     fun setLyricsCoverPlays(v: Boolean) = edit { it[K.lyricsCoverPlays] = v }
     fun setSmoothScrolling(v: Boolean) = edit { it[K.smoothScrolling] = v }
     /** #614: whether Performance mode keeps [part] running ([BehaviorPrefs.performanceKeeps]). */
@@ -4238,7 +4249,7 @@ class SettingsRepository(
         p[key] = v.name
     }
     private val gestureKeys = listOf(
-        K.coverSwipeLeft, K.coverSwipeRight, K.coverSwipeUp, K.coverDoubleTap, K.coverLongPress, K.miniSwipeLeft, K.miniSwipeRight, K.miniSwipeDown, K.miniSwipeUp,
+        K.coverTap, K.coverSwipeLeft, K.coverSwipeRight, K.coverSwipeUp, K.coverDoubleTap, K.coverLongPress, K.miniSwipeLeft, K.miniSwipeRight, K.miniSwipeDown, K.miniSwipeUp,
     ).associateBy { it.name }
     fun setArtShrinkOnPause(v: Boolean) = edit { it[K.artShrinkOnPause] = v }
     fun setShowOutputDevice(v: Boolean) = edit { it[K.showOutputDevice] = v }

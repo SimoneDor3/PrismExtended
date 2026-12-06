@@ -587,7 +587,8 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
     val swipe = remember { Animatable(0f) }
     val haptics = com.prism.music.ui.theme.rememberHaptics()
     var seekFlash by remember { mutableStateOf<SeekFlash?>(null) }
-    LaunchedEffect(seekFlash?.at) { if (seekFlash != null) { delay(750); seekFlash = null } }
+    // The label outlasts the chain window by a double tap's wait: a third tap lands that much after its press (I37).
+    LaunchedEffect(seekFlash?.at) { if (seekFlash != null) { delay(SEEK_LABEL_MS); seekFlash = null } }
 
     // ---------------------------------------------------------------- Canvas
     val metered = remember { context.getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered == true }
@@ -1108,6 +1109,9 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
                 com.prism.music.data.prefs.PlayerGesture.LIKE -> c.library.toggleLike(song)
                 com.prism.music.data.prefs.PlayerGesture.QUEUE -> toggleQueue()
                 com.prism.music.data.prefs.PlayerGesture.LYRICS -> if (lyricsOpen) closeLyrics() else openLyrics()
+                // Full bleed only shows in layouts that read it (not Vinyl, Cassette or the wide player): elsewhere it'd flip a setting that shows nothing.
+                com.prism.music.data.prefs.PlayerGesture.FULL_BLEED -> if (fullBleedShowsIn(layout, wide)) c.settings.setFullBleedArtwork(!c.settings.current.fullBleedArtwork)
+                com.prism.music.data.prefs.PlayerGesture.IMMERSIVE -> c.settings.setImmersivePlayer(!c.settings.current.immersivePlayer)
                 com.prism.music.data.prefs.PlayerGesture.SLEEP -> showSleep = true
                 com.prism.music.data.prefs.PlayerGesture.VIDEO -> if (videoAvailable || videoMode) pc.setVideoMode(!videoMode)
                 com.prism.music.data.prefs.PlayerGesture.SING -> onButton(com.prism.music.data.prefs.PlayerButton.SING)
@@ -1153,28 +1157,32 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
         // Double-tap the cover: by default its left or right half seeks back or ahead (#79, as on YouTube Music); long
         // press: nothing unless one's set. A double tap set to nothing leaves single taps instant.
         val seekStep = settings.doubleTapSeekSeconds
+        val coverTap = settings.gestures.coverTap
         val doubleTap = settings.gestures.coverDoubleTap.takeUnless { it == com.prism.music.data.prefs.PlayerGesture.SEEK_SIDES && seekStep <= 0 }
             ?: com.prism.music.data.prefs.PlayerGesture.NONE
         val longPress = settings.gestures.coverLongPress
         val tapForDeck = deckOnTap
-        fun tapsAndHolds(panelOpen: Boolean, tapShowsDeck: Boolean) = Modifier.pointerInput(panelOpen, seekStep, doubleTap, longPress, tapShowsDeck) {
-            if (panelOpen) return@pointerInput
-            if (doubleTap == com.prism.music.data.prefs.PlayerGesture.NONE && longPress == com.prism.music.data.prefs.PlayerGesture.NONE && !tapShowsDeck) return@pointerInput
-            detectTapGestures(
-                onTap = if (!tapShowsDeck) null else { _ -> coverDeck = !coverDeck },
-                onDoubleTap = if (doubleTap == com.prism.music.data.prefs.PlayerGesture.NONE) null else { at ->
-                    haptics.gestureEnd()
-                    if (doubleTap == com.prism.music.data.prefs.PlayerGesture.SEEK_SIDES) {
-                        val ahead = at.x > size.width / 2
-                        pc.seekBy(if (ahead) seekStep * 1000L else -seekStep * 1000L)
-                        // Taps in a row add up on the label, as YouTube's does.
-                        seekFlash = SeekFlash(ahead, if (seekFlash?.ahead == ahead) seekFlash!!.steps + 1 else 1, System.nanoTime(), seekStep)
-                    } else runGesture(doubleTap)
-                },
-                onLongPress = if (longPress == com.prism.music.data.prefs.PlayerGesture.NONE) null else { _ -> haptics.click(); runGesture(longPress) },
-            )
-        }
-        val doubleTapSeek = tapsAndHolds(lyricsOpen || queueOpen || statsOpen, tapForDeck)
+        fun tapsAndHolds(panelOpen: Boolean, tapShowsDeck: Boolean, onCover: Boolean = false) = Modifier.coverTapsAndHolds(
+            panelOpen = panelOpen,
+            tapShowsDeck = tapShowsDeck,
+            // The single-tap choice is for the cover only; the controls deck (Gestures work: anywhere) and the space under the lyrics don't run it.
+            coverTap = if (onCover) coverTap else com.prism.music.data.prefs.PlayerGesture.NONE,
+            doubleTap = doubleTap,
+            longPress = longPress,
+            seekStep = seekStep,
+            onToggleDeck = { coverDeck = !coverDeck },
+            onTapGesture = { g -> haptics.click(); runGesture(g) },
+            onSeekSide = { ahead ->
+                haptics.gestureEnd()
+                pc.seekBy(if (ahead) seekStep * 1000L else -seekStep * 1000L)
+                // Taps in a row add up on the label, as YouTube's does.
+                seekFlash = SeekFlash(ahead, if (seekFlash?.ahead == ahead) seekFlash!!.steps + 1 else 1, System.nanoTime(), seekStep)
+            },
+            onDoubleTapGesture = { g -> haptics.gestureEnd(); runGesture(g) },
+            onLongPressGesture = { g -> haptics.click(); runGesture(g) },
+        )
+        val doubleTapSeek = tapsAndHolds(lyricsOpen || queueOpen || statsOpen, tapForDeck, onCover = true)
+        val deckTapsAndHolds = tapsAndHolds(lyricsOpen || queueOpen || statsOpen, tapForDeck)
         fun sideSwipe(panelOpen: Boolean) = Modifier.sideSwipeGesture(
             enabled = !panelOpen,
             gesture = { toLeft -> c.settings.current.gestures.let { if (toLeft) it.coverSwipeLeft else it.coverSwipeRight } },
@@ -1600,7 +1608,7 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
                                 .then(tapsAndHolds(panelOpen = false, tapShowsDeck = false))
                                 .then(sideSwipe(panelOpen = false))
                         !settings.behavior.gesturesEverywhere || lyricsOpen || queueOpen || statsOpen -> Modifier
-                        else -> sleeveGesture.then(doubleTapSeek)
+                        else -> sleeveGesture.then(deckTapsAndHolds)
                     }
                     Column(
                         swipes.then(coverGestures).testTag("playerDeck").onSizeChanged { deckHeightPx = it.height }.graphicsLayer { alpha = ctl() }.inked(),
@@ -1922,6 +1930,66 @@ internal fun Modifier.smallCoverTaps(
     lyricsOpen || otherPanelOpen -> clickable { onClose() }
     else -> this
 }
+
+/**
+ * Single tap, double tap and long press on the player's cover (1.8.9.5, I37 #624):
+ * - When [tapShowsDeck] is true (Cover layout or full-screen video hiding the deck), a single tap still shows/hides
+ *   the controls so they remain reachable.
+ * - Otherwise, a single tap runs [coverTap] (when not [PlayerGesture.NONE]).
+ * - Double tap and long press behave as before.
+ */
+internal fun Modifier.coverTapsAndHolds(
+    panelOpen: Boolean,
+    tapShowsDeck: Boolean,
+    coverTap: com.prism.music.data.prefs.PlayerGesture,
+    doubleTap: com.prism.music.data.prefs.PlayerGesture,
+    longPress: com.prism.music.data.prefs.PlayerGesture,
+    seekStep: Int,
+    onToggleDeck: () -> Unit,
+    onTapGesture: (com.prism.music.data.prefs.PlayerGesture) -> Unit,
+    onSeekSide: (ahead: Boolean) -> Unit,
+    onDoubleTapGesture: (com.prism.music.data.prefs.PlayerGesture) -> Unit,
+    onLongPressGesture: (com.prism.music.data.prefs.PlayerGesture) -> Unit,
+    nowMs: () -> Long = { android.os.SystemClock.uptimeMillis() },
+): Modifier = pointerInput(panelOpen, seekStep, coverTap, doubleTap, longPress, tapShowsDeck) {
+    if (panelOpen) return@pointerInput
+    val none = com.prism.music.data.prefs.PlayerGesture.NONE
+    val seekSides = doubleTap == com.prism.music.data.prefs.PlayerGesture.SEEK_SIDES
+    val tapActive = tapShowsDeck || coverTap != none
+    if (!tapActive && doubleTap == none && longPress == none) return@pointerInput
+    // A quick third tap after a seeking double tap seeks again in its own half (as YouTube's does), not the cover tap.
+    var lastSeekAt = Long.MIN_VALUE
+    var pressedAt = 0L
+    fun chained() = seekSides && lastSeekAt != Long.MIN_VALUE && pressedAt - lastSeekAt <= SEEK_CHAIN_MS
+    detectTapGestures(
+        onPress = { pressedAt = nowMs() },
+        // Taps in a row seek too, so a tap that follows the chain is wanted even with the cover tap off.
+        onTap = if (!tapActive && !seekSides) null else { at ->
+            if (chained()) {
+                lastSeekAt = nowMs()
+                onSeekSide(at.x > size.width / 2)
+            } else if (tapShowsDeck) onToggleDeck()
+            else if (coverTap != none) onTapGesture(coverTap)
+        },
+        onDoubleTap = if (doubleTap == none) null else { at ->
+            if (seekSides) {
+                lastSeekAt = nowMs()
+                onSeekSide(at.x > size.width / 2)
+            } else onDoubleTapGesture(doubleTap)
+        },
+        onLongPress = if (longPress == none) null else { _ -> onLongPressGesture(longPress) },
+    )
+}
+
+/** How long after a seeking double tap another single tap still seeks (the seek label's window). */
+internal const val SEEK_CHAIN_MS = 750L
+
+/** How long the seek label stays: the chain window plus a double tap's wait, so a third tap adds to it (I37, A16 check). */
+internal const val SEEK_LABEL_MS = SEEK_CHAIN_MS + 400L
+
+/** Full bleed artwork is drawn only in layouts that read it: not Vinyl, not Cassette, not the wide player. */
+internal fun fullBleedShowsIn(layout: com.prism.music.data.prefs.PlayerLayout, wide: Boolean): Boolean =
+    !wide && layout != com.prism.music.data.prefs.PlayerLayout.VINYL && layout != com.prism.music.data.prefs.PlayerLayout.CASSETTE
 
 /**
  * #464 (1.8.5): the small cover beside the title while the lyrics are open, with "Tap the small cover to play or pause"
