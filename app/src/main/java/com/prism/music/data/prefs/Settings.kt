@@ -1477,7 +1477,7 @@ enum class PlayerGesture(val label: String) {
     /** Double tap only: the cover's left half goes back, its right half ahead (#79). */
     SEEK_SIDES(tr(R.string.seek_by_side)),
     PLAY_PAUSE(tr(R.string.play_pause_2)), LIKE(tr(R.string.widget_like)), QUEUE(tr(R.string.up_next)), LYRICS(tr(R.string.lyrics)),
-    FULL_BLEED(tr(R.string.full_bleed_artwork)), IMMERSIVE(tr(R.string.immersive_mode)),
+    FULL_BLEED(tr(R.string.edge_to_edge_cover)), IMMERSIVE(tr(R.string.immersive_mode)),
     SLEEP(tr(R.string.sleep_timer)), VIDEO(tr(R.string.video)),
     SING(tr(R.string.sing)), MENU(tr(R.string.song_menu)), STOP(tr(R.string.stop)),
     /** Mini player only (#149, 1.7.7): what a tap does, for swiping up. */

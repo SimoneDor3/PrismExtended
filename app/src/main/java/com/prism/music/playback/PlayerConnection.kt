@@ -1055,7 +1055,7 @@ class PlayerConnection(private val context: Context, private val c: AppContainer
             ensureStarted()
             if (p.playbackState == Player.STATE_IDLE) p.prepare()
             p.play()
-        } else p.pause()
+        } else { p.pause(); service?.listenerPaused() }
     }
 
     /** Takes everything after the current song out of the queue. */
@@ -1084,7 +1084,7 @@ class PlayerConnection(private val context: Context, private val c: AppContainer
         if (p.playbackState == Player.STATE_ENDED) p.seekTo(0, 0)
         val play = !p.isPlaying
         // With "Fade on pause and play" (A5) the service fades it; else at once.
-        if (service?.gentle(play) != true) { if (play) p.play() else p.pause() }
+        if (service?.gentle(play) != true) { if (play) p.play() else { p.pause(); service?.listenerPaused() } }
     }
 
     // 1.8.8 (plan-mix §2.3a item 1): Prism's own skips go through the service's skip path first ("Blend when I skip"),
@@ -1461,6 +1461,7 @@ class PlayerConnection(private val context: Context, private val c: AppContainer
             }
             if (_sleepAt.value == target) {
                 player?.pause()
+                service?.listenerPaused()
                 _sleepAt.value = 0
                 kotlinx.coroutines.delay(400) // what's already queued for the speaker plays out silent
             }

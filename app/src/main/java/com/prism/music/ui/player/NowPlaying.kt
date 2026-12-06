@@ -587,7 +587,8 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
     val swipe = remember { Animatable(0f) }
     val haptics = com.prism.music.ui.theme.rememberHaptics()
     var seekFlash by remember { mutableStateOf<SeekFlash?>(null) }
-    LaunchedEffect(seekFlash?.at) { if (seekFlash != null) { delay(SEEK_CHAIN_MS); seekFlash = null } }
+    // The label outlasts the chain window by a double tap's wait: a third tap lands that much after its press (I37).
+    LaunchedEffect(seekFlash?.at) { if (seekFlash != null) { delay(SEEK_LABEL_MS); seekFlash = null } }
 
     // ---------------------------------------------------------------- Canvas
     val metered = remember { context.getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered == true }
@@ -1982,6 +1983,9 @@ internal fun Modifier.coverTapsAndHolds(
 
 /** How long after a seeking double tap another single tap still seeks (the seek label's window). */
 internal const val SEEK_CHAIN_MS = 750L
+
+/** How long the seek label stays: the chain window plus a double tap's wait, so a third tap adds to it (I37, A16 check). */
+internal const val SEEK_LABEL_MS = SEEK_CHAIN_MS + 400L
 
 /** Full bleed artwork is drawn only in layouts that read it: not Vinyl, not Cassette, not the wide player. */
 internal fun fullBleedShowsIn(layout: com.prism.music.data.prefs.PlayerLayout, wide: Boolean): Boolean =

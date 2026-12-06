@@ -284,4 +284,13 @@ class CoverTapActionTest {
             assertFalse(fullBleedShowsIn(l, wide = true))
         }
     }
+    /** A16 check: the third tap lands a double tap's wait after its press, so the label must outlast the chain by that. */
+    @Test fun theSeekLabelOutlastsTheChainByADoubleTapsWait() {
+        assertTrue(com.prism.music.ui.player.SEEK_LABEL_MS >= com.prism.music.ui.player.SEEK_CHAIN_MS + 300)
+    }
+
+    /** A16 check: the Tap choice named the setting as its Undo bar and the Player page do ("Edge-to-edge cover"). */
+    @Test fun fullBleedIsNamedAsTheSettingIs() {
+        assertEquals(com.prism.music.tr(com.prism.music.R.string.edge_to_edge_cover), PlayerGesture.FULL_BLEED.label)
+    }
 }

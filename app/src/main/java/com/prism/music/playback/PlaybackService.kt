@@ -1110,6 +1110,12 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
      * silent and comes up. Through the player's own volume (heard at once). Not mid-crossfade (the blend owns the volume)
      * or while casting. Returns false when the change should simply be made.
      */
+    /**
+     * I41: the listener paused outside the media session (the app's own button, the sleep timer, the web remote): a
+     * resume "Pause for navigation voice" had waiting is called off, as a pause through the session does ([LyricsOverlayPlayer.pauseAsked]).
+     */
+    internal fun listenerPaused() { pauseOnDuck?.listenerPaused() }
+
     internal fun gentle(play: Boolean): Boolean {
         if (!c.settings.current.sound.pauseFade || mixing() || c.cast.casting) return false
         if (play == player.playWhenReady && fadeJob?.isActive != true) return false
@@ -1122,6 +1128,8 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
                     delay(PAUSE_FADE_STEP_MS)
                 }
                 player.pause()
+                // I41: a fade-out the navigation voice cut into is still the listener's pause.
+                pauseOnDuck?.listenerPaused()
                 player.volume = 1f
             } else {
                 val from = if (player.playWhenReady) player.volume else 0f
