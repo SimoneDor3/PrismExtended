@@ -1,5 +1,6 @@
 package com.prism.music.ui.screens.settings
 
+import androidx.lifecycle.compose.currentStateAsState
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -83,15 +84,20 @@ fun CommunityLooksScreen(bottomPadding: Dp) {
     var opening by remember { mutableStateOf<String?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
 
-    fun load(refresh: Boolean) = scope.launch {
-        shown = Gallery.Loading
-        val result = runCatching { c.lookGallery.looks(refresh) }
-        // Leaving the screen cancels this: don't write a late answer over what the next visit is showing.
-        ensureActive()
-        shown = result.fold(
-            { Gallery.Shown(it) },
-            { Gallery.Failed(if (it is java.net.UnknownHostException) tr(R.string.you_re_offline) else it.message ?: tr(R.string.couldn_t_reach_github)) },
-        )
+    var loadJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    // One load at a time: Refresh during a load replaces it, so an older answer can't land over a newer one.
+    fun load(refresh: Boolean) {
+        loadJob?.cancel()
+        loadJob = scope.launch {
+            shown = Gallery.Loading
+            val result = runCatching { c.lookGallery.looks(refresh) }
+            // Leaving the screen (or a newer load) cancels this: don't write a late answer over what is showing.
+            ensureActive()
+            shown = result.fold(
+                { Gallery.Shown(it) },
+                { Gallery.Failed(if (it is java.net.UnknownHostException) tr(R.string.you_re_offline) else it.message ?: tr(R.string.couldn_t_reach_github)) },
+            )
+        }
     }
     // Opening the screen is asking for the list: the first time it's downloaded (or read from the copy kept).
     // A visit that left while loading (or failed) tries again; a list already shown is kept.
@@ -118,12 +124,22 @@ fun CommunityLooksScreen(bottomPadding: Dp) {
                                 list.map { it.look }, current,
                                 onPick = { look ->
                                     val picked = g.looks.first { it.look.id == look.id }
-                                    if (opening == null) scope.launch {
+                                    // Marked before the launch, so a second tap in the same frame doesn't start a second download.
+                                    if (opening == null) {
                                         opening = picked.entry.id
-                                        runCatching { c.lookGallery.fetch(picked, c.looks) }
-                                            .onSuccess { c.looks.pending.value = it }
-                                            .onFailure { Toast.makeText(context, it.message ?: tr(R.string.couldn_t_download_that_look), Toast.LENGTH_SHORT).show() }
-                                        opening = null
+                                        scope.launch {
+                                            try {
+                                                val look = c.lookGallery.fetch(picked, c.looks)
+                                                ensureActive()
+                                                c.looks.pending.value = look
+                                            } catch (e: kotlinx.coroutines.CancellationException) {
+                                                throw e // left the screen: no toast about it
+                                            } catch (e: Exception) {
+                                                Toast.makeText(context, e.message ?: tr(R.string.couldn_t_download_that_look), Toast.LENGTH_SHORT).show()
+                                            } finally {
+                                                opening = null
+                                            }
+                                        }
                                     }
                                 },
                                 onMore = null,
@@ -142,8 +158,11 @@ fun CommunityLooksScreen(bottomPadding: Dp) {
             ) { runCatching { uri.openUri(LookGallery.ADD_YOURS) } }
         }
     }
-    // The preview a tap leads to: shown here, before the Look is applied.
-    pending?.let { look -> PendingLookDialog(look) }
+    // The preview a tap leads to: shown here, before the Look is applied. Only while this screen is the one in front, so
+    // it isn't drawn twice while the Looks page is also composed during a screen change.
+    val inFront = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle.currentStateAsState().value
+        .isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+    if (inFront) pending?.let { look -> PendingLookDialog(look) }
 }
 
 /** A line of state (nothing to list, a download under way): not a row, it sets nothing. */

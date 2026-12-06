@@ -1,5 +1,6 @@
 package com.prism.music.ui.screens.settings
 
+import androidx.lifecycle.compose.currentStateAsState
 import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -232,7 +233,10 @@ fun LooksPage(bottomPadding: Dp, find: String? = null, showBack: Boolean = true,
         LookActions(look, onDismiss = { acting = null }, onApply = { apply(look) }, onShare = { sharing = look }, onRename = { renaming = look })
     }
     sharing?.let { look -> ShareLookSheet(look) { sharing = null } }
-    pending?.let { look -> PendingLookDialog(look) }
+    // Only while the Looks page is in front: Community Looks shows its own (I239), and both are composed mid-transition.
+    val inFront = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle.currentStateAsState().value
+        .isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+    if (inFront) pending?.let { look -> PendingLookDialog(look) }
     if (clearing) AlertDialog(
         onDismissRequest = { clearing = false },
         title = { Text(tr(R.string.clear_the_look_s_history)) },

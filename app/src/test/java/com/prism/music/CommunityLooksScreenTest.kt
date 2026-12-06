@@ -1,6 +1,7 @@
 package com.prism.music
 
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -119,6 +120,9 @@ class CommunityLooksScreenTest : ThemeLooksPageHarness() {
         // Shown as a preview: nothing is applied yet.
         assertEquals(before, container.looks.currentId.value)
         assertNotNull(container.looks.pending.value)
+        // The preview itself is drawn, once (its Save button).
+        waitFor("the preview") { compose.onAllNodesWithText(tr(R.string.save)).fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(1, compose.onAllNodesWithText(tr(R.string.save)).fetchSemanticsNodes().size)
     }
 
     @Test fun theWholeListIsNewestFirstAndFiltered() {
@@ -128,5 +132,7 @@ class CommunityLooksScreenTest : ThemeLooksPageHarness() {
         assertEquals(listOf("Look 09", "Look 07", "Look 05", "Look 03", "Look 01"), communityLooksShown(all, "ALICE").map { it.look.name })
         assertEquals(listOf("Look 03"), communityLooksShown(all, "alice 03").map { it.look.name })
         assertFalse(communityLooksShown(all, "nobody").isNotEmpty())
+        // A word only the note holds ("note 07": the names say "Look 07") finds it too.
+        assertEquals(listOf("Look 07"), communityLooksShown(all, "note 07").map { it.look.name })
     }
 }
