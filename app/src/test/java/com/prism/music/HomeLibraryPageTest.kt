@@ -266,7 +266,8 @@ class HomeLibraryPageTest : HomePagesHarness() {
         assertBudgets("everything changed")
         assertEquals(listOf(5, 2, 2, 7, 4, 1), groupSizes())
         // Every row but the link to Customize Home (a screen of its own) differs, and says so.
-        assertEquals(19, changedRows())
+        // 20 since 1.8.9.5: Speed dial rows (I196) and Library tabs (I167) joined.
+        assertEquals(20, changedRows())
         // The root's line is live and short.
         val line = SettingsPageId.HOME_LIBRARY.value(stored)
         assertTrue(line, t(R.string.hl_view_mixed) in line && line.length <= 30)
