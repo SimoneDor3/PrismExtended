@@ -1510,7 +1510,7 @@ internal fun HeaderDetails(page: CollectionPage, centred: Boolean, privacy: Stri
             }
             if (cleanedSubtitle.isNotBlank()) Text(
                 cleanedSubtitle, style = MaterialTheme.typography.titleSmall, color = scheme.primary,
-                fontWeight = FontWeight.Medium, textAlign = align,
+                fontWeight = FontWeight.Medium, textAlign = align, maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
         }
         val facts = buildList {
@@ -1732,6 +1732,9 @@ internal fun AddSongsSheet(
     var searching by remember { mutableStateOf(false) }
     var searchedQuery by remember { mutableStateOf("") }
     var addedIds by remember { mutableStateOf(setOf<String>()) }
+    // A YouTube add still on its way: a second tap doesn't send it again.
+    var addingIds by remember { mutableStateOf(setOf<String>()) }
+    var offline by remember { mutableStateOf(false) }
     // Debounced search: each keystroke restarts the wait, so typing fires one search, on a background thread
     // as the search page does it. A cancelled wait must stay cancelled (a swallowed CancellationException
     // would let a stale search overwrite the fresh one).
@@ -1739,6 +1742,9 @@ internal fun AddSongsSheet(
         val q = query.trim()
         if (q.isEmpty()) { results = emptyList(); searching = false; searchedQuery = ""; return@LaunchedEffect }
         kotlinx.coroutines.delay(350)
+        // Offline the search can't go anywhere: say so rather than "nothing matches".
+        offline = search == null && !c.network.isOnline()
+        if (offline) { results = emptyList(); searchedQuery = q; return@LaunchedEffect }
         searching = true
         try {
             results = withContext(Dispatchers.Default) {
@@ -1755,12 +1761,15 @@ internal fun AddSongsSheet(
         }
     }
     fun add(song: Song) {
-        if (song.id in addedIds) return
+        if (song.id in addedIds || song.id in addingIds) return
         if (local) {
-            if (c.prismLibrary.add(playlistId, listOf(song)) > 0) addedIds = addedIds + song.id
-            Toast.makeText(context, tr(if (song.id in addedIds) R.string.added_to else R.string.already_in, playlistTitle), Toast.LENGTH_SHORT).show()
+            val added = c.prismLibrary.add(playlistId, listOf(song)) > 0
+            // Added now or there already: either way it's in, so its button shows that.
+            addedIds = addedIds + song.id
+            Toast.makeText(context, tr(if (added) R.string.added_to else R.string.already_in, playlistTitle), Toast.LENGTH_SHORT).show()
             return
         }
+        addingIds = addingIds + song.id
         scope.launch {
             runCatching { withContext(Dispatchers.Default) { c.ytm.addSongsToPlaylist(playlistId, listOf(song.id)) } }
                 .onSuccess { outcome ->
@@ -1778,6 +1787,7 @@ internal fun AddSongsSheet(
                     }
                 }
                 .onFailure { Toast.makeText(context, tr(R.string.couldn_t_add_it_to_the), Toast.LENGTH_SHORT).show() }
+            addingIds = addingIds - song.id
         }
     }
     androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -1792,7 +1802,9 @@ internal fun AddSongsSheet(
                     CircularProgressIndicator(Modifier.size(24.dp))
                 }
             } else if (query.isNotBlank() && results.isEmpty() && searchedQuery == query.trim()) {
-                EmptyState(PrismIcons.Search, tr(R.string.no_matches), tr(R.string.nothing_in_matches, playlistTitle, query.trim()))
+                // YouTube Music was searched, not the playlist: "Nothing in <playlist> matches" would say otherwise.
+                if (offline) EmptyState(PrismIcons.Search, tr(R.string.no_results), tr(R.string.you_re_offline_check_your_connection))
+                else EmptyState(PrismIcons.Search, tr(R.string.no_matches), tr(R.string.nothing_found))
             }
             LazyColumn(Modifier.weight(1f, fill = false)) {
                 items(results, key = { it.id }) { song ->

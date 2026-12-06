@@ -111,9 +111,10 @@ class PlaylistPageTest {
     }
 
     @Config(qualifiers = "w320dp-h800dp")
-    @Test fun theTopBarsFourIconsFitAt320dp() {
+    @Test fun theTopBarsIconsFitAt320dp() {
         showPage(CollectionType.PLAYLIST, page("PL_owned", owned = true, songs = listOf(song("a", "A"), song("b", "B"))))
-        val names = listOf("Back", "Add songs", "Share", "More")
+        // An owned playlist's bar: Back, Download all, Add songs, Share, More.
+        val names = listOf("Back", "Download all", "Add songs", "Share", "More")
         val root = compose.onRoot().getUnclippedBoundsInRoot()
         // Rows below have their own More button: the bar's icon is the topmost one of each name.
         val boxes = names.map { n ->
@@ -126,7 +127,8 @@ class PlaylistPageTest {
             assertTrue("${names[i]} (right edge ${b.right}) ends inside ${root.width}", b.right <= root.width)
         }
         // The icons in a row, left to right, never over one another.
-        for (i in 0 until boxes.lastIndex) assertTrue("${names[i]} clear of ${names[i + 1]}", boxes[i].right <= boxes[i + 1].left)
+        val row = names.indices.sortedBy { boxes[it].left }
+        for (k in 0 until row.lastIndex) assertTrue("${names[row[k]]} clear of ${names[row[k + 1]]}", boxes[row[k]].right <= boxes[row[k + 1]].left)
     }
 
     @Test fun aPlaylistsLengthShowsWholeAtPhoneWidth() {
