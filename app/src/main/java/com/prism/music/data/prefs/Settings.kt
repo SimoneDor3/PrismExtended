@@ -170,6 +170,8 @@ data class LyricsLookPrefs(
     val card: Boolean? = null,
     val halo: Boolean? = null,
     val boldLines: Boolean? = null,
+    /** L5 (1.8.9.5, I174): how fast the sung line's animation runs (0.5× … 2×; 1 as before). */
+    val motionSpeed: Float = 1f,
 ) {
     // 1.8.0 lyrics look: each part as it's drawn.
     /** How the line being sung moves. */
@@ -416,6 +418,8 @@ data class BehaviorPrefs(
     val playedTap: PlayedTap = PlayedTap.NEW_SHUFFLE,
     /** PR #400 (1.8.4): a lyric line too long for the car's title. */
     val carLyricsLines: CarLyricsLines = CarLyricsLines.ONE_LINE,
+    /** L3 (1.8.9.5, #700): the car's lyric card also shows the translated line while lyric translation is on. Off by default. */
+    val carTranslation: Boolean = false,
     /**
      * #616 (1.8.8.5): "Keep the screen on in the car", for cars without Android Auto: the screen stays on while music
      * plays through the Bluetooth device marked as the car ([carDeviceKey]). Off by default. See [com.prism.music.ui.carKeepsScreenOn].
@@ -452,6 +456,11 @@ data class BehaviorPrefs(
      * resolution ([com.prism.music.ui.FastDisplayMode]). Off by default (it costs battery); Performance mode reads it as off.
      */
     val smoothScrolling: Boolean = false,
+    /**
+     * I139 (1.8.9.5, #691 #688): "Screen speed", what the phone's screen is asked for ([com.prism.music.ui.FastDisplayMode]).
+     * Until it's set it follows [smoothScrolling] (on = Fastest), so "Phone decides" is today's off.
+     */
+    val screenSpeed: ScreenSpeed = ScreenSpeed.PHONE,
     /**
      * 1.8.7.6: "I've supported Prism". On, every support ask is off for good ([com.prism.music.ui.support.SupportAsks]).
      * Nothing checks it: it is the listener's word. Off by default, never part of a Look.
@@ -530,6 +539,8 @@ data class CanvasPrefs(
      * the song has it ([com.prism.music.data.canvas.immersiveCanvas]). Not part of a Look.
      */
     val immersiveSource: ImmersiveCanvasSource = ImmersiveCanvasSource.SAME,
+    /** I138 (1.8.9.5, #690): how bright the canvas shows, scaling its dark wash ([com.prism.music.ui.player.canvasScrim]); 1 = as before. */
+    val brightness: Float = 1f,
 )
 
 /** #596 (1.8.8.5): what Immersive mode's canvas is ([CanvasPrefs.immersiveSource]). */
@@ -605,6 +616,8 @@ data class HomePrefs(
     val customizeTopButton: Boolean = true,
     /** The Podcasts button at the top of Home. Off, Podcasts opens from a Library tile instead (#28). */
     val podcastsButton: Boolean = true,
+    /** I196 (1.8.9.5, #730): how many rows Home's Speed dial has (3 as before, or 5 or 6). */
+    val speedDialRows: Int = 3,
 )
 
 /** Library's views, columns, tabs and tiles (1.8.7: moved out of [AppSettings] into a group of their own). */
@@ -621,6 +634,10 @@ data class LibraryPrefs(
     val tiles: List<LibraryTile> = LibraryTile.initial,
     /** Library → Playlists shows your playlists above the tiles (Liked songs, Downloads…) instead of below them. */
     val playlistsFirst: Boolean = false,
+    /** I167 (1.8.9.5, #711): Library tabs hidden ("SONGS", "ALBUMS", "ARTISTS", "HISTORY"; Playlists always shows). */
+    val hiddenTabs: Set<String> = emptySet(),
+    /** I168 (1.8.9.5): Library → Playlists' folders after the playlists instead of first (pinned ones stay on top). */
+    val foldersLast: Boolean = false,
 )
 
 /**
@@ -662,6 +679,12 @@ data class LyricsPrefs(
     /** The lyrics' font: "" = the app's, else a [FontChoice] name (CUSTOM = its own imported file, [fontName]). */
     val font: String = "",
     val fontName: String = "",
+    /** L1 (1.8.9.5, I193): the sung line as a caption over a music video in the player. Off by default. */
+    val onVideos: Boolean = false,
+    /** L2 (1.8.9.5): a small bubble with the sung line over other apps while Prism plays (needs "Display over other apps"). Off by default. */
+    val floating: Boolean = false,
+    /** L2: where the bubble was left ("x,y" in px of the screen; blank: its starting place). Set by dragging it. */
+    val floatingPlace: String = "",
 )
 
 /** The player's layout, background, title, times, buttons and handle (1.8.7: moved out of [AppSettings] into a group of their own). */
@@ -944,7 +967,15 @@ data class ViewLook(
     val albumHeroCover: Boolean = false,
     /** #488, #559 (1.8.8.5): the queue's and the song lists' rows plain (as before), with thin lines, or in turn lighter. */
     val listRows: ListRows = ListRows.PLAIN,
+    /** I184 (1.8.9.5, #725): the tab bar's color: as it is today, or the accent. */
+    val navBarTint: NavBarTint = NavBarTint.USUAL,
 )
+
+/** I184 (1.8.9.5): the tab bar's color ([ViewLook.navBarTint]). Labels come with its row. */
+enum class NavBarTint { USUAL, ACCENT }
+
+/** I139 (1.8.9.5): what the screen is asked for ([BehaviorPrefs.screenSpeed]). PHONE is today's "Smoother scrolling" off. */
+enum class ScreenSpeed { PHONE, FASTEST, HZ60 }
 
 /** #488, #559 (1.8.8.5): how rows in the queue and in song lists are set apart. */
 enum class ListRows(val label: String) { PLAIN(tr(R.string.list_rows_plain)), LINES(tr(R.string.list_rows_lines)), ALTERNATING(tr(R.string.list_rows_alternating)) }
@@ -1185,6 +1216,8 @@ data class SoundPrefs(
      * 1.5 s instead of cutting, and a new queue fades out over 200 ms. Off by default; works with Crossfade off too.
      */
     val skipBlend: Boolean = false,
+    /** I103 (1.8.9.5, D4): "Compatible equalizer", the plain 5-band Equalizer in place of DynamicsProcessing. Off by default. */
+    val eqCompatible: Boolean = false,
 )
 
 /** The longest fixed crossfade, in seconds (#351; it was 12). [com.prism.music.playback.MixEngine] and its tail player are good for it. */
@@ -2441,7 +2474,7 @@ class SettingsRepository(
                 lyricsShadow to 'b', lyricsUppercase to 'b', lyricsAhead to 's', lyricsPosition to 's', lyricsExtraSize to 'f',
                 lyricsExtraColor to 's', lyricsExtraItalic to 'b', lyricsExtraPlace to 's', lyricsBackground to 's', immersiveBackground to 's',
                 lyricsBgColor to 'i', lyricsBgColor2 to 'i', lyricsEverywhere to 'b', lyricsStripAlign to 's', lyricsStripTwoLines to 'b',
-                lyricsGapMark to 's',
+                lyricsGapMark to 's', lyricsMotionSpeed to 'f',
             ) + lyricsParts
         }
         val coverSwipeLeft = stringPreferencesKey("cover_swipe_left")
@@ -2599,6 +2632,19 @@ class SettingsRepository(
         val canvasMovesInSaver = booleanPreferencesKey("canvas_moves_in_saver")
         /** 1.8.8.5 (#596, [CanvasPrefs.immersiveSource]). */
         val canvasImmersiveSource = stringPreferencesKey("canvas_immersive_source")
+        // 1.8.9.5 (plan §12.11: every new setting's key in one commit, so helpers never share this file).
+        val lyricsOnVideos = booleanPreferencesKey("lyrics_on_videos")
+        val floatingLyrics = booleanPreferencesKey("floating_lyrics")
+        val floatingLyricsPlace = stringPreferencesKey("floating_lyrics_place")
+        val carLyricsTranslation = booleanPreferencesKey("car_lyrics_translation")
+        val lyricsMotionSpeed = floatPreferencesKey("lyrics_motion_speed")
+        val eqCompatible = booleanPreferencesKey("eq_compatible")
+        val navBarTint = stringPreferencesKey("nav_bar_tint")
+        val canvasBrightness = floatPreferencesKey("canvas_brightness")
+        val screenSpeed = stringPreferencesKey("screen_speed")
+        val libraryHiddenTabs = stringPreferencesKey("library_hidden_tabs")
+        val libraryFoldersLast = booleanPreferencesKey("library_folders_last")
+        val speedDialRows = intPreferencesKey("speed_dial_rows")
         val lockScreenPlayerLook = booleanPreferencesKey("lock_screen_player_look")
         val albumHeroCover = booleanPreferencesKey("album_hero_cover")
         // 1.8.0 player editor ([PlayerParts]): the hidden parts are part of a Look, the menu's choices aren't.
@@ -2644,6 +2690,8 @@ class SettingsRepository(
                 crossfadeMark, blendCovers, buttonsPill, playerHiddenParts, crossfadeShape, replayGraph, replayStoryFont,
                 glassBlur, glassFrost, glassMore, gradientDepth,
                 lockScreenPlayerLook, albumHeroCover, listRows,
+                // 1.8.9.5 (I184, I138, L1).
+                navBarTint, canvasBrightness, lyricsOnVideos,
             ) + lyricsLook.map { it.first }
         }
 
@@ -2687,6 +2735,8 @@ class SettingsRepository(
                 lockScreenPlayerLook to 'b', albumHeroCover to 'b',
                 // 1.8.8.5 (#488, #559).
                 listRows to 's',
+                // 1.8.9.5 (I184, I138, L1).
+                navBarTint to 's', canvasBrightness to 'f', lyricsOnVideos to 'b',
             ) + lyricsLook
         }
 
@@ -2781,6 +2831,10 @@ class SettingsRepository(
                 "canvas_immersive_source",
                 // 1.8.8.5 (#422): whether a sideways video fills the screen by itself is how the player behaves, not a look.
                 "sideways_video_full",
+                // 1.8.9.5: a device permission (L2) and its place, the car (L3), the equalizer's kind (I103), the screen's
+                // refresh (I139, like smooth_scrolling), Library's tabs and folders (I167, I168), Home's contents (I196).
+                "floating_lyrics", "floating_lyrics_place", "car_lyrics_translation", "eq_compatible", "screen_speed",
+                "library_hidden_tabs", "library_folders_last", "speed_dial_rows",
             )
         }
     }
@@ -3022,6 +3076,7 @@ class SettingsRepository(
                 lockScreenPlayerLook = p[K.lockScreenPlayerLook] ?: d.view.lockScreenPlayerLook,
                 albumHeroCover = p[K.albumHeroCover] ?: d.view.albumHeroCover,
                 listRows = p.enum(K.listRows, d.view.listRows),
+                navBarTint = p.enum(K.navBarTint, d.view.navBarTint),
             ),
             sound = SoundPrefs(
                 crossfadeCurve = p.enum(K.crossfadeCurve, d.sound.crossfadeCurve),
@@ -3035,6 +3090,7 @@ class SettingsRepository(
                 pauseFade = p[K.pauseFade] ?: d.sound.pauseFade,
                 ownLossyFiles = p[K.ownLossyFiles] ?: d.sound.ownLossyFiles,
                 skipBlend = p[K.skipBlend] ?: d.sound.skipBlend,
+                eqCompatible = p[K.eqCompatible] ?: d.sound.eqCompatible,
             ),
             behavior = BehaviorPrefs(
                 lockPortrait = p[K.lockPortrait] ?: d.behavior.lockPortrait,
@@ -3091,6 +3147,7 @@ class SettingsRepository(
                 tapSong = p.enum(K.tapSong, d.behavior.tapSong),
                 playedTap = p.enum(K.playedTap, d.behavior.playedTap),
                 carLyricsLines = p.enum(K.carLyricsLines, d.behavior.carLyricsLines),
+                carTranslation = p[K.carLyricsTranslation] ?: d.behavior.carTranslation,
                 carScreenOn = p[K.carScreenOn] ?: d.behavior.carScreenOn,
                 carDeviceKey = p[K.carDeviceKey] ?: d.behavior.carDeviceKey,
                 carDeviceName = p[K.carDeviceName] ?: d.behavior.carDeviceName,
@@ -3103,6 +3160,9 @@ class SettingsRepository(
                 faceDownPause = p[K.faceDownPause] ?: d.behavior.faceDownPause,
                 lyricsCoverPlays = p[K.lyricsCoverPlays] ?: d.behavior.lyricsCoverPlays,
                 smoothScrolling = p[K.smoothScrolling] ?: d.behavior.smoothScrolling,
+                // Unset, it follows the old switch: on was the fastest mode.
+                screenSpeed = p[K.screenSpeed]?.let { v -> ScreenSpeed.entries.firstOrNull { it.name == v } }
+                    ?: if (p[K.smoothScrolling] == true) ScreenSpeed.FASTEST else d.behavior.screenSpeed,
                 performanceKeeps = p[K.performanceKeeps]?.let { v -> v.split(',').mapNotNull { n -> PerformancePart.entries.firstOrNull { it.name == n } }.toSet() }
                     ?: d.behavior.performanceKeeps,
                 spotifyMobileData = p[K.spotifyMobileData] ?: d.behavior.spotifyMobileData,
@@ -3124,6 +3184,7 @@ class SettingsRepository(
                     spotifyOffered = p[K.canvasSpotifyOffered] ?: d.behavior.canvas.spotifyOffered,
                     movesInSaver = p[K.canvasMovesInSaver] ?: d.behavior.canvas.movesInSaver,
                     immersiveSource = p.enum(K.canvasImmersiveSource, d.behavior.canvas.immersiveSource),
+                    brightness = (p[K.canvasBrightness] ?: d.behavior.canvas.brightness).coerceIn(0.5f, 1.5f),
                 ),
                 newInstallLook = p[K.newInstallLook] ?: d.behavior.newInstallLook,
             ),
@@ -3168,6 +3229,7 @@ class SettingsRepository(
                 continueLine = p[K.homeContinue] ?: d.home.continueLine,
                 customizeTopButton = p[K.homeCustomizeTopButton] ?: d.home.customizeTopButton,
                 podcastsButton = p[K.homePodcastsButton] ?: d.home.podcastsButton,
+                speedDialRows = (p[K.speedDialRows] ?: d.home.speedDialRows).let { if (it in listOf(3, 5, 6)) it else d.home.speedDialRows },
             ),
             library = LibraryPrefs(
                 view = p.enum(K.libraryView, d.library.view),
@@ -3177,6 +3239,8 @@ class SettingsRepository(
                 startTab = p[K.libraryStartTab] ?: d.library.startTab,
                 tiles = p[K.libraryTiles]?.let { v -> if (v.isEmpty()) emptyList() else v.split(',').mapNotNull { n -> LibraryTile.entries.firstOrNull { it.name == n } } } ?: d.library.tiles,
                 playlistsFirst = p[K.libraryPlaylistsFirst] ?: d.library.playlistsFirst,
+                hiddenTabs = p[K.libraryHiddenTabs]?.split(',')?.filter { it.isNotBlank() && it != "PLAYLISTS" }?.toSet() ?: d.library.hiddenTabs,
+                foldersLast = p[K.libraryFoldersLast] ?: d.library.foldersLast,
             ),
             lyrics = LyricsPrefs(
                 onPlayer = p[K.lyricsOnPlayer] ?: d.lyrics.onPlayer,
@@ -3205,6 +3269,9 @@ class SettingsRepository(
                 stripTwoLines = p[K.lyricsStripTwoLines] ?: d.lyrics.stripTwoLines,
                 font = p[K.lyricsFont]?.let(FontChoice::upgrade) ?: d.lyrics.font,
                 fontName = p[K.lyricsFontName] ?: d.lyrics.fontName,
+                onVideos = p[K.lyricsOnVideos] ?: d.lyrics.onVideos,
+                floating = p[K.floatingLyrics] ?: d.lyrics.floating,
+                floatingPlace = p[K.floatingLyricsPlace] ?: d.lyrics.floatingPlace,
             ),
             player = PlayerPrefs(
                 shuffleRepeat = p[K.playerShuffleRepeat] ?: d.player.shuffleRepeat,
@@ -3302,6 +3369,7 @@ class SettingsRepository(
                 card = p[K.lyricsCard],
                 halo = p[K.lyricsHalo],
                 boldLines = p[K.lyricsBoldLines],
+                motionSpeed = (p[K.lyricsMotionSpeed] ?: d.lyricsLook.motionSpeed).coerceIn(0.5f, 2f),
             ),
             mergeLikedVideos = p[K.mergeLikedVideos] ?: d.mergeLikedVideos,
             hideStatusBar = p[K.hideStatusBar] ?: d.hideStatusBar,
@@ -4164,6 +4232,19 @@ class SettingsRepository(
     fun setLibraryStartTab(v: String) = edit { it[K.libraryStartTab] = v }
     fun setLibraryTiles(v: List<LibraryTile>) = edit { it[K.libraryTiles] = v.joinToString(",") { t -> t.name } }
     fun setLibraryPlaylistsFirst(v: Boolean) = edit { it[K.libraryPlaylistsFirst] = v }
+    // 1.8.9.5 (plan §12.11): the new settings' setters; each one's row comes with its item.
+    fun setLyricsOnVideos(v: Boolean) = edit { it[K.lyricsOnVideos] = v }
+    fun setFloatingLyrics(v: Boolean) = edit { it[K.floatingLyrics] = v }
+    fun setFloatingLyricsPlace(v: String) = edit { it[K.floatingLyricsPlace] = v }
+    fun setCarLyricsTranslation(v: Boolean) = edit { it[K.carLyricsTranslation] = v }
+    fun setLyricsMotionSpeed(v: Float) = edit { it[K.lyricsMotionSpeed] = v.coerceIn(0.5f, 2f) }
+    fun setEqCompatible(v: Boolean) = edit { it[K.eqCompatible] = v }
+    fun setNavBarTint(v: NavBarTint) = edit { it[K.navBarTint] = v.name }
+    fun setCanvasBrightness(v: Float) = edit { it[K.canvasBrightness] = v.coerceIn(0.5f, 1.5f) }
+    fun setScreenSpeed(v: ScreenSpeed) = edit { it[K.screenSpeed] = v.name }
+    fun setLibraryHiddenTabs(v: Set<String>) = edit { it[K.libraryHiddenTabs] = (v - "PLAYLISTS").sorted().joinToString(",") }
+    fun setLibraryFoldersLast(v: Boolean) = edit { it[K.libraryFoldersLast] = v }
+    fun setSpeedDialRows(v: Int) = edit { it[K.speedDialRows] = if (v in listOf(3, 5, 6)) v else 3 }
     fun setPlaylistHeroCover(v: Boolean) = edit { it[K.playlistHeroCover] = v }
     fun setFrostedPages(v: Boolean) = edit { it[K.frostedPages] = v }
     fun setReplayThemeColors(v: Boolean) = edit { it[K.replayThemeColors] = v }

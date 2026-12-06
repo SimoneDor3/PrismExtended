@@ -5914,4 +5914,8 @@
     <string name="larger_cover_info">Ảnh bìa album lớn hơn một chút trên trình phát thu nhỏ kiểu Thẻ.</string>
     <string name="larger_cover_keywords">trình phát thu nhỏ mini player lớn hơn to hơn phóng to ảnh bìa album thẻ cover</string>
     <string name="larger_cover_needs">Kiểu Thẻ</string>
+    <string name="look_tab_bar_color">Màu thanh thẻ</string>
+    <string name="look_canvas_brightness">Độ sáng Canvas</string>
+    <string name="look_lyrics_on_videos">Lời bài hát trên video nhạc</string>
+    <string name="look_lyrics_motion_speed">Tốc độ hoạt ảnh lời bài hát</string>
 </resources>

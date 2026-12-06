@@ -5914,4 +5914,8 @@
     <string name="larger_cover_info">在「卡片」樣式的迷你播放器上顯示稍大一些的專輯封面。</string>
     <string name="larger_cover_keywords">迷你播放器 更大 較大 放大 封面 封面圖片 專輯封面 卡片 mini player cover</string>
     <string name="larger_cover_needs">卡片樣式</string>
+    <string name="look_tab_bar_color">分頁列顏色</string>
+    <string name="look_canvas_brightness">Canvas 亮度</string>
+    <string name="look_lyrics_on_videos">音樂影片上顯示歌詞</string>
+    <string name="look_lyrics_motion_speed">歌詞動畫速度</string>
 </resources>

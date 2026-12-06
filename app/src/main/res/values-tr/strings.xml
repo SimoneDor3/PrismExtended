@@ -6004,4 +6004,8 @@
     <string name="larger_cover_info">Kart stilindeki mini oynatıcıda biraz daha büyük bir albüm kapağı.</string>
     <string name="larger_cover_keywords">mini oynatıcı mini player daha büyük büyütme kapak kapak resmi albüm kart cover</string>
     <string name="larger_cover_needs">Kart stili</string>
+    <string name="look_tab_bar_color">Sekme çubuğu rengi</string>
+    <string name="look_canvas_brightness">Canvas parlaklığı</string>
+    <string name="look_lyrics_on_videos">Müzik videolarında şarkı sözleri</string>
+    <string name="look_lyrics_motion_speed">Şarkı sözü animasyon hızı</string>
 </resources>

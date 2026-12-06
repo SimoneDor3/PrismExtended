@@ -102,7 +102,7 @@ class SettingsReachTest {
 
     // ------------------------------------------------------------------ The allow-list (plan §2.11, the ledger)
 
-    private enum class Why { ELSEWHERE, TV, DEAD, LEGACY, ACCOUNT, FLAG, WRITTEN_WITH }
+    private enum class Why { ELSEWHERE, TV, DEAD, LEGACY, ACCOUNT, FLAG, WRITTEN_WITH, PENDING }
 
     /**
      * A key with no row in Settings, and why. [where]: for [Why.ELSEWHERE] and [Why.TV] the file with its control and
@@ -147,6 +147,20 @@ class SettingsReachTest {
         Allowed("font_stamp", Why.WRITTEN_WITH, "when a font was last imported, so the app reloads it", with = "font_choice"),
         Allowed("app_font_name", Why.WRITTEN_WITH, "the imported app font's name: part of the Font pick", with = "font_choice"),
         Allowed("lyrics_font_name", Why.WRITTEN_WITH, "the imported lyrics font's name: part of the Lyrics font pick", with = "lyrics_font"),
+        // 1.8.9.5 build week only (plan §12.11): keys made first in one commit, each row added by its item, which takes its
+        // line out (a key with a row and a line here fails). None may be left at the freeze: see theBuildWeeksKeysAreHomed.
+        Allowed("lyrics_on_videos", Why.PENDING, "L1 captions on music videos: Lyrics & Sing"),
+        Allowed("floating_lyrics", Why.PENDING, "L2 floating lyrics: Lyrics & Sing"),
+        Allowed("floating_lyrics_place", Why.PENDING, "L2: where the bubble was dragged (becomes ELSEWHERE, in the bubble's file)"),
+        Allowed("car_lyrics_translation", Why.PENDING, "L3 the car's translated line: Car"),
+        Allowed("lyrics_motion_speed", Why.PENDING, "L5 lyric animation speed: Lyrics & Sing, the Animation sheet"),
+        Allowed("eq_compatible", Why.PENDING, "I103 compatible equalizer: the Equalizer screen or Sound quality"),
+        Allowed("nav_bar_tint", Why.PENDING, "I184 tab bar color: Tabs & mini player"),
+        Allowed("canvas_brightness", Why.PENDING, "I138 canvas brightness: Player, Canvas"),
+        Allowed("screen_speed", Why.PENDING, "I139 screen speed: the root's Performance group (replaces smooth_scrolling's row)"),
+        Allowed("library_hidden_tabs", Why.PENDING, "I167 Library tabs shown: Home & Library"),
+        Allowed("library_folders_last", Why.PENDING, "I168 folders last: Library's sort sheet (becomes ELSEWHERE) or Home & Library"),
+        Allowed("speed_dial_rows", Why.PENDING, "I196 speed dial rows: Home & Library"),
     )
 
     /**
@@ -300,6 +314,16 @@ class SettingsReachTest {
         for ((name, path) in helpers) assertTrue("$name is in $path", Regex("""\bobject $name\b""").containsMatchIn(code(path)))
     }
 
+    /**
+     * 1.8.9.5's build week made every new key first (plan §12.11) and listed them as [Why.PENDING]. From the freeze
+     * (Tue 8 Dec 2026, 18:00) none may be left; the test holds from the check week (Wed 9 Dec): each has its row, or its item moved out and the key went with it.
+     */
+    @Test fun theBuildWeeksKeysAreHomed() {
+        val pending = allowed.filter { it.why == Why.PENDING }.map { it.key }
+        if (java.time.LocalDate.now() >= java.time.LocalDate.of(2026, 12, 9))
+            assertTrue("1.8.9.5 keys still without a row at the freeze: $pending", pending.isEmpty())
+    }
+
     @Test fun everyStoredSettingHasExactlyOneHome() {
         val claimed = claims(stored, homeTexts)
         val wrong = problems(prefs.allKeyNames, owners(claimed))
@@ -356,7 +380,7 @@ class SettingsReachTest {
                     assertTrue("$with is a stored setting", with in prefs.allKeyNames)
                     assertTrue("${a.key}: a setter writes it", writersOf(a.key).isNotEmpty())
                 }
-                Why.ACCOUNT, Why.FLAG -> Unit
+                Why.ACCOUNT, Why.FLAG, Why.PENDING -> Unit
             }
         }
         for (i in indirect) {
@@ -385,9 +409,11 @@ class SettingsReachTest {
         val look = prefs.lookKinds.keys
         val claimed = claims(stored, homeTexts)
         val dead = allowed.filter { it.why == Why.DEAD }.map { it.key }.toSet()
+        // 1.8.9.5's build week: a PENDING key goes into its page's LookKeys with its row (theBuildWeeksKeysAreHomed).
+        val pending = allowed.filter { it.why == Why.PENDING }.map { it.key }.toSet()
         val wrong = ArrayList<String>()
         val inPages = SettingsPageId.entries.flatMap { p -> p.lookKeys.map { it to p } }.groupBy({ it.first }, { it.second })
-        for (k in look.sorted()) {
+        for (k in look.sorted() - pending) {
             val pages = inPages[k].orEmpty()
             val bySetter = lookResetBySetter[k]
             when {

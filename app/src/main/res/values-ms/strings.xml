@@ -5914,4 +5914,8 @@
     <string name="larger_cover_info">Kulit album yang sedikit lebih besar pada pemain mini bergaya Kad.</string>
     <string name="larger_cover_keywords">pemain mini mini player lebih besar besarkan kulit cover karya seni gambar album kad</string>
     <string name="larger_cover_needs">Gaya Kad</string>
+    <string name="look_tab_bar_color">Warna bar tab</string>
+    <string name="look_canvas_brightness">Kecerahan Canvas</string>
+    <string name="look_lyrics_on_videos">Lirik pada video muzik</string>
+    <string name="look_lyrics_motion_speed">Kelajuan animasi lirik</string>
 </resources>

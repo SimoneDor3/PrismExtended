@@ -6004,4 +6004,8 @@
     <string name="larger_cover_info">کاور آلبوم در پخش‌کننده کوچک با سبک «کارت» کمی بزرگ‌تر نشان داده می‌شود.</string>
     <string name="larger_cover_keywords">پخش‌کننده کوچک مینی پلیر بزرگ‌تر بزرگ کاور جلد تصویر آلبوم کارت mini player cover</string>
     <string name="larger_cover_needs">سبک «کارت»</string>
+    <string name="look_tab_bar_color">رنگ نوار زبانه‌ها</string>
+    <string name="look_canvas_brightness">روشنایی Canvas</string>
+    <string name="look_lyrics_on_videos">متن ترانه روی موزیک‌ویدیوها</string>
+    <string name="look_lyrics_motion_speed">سرعت حرکت متن ترانه</string>
 </resources>

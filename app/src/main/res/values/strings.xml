@@ -6063,4 +6063,9 @@
     <string name="sleep_timer_minutes">Minutes</string>
     <string name="sleep_timer_increase">Increase</string>
     <string name="sleep_timer_decrease">Decrease</string>
+    <!-- 1.8.9.5: Look titles of the new settings (plan §12.11); their rows come with each item. -->
+    <string name="look_tab_bar_color">Tab bar color</string>
+    <string name="look_canvas_brightness">Canvas brightness</string>
+    <string name="look_lyrics_on_videos">Lyrics on music videos</string>
+    <string name="look_lyrics_motion_speed">Lyric animation speed</string>
 </resources>

@@ -6004,4 +6004,8 @@
     <string name="larger_cover_info">Kicsit nagyobb albumborító a Kártya stílusú minilejátszóban.</string>
     <string name="larger_cover_keywords">minilejátszó mini lejátszó nagyobb nagyítás borító borítókép albumborító kártya cover</string>
     <string name="larger_cover_needs">Kártya stílus</string>
+    <string name="look_tab_bar_color">A lapsáv színe</string>
+    <string name="look_canvas_brightness">A Canvas fényereje</string>
+    <string name="look_lyrics_on_videos">Dalszöveg a zenei videókon</string>
+    <string name="look_lyrics_motion_speed">A dalszöveg animációjának sebessége</string>
 </resources>

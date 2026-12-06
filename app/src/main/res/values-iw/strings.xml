@@ -6094,4 +6094,8 @@
     <string name="larger_cover_info">עטיפת אלבום קצת יותר גדולה במיני-נגן בסגנון „כרטיס”.</string>
     <string name="larger_cover_keywords">מיני-נגן מיני נגן גדול יותר הגדלה עטיפה תמונה אלבום כרטיס mini player cover</string>
     <string name="larger_cover_needs">סגנון „כרטיס”</string>
+    <string name="look_tab_bar_color">צבע סרגל הכרטיסיות</string>
+    <string name="look_canvas_brightness">בהירות ה-Canvas</string>
+    <string name="look_lyrics_on_videos">מילים על קליפים</string>
+    <string name="look_lyrics_motion_speed">מהירות האנימציה של המילים</string>
 </resources>

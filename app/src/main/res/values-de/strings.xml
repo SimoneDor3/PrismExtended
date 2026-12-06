@@ -6004,4 +6004,8 @@
     <string name="larger_cover_info">Ein etwas größeres Albumcover im Miniplayer im Stil „Karte“.</string>
     <string name="larger_cover_keywords">miniplayer mini player größer groß vergrößern cover bild albumcover karte artwork</string>
     <string name="larger_cover_needs">Stil „Karte“</string>
+    <string name="look_tab_bar_color">Farbe der Tab-Leiste</string>
+    <string name="look_canvas_brightness">Canvas-Helligkeit</string>
+    <string name="look_lyrics_on_videos">Songtexte auf Musikvideos</string>
+    <string name="look_lyrics_motion_speed">Tempo der Songtext-Animation</string>
 </resources>

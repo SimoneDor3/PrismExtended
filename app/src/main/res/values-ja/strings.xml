@@ -5914,4 +5914,8 @@
     <string name="larger_cover_info">「カード」スタイルのミニプレーヤーで、アルバムのジャケットが少し大きくなります。</string>
     <string name="larger_cover_keywords">ミニプレーヤー 大きい 大きく 拡大 ジャケット カバー アートワーク アルバムアート カード mini player cover</string>
     <string name="larger_cover_needs">カードスタイル</string>
+    <string name="look_tab_bar_color">タブバーの色</string>
+    <string name="look_canvas_brightness">Canvasの明るさ</string>
+    <string name="look_lyrics_on_videos">ミュージックビデオに歌詞</string>
+    <string name="look_lyrics_motion_speed">歌詞アニメーションの速さ</string>
 </resources>

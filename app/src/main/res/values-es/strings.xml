@@ -6094,4 +6094,8 @@
     <string name="larger_cover_info">Una portada del álbum un poco más grande en el minirreproductor con estilo Tarjeta.</string>
     <string name="larger_cover_keywords">minirreproductor mini reproductor más grande agrandar portada carátula imagen álbum tarjeta cover</string>
     <string name="larger_cover_needs">Estilo Tarjeta</string>
+    <string name="look_tab_bar_color">Color de la barra de pestañas</string>
+    <string name="look_canvas_brightness">Brillo del Canvas</string>
+    <string name="look_lyrics_on_videos">Letras en los videos musicales</string>
+    <string name="look_lyrics_motion_speed">Velocidad de animación de las letras</string>
 </resources>

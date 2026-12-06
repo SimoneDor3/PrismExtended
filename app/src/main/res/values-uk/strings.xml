@@ -6184,4 +6184,8 @@
     <string name="larger_cover_info">Трохи більша обкладинка альбому в мініплеєрі зі стилем «Картка».</string>
     <string name="larger_cover_keywords">мініплеєр міні плеєр більша збільшити обкладинка картинка альбом картка mini player cover</string>
     <string name="larger_cover_needs">Стиль «Картка»</string>
+    <string name="look_tab_bar_color">Колір панелі вкладок</string>
+    <string name="look_canvas_brightness">Яскравість Canvas</string>
+    <string name="look_lyrics_on_videos">Текст на музичних кліпах</string>
+    <string name="look_lyrics_motion_speed">Швидкість анімації тексту</string>
 </resources>

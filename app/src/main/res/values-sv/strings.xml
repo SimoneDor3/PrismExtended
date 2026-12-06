@@ -6004,4 +6004,8 @@
     <string name="larger_cover_info">Ett lite större albumomslag i minispelaren med stilen Kort.</string>
     <string name="larger_cover_keywords">minispelare mini player större förstora omslag bild albumomslag kort cover</string>
     <string name="larger_cover_needs">Stilen Kort</string>
+    <string name="look_tab_bar_color">Flikfältets färg</string>
+    <string name="look_canvas_brightness">Canvas ljusstyrka</string>
+    <string name="look_lyrics_on_videos">Låttext på musikvideor</string>
+    <string name="look_lyrics_motion_speed">Hastighet för låttextens animation</string>
 </resources>

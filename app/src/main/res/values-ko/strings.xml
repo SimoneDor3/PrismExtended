@@ -5914,4 +5914,8 @@
     <string name="larger_cover_info">카드 스타일 미니 플레이어에서 앨범 커버를 조금 더 크게 보여줘요.</string>
     <string name="larger_cover_keywords">미니 플레이어 크게 더 큰 확대 커버 아트워크 앨범 아트 카드 mini player cover</string>
     <string name="larger_cover_needs">카드 스타일</string>
+    <string name="look_tab_bar_color">탭 바 색상</string>
+    <string name="look_canvas_brightness">Canvas 밝기</string>
+    <string name="look_lyrics_on_videos">뮤직비디오에 가사 표시</string>
+    <string name="look_lyrics_motion_speed">가사 애니메이션 속도</string>
 </resources>

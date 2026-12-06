@@ -6004,4 +6004,8 @@
     <string name="larger_cover_info">کارڈ منی پلیئر پر البم کور تھوڑا بڑا دکھائی دیتا ہے۔</string>
     <string name="larger_cover_keywords">منی پلیئر بڑا مزید بڑا کور آرٹ ورک البم آرٹ کارڈ mini player cover</string>
     <string name="larger_cover_needs">کارڈ انداز</string>
+    <string name="look_tab_bar_color">ٹیب بار کا رنگ</string>
+    <string name="look_canvas_brightness">Canvas کی چمک</string>
+    <string name="look_lyrics_on_videos">میوزک ویڈیوز پر بول</string>
+    <string name="look_lyrics_motion_speed">بولوں کی اینیمیشن کی رفتار</string>
 </resources>

@@ -6004,4 +6004,8 @@
     <string name="larger_cover_info">Ένα λίγο μεγαλύτερο εξώφυλλο άλμπουμ στο μίνι player με στυλ «Κάρτα».</string>
     <string name="larger_cover_keywords">μίνι player μεγαλύτερο μεγάλο εξώφυλλο εικόνα άλμπουμ κάρτα mini player cover</string>
     <string name="larger_cover_needs">Στυλ «Κάρτα»</string>
+    <string name="look_tab_bar_color">Χρώμα γραμμής καρτελών</string>
+    <string name="look_canvas_brightness">Φωτεινότητα Canvas</string>
+    <string name="look_lyrics_on_videos">Στίχοι στα μουσικά βίντεο</string>
+    <string name="look_lyrics_motion_speed">Ταχύτητα κίνησης στίχων</string>
 </resources>

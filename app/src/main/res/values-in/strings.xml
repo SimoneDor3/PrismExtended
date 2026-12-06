@@ -5914,4 +5914,8 @@
     <string name="larger_cover_info">Sampul album sedikit lebih besar di pemutar mini bergaya Kartu.</string>
     <string name="larger_cover_keywords">pemutar mini mini player lebih besar perbesar sampul cover artwork gambar album kartu</string>
     <string name="larger_cover_needs">Gaya Kartu</string>
+    <string name="look_tab_bar_color">Warna bilah tab</string>
+    <string name="look_canvas_brightness">Kecerahan Canvas</string>
+    <string name="look_lyrics_on_videos">Lirik di video musik</string>
+    <string name="look_lyrics_motion_speed">Kecepatan animasi lirik</string>
 </resources>

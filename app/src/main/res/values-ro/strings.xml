@@ -6094,4 +6094,8 @@
     <string name="larger_cover_info">O copertă de album puțin mai mare în mini playerul cu stilul Card.</string>
     <string name="larger_cover_keywords">mini player mai mare mărire copertă imagine album card cover</string>
     <string name="larger_cover_needs">Stilul Card</string>
+    <string name="look_tab_bar_color">Culoarea barei de file</string>
+    <string name="look_canvas_brightness">Luminozitatea Canvas</string>
+    <string name="look_lyrics_on_videos">Versuri pe videoclipuri</string>
+    <string name="look_lyrics_motion_speed">Viteza animației versurilor</string>
 </resources>

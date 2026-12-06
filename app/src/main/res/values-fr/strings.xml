@@ -6094,4 +6094,8 @@
     <string name="larger_cover_info">Une pochette d’album un peu plus grande dans le mini-lecteur au style Carte.</string>
     <string name="larger_cover_keywords">mini-lecteur mini lecteur plus grand agrandir pochette illustration image album carte cover</string>
     <string name="larger_cover_needs">Style Carte</string>
+    <string name="look_tab_bar_color">Couleur de la barre d\'onglets</string>
+    <string name="look_canvas_brightness">Luminosité du Canvas</string>
+    <string name="look_lyrics_on_videos">Paroles sur les clips</string>
+    <string name="look_lyrics_motion_speed">Vitesse d\'animation des paroles</string>
 </resources>

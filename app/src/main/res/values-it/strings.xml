@@ -6094,4 +6094,8 @@
     <string name="larger_cover_info">Una copertina dell’album un po’ più grande nel mini player in stile Scheda.</string>
     <string name="larger_cover_keywords">mini player più grande ingrandire copertina cover immagine album scheda</string>
     <string name="larger_cover_needs">Stile Scheda</string>
+    <string name="look_tab_bar_color">Colore della barra delle schede</string>
+    <string name="look_canvas_brightness">Luminosità del Canvas</string>
+    <string name="look_lyrics_on_videos">Testi sui video musicali</string>
+    <string name="look_lyrics_motion_speed">Velocità dell\'animazione dei testi</string>
 </resources>

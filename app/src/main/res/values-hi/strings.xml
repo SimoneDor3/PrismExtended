@@ -6004,4 +6004,8 @@
     <string name="larger_cover_info">कार्ड मिनी प्लेयर पर एल्बम कवर थोड़ा बड़ा दिखता है।</string>
     <string name="larger_cover_keywords">मिनी प्लेयर बड़ा और बड़ा कवर आर्टवर्क एल्बम आर्ट कार्ड mini player cover</string>
     <string name="larger_cover_needs">कार्ड स्टाइल</string>
+    <string name="look_tab_bar_color">टैब बार का रंग</string>
+    <string name="look_canvas_brightness">Canvas की चमक</string>
+    <string name="look_lyrics_on_videos">म्यूज़िक वीडियो पर बोल</string>
+    <string name="look_lyrics_motion_speed">बोल के एनिमेशन की गति</string>
 </resources>

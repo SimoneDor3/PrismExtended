@@ -6364,4 +6364,8 @@
     <string name="larger_cover_info">غلاف ألبوم أكبر قليلًا في المشغّل المصغّر بنمط «بطاقة».</string>
     <string name="larger_cover_keywords">المشغّل المصغّر أكبر تكبير الغلاف الصورة الفنية غلاف الألبوم بطاقة mini player cover</string>
     <string name="larger_cover_needs">نمط «بطاقة»</string>
+    <string name="look_tab_bar_color">لون شريط التبويبات</string>
+    <string name="look_canvas_brightness">سطوع Canvas</string>
+    <string name="look_lyrics_on_videos">الكلمات على فيديوهات الموسيقى</string>
+    <string name="look_lyrics_motion_speed">سرعة حركة الكلمات</string>
 </resources>

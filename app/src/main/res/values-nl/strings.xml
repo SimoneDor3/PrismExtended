@@ -6004,4 +6004,8 @@
     <string name="larger_cover_info">Een iets grotere albumcover in de minispeler met de stijl Kaart.</string>
     <string name="larger_cover_keywords">minispeler mini player groter vergroten cover hoes albumhoes artwork kaart</string>
     <string name="larger_cover_needs">Stijl Kaart</string>
+    <string name="look_tab_bar_color">Kleur van de tabbalk</string>
+    <string name="look_canvas_brightness">Helderheid van Canvas</string>
+    <string name="look_lyrics_on_videos">Songteksten op muziekvideo\'s</string>
+    <string name="look_lyrics_motion_speed">Snelheid van de songtekstanimatie</string>
 </resources>

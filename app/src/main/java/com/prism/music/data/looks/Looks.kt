@@ -329,6 +329,9 @@ object LookLabels {
         "lock_screen_player_look" to tr(R.string.look_lock_screen_like_player), "album_hero_cover" to tr(R.string.look_album_picture),
         // 1.8.8.5 (#488, #559).
         "list_rows" to tr(R.string.rows_in_lists),
+        // 1.8.9.5 (I184, I138, L1, L5).
+        "nav_bar_tint" to tr(R.string.look_tab_bar_color), "canvas_brightness" to tr(R.string.look_canvas_brightness),
+        "lyrics_on_videos" to tr(R.string.look_lyrics_on_videos), "lyrics_motion_speed" to tr(R.string.look_lyrics_motion_speed),
         "hide_status_bar" to tr(R.string.hide_the_status_bar),
         "hide_status_bar_player" to tr(R.string.hide_status_bar_on_the_player),
         "volume_matches_progress" to tr(R.string.volume_bar_like_the_progress_bar),
