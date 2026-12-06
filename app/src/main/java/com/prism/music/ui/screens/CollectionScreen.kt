@@ -531,15 +531,18 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
     // Offline (#55): only songs on the phone (downloaded, cached whole, or files) play; the rest show greyed out.
     val online by c.network.online.collectAsState()
     val ready = remember(songs, downloads, online) { if (online) null else songs.filter { c.availableOffline(it.id) }.map { it.id }.toSet() }
-    val playable = remember(visible, ready) { if (ready == null) visible else visible.filter { it.id in ready } }
+    val playable = remember(visible, ready) { playableCollectionSongs(visible, ready) }
     val playFrom: (List<Song>, Song, QueueSource) -> Unit = { list, s, src ->
-        if (ready != null && s.id !in ready) Toast.makeText(context, tr(R.string.you_re_offline_and_this_song), Toast.LENGTH_SHORT).show()
-        else {
-            val q = if (ready == null) list else list.filter { it.id in ready }
-            c.player.playTapped(q, q.indexOfFirst { it.id == s.id }.coerceAtLeast(0), src)
+        when {
+            s.unavailable -> Toast.makeText(context, tr(R.string.song_not_out_yet), Toast.LENGTH_SHORT).show()
+            ready != null && s.id !in ready -> Toast.makeText(context, tr(R.string.you_re_offline_and_this_song), Toast.LENGTH_SHORT).show()
+            else -> {
+                val q = playableCollectionSongs(list, ready)
+                c.player.playTapped(q, q.indexOfFirst { it.id == s.id }.coerceAtLeast(0), src)
+            }
         }
     }
-    val dim: (Song) -> Modifier = { s -> if (ready != null && s.id !in ready) Modifier.alpha(0.4f) else Modifier }
+    val dim: (Song) -> Modifier = { s -> if (isCollectionRowDimmed(s, ready)) Modifier.alpha(0.4f) else Modifier }
     val listState = rememberLazyListState()
     // "Go to the playing song" (D54): its place among the songs shown (-1 once a search, filter or Hide explicit leaves
     // it out), and where the songs' rows are in the list.
@@ -664,8 +667,9 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
         } else if (skippedCount == page.songs.size) {
             Toast.makeText(context, tr(R.string.every_song_here_is_skipped), Toast.LENGTH_SHORT).show()
         } else {
-            c.downloads.downloadAll(page.songs)
-            val left = com.prism.music.download.PlaylistDownloads.wanted(page.songs, skipped, standIns).count { downloads.forRow(it.id, standIns)?.state != Download.STATE_COMPLETED }
+            val downloadable = page.songs.filter { !it.unavailable }
+            c.downloads.downloadAll(downloadable)
+            val left = com.prism.music.download.PlaylistDownloads.wanted(downloadable, skipped, standIns).count { downloads.forRow(it.id, standIns)?.state != Download.STATE_COMPLETED }
             Toast.makeText(context, tr(R.string.downloading, com.prism.music.data.model.songCount(left)), Toast.LENGTH_SHORT).show()
         }
     }
@@ -2159,3 +2163,11 @@ private fun downloadsSheetItems(ask: (String, () -> Unit) -> Unit): List<SheetIt
         })
     }
 }
+
+/** Songs from [songs] that may enter the queue from a collection page (excluding unreleased tracks and offline-missing ones). */
+internal fun playableCollectionSongs(songs: List<Song>, ready: Set<String>?): List<Song> =
+    songs.filter { !it.unavailable && (ready == null || it.id in ready) }
+
+/** Whether a collection row should be drawn dimmed (unreleased / unavailable, or not on the phone while offline). */
+internal fun isCollectionRowDimmed(song: Song, ready: Set<String>?): Boolean =
+    song.unavailable || (ready != null && song.id !in ready)

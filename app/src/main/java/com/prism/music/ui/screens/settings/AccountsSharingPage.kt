@@ -21,6 +21,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
@@ -474,6 +475,7 @@ private fun SpotifyConnectSheet(reconnect: Boolean, onDismiss: () -> Unit) {
 private fun SpotifyFeatureRows(session: Boolean) {
     val c = LocalContainer.current
     val s = LocalAppSettings.current
+    val nav = LocalNavigator.current
     val spotify = c.spotify
     val o by spotify.options.collectAsState()
     val scope = rememberCoroutineScope()
@@ -513,6 +515,34 @@ private fun SpotifyFeatureRows(session: Boolean) {
     // Read only: Spotify's likes come into Prism, nothing goes back.
     if (session) {
         SwitchRow(tr(R.string.spot_session_likes), o.likes, value = status(SpotifyFeature.LIKES), info = tr(R.string.spot_session_likes_info)) { spotify.setEnabled(SpotifyFeature.LIKES, it) }
+        // #696 (I144): the sign-in can't read followed artists; point to the two ways that do.
+        var followedArtistsSheet by rememberSaveable { mutableStateOf(false) }
+        var ownAppSheet by rememberSaveable { mutableStateOf(false) }
+        LinkRow(
+            tr(R.string.imp_artists),
+            modifier = Modifier.alpha(0.55f),
+            value = tr(R.string.spot_session_followed_artists_sub),
+        ) { followedArtistsSheet = true }
+        if (followedArtistsSheet) {
+            RowsSheet(tr(R.string.imp_artists), onDismiss = { followedArtistsSheet = false }) {
+                ConnectSheetText(tr(R.string.spot_session_followed_artists_info))
+                LinkRow(
+                    tr(R.string.spot_session_followed_artists_data),
+                    value = tr(R.string.spot_session_followed_artists_data_sub),
+                ) {
+                    followedArtistsSheet = false
+                    nav.go(Routes.BRING_HISTORY)
+                }
+                LinkRow(
+                    tr(R.string.spot_session_own_app),
+                    value = tr(R.string.spot_session_followed_artists_own_app_sub),
+                ) {
+                    followedArtistsSheet = false
+                    ownAppSheet = true
+                }
+            }
+        }
+        if (ownAppSheet) SpotifyConnectSheet(reconnect = false) { ownAppSheet = false }
     } else SwitchRow(
         tr(R.string.spot_likes), o.likes, value = status(SpotifyFeature.LIKES, if (checking) tr(R.string.spot_likes_counting) else null),
         info = tr(R.string.spot_likes_info),
@@ -644,6 +674,7 @@ val accountsSharingIndex: List<SettingEntry> by lazy {
         SettingEntry(page, spotify, tr(R.string.spot_session_sign_in), spot + " " + session),
         SettingEntry(page, spotify, tr(R.string.spot_session_own_app), spot + " " + tr(R.string.spot_set_up)),
         SettingEntry(page, spotify, tr(R.string.spot_session_likes), spot + " " + session),
+        SettingEntry(page, spotify, tr(R.string.imp_artists), spot + " " + session + " " + tr(R.string.spot_session_followed_artists_sub)),
         SettingEntry(page, spotify, tr(R.string.spot_session_followed_all), spot + " " + session),
         SettingEntry(page, spotify, tr(R.string.spot_session_sign_in_again), spot + " " + session + " " + tr(R.string.spot_session_signed_out)),
         // "About this" (the small risk to the Discord account) is behind the switch's ⓘ now.

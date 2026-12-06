@@ -6103,4 +6103,14 @@
     <string name="car_translated_line_info">Shows the translated lyric under the original line on Android Auto while lyric translation is on.</string>
     <string name="car_translated_line_keywords">android auto car translation translated lyrics</string>
     <string name="car_needs_translation">Turn on Lyrics in the car and Translate into first</string>
+    <!-- 1.8.9.5 (I144, #696): Spotify session card Followed artists row -->
+    <string name="spot_session_followed_artists_sub">With your own developer app or a data download</string>
+    <string name="spot_session_followed_artists_info">Signing in on Spotify\'s page only reads your liked songs and playlists. Bring your followed artists from a Spotify data download in Bring your history, or connect with your own developer app.</string>
+    <string name="spot_session_followed_artists_data">Spotify data download</string>
+    <string name="spot_session_followed_artists_data_sub">Open Bring your history to import from your Spotify export</string>
+    <string name="spot_session_followed_artists_own_app_sub">Connect with Spotify\'s official API (needs Spotify Premium)</string>
+    <!-- 1.8.9.5 (I169): Unreleased album track -->
+    <string name="song_not_out_yet">This song isn\'t out yet</string>
+    <!-- 1.8.9.5 (I127, #579): Cached songs row search keywords -->
+    <string name="dd_saved_while_playing_keywords">cached songs cache offline saved while playing</string>
 </resources>

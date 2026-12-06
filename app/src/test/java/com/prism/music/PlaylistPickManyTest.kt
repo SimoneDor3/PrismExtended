@@ -85,4 +85,24 @@ class PlaylistPickManyTest {
         compose.onNodeWithTag("pick:$list", useUnmergedTree = true).performClick()
         compose.waitUntil(5_000) { has(list) }
     }
+
+    /** I187 (#430): tapping a playlist that already has the song removes it and offers an Undo bar to put it back. */
+    @Test fun tappingATickedPlaylistRemovesTheSongAndUndoPutsItBack() {
+        val list = container.prismLibrary.create("Road trip", listOf(song))
+        assertTrue(has(list))
+        val notes = Collections.synchronizedList(mutableListOf<UndoNote>())
+        container.scope.launch(Dispatchers.Unconfined) { container.looks.notes.collect { notes += it } }
+        show()
+        // Wait for the ✓ mark ("inPlaylist") to load from PrismLibrary.
+        compose.waitUntil(5_000) {
+            compose.onAllNodes(androidx.compose.ui.test.hasTestTag("inPlaylist:$list"), useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("pick:$list", useUnmergedTree = true).performClick()
+        compose.waitUntil(5_000) { idle(); !has(list) }
+        compose.waitUntil(5_000) { idle(); notes.isNotEmpty() }
+        assertEquals("Removed from Road trip", notes[0].label)
+        notes[0].undo!!.invoke()
+        compose.waitUntil(5_000) { idle(); has(list) }
+    }
 }

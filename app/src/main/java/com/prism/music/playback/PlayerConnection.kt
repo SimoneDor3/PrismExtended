@@ -436,6 +436,13 @@ class PlayerConnection(private val context: Context, private val c: AppContainer
     }
 
     private fun startFiltered(songs: List<Song>, startIndex: Int, source: QueueSource, shuffle: Boolean, rest: (suspend () -> List<Song>?)?) {
+        // I169: unreleased / unavailable album tracks are never queued.
+        if (songs.any { it.unavailable }) {
+            val (kept, at) = OfflineQueue.playable(songs, startIndex) { !it.unavailable } ?: return
+            val availRest = rest?.let { r -> suspend { r()?.filter { !it.unavailable } } }
+            startFiltered(kept, at, source, shuffle, availRest)
+            return
+        }
         // C5 (I124, I177): with no network only what plays without one goes in the queue, so play, shuffle and skip never
         // land on a song that would wait for a stream that can't come. Later pages of a long list are filtered the same way.
         // When none of them is on the phone the queue starts as it always did (the player says it's offline), rather
@@ -853,10 +860,12 @@ class PlayerConnection(private val context: Context, private val c: AppContainer
      * said so, when none is left.
      */
     private fun playable(songs: List<Song>): List<Song>? {
+        val avail = songs.filter { !it.unavailable }
+        if (avail.isEmpty()) return null
         val mode = c.settings.current.behavior.explicitContent
-        val kept = songs.filter { com.prism.music.data.ExplicitFilter.plays(mode, it) }
+        val kept = avail.filter { com.prism.music.data.ExplicitFilter.plays(mode, it) }
         if (kept.isEmpty()) { reportError(tr(R.string.explicit_none_left)); return null }
-        if (kept.size < songs.size) reportError(tr(R.string.explicit_skipped))
+        if (kept.size < avail.size) reportError(tr(R.string.explicit_skipped))
         return kept
     }
 
