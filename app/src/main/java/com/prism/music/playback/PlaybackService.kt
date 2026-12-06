@@ -1426,7 +1426,9 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
             // #411: which part failed (the picture or the sound) and what it was read from, and what the picture streams as.
             val about = "${VideoLegs.lastFor(videoId, at)?.describe() ?: "which part failed isn't known"}; picture ${c.streams.pictureOf(videoId) ?: "not looked up"}" +
                 (runCatching { c.downloadCache.getCachedBytes("video:$videoId", 0, Long.MAX_VALUE) }.getOrDefault(0L).takeIf { it > 0 }?.let { "; Downloads hold $it bytes of it" } ?: "")
-            val retry = videoRetry(httpCode, parse, network, videoRetriedAt[videoId], at)
+            // #558: no way left that YouTube hadn't just refused it by: back to the song at once.
+            val noWayLeft = generateSequence(error as Throwable) { it.cause }.any { it is com.prism.music.data.stream.VideoNoWayLeftException }
+            val retry = videoRetry(httpCode, parse, network, videoRetriedAt[videoId], at, noWayLeft)
             if (retry != null) {
                 videoRetriedAt[videoId] = at
                 AudioDiagnostics.log("video", "video $videoId failed (${httpCode ?: if (parse) "unreadable" else error.errorCodeName}; $about): trying its streams afresh")

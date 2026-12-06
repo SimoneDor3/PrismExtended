@@ -119,12 +119,18 @@ internal class NoteVideoLegFailures(
     private val now: () -> Long = android.os.SystemClock::elapsedRealtime,
 ) : LoadErrorHandlingPolicy by inner {
     override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
+        var videoLeg = false
         runCatching {
             val asked = loadErrorInfo.loadEventInfo.dataSpec.uri
             // The picture's prism://video/<id>, or the sound's prism://audio/<id>?leg=video (a song alone isn't noted).
             if (asked.scheme == "prism" && (picture || asked.getQueryParameter("leg") == "video")) asked.lastPathSegment?.let { id ->
+                videoLeg = true
                 VideoLegs.last = VideoLegFailure(id, picture, loadErrorInfo.loadEventInfo.uri, loadErrorInfo.exception, now())
             }
+        }
+        // #558: the video's lookup found no way left: asking again finds none again, so the player hears of it at once.
+        if (videoLeg && generateSequence(loadErrorInfo.exception as Throwable) { it.cause }.any { it is com.prism.music.data.stream.VideoNoWayLeftException }) {
+            return C.TIME_UNSET
         }
         return inner.getRetryDelayMsFor(loadErrorInfo)
     }
