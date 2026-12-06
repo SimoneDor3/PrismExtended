@@ -397,6 +397,8 @@ val tabsMiniPlayerIndex: List<SettingEntry> by lazy {
             needs = Needs(tr(R.string.the_minimal_bar_has_no_labels)) { it.navStyle != NavBarStyle.MINIMAL }),
         SettingEntry(page, bar, tr(R.string.height), tr(R.string.tab_bar_size_tall_compact)),
         SettingEntry(page, bar, tr(R.string.background), tr(R.string.tab_bar_see_through_solid_opacity)),
+        // I184: Fill is a row inside the Background sheet now (beside Tab bar color).
+        SettingEntry(page, bar, tr(R.string.fill), tr(R.string.tab_bar_see_through_solid_opacity)),
         SettingEntry(page, bar, tr(R.string.look_tab_bar_color), tr(R.string.nav_bar_tint_keywords)),
         SettingEntry(page, bar, tr(R.string.tabs_on_a_tablet), tr(R.string.down_the_side) + " " + tr(R.string.at_the_bottom)),
         SettingEntry(page, bar, tr(R.string.the_tab_you_re_on), tr(R.string.tab_icon_color_tint_accent_light)),
