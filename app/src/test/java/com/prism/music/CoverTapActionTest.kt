@@ -13,6 +13,10 @@ import com.prism.music.data.prefs.AppSettings
 import com.prism.music.data.prefs.PlayerGesture
 import com.prism.music.data.prefs.SettingsRepository
 import com.prism.music.ui.player.coverTapsAndHolds
+import com.prism.music.ui.player.fullBleedShowsIn
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.doubleClick
+import androidx.compose.ui.test.longClick
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -171,5 +175,113 @@ class CoverTapActionTest {
         }
         assertEquals(PlayerGesture.FULL_BLEED, repo.stored.value.gestures.coverTap)
         assertTrue(repo.stored.value.behavior.lyricsCoverPlays)
+    }
+
+    // ---- Second-read fixes (1.8.9.5 I37)
+
+    private class Log { val taps = mutableListOf<PlayerGesture>(); var deck = 0; val seeks = mutableListOf<Boolean>(); val doubles = mutableListOf<PlayerGesture>(); val holds = mutableListOf<PlayerGesture>() }
+
+    private fun setCover(
+        log: Log, coverTap: PlayerGesture, doubleTap: PlayerGesture = PlayerGesture.NONE, longPress: PlayerGesture = PlayerGesture.NONE,
+        panelOpen: Boolean = false, tapShowsDeck: Boolean = false,
+    ) = compose.setContent {
+        Box(
+            Modifier.size(200.dp).testTag("cover").coverTapsAndHolds(
+                panelOpen = panelOpen, tapShowsDeck = tapShowsDeck, coverTap = coverTap, doubleTap = doubleTap, longPress = longPress, seekStep = 10,
+                onToggleDeck = { log.deck++ }, onTapGesture = { log.taps += it }, onSeekSide = { log.seeks += it },
+                onDoubleTapGesture = { log.doubles += it }, onLongPressGesture = { log.holds += it },
+                nowMs = { compose.mainClock.currentTime },
+            ),
+        )
+    }
+
+    @Test fun seekSidesSingleTapFiresAfterTheDoubleTapTimeout() {
+        val log = Log()
+        setCover(log, PlayerGesture.PLAY_PAUSE, doubleTap = PlayerGesture.SEEK_SIDES)
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithTag("cover").performTouchInput { click() }
+        compose.mainClock.advanceTimeBy(100)
+        assertEquals("waits for a possible second tap", emptyList<PlayerGesture>(), log.taps)
+        compose.mainClock.advanceTimeBy(600)
+        assertEquals(listOf(PlayerGesture.PLAY_PAUSE), log.taps)
+        assertTrue(log.seeks.isEmpty())
+    }
+
+    @Test fun seekSidesDoubleTapSeeksAndDoesNotRunTheCoverTap() {
+        val log = Log()
+        setCover(log, PlayerGesture.PLAY_PAUSE, doubleTap = PlayerGesture.SEEK_SIDES)
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithTag("cover").performTouchInput { doubleClick(Offset(width * 0.9f, height / 2f)) }
+        compose.mainClock.advanceTimeBy(1_000)
+        assertEquals(listOf(true), log.seeks)
+        assertTrue(log.taps.isEmpty())
+    }
+
+    @Test fun aThirdQuickTapSeeksAgainInItsHalfInsteadOfRunningTheCoverTap() {
+        val log = Log()
+        setCover(log, PlayerGesture.PLAY_PAUSE, doubleTap = PlayerGesture.SEEK_SIDES)
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithTag("cover").performTouchInput { doubleClick(Offset(width * 0.1f, height / 2f)) }
+        compose.mainClock.advanceTimeBy(50)
+        compose.onNodeWithTag("cover").performTouchInput { click(Offset(width * 0.1f, height / 2f)) }
+        compose.mainClock.advanceTimeBy(1_000)
+        assertEquals(listOf(false, false), log.seeks)
+        assertTrue("the third tap must not pause", log.taps.isEmpty())
+    }
+
+    @Test fun aSingleTapLongAfterTheSeekingDoubleTapRunsTheCoverTap() {
+        val log = Log()
+        setCover(log, PlayerGesture.PLAY_PAUSE, doubleTap = PlayerGesture.SEEK_SIDES)
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithTag("cover").performTouchInput { doubleClick() }
+        compose.mainClock.advanceTimeBy(2_000)
+        compose.onNodeWithTag("cover").performTouchInput { click() }
+        compose.mainClock.advanceTimeBy(1_000)
+        assertEquals(listOf(PlayerGesture.PLAY_PAUSE), log.taps)
+        assertEquals(1, log.seeks.size)
+    }
+
+    @Test fun longPressStillWorksWithACoverTapSet() {
+        val log = Log()
+        setCover(log, PlayerGesture.PLAY_PAUSE, longPress = PlayerGesture.LYRICS)
+        compose.onNodeWithTag("cover").performTouchInput { longClick() }
+        compose.waitForIdle()
+        assertEquals(listOf(PlayerGesture.LYRICS), log.holds)
+        assertTrue(log.taps.isEmpty())
+    }
+
+    @Test fun panelOpenDoesNothing() {
+        val log = Log()
+        setCover(log, PlayerGesture.PLAY_PAUSE, doubleTap = PlayerGesture.SEEK_SIDES, longPress = PlayerGesture.LYRICS, panelOpen = true, tapShowsDeck = true)
+        compose.onNodeWithTag("cover").performTouchInput { click() }
+        compose.onNodeWithTag("cover").performTouchInput { doubleClick() }
+        compose.onNodeWithTag("cover").performTouchInput { longClick() }
+        compose.mainClock.advanceTimeBy(2_000)
+        assertTrue(log.taps.isEmpty() && log.seeks.isEmpty() && log.doubles.isEmpty() && log.holds.isEmpty())
+        assertEquals(0, log.deck)
+    }
+
+    @Test fun theDeckNeverRunsTheCoverTapButKeepsDoubleTapAndLongPress() {
+        val log = Log()
+        // What NowPlaying hands the controls deck: the single-tap choice is dropped.
+        setCover(log, PlayerGesture.NONE, doubleTap = PlayerGesture.LIKE, longPress = PlayerGesture.LYRICS)
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithTag("cover").performTouchInput { click() }
+        compose.mainClock.advanceTimeBy(1_000)
+        assertTrue(log.taps.isEmpty())
+        compose.onNodeWithTag("cover").performTouchInput { doubleClick() }
+        compose.mainClock.advanceTimeBy(1_000)
+        assertEquals(listOf(PlayerGesture.LIKE), log.doubles)
+        compose.onNodeWithTag("cover").performTouchInput { longClick() }
+        compose.mainClock.advanceTimeBy(1_000)
+        assertEquals(listOf(PlayerGesture.LYRICS), log.holds)
+    }
+
+    @Test fun fullBleedShowsOnlyWhereTheLayoutReadsIt() {
+        for (l in com.prism.music.data.prefs.PlayerLayout.entries) {
+            val shows = fullBleedShowsIn(l, wide = false)
+            assertEquals(l.name, l != com.prism.music.data.prefs.PlayerLayout.VINYL && l != com.prism.music.data.prefs.PlayerLayout.CASSETTE, shows)
+            assertFalse(fullBleedShowsIn(l, wide = true))
+        }
     }
 }
