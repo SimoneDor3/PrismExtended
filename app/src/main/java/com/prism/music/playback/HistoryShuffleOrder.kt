@@ -79,6 +79,27 @@ class HistoryShuffleOrder(private val order: IntArray, private val current: () -
     }
 
     /**
+     * I231 (#767): the order with [target] straight after [from] as in [playingNext], and the songs that were between
+     * them (still to come, now passed over) moved to just before [from], so they sit in the history and the order
+     * carries on after [target] with what came after it. Previous from [target] still comes back to [from]. Nothing
+     * changes when [target] isn't ahead of [from].
+     */
+    fun skippingTo(from: Int, target: Int): HistoryShuffleOrder {
+        if (from !in order.indices || target !in order.indices || from == target) return this
+        val list = order.toMutableList()
+        val a = list.indexOf(from)
+        val b = list.indexOf(target)
+        if (b <= a) return this
+        val passed = list.subList(a + 1, b).toList()
+        val result = list.subList(0, a).toMutableList()
+        result.addAll(passed)
+        result.add(from)
+        result.add(target)
+        result.addAll(list.subList(b + 1, list.size))
+        return HistoryShuffleOrder(result.toIntArray(), current)
+    }
+
+    /**
      * The order with [index] moved to just after (or before) [beside]: a song dragged in the shuffled queue moves in the
      * play order, which is what the queue shows while shuffled. Nothing moves when either isn't in the order.
      */

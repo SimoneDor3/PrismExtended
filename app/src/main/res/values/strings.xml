@@ -5565,6 +5565,9 @@
     <string name="played_tap_keep_order">Keep the order</string>
     <string name="played_tap_info">New shuffle from it: the song plays and every other song follows it in a fresh order. Keep the order: the song plays again and the shuffled order carries on from there.</string>
     <string name="played_tap_keywords">shuffle played again reshuffle tap order previous history</string>
+    <string name="queue_tap_skips_title">Tapping ahead skips the songs above it</string>
+    <string name="queue_tap_skips_info">While shuffled, tapping a song further down Next from plays it and carries on down the list from there. The songs above it count as skipped and go back to Played, instead of playing after it.</string>
+    <string name="queue_tap_skips_keywords">queue next from tap jump skip songs above shuffle cursor advance</string>
     <string name="tap_song_title">Tapping a song in a list</string>
     <string name="tap_song_plays_the_list">Plays the list from that song</string>
     <string name="tap_song_keeps_the_queue">Plays it now, keeps your queue</string>

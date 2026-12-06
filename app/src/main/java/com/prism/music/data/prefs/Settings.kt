@@ -416,6 +416,8 @@ data class BehaviorPrefs(
     val tapSong: TapSong = TapSong.PLAYS_THE_LIST,
     /** I96 (1.8.9, #668 #671): shuffled, a tap on a song already played starts a new shuffle from it (as before), or keeps the order. */
     val playedTap: PlayedTap = PlayedTap.NEW_SHUFFLE,
+    /** I231 (1.8.9.5, #767): shuffled, a tap on a song down "Next from" skips the ones above it (off: they play after it, as before). */
+    val queueTapSkips: Boolean = false,
     /** PR #400 (1.8.4): a lyric line too long for the car's title. */
     val carLyricsLines: CarLyricsLines = CarLyricsLines.ONE_LINE,
     /** L3 (1.8.9.5, #700): the car's lyric card also shows the translated line while lyric translation is on. Off by default. */
@@ -2596,6 +2598,7 @@ class SettingsRepository(
         val addToQueue = stringPreferencesKey("add_to_queue")
         val tapSong = stringPreferencesKey("tap_song")
         val playedTap = stringPreferencesKey("played_tap")
+        val queueTapSkips = booleanPreferencesKey("queue_tap_skips")
         val carLyricsLines = stringPreferencesKey("car_lyrics_lines")
         // 1.8.8.5 (#616, [BehaviorPrefs.carScreenOn]).
         val carScreenOn = booleanPreferencesKey("car_screen_on")
@@ -2786,6 +2789,8 @@ class SettingsRepository(
                 "add_to_queue", "tap_song",
                 // 1.8.9 (I96).
                 "played_tap",
+                // 1.8.9.5 (I231, #767).
+                "queue_tap_skips",
                 // 1.8.8 (plan-mix §3.2): Automix, how songs meet, as the other mix keys.
                 "mix_automix",
                 // 1.8.1 (#216): what plays and shows, not a look.
@@ -3148,6 +3153,7 @@ class SettingsRepository(
                 addToQueue = p.enum(K.addToQueue, d.behavior.addToQueue),
                 tapSong = p.enum(K.tapSong, d.behavior.tapSong),
                 playedTap = p.enum(K.playedTap, d.behavior.playedTap),
+                queueTapSkips = p[K.queueTapSkips] ?: d.behavior.queueTapSkips,
                 carLyricsLines = p.enum(K.carLyricsLines, d.behavior.carLyricsLines),
                 carTranslation = p[K.carLyricsTranslation] ?: d.behavior.carTranslation,
                 carScreenOn = p[K.carScreenOn] ?: d.behavior.carScreenOn,
@@ -4126,6 +4132,7 @@ class SettingsRepository(
     fun setAddToQueue(v: AddToQueue) = edit { it[K.addToQueue] = v.name }
     fun setTapSong(v: TapSong) = edit { it[K.tapSong] = v.name }
     fun setPlayedTap(v: PlayedTap) = edit { it[K.playedTap] = v.name }
+    fun setQueueTapSkips(v: Boolean) = edit { it[K.queueTapSkips] = v }
     fun setCarLyricsLines(v: CarLyricsLines) = edit { it[K.carLyricsLines] = v.name }
     fun setCarScreenOn(v: Boolean) = edit { it[K.carScreenOn] = v }
     fun setPlayerScreenOn(v: Boolean) = edit { it[K.playerScreenOn] = v }
