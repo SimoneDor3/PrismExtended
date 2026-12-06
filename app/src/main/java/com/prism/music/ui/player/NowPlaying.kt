@@ -1108,6 +1108,8 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
                 com.prism.music.data.prefs.PlayerGesture.LIKE -> c.library.toggleLike(song)
                 com.prism.music.data.prefs.PlayerGesture.QUEUE -> toggleQueue()
                 com.prism.music.data.prefs.PlayerGesture.LYRICS -> if (lyricsOpen) closeLyrics() else openLyrics()
+                com.prism.music.data.prefs.PlayerGesture.FULL_BLEED -> c.settings.setFullBleedArtwork(!c.settings.current.fullBleedArtwork)
+                com.prism.music.data.prefs.PlayerGesture.IMMERSIVE -> c.settings.setImmersivePlayer(!c.settings.current.immersivePlayer)
                 com.prism.music.data.prefs.PlayerGesture.SLEEP -> showSleep = true
                 com.prism.music.data.prefs.PlayerGesture.VIDEO -> if (videoAvailable || videoMode) pc.setVideoMode(!videoMode)
                 com.prism.music.data.prefs.PlayerGesture.SING -> onButton(com.prism.music.data.prefs.PlayerButton.SING)
@@ -1153,27 +1155,29 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
         // Double-tap the cover: by default its left or right half seeks back or ahead (#79, as on YouTube Music); long
         // press: nothing unless one's set. A double tap set to nothing leaves single taps instant.
         val seekStep = settings.doubleTapSeekSeconds
+        val coverTap = settings.gestures.coverTap
         val doubleTap = settings.gestures.coverDoubleTap.takeUnless { it == com.prism.music.data.prefs.PlayerGesture.SEEK_SIDES && seekStep <= 0 }
             ?: com.prism.music.data.prefs.PlayerGesture.NONE
         val longPress = settings.gestures.coverLongPress
         val tapForDeck = deckOnTap
-        fun tapsAndHolds(panelOpen: Boolean, tapShowsDeck: Boolean) = Modifier.pointerInput(panelOpen, seekStep, doubleTap, longPress, tapShowsDeck) {
-            if (panelOpen) return@pointerInput
-            if (doubleTap == com.prism.music.data.prefs.PlayerGesture.NONE && longPress == com.prism.music.data.prefs.PlayerGesture.NONE && !tapShowsDeck) return@pointerInput
-            detectTapGestures(
-                onTap = if (!tapShowsDeck) null else { _ -> coverDeck = !coverDeck },
-                onDoubleTap = if (doubleTap == com.prism.music.data.prefs.PlayerGesture.NONE) null else { at ->
-                    haptics.gestureEnd()
-                    if (doubleTap == com.prism.music.data.prefs.PlayerGesture.SEEK_SIDES) {
-                        val ahead = at.x > size.width / 2
-                        pc.seekBy(if (ahead) seekStep * 1000L else -seekStep * 1000L)
-                        // Taps in a row add up on the label, as YouTube's does.
-                        seekFlash = SeekFlash(ahead, if (seekFlash?.ahead == ahead) seekFlash!!.steps + 1 else 1, System.nanoTime(), seekStep)
-                    } else runGesture(doubleTap)
-                },
-                onLongPress = if (longPress == com.prism.music.data.prefs.PlayerGesture.NONE) null else { _ -> haptics.click(); runGesture(longPress) },
-            )
-        }
+        fun tapsAndHolds(panelOpen: Boolean, tapShowsDeck: Boolean) = Modifier.coverTapsAndHolds(
+            panelOpen = panelOpen,
+            tapShowsDeck = tapShowsDeck,
+            coverTap = coverTap,
+            doubleTap = doubleTap,
+            longPress = longPress,
+            seekStep = seekStep,
+            onToggleDeck = { coverDeck = !coverDeck },
+            onTapGesture = { g -> haptics.click(); runGesture(g) },
+            onSeekSide = { ahead ->
+                haptics.gestureEnd()
+                pc.seekBy(if (ahead) seekStep * 1000L else -seekStep * 1000L)
+                // Taps in a row add up on the label, as YouTube's does.
+                seekFlash = SeekFlash(ahead, if (seekFlash?.ahead == ahead) seekFlash!!.steps + 1 else 1, System.nanoTime(), seekStep)
+            },
+            onDoubleTapGesture = { g -> haptics.gestureEnd(); runGesture(g) },
+            onLongPressGesture = { g -> haptics.click(); runGesture(g) },
+        )
         val doubleTapSeek = tapsAndHolds(lyricsOpen || queueOpen || statsOpen, tapForDeck)
         fun sideSwipe(panelOpen: Boolean) = Modifier.sideSwipeGesture(
             enabled = !panelOpen,
@@ -1921,6 +1925,43 @@ internal fun Modifier.smallCoverTaps(
     lyricsOpen && !otherPanelOpen && tapPlays -> lyricsCoverTaps(isPlaying, onPlayPause, onClose)
     lyricsOpen || otherPanelOpen -> clickable { onClose() }
     else -> this
+}
+
+/**
+ * Single tap, double tap and long press on the player's cover (1.8.9.5, I37 #624):
+ * - When [tapShowsDeck] is true (Cover layout or full-screen video hiding the deck), a single tap still shows/hides
+ *   the controls so they remain reachable.
+ * - Otherwise, a single tap runs [coverTap] (when not [PlayerGesture.NONE]).
+ * - Double tap and long press behave as before.
+ */
+internal fun Modifier.coverTapsAndHolds(
+    panelOpen: Boolean,
+    tapShowsDeck: Boolean,
+    coverTap: com.prism.music.data.prefs.PlayerGesture,
+    doubleTap: com.prism.music.data.prefs.PlayerGesture,
+    longPress: com.prism.music.data.prefs.PlayerGesture,
+    seekStep: Int,
+    onToggleDeck: () -> Unit,
+    onTapGesture: (com.prism.music.data.prefs.PlayerGesture) -> Unit,
+    onSeekSide: (ahead: Boolean) -> Unit,
+    onDoubleTapGesture: (com.prism.music.data.prefs.PlayerGesture) -> Unit,
+    onLongPressGesture: (com.prism.music.data.prefs.PlayerGesture) -> Unit,
+): Modifier = pointerInput(panelOpen, seekStep, coverTap, doubleTap, longPress, tapShowsDeck) {
+    if (panelOpen) return@pointerInput
+    val none = com.prism.music.data.prefs.PlayerGesture.NONE
+    val tapActive = tapShowsDeck || coverTap != none
+    if (!tapActive && doubleTap == none && longPress == none) return@pointerInput
+    detectTapGestures(
+        onTap = if (!tapActive) null else { _ ->
+            if (tapShowsDeck) onToggleDeck() else onTapGesture(coverTap)
+        },
+        onDoubleTap = if (doubleTap == none) null else { at ->
+            if (doubleTap == com.prism.music.data.prefs.PlayerGesture.SEEK_SIDES) {
+                onSeekSide(at.x > size.width / 2)
+            } else onDoubleTapGesture(doubleTap)
+        },
+        onLongPress = if (longPress == none) null else { _ -> onLongPressGesture(longPress) },
+    )
 }
 
 /**

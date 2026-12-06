@@ -76,7 +76,7 @@ class SettingsReachTest {
     /** Setters that take the setting's name: the key they write is the one whose [String] the calling file names. */
     private val byName = mapOf(
         "setGesture" to listOf(
-            "cover_swipe_left", "cover_swipe_right", "cover_swipe_up", "cover_double_tap", "cover_long_press",
+            "cover_tap", "cover_swipe_left", "cover_swipe_right", "cover_swipe_up", "cover_double_tap", "cover_long_press",
             "mini_swipe_left", "mini_swipe_right", "mini_swipe_up", "mini_swipe_down",
         ).associateWith { it },
         "setCoverShape" to mapOf("songs" to "cover_shape_songs", "albums" to "cover_shape_albums", "artists" to "cover_shape_artists", "player" to "cover_shape_player"),

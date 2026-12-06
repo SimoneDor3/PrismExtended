@@ -562,6 +562,8 @@ enum class ImmersiveCanvasSource {
 
 /** Gestures on the player's cover and on the mini player (1.8.7: moved out of [AppSettings] into a group of their own). */
 data class GesturePrefs(
+    /** I37 (1.8.9.5, #624): a single tap on the player's cover. Nothing by default; Cover layout and full-screen video still use a tap for the controls. */
+    val coverTap: PlayerGesture = PlayerGesture.NONE,
     val coverSwipeLeft: PlayerGesture = PlayerGesture.NEXT,
     val coverSwipeRight: PlayerGesture = PlayerGesture.PREVIOUS,
     val coverSwipeUp: PlayerGesture = PlayerGesture.QUEUE,
@@ -1131,7 +1133,7 @@ fun AppSettings.canHide(part: PlayerPart): Boolean = !(part == PlayerPart.VOLUME
 fun AppSettings.showsMenuButton(wide: Boolean = false): Boolean = shows(PlayerPart.MENU) ||
     (!shows(PlayerPart.TITLE) && !shows(PlayerPart.ARTIST) &&
         // The wide player's cover (a tablet, a phone on its side) only seeks and skips: no gesture opens the menu there.
-        (wide || PlayerGesture.MENU !in listOf(gestures.coverSwipeLeft, gestures.coverSwipeRight, gestures.coverSwipeUp, gestures.coverDoubleTap, gestures.coverLongPress)))
+        (wide || PlayerGesture.MENU !in listOf(gestures.coverTap, gestures.coverSwipeLeft, gestures.coverSwipeRight, gestures.coverSwipeUp, gestures.coverDoubleTap, gestures.coverLongPress)))
 
 /** The player's cover is drawn: shown, or (hidden) once it's shrinking into the header over the lyrics or the queue. */
 fun AppSettings.drawsCover(collapsedPastHalf: Boolean): Boolean = shows(PlayerPart.COVER) || collapsedPastHalf
@@ -1169,7 +1171,7 @@ fun AppSettings.menuFromPlayer(): List<MenuAction> {
  */
 fun AppSettings.lyricsElsewhere(): Boolean = shows(PlayerPart.LYRIC_LINE) || behavior.panelSwipes ||
     ((shows(PlayerPart.COVER) || behavior.gesturesEverywhere) &&
-        PlayerGesture.LYRICS in listOf(gestures.coverSwipeLeft, gestures.coverSwipeRight, gestures.coverSwipeUp, gestures.coverDoubleTap, gestures.coverLongPress))
+        PlayerGesture.LYRICS in listOf(gestures.coverTap, gestures.coverSwipeLeft, gestures.coverSwipeRight, gestures.coverSwipeUp, gestures.coverDoubleTap, gestures.coverLongPress))
 
 /**
  * The [MenuAction.fromPlayer] actions the listener may fold under "More" now (#345): "Show lyrics" while the lyrics are
@@ -1474,7 +1476,9 @@ enum class PlayerGesture(val label: String) {
     NEXT(tr(R.string.next_song)), PREVIOUS(tr(R.string.previous_song)), SEEK_BACK(tr(R.string.back_10_s)), SEEK_AHEAD(tr(R.string.ahead_10_s)),
     /** Double tap only: the cover's left half goes back, its right half ahead (#79). */
     SEEK_SIDES(tr(R.string.seek_by_side)),
-    PLAY_PAUSE(tr(R.string.play_pause_2)), LIKE(tr(R.string.widget_like)), QUEUE(tr(R.string.up_next)), LYRICS(tr(R.string.lyrics)), SLEEP(tr(R.string.sleep_timer)), VIDEO(tr(R.string.video)),
+    PLAY_PAUSE(tr(R.string.play_pause_2)), LIKE(tr(R.string.widget_like)), QUEUE(tr(R.string.up_next)), LYRICS(tr(R.string.lyrics)),
+    FULL_BLEED(tr(R.string.full_bleed_artwork)), IMMERSIVE(tr(R.string.immersive_mode)),
+    SLEEP(tr(R.string.sleep_timer)), VIDEO(tr(R.string.video)),
     SING(tr(R.string.sing)), MENU(tr(R.string.song_menu)), STOP(tr(R.string.stop)),
     /** Mini player only (#149, 1.7.7): what a tap does, for swiping up. */
     OPEN(tr(R.string.open_the_player)),
@@ -1486,7 +1490,7 @@ enum class PlayerGesture(val label: String) {
             when (it) {
                 SEEK_SIDES -> double
                 STOP, OPEN -> mini
-                LYRICS, VIDEO, SING -> !mini
+                LYRICS, FULL_BLEED, IMMERSIVE, VIDEO, SING -> !mini
                 else -> true
             }
         }
@@ -2496,6 +2500,7 @@ class SettingsRepository(
                 lyricsGapMark to 's', lyricsMotionSpeed to 'f',
             ) + lyricsParts
         }
+        val coverTap = stringPreferencesKey("cover_tap")
         val coverSwipeLeft = stringPreferencesKey("cover_swipe_left")
         val coverSwipeRight = stringPreferencesKey("cover_swipe_right")
         val coverSwipeUp = stringPreferencesKey("cover_swipe_up")
@@ -2786,7 +2791,7 @@ class SettingsRepository(
                 "home_customize_top_button", "home_podcasts_button", "font_stamp", "lyrics_font_name", "local_sections", "local_sort",
                 "library_start_tab", "library_tiles", "library_playlists_first",
                 // 1.7.4: what buttons and gestures do is how you use Prism, not how it looks.
-                "session_buttons", "cover_swipe_left", "cover_swipe_right", "cover_swipe_up", "cover_double_tap", "cover_long_press",
+                "session_buttons", "cover_tap", "cover_swipe_left", "cover_swipe_right", "cover_swipe_up", "cover_double_tap", "cover_long_press",
                 "mini_swipe_left", "mini_swipe_right", "mini_swipe_down", "mini_swipe_up",
                 // 1.7.8 ([BehaviorPrefs]).
                 "lock_screen_player", "lock_screen_layout", "lock_screen_volume", "lock_screen_like", "lock_screen_output", "lock_screen_paused", "lock_screen_hide_song",
@@ -3214,6 +3219,7 @@ class SettingsRepository(
                 newInstallLook = p[K.newInstallLook] ?: d.behavior.newInstallLook,
             ),
             gestures = GesturePrefs(
+                coverTap = p.enum(K.coverTap, d.gestures.coverTap),
                 coverSwipeLeft = p.enum(K.coverSwipeLeft, d.gestures.coverSwipeLeft),
                 coverSwipeRight = p.enum(K.coverSwipeRight, d.gestures.coverSwipeRight),
                 coverSwipeUp = p.enum(K.coverSwipeUp, d.gestures.coverSwipeUp),
@@ -4243,7 +4249,7 @@ class SettingsRepository(
         p[key] = v.name
     }
     private val gestureKeys = listOf(
-        K.coverSwipeLeft, K.coverSwipeRight, K.coverSwipeUp, K.coverDoubleTap, K.coverLongPress, K.miniSwipeLeft, K.miniSwipeRight, K.miniSwipeDown, K.miniSwipeUp,
+        K.coverTap, K.coverSwipeLeft, K.coverSwipeRight, K.coverSwipeUp, K.coverDoubleTap, K.coverLongPress, K.miniSwipeLeft, K.miniSwipeRight, K.miniSwipeDown, K.miniSwipeUp,
     ).associateBy { it.name }
     fun setArtShrinkOnPause(v: Boolean) = edit { it[K.artShrinkOnPause] = v }
     fun setShowOutputDevice(v: Boolean) = edit { it[K.showOutputDevice] = v }

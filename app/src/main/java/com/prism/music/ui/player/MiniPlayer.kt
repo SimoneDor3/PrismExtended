@@ -108,7 +108,7 @@ fun MiniPlayer(
             PlayerGesture.MENU -> menu = true
             PlayerGesture.STOP -> pc.stop()
             // The ones about the full player open it.
-            PlayerGesture.OPEN, PlayerGesture.QUEUE, PlayerGesture.LYRICS, PlayerGesture.VIDEO, PlayerGesture.SING -> onOpen()
+            PlayerGesture.OPEN, PlayerGesture.QUEUE, PlayerGesture.LYRICS, PlayerGesture.FULL_BLEED, PlayerGesture.IMMERSIVE, PlayerGesture.VIDEO, PlayerGesture.SING -> onOpen()
             PlayerGesture.SEEK_SIDES, PlayerGesture.NONE -> {}
         }
     }
