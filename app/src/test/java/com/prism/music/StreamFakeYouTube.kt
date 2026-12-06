@@ -33,6 +33,12 @@ internal class StreamFakeYouTube(private val context: Context, account: Boolean,
     /** How long each answer's links last, in seconds (YouTube's `expiresInSeconds`; 600 or less: run out at once). */
     @Volatile var expiresIn = 21600
 
+    /** Called on the asking thread before each player request is answered (a test may hold it there). */
+    @Volatile var onAsk: ((client: String, id: String) -> Unit)? = null
+
+    /** An answer for one request, ahead of [status] (null: [status]'s), e.g. by the asking thread. */
+    @Volatile var answerAs: ((client: String, id: String) -> String?)? = null
+
     /** How many playable answers were given so far. */
     fun answers(): Int = answer.get()
 
@@ -47,7 +53,8 @@ internal class StreamFakeYouTube(private val context: Context, account: Boolean,
                 val name = nameOf(client)
                 val id = body["videoId"].toString().trim('"')
                 asked += "$name $id"
-                when (status[name] ?: "OK") {
+                onAsk?.invoke(name, id)
+                when (answerAs?.invoke(name, id) ?: status[name] ?: "OK") {
                     "OK" -> playable(id, name, answer.incrementAndGet())
                     BOT -> """{"playabilityStatus":{"status":"LOGIN_REQUIRED","reason":"Sign in to confirm you’re not a bot"}}"""
                     UNAVAILABLE -> """{"playabilityStatus":{"status":"ERROR","reason":"This video is unavailable"}}"""

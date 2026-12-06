@@ -41,20 +41,23 @@ class SongStreamsUnchanged558Test {
         return "${u.getQueryParameter("c")}/answer$n${if (u.getQueryParameter("prism_v4") != null) " v4" else ""}"
     }
 
-    /** [id] looked up, its link refused with each of [codes] in turn (told as the stream and as the player tell it). */
-    private fun songRounds(yt: StreamFakeYouTube, id: String, codes: List<Int>): String {
+    /**
+     * [id] looked up, its link refused with each of [codes] in turn (told as the stream and as the player tell it). Asked
+     * for as [ask] (another id whose picked version [id] is), as the sound beside its music video when [leg].
+     */
+    private fun songRounds(yt: StreamFakeYouTube, id: String, codes: List<Int>, ask: String = id, leg: Boolean = false): String {
         base = yt.answers()
         val out = mutableListOf<String>()
         var last: String? = null
         for (code in codes) {
-            val r = runCatching { yt.streams.resolve(id) }.getOrElse { out += "fails"; null } ?: continue
+            val r = runCatching { yt.streams.resolve(ask, videoLeg = leg) }.getOrElse { out += "fails"; null } ?: continue
             out += linkOf(r.audioUrl)
             last = r.audioUrl
             yt.streams.fetched(r.audioUrl.toHttpUrl(), code, null)
             yt.streams.invalidate(id, refused = code == 403) // ForgetOnForbidden
             yt.streams.invalidate(id, refused = code == 403) // PlaybackService's retry
         }
-        runCatching { yt.streams.resolve(id) }.onSuccess { out += linkOf(it.audioUrl); last = it.audioUrl }.onFailure { out += "fails" }
+        runCatching { yt.streams.resolve(ask, videoLeg = leg) }.onSuccess { out += linkOf(it.audioUrl); last = it.audioUrl }.onFailure { out += "fails" }
         // The last link plays: kept for this network when it came after a refusal; the next song shows it.
         last?.let { yt.streams.fetched(it.toHttpUrl(), 200, null) }
         runCatching { yt.streams.resolve("songB") }.onSuccess { out += "songB " + linkOf(it.audioUrl) }.onFailure { out += "songB fails" }
@@ -105,6 +108,26 @@ class SongStreamsUnchanged558Test {
         videoRefused(yt, "vidX", listOf(403, 403, 410, 403, 403))
         check("bot check after a video", AFTER_VIDEO_BOT_CHECK, songRounds(yt, "songA", codes))
     }
+
+    // ------------------------------------------------------------------ a version picked for a music video
+
+    /**
+     * The listener picked a plain song (songP) as the version of a music video (vidV), then opened vidV as its video: its
+     * sound's leg (`prism://audio/vidV?leg=video`) plays songP. That is songP's lookup, a song's, exactly as on main.
+     */
+    private fun versionRounds(yt: StreamFakeYouTube): String {
+        yt.streams.versionOf = { if (it == "vidV") "songP" else null }
+        return songRounds(yt, "songP", codes, ask = "vidV", leg = true)
+    }
+
+    @Test fun signedInAVersionPickedForAMusicVideoIsLookedUpAsASong() =
+        check("signed in, a video's picked version", SIGNED_IN.replace("songA", "songP"), versionRounds(fake(true)))
+
+    @Test fun signedOutAVersionPickedForAMusicVideoIsLookedUpAsASong() =
+        check("signed out, a video's picked version", SIGNED_OUT.replace("songA", "songP"), versionRounds(fake(false)))
+
+    @Test fun botCheckAVersionPickedForAMusicVideoIsLookedUpAsASong() =
+        check("bot check, a video's picked version", BOT_CHECK.replace("songA", "songP"), versionRounds(fake(true, "VISIONOS" to StreamFakeYouTube.BOT)))
 
     // ------------------------------------------------------------------ the same id as a music video and as a song
 

@@ -459,6 +459,15 @@ internal class BusyWays(private val now: () -> Long = System::currentTimeMillis)
  * were refused to; another network starts afresh ([clear]). [lookups]: the lookups the refused links came from (the
  * last [LOOKUPS]), so a refusal told late (after the next lookup) isn't taken for the next lookup's, and two told at
  * once don't hide each other.
+ *
+ * Known limits, left as main does them:
+ * - a refusal of a music video's link that had run out, or was looked up on the last network, goes main's way;
+ * - a music video's download asks for its sound as a song does, so that lookup counts as a song's;
+ * - songs asked for in the background (prefetch, scans) taking a music video's lookup make it a song's too;
+ * - when the sound's leg asks first, its lookup is the one the picture shares, whichever leg was refused;
+ * - another network forgets every music video's refusals ([clear]) but not the ids whose refused lookup was forgotten
+ *   (`videoGone`): their late reports still change nothing until a song's lookup of the id;
+ * - the player's one retry past a video's end (the outro) asks once more as before.
  */
 internal class VideoRefusals(private val now: () -> Long = System::currentTimeMillis) {
     private class Entry(val until: Long, val account: String, val ways: Set<String>, val lookups: List<Any>)
@@ -853,7 +862,7 @@ class StreamResolver(
      * [forVideo]: looked up for its picture (a music video), which never has Premium's formats ([load]). [videoLeg]: for
      * the sound beside a music video's picture: asked as a song is ([load]), but a music video's lookup for #558.
      */
-    private fun formats(videoId: String, forVideo: Boolean = false, videoLeg: Boolean = false): Formats {
+    private fun formats(videoId: String, forVideo: Boolean = false, videoLeg: Boolean = false, afresh: Boolean = false): Formats {
         // An episode from a feed is no YouTube video, and its id never goes there (everything asked of YouTube comes
         // through here). It plays through AppContainer's own route; a prefetch or a scan asking for it just gets nothing.
         if (videoId.startsWith(com.prism.music.data.model.Song.RSS_PREFIX)) throw StreamException(tr(R.string.no_playable_audio_stream_was_found))
@@ -862,10 +871,19 @@ class StreamResolver(
         refusedSongs.reasonFor(videoId, account())?.let { throw StreamException(it) }
         val mine = CompletableFuture<Formats>()
         val running = inflight.putIfAbsent(videoId, mine)
-        if (running != null) {
+        // #558 ([afresh]): a song whose joined lookup was a music video's that found no way left asks on its own, joining
+        // nothing (another music video's lookup may have started meanwhile), so it can't come round to that end again.
+        if (running != null && !afresh) {
             return try {
                 running.get().takenBy(videoId, video)
             } catch (e: ExecutionException) {
+                // #558: a song (audio only) took a music video's lookup that found no way YouTube hadn't just refused the
+                // video by: that end is the video's alone, so the song is looked up afresh, the way main looks up a song.
+                if (!video && e.cause is VideoNoWayLeftException) {
+                    inflight.remove(videoId, running)
+                    diag("$videoId: its music video's lookup found no way left; the song is looked up afresh")
+                    return formats(videoId, afresh = true)
+                }
                 throw (e.cause as? StreamException) ?: StreamException(e.cause?.message ?: tr(R.string.couldn_t_load_this_track), e.cause)
             }
         }
@@ -1629,11 +1647,16 @@ class StreamResolver(
     /** What [videoId]'s picture was last streamed as ([resolve] with its video), or null when it hasn't been. */
     fun pictureOf(videoId: String): String? = pictures[videoId]
 
-    /** [videoLeg] (#558): the sound beside a music video's picture (`prism://audio/<id>?leg=video`), a music video's lookup. */
+    /**
+     * [videoLeg] (#558): the sound beside a music video's picture (`prism://audio/<id>?leg=video`), a music video's lookup,
+     * but only when the id looked up is the video's own: a version picked for it ([versionOf]) is a song, looked up as
+     * main looks up a song.
+     */
     fun resolve(songId: String, withVideo: Boolean = false, videoLeg: Boolean = false): ResolvedStream {
         // A picked version's sound plays under the song's own key (a song's video keeps its own picture).
         val videoId = if (withVideo) songId else versionOf(songId) ?: songId
-        val f = formats(videoId, forVideo = withVideo, videoLeg = videoLeg)
+        val leg = videoLeg && videoId == songId
+        val f = formats(videoId, forVideo = withVideo, videoLeg = leg)
         // A live stream's "file" is only its newest few seconds: the player has to take it as HLS instead.
         if (f.live) throw LiveStreamException(videoId)
         // Premium quality on and its formats here (#373 #179 #148): on Wi-Fi the best of them, whatever the quality
@@ -1651,7 +1674,7 @@ class StreamResolver(
             cache.remove(videoId)
             Log.i("PrismStream", "$videoId: the account's link couldn't be unlocked (${e.message}); playing the usual stream")
             runCatching { com.prism.music.playback.AudioDiagnostics.log("stream", "$videoId: the account's link couldn't be unlocked; playing the usual stream instead") }
-            return resolve(videoId, withVideo, videoLeg)
+            return resolve(videoId, withVideo, leg)
         }
         val video = if (withVideo) {
             // Data saver on mobile data (#40): music videos at 480p at most.

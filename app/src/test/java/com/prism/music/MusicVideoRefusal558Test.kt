@@ -302,6 +302,40 @@ class MusicVideoRefusal558Test {
         assertEquals("the refused client isn't asked again: ${yt.asked}", 1, count(yt, "TV_SAMSUNG"))
     }
 
+    @Test fun aSongJoiningAMusicVideosLookupThatFoundNoWayLeftIsLookedUpAfresh() {
+        val yt = fake(false)
+        refuse(yt, "vidJ", video(yt, "vidJ"), 410)
+        yt.asked.clear()
+        // The music video's next lookup is held at its first request, and every way has nothing for it, so it ends with
+        // no way left; the song (audio only, the same id) asks meanwhile and joins it.
+        val entered = java.util.concurrent.CountDownLatch(1)
+        val release = java.util.concurrent.CountDownLatch(1)
+        val songAsked = java.util.Collections.synchronizedList(mutableListOf<String>())
+        yt.answerAs = { _, _ -> if (Thread.currentThread().name == "video558") StreamFakeYouTube.UNPLAYABLE else null }
+        yt.onAsk = { client, id ->
+            when (Thread.currentThread().name) {
+                "video558" -> if (entered.count > 0) { entered.countDown(); release.await(10, java.util.concurrent.TimeUnit.SECONDS) }
+                "song558" -> songAsked += "$client $id"
+            }
+        }
+        var videoEnd: Throwable? = null
+        var song: Result<ResolvedStream>? = null
+        val v = Thread({ videoEnd = runCatching { video(yt, "vidJ") }.exceptionOrNull() }, "video558").apply { start() }
+        assertTrue("the video's lookup started", entered.await(10, java.util.concurrent.TimeUnit.SECONDS))
+        val s = Thread({ song = runCatching { yt.streams.resolve("vidJ") } }, "song558").apply { start() }
+        val until = System.currentTimeMillis() + 10_000
+        while (s.state != Thread.State.WAITING && s.isAlive && System.currentTimeMillis() < until) Thread.sleep(5)
+        assertEquals("the song joined the video's lookup", Thread.State.WAITING, s.state)
+        release.countDown()
+        v.join(10_000)
+        s.join(10_000)
+        assertTrue("the video ends with no way left: $videoEnd", generateSequence(videoEnd) { it.cause }.any { it is VideoNoWayLeftException })
+        // The song isn't skipped: it's looked up afresh, once, the way main looks up a song (the visionOS app first).
+        val r = song!!.getOrElse { throw AssertionError("the song failed: ${yt.asked}", it) }
+        assertEquals("VISIONOS", Uri.parse(r.audioUrl).getQueryParameter("c"))
+        assertEquals("one request of its own: ${yt.asked}", listOf("VISIONOS vidJ"), songAsked.toList())
+    }
+
     // ------------------------------------------------------------------ the video's ways write no song state (item 2)
 
     @Test fun theIpv4StepAsksTheRefusedWayAloneNeverARefusedOne() {
