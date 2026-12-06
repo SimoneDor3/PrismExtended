@@ -19,7 +19,8 @@ import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
  * Which decoders are asked for float PCM. Lossless mode turns on the sink's float output so 24-bit files keep
  * their resolution, and Media3 then asks *every* decoder for float. A decoder that hands back float (or 24/32-bit)
  * makes `DefaultAudioSink` skip every audio processor: speed and pitch, Sing, EdgeSilence, TransitionFx, the
- * headphone EQ, Spatial, the normalizer, the level meter, the visualizer's tap and Mix's shift. So only hi-res
+ * headphone EQ, Spatial, the normalizer, the level meter, the chain's visualizer tee (since I106 [VisualizerSink] taps
+ * that path itself) and Mix's shift. So only hi-res
  * sources ask: raw PCM (WAV and the like), FLAC or ALAC known to be 24-bit, 32-bit or float. Compressed formats
  * (Opus, AAC, MP3, Vorbis, ...) and 16-bit lossless never do, whatever the device's decoder would do with it; a
  * lossless file of unknown depth doesn't either.
