@@ -57,7 +57,7 @@ fun ComposeTestRule.checkPrismAccessibility() {
  * as the next column of Quick picks is), or its touch area runs under something pinned outside the list (the floating
  * tab bar). A false positive: the control isn't that small and its words aren't missing, and a screen reader scrolls it
  * clear as it focuses it. A control crowded by its own neighbors in the list still fails (46 dp, as the chips and an ⓘ
- * were).
+ * were). So is one drawn whole whose wider touch area is cut where the page's header ends ([cutByAPinnedEdge]).
  */
 private val partlyOutOfView = object : TypeSafeMatcher<AccessibilityViewCheckResult>() {
     override fun matchesSafely(result: AccessibilityViewCheckResult): Boolean {
@@ -68,26 +68,28 @@ private val partlyOutOfView = object : TypeSafeMatcher<AccessibilityViewCheckRes
         val nodes = semanticsNodes()
         // The control these bounds are a part of: the clickable one whose touch area (48 dp at least, as its drawing may
         // be all out of view) shares the most with them.
-        val touch = (48 * InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density).toInt()
+        val density = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
+        val touch = (48 * density).toInt()
         fun reach(r: Rect) = Rect(r).apply { inset(-maxOf(0, (touch - r.width() + 1) / 2), -maxOf(0, (touch - r.height() + 1) / 2)) }
         val control = nodes.filter { SemanticsActions.OnClick in it.config }
             .maxByOrNull { overlap(reach(it.drawn()), shown) }?.takeIf { overlap(reach(it.drawn()), shown) > 0 } ?: return false
         val drawn = control.drawn()
         val drawingCut = !Rect(shown).apply { inset(-1, -1) }.contains(drawn)
         val list = generateSequence(control.parent) { it.parent }.firstOrNull { SemanticsActions.ScrollBy in it.config }
-        val underAPinnedBar = list != null && nodes.any { other ->
+        val pinned = if (list == null) emptyList() else nodes.filter { other ->
             (SemanticsActions.OnClick in other.config || SemanticsProperties.TestTag in other.config) &&
                 generateSequence(other) { it.parent }.none { it.id == list.id } &&
-                generateSequence(list) { it.parent }.none { it.id == other.id } &&
-                overlap(other.drawn(), reach(drawn)) > 0
-        }
+                generateSequence(list) { it.parent }.none { it.id == other.id }
+        }.map { it.drawn() }
+        val underAPinnedBar = pinned.any { overlap(it, reach(drawn)) > 0 }
+        val underTheHeader = cutByAPinnedEdge(shown, drawn, reach(drawn), pinned, slack = (10 * density).toInt())
         // 1.8.9 (Test Lab, Pixel 10 Pro XL): the drawing shows whole but its 48 dp touch area runs past the list's own
         // edge (under the page header): the check sees 45 dp. Only the list's edge counts here, so a control crowded by
         // its neighbors inside the list still fails, and so does a small control with no wider touch area of its own
         // (what the check sees is then no bigger than its drawing).
         val widerTouch = shown.height() > drawn.height() + 1 || shown.width() > drawn.width() + 1
         val touchPastTheList = list != null && widerTouch && !list.drawn().apply { inset(-1, -1) }.contains(reach(drawn))
-        val out = drawingCut || underAPinnedBar || touchPastTheList
+        val out = drawingCut || underAPinnedBar || underTheHeader || touchPastTheList
         if (result.type == AccessibilityCheckResult.AccessibilityCheckResultType.ERROR) {
             // The control's words and its list's edges, so a kept result names what to fix (1.8.9: I93 wasn't findable).
             val words = (control.config.getOrElseNullable(SemanticsProperties.Text) { null }?.joinToString()
@@ -100,6 +102,25 @@ private val partlyOutOfView = object : TypeSafeMatcher<AccessibilityViewCheckRes
 
     override fun describeTo(description: Description) {
         description.appendText("a scrolling list's item that is partly out of view")
+    }
+}
+
+/**
+ * 1.8.9.5 (Test Lab, Pixel 10 Pro XL, "Calmer lyrics"): [drawn] shows whole in [shown], and its wider touch area
+ * ([reach]) is cut on one side only, top or bottom, where something pinned outside the list ends. The header takes more
+ * room than what it holds (the pinned preview has 6 dp under its card, the bar 9 dp under its buttons), so nothing of
+ * [pinned] overlaps the touch area: it ends within [slack] short of the cut. A control that is small by itself (nothing
+ * wider than its drawing), cut at a side too, or cut with nothing pinned there, is not this case.
+ */
+internal fun cutByAPinnedEdge(shown: Rect, drawn: Rect, reach: Rect, pinned: List<Rect>, slack: Int): Boolean {
+    if (!Rect(shown).apply { inset(-1, -1) }.contains(drawn)) return false
+    if (shown.left > reach.left + 1 || shown.right < reach.right - 1) return false
+    val top = shown.top > reach.top + 1
+    val bottom = shown.bottom < reach.bottom - 1
+    if (top == bottom) return false
+    return pinned.any {
+        it.left < reach.right && it.right > reach.left &&
+            if (top) it.bottom in shown.top - slack..shown.top + 1 else it.top in shown.bottom - 1..shown.bottom + slack
     }
 }
 
