@@ -59,16 +59,16 @@ class LibraryPlaylistsEdgeTest {
         return Triple(count.left.value, sort.right.value, chips.right.value)
     }
 
-    @Test fun listRowsReachTheSameEdgeAndKeepTheirMargin() {
+    @Test fun listRowsReachTheEdgeAndLineUpWithTheRows() {
         val (countLeft, sortRight, chipsRight) = measure(LibraryView.LIST)
-        assertEquals("the chip row ends where the sort row ends", sortRight, chipsRight, 0.5f)
-        assertEquals("the count sits 12 dp (the grid's margin) + 8 dp in, as in a grid", 20f, countLeft, 0.5f)
-        assertTrue("the rows end inside the screen's margin ($sortRight dp)", sortRight <= 400f - 8f)
+        assertEquals("the chip row scrolls to the screen's edge, like the tab chips above", 400f, chipsRight, 0.5f)
+        assertEquals("the count lines up with the rows (16 dp), not 8 dp from the edge", 16f, countLeft, 0.5f)
+        assertEquals("the sort keeps its 8 dp from the edge, as before", 392f, sortRight, 0.5f)
     }
 
     @Test fun gridRowsReachTheSameEdgeAndKeepTheirMargin() {
         val (countLeft, sortRight, chipsRight) = measure(LibraryView.GRID)
-        assertEquals("the chip row ends where the sort row ends", sortRight, chipsRight, 0.5f)
+        assertEquals("the chip row runs to the grid's edge, 8 dp past the sort", sortRight + 8f, chipsRight, 0.5f)
         assertEquals("the count sits 12 dp (the grid's margin) + 8 dp in, as in a grid", 20f, countLeft, 0.5f)
     }
 }
