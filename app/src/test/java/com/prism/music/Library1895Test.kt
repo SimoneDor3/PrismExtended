@@ -2,6 +2,9 @@ package com.prism.music
 
 import android.app.Application
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getBoundsInRoot
@@ -107,6 +110,27 @@ class Library1895Test {
         assertTrue(compose.onAllNodesWithText(tr(R.string.history)).fetchSemanticsNodes().isEmpty())
     }
 
+    @Test fun hidingTheOpenTabFallsBackToPlaylistsWithoutACrash() {
+        c.prismLibrary.create("Alpha List")
+        var s by androidx.compose.runtime.mutableStateOf(AppSettings().let { it.copy(library = it.library.copy(tiles = emptyList())) })
+        compose.setContent {
+            val nav = Navigator(androidx.navigation.compose.rememberNavController(), openPlayer = {})
+            PrismTheme(s, artworkColor = null) {
+                CompositionLocalProvider(LocalContainer provides c, LocalNavigator provides nav) {
+                    LibraryScreen(bottomPadding = 0.dp)
+                }
+            }
+        }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Alpha List").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(tr(R.string.albums)).performClick()
+        compose.waitForIdle()
+        // Albums goes: the pager has one page fewer and Albums' place is another tab's. It lands on Playlists, not past the end.
+        s = s.copy(library = s.library.copy(hiddenTabs = setOf("ALBUMS", "SONGS", "ARTISTS", "HISTORY", "DOWNLOADS")))
+        compose.waitForIdle()
+        assertTrue(compose.onAllNodesWithText(tr(R.string.albums)).fetchSemanticsNodes().isEmpty())
+        compose.onNodeWithText("Alpha List").assertIsDisplayed()
+    }
+
     // ---------------------------------------------------------------- I168 (Folders last)
 
     @Test fun foldersLastPutsUnpinnedFoldersAfterPlaylistsAndKeepsPinnedOnTop() {
@@ -179,6 +203,66 @@ class Library1895Test {
         compose.onNodeWithTag("folderShuffle").assertIsEnabled()
         compose.onNodeWithTag("folderMore").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithText(tr(R.string.add_folder_to_queue)).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    private fun withTestPlayer(body: (androidx.media3.exoplayer.ExoPlayer) -> Unit) {
+        val player = androidx.media3.exoplayer.ExoPlayer.Builder(RuntimeEnvironment.getApplication()).build()
+        player.setShuffleOrder(com.prism.music.playback.HistoryShuffleOrder(IntArray(0)) { player.currentMediaItemIndex })
+        c.player.testPlayer = player
+        try { body(player) } finally { c.player.testPlayer = null; player.release() }
+    }
+
+    private fun showFolder(): String {
+        val p1 = c.prismLibrary.create("Jazz")
+        val p2 = c.prismLibrary.create("Blues")
+        c.prismLibrary.add(p1, listOf(song("a", "A"), song("b", "B")))
+        c.prismLibrary.add(p2, listOf(song("b", "B"), song("c", "C")))
+        val folderId = c.prismLibrary.createFolder("Genres", p1)
+        c.prismLibrary.moveToFolder(p2, folderId)
+        compose.setContent {
+            val nav = Navigator(androidx.navigation.compose.rememberNavController(), openPlayer = {})
+            PrismTheme(AppSettings(), artworkColor = null) {
+                CompositionLocalProvider(LocalContainer provides c, LocalNavigator provides nav) {
+                    FolderScreen(folderId, bottomPadding = 0.dp)
+                }
+            }
+        }
+        compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("folderPlay")).fetchSemanticsNodes().isNotEmpty() }
+        return folderId
+    }
+
+    private fun ids(p: androidx.media3.exoplayer.ExoPlayer) = (0 until p.mediaItemCount).map { p.getMediaItemAt(it).mediaId }
+
+    @Test fun folderPlayQueuesFolderOrderOnceEach() = withTestPlayer { player ->
+        showFolder()
+        compose.onNodeWithTag("folderPlay").performClick()
+        compose.waitUntil(5_000) { org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); player.mediaItemCount > 0 }
+        assertEquals(listOf("a", "b", "c"), ids(player))
+        assertFalse(player.shuffleModeEnabled)
+    }
+
+    @Test fun folderShuffleQueuesEverySongOnceAndShuffles() = withTestPlayer { player ->
+        showFolder()
+        compose.onNodeWithTag("folderShuffle").performClick()
+        compose.waitUntil(5_000) { org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); player.mediaItemCount > 0 }
+        assertEquals(listOf("a", "b", "c"), ids(player).sorted())
+        assertTrue(player.shuffleModeEnabled)
+    }
+
+    @Test fun folderAddToQueueQueuesFolderOrderOnceEach() = withTestPlayer { player ->
+        showFolder()
+        compose.onNodeWithTag("folderMore").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(tr(R.string.add_folder_to_queue)).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(tr(R.string.add_folder_to_queue)).performClick()
+        compose.waitUntil(5_000) { org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); player.mediaItemCount > 0 }
+        assertEquals(listOf("a", "b", "c"), ids(player))
+    }
+
+    @Test fun loadFolderSongsStopsAtTheCap() = runBlocking {
+        val p = PlaylistItem("p1", "First", "", null)
+        val q = PlaylistItem("p2", "Second", "", null)
+        val got = loadFolderSongs(listOf(p, q), max = 3) { id -> (1..5).map { song("$id-$it", "T") } }
+        assertEquals(listOf("p1-1", "p1-2", "p1-3"), got.map { it.id })
     }
 
     // ---------------------------------------------------------------- I149 (#703)

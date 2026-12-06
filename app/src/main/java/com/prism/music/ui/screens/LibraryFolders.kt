@@ -72,14 +72,22 @@ internal fun rememberLibraryPlaylists(): List<BrowseItem> {
  * All songs of a folder's playlists in folder order, each song once (I170, #713).
  * [loadSongs] resolves each playlist id's songs (Prism's own lists or YouTube's via [com.prism.music.data.PlaylistSongs]).
  */
-internal suspend fun loadFolderSongs(playlists: List<BrowseItem>, loadSongs: suspend (String) -> List<Song>?): List<Song> {
+internal suspend fun loadFolderSongs(
+    playlists: List<BrowseItem>,
+    max: Int = com.prism.music.data.PlaylistSongs.MAX,
+    loadSongs: suspend (String) -> List<Song>?,
+): List<Song> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+    // Off the main thread (saved pages are read from disk), and no more than one playlist's queue takes.
     val seen = HashSet<String>()
     val out = ArrayList<Song>()
     for (p in playlists) {
-        val songs = loadSongs(p.id).orEmpty()
-        for (s in songs) if (seen.add(s.id)) out += s
+        if (out.size >= max) break
+        for (s in loadSongs(p.id).orEmpty()) {
+            if (out.size >= max) break
+            if (seen.add(s.id)) out += s
+        }
     }
-    return out
+    out
 }
 
 /** A folder of playlists in Library (1.7.6): its playlists as rows; play, shuffle, queue, rename or take apart. */
@@ -108,7 +116,7 @@ fun FolderScreen(id: String, bottomPadding: Dp) {
             try {
                 val songs = loadFolderSongs(inside) { pid -> c.prismLibrary.list(pid)?.songs ?: c.playlistSongs.songs(pid) }
                 if (songs.isEmpty()) android.widget.Toast.makeText(context, tr(R.string.nothing_to_play_in, folder.name), android.widget.Toast.LENGTH_SHORT).show()
-                else action(songs, QueueSource(QueueKind.PLAYLIST, folder.name))
+                else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { action(songs, QueueSource(QueueKind.PLAYLIST, folder.name)) }
             } finally {
                 loading = false
             }

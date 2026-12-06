@@ -120,7 +120,8 @@ fun HomeLibraryPage(bottomPadding: Dp, find: String? = null, showBack: Boolean =
     // A hidden tab falls back to Playlists too (I167, #711).
     val startTab = s.library.startTab.takeIf { k -> visibleTabs.any { it.first == k } } ?: "PLAYLISTS"
     val tabName: (String) -> String = { k -> tabs.firstOrNull { it.first == k }?.second ?: k }
-    val startTabChanged = reset.add(tr(R.string.open_library_on), startTab, d.library.startTab, tabName) { prefs.setLibraryStartTab(it) }
+    // The stored tab is what Reset compares (a hidden one stays stored and shows as its fallback), so Reset puts it back too.
+    val startTabChanged = reset.add(tr(R.string.open_library_on), s.library.startTab, d.library.startTab, { k -> tabName(if (visibleTabs.any { it.first == k }) k else "PLAYLISTS") }) { prefs.setLibraryStartTab(it) }
     val songAndVideoChanged = reset.add(tr(R.string.a_song_and_its_video_as), s.mergeLikedVideos, d.mergeLikedVideos, onOff) { prefs.setMergeLikedVideos(it) }
     // 1.8.7.5: the two rows of show-chips no longer share the name "Show".
     val listsShowTitle = tr(R.string.hl_show_in_lists)

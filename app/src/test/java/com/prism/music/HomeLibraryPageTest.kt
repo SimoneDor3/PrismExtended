@@ -231,6 +231,19 @@ class HomeLibraryPageTest : HomePagesHarness() {
         assertBudgets("chips off")
     }
 
+    /** A start tab that is hidden shows as Playlists; Reset this page still lists it and puts it back (I167). */
+    @Test fun resetPutsBackAStartTabThatIsHidden() {
+        val p = container.settings
+        val d = AppSettings()
+        p.setLibraryHiddenTabs(setOf("ALBUMS")); p.setLibraryStartTab("ALBUMS")
+        until("both stored") { "ALBUMS" in it.library.hiddenTabs && it.library.startTab == "ALBUMS" }
+        showAt(PAGE)
+        assertEquals(t(R.string.playlists), valueOf(opensOn))
+        val lines = resetLines(confirm = true)
+        assertTrue(lines.toString(), lines.any { it.startsWith("$opensOn:") })
+        until("the reset") { it.library.startTab == d.library.startTab && it.library.hiddenTabs == d.library.hiddenTabs }
+    }
+
     /** Every row changed: each says so, the root's line follows, and Reset this page lists them and puts them back. */
     @Test fun resetThisPagePutsEveryRowBack() {
         val p = container.settings

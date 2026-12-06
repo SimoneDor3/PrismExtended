@@ -68,6 +68,13 @@ internal fun <T> sortArtistsByName(
     )
 }
 
+/** What A to Z goes by for a name (#736): trimmed, leading emoji, symbols and spaces skipped when a letter or digit follows. */
+internal fun nameSortKey(s: String): String {
+    val t = s.trim()
+    val i = t.indexOfFirst { it.isLetterOrDigit() }
+    return if (i >= 0) t.substring(i) else t
+}
+
 /** A–Z sort for playlist pickers (#736), skipping leading emoji/symbols/spaces when a letter or digit follows. */
 internal fun <T> sortByNameAZ(
     items: List<T>,
@@ -76,13 +83,8 @@ internal fun <T> sortByNameAZ(
 ): List<T> {
     val primary = java.text.Collator.getInstance(locale).apply { strength = java.text.Collator.PRIMARY }
     val tertiary = java.text.Collator.getInstance(locale).apply { strength = java.text.Collator.TERTIARY }
-    fun key(s: String): String {
-        val t = s.trim()
-        val i = t.indexOfFirst { it.isLetterOrDigit() }
-        return if (i >= 0) t.substring(i) else t
-    }
     return items.sortedWith(
-        Comparator<T> { a, b -> primary.compare(key(title(a)), key(title(b))) }
+        Comparator<T> { a, b -> primary.compare(nameSortKey(title(a)), nameSortKey(title(b))) }
             .then { a, b -> tertiary.compare(title(a).trim(), title(b).trim()) },
     )
 }

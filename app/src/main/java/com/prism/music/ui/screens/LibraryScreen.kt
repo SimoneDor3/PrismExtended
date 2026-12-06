@@ -244,6 +244,14 @@ fun LibraryScreen(bottomPadding: Dp) {
     val tabs = remember(settings.library.hiddenTabs, tagList.isNotEmpty()) { visibleLibraryTabs(settings.library.hiddenTabs, tagList.isNotEmpty()) }
     val startPage = remember { libraryStartPage(tabs, settings.library.startTab) }
     val pager = rememberPagerState(initialPage = startPage) { tabs.size }
+    // The tab, not its place (I167): hiding tabs while Library waits in the back stack moves the places. Back to that tab,
+    // or to Playlists when it is hidden now.
+    var activeTab by rememberSaveable { mutableStateOf(tabs.getOrNull(startPage)?.name ?: LibTab.PLAYLISTS.name) }
+    LaunchedEffect(tabs) {
+        val target = tabs.indexOfFirst { it.name == activeTab }.coerceAtLeast(0)
+        if (pager.currentPage != target) pager.scrollToPage(target)
+        androidx.compose.runtime.snapshotFlow { pager.settledPage }.collect { page -> tabs.getOrNull(page)?.let { activeTab = it.name } }
+    }
     // Each of Playlists, Albums and Artists can be a list or a grid of its own (1.7.6).
     fun listFor(tab: LibTab) = (settings.library.views[tab.name] ?: settings.library.view) == com.prism.music.data.prefs.LibraryView.LIST
     val viewTab = tabs.getOrNull(pager.currentPage)?.takeIf { it == LibTab.PLAYLISTS || it == LibTab.ALBUMS || it == LibTab.ARTISTS }
@@ -470,6 +478,9 @@ fun LibraryScreen(bottomPadding: Dp) {
     val onlyFolders = showingFolders && folders.isNotEmpty() && !(showingHidden && hiddenCount > 0) && !onlyDownloadedLists
     val (topFolders, otherFolders) = remember(folders, pinned) { LibraryRepository.pinnedFolders(folders, pinned) }
     var folderMenu by remember { mutableStateOf<com.prism.music.data.PlaylistFolder?>(null) }
+    // One folder action at a time (I170): a new tap replaces the one still loading; leaving the screen stops it.
+    var folderJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { folderJob?.cancel() } }
     val onlyHidden = showingHidden && hiddenCount > 0
     // 1.8.8.5 check: a view whose last playlist, folder or download goes ends, so it doesn't come back by itself later.
     EndWhenEmptied(hiddenCount) { showingHidden = false }
@@ -553,7 +564,7 @@ fun LibraryScreen(bottomPadding: Dp) {
         }
         PagerChips(tabs.map { it.label }, pager)
 
-        HorizontalPager(pager, Modifier.weight(1f), beyondViewportPageCount = 1, key = { tabs[it].name }) { page ->
+        HorizontalPager(pager, Modifier.weight(1f), beyondViewportPageCount = 1, key = { tabs.getOrNull(it)?.name ?: it }) { page ->
             val tab = tabs.getOrElse(page) { LibTab.PLAYLISTS }
             @Suppress("NAME_SHADOWING") val asList = listFor(tab)
             val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
@@ -1071,10 +1082,11 @@ fun LibraryScreen(bottomPadding: Dp) {
         val on = key in pinned
         val inside = f.playlists.mapNotNull { pid -> myPlaylists.firstOrNull { com.prism.music.data.PrismLibrary.samePlaylist(it.id, pid) } }
         fun runFolder(action: (List<com.prism.music.data.model.Song>, com.prism.music.playback.QueueSource) -> Unit) {
-            scope.launch {
+            folderJob?.cancel()
+            folderJob = scope.launch {
                 val songs = loadFolderSongs(inside) { pid -> c.prismLibrary.list(pid)?.songs ?: c.playlistSongs.songs(pid) }
                 if (songs.isEmpty()) android.widget.Toast.makeText(context, tr(R.string.nothing_to_play_in, f.name), android.widget.Toast.LENGTH_SHORT).show()
-                else action(songs, com.prism.music.playback.QueueSource(com.prism.music.playback.QueueKind.PLAYLIST, f.name))
+                else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { action(songs, com.prism.music.playback.QueueSource(com.prism.music.playback.QueueKind.PLAYLIST, f.name)) }
             }
         }
         com.prism.music.ui.components.PrismSheet(onDismiss = { folderMenu = null }) { close ->
@@ -1392,7 +1404,7 @@ internal fun SongsFromSheet(
     }
     val anyShownTicked = (showLiked && liked) || shownPlaylists.any { it.id in picked }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
-    val marks = remember(shownPlaylists, sortAZ) { scrollMarks(shownPlaylists, { it.id }) { p -> p.title.takeIf { sortAZ } } }
+    val marks = remember(shownPlaylists, sortAZ) { scrollMarks(shownPlaylists, { it.id }) { p -> nameSortKey(p.title).takeIf { sortAZ } } }
     @Composable
     fun Tick(label: String, sub: String?, on: Boolean, tag: String, toggle: () -> Unit) = Row(
         Modifier.fillMaxWidth().clickable(onClick = toggle).padding(horizontal = 12.dp, vertical = 6.dp).testTag(tag),
