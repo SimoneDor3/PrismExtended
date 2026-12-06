@@ -161,7 +161,7 @@ val lyricsSingIndex: List<SettingEntry> by lazy {
             // Sources and timing
             SettingEntry(page, g.sources, tr(R.string.prefer_karaoke_synced_lyrics), tr(R.string.word_by_word_time_synced)),
             SettingEntry(page, g.sources, tr(R.string.uncensor_lyrics), tr(R.string.explicit_swear_stars)),
-            SettingEntry(page, g.sources, tr(R.string.ls_source_order), tr(R.string.order) + " " + tr(R.string.lyrics_providers_sources_priority)),
+            SettingEntry(page, g.sources, tr(R.string.ls_source_order), tr(R.string.order) + " " + tr(R.string.lyrics_providers_sources_priority) + " " + tr(R.string.ls_source_order_keywords)),
             // No row of its own: the "Your music files" source's switch in the list (plan §2.6).
             SettingEntry(page, g.sources, tr(R.string.read_lyrics_from_your_music_files), tr(R.string.flac_mp3_tags_embed)),
             SettingEntry(page, g.sources, tr(R.string.lyrics_source_button), tr(R.string.change_lyrics_source)),
