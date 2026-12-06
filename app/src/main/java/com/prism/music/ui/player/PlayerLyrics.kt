@@ -21,6 +21,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.gestures.scrollBy
@@ -1385,6 +1386,22 @@ fun LyricsPanel(
     val romanInstead = romanizeMode(state.song.id) == com.prism.music.data.prefs.RomanizeMode.INSTEAD
     val translateOnly = settings.lyrics.translate && settings.lyrics.translateOnly
 
+    // L4: hold a line to pick up to five, then share them as a picture (nothing is made until Share is tapped).
+    var picked by remember(state.song.id, lines) { mutableStateOf(emptyList<Int>()) }
+    var shareShape by remember { mutableStateOf(LyricCardShape.STORY) }
+    var shareGround by remember { mutableStateOf(LyricCardGround.COLORS) }
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val pickLine: (Int) -> Unit = { i ->
+        if (lines.getOrNull(i)?.let { LyricShare.canPick(it, synced) } == true) {
+            val next = LyricShare.toggle(picked, i)
+            if (next == null) android.widget.Toast.makeText(context, tr(R.string.lyric_share_max, LyricShare.MAX_LINES), android.widget.Toast.LENGTH_SHORT).show()
+            else {
+                if (picked.isEmpty()) haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                picked = next
+            }
+        }
+    }
+
     if (lines.isEmpty()) {
         Box(modifier.pointerInput(Unit) { detectTapGestures { onRevealControls() } }, contentAlignment = Alignment.Center) {
             if (state.loading) CircularProgressIndicator(color = Color.White, strokeWidth = 3.dp)
@@ -1504,7 +1521,17 @@ fun LyricsPanel(
                     .blur(blur, BlurredEdgeTreatment.Unbounded)
                     // The line being sung reads as selected (TalkBack, and the tests: #308).
                     .semantics { selected = isActive }
-                    .clickable(press, indication = null, enabled = synced && !hidden) { c.player.seekToLyric(line.timeMs); browsing = false },
+                    .then(
+                        if (synced) Modifier.combinedClickable(press, indication = null, enabled = !hidden, onLongClick = { pickLine(index) }) {
+                            if (picked.isNotEmpty()) pickLine(index) else { c.player.seekToLyric(line.timeMs); browsing = false }
+                        }
+                        // Plain lyrics don't seek; a tap there still brings the controls back, as before.
+                        else Modifier.pointerInput(index) {
+                            detectTapGestures(onLongPress = { pickLine(index) }, onTap = { if (picked.isNotEmpty()) pickLine(index) else onRevealControls() })
+                        },
+                    )
+                    // A picked line is marked by a soft light behind it.
+                    .then(if (index in picked) Modifier.background(Color.White.copy(alpha = 0.16f), RoundedCornerShape(10.dp)) else Modifier),
             ) {
                 // #399: the tap's ripple keeps its rounded box, behind the words: clipped to it, the words lost a glow
                 // and the edges of wide sung letters.
@@ -1590,7 +1617,21 @@ fun LyricsPanel(
         }
     }
     // Full-screen lyrics: the bottom of the screen brings the controls back (tap or swipe up).
-    if (!controlsOpen) ControlsReveal(Modifier.align(Alignment.BottomCenter), onRevealControls)
+    if (!controlsOpen && picked.isEmpty()) ControlsReveal(Modifier.align(Alignment.BottomCenter), onRevealControls)
+    if (picked.isNotEmpty()) LyricShareBar(
+        count = picked.size, shape = shareShape, onShape = { shareShape = it }, ground = shareGround, onGround = { shareGround = it },
+        onShare = {
+            val texts = LyricShare.texts(lines, picked)
+            val song = state.song
+            val art = com.prism.music.data.PlaylistCovers.artOf(song)
+            scope.launch {
+                val ok = LyricShare.share(context, texts, song.title, song.artistText, art, shareShape, shareGround, tr(R.string.lyric_share_chooser))
+                if (ok) picked = emptyList() else android.widget.Toast.makeText(context, tr(R.string.lyric_share_failed), android.widget.Toast.LENGTH_SHORT).show()
+            }
+        },
+        onCancel = { picked = emptyList() },
+        modifier = Modifier.align(Alignment.BottomCenter),
+    )
     }
 }
 

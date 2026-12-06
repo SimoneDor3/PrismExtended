@@ -6103,4 +6103,14 @@
     <string name="car_translated_line_info">Shows the translated lyric under the original line on Android Auto while lyric translation is on.</string>
     <string name="car_translated_line_keywords">android auto car translation translated lyrics</string>
     <string name="car_needs_translation">Turn on Lyrics in the car and Translate into first</string>
+    <string name="lyric_share_count">%1$d of %2$d lines</string>
+    <string name="lyric_share_max">You can pick up to %1$d lines</string>
+    <string name="lyric_share_story">Story</string>
+    <string name="lyric_share_square">Square</string>
+    <string name="lyric_share_colors">Cover colors</string>
+    <string name="lyric_share_blur">Blurred cover</string>
+    <string name="lyric_share_button">Share</string>
+    <string name="lyric_share_cancel">Cancel</string>
+    <string name="lyric_share_chooser">Share lyric lines</string>
+    <string name="lyric_share_failed">Couldn\'t make the picture</string>
 </resources>
