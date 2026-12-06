@@ -302,14 +302,36 @@ class HistoryImports(private val c: AppContainer) {
         }
     }
 
+    /** Result of [previewLastFm]: either [peek] with the scrobble count, or [error] in plain words. */
+    data class LastFmPreview(val peek: LastFmPeek.Peek? = null, val error: String? = null)
+
     /**
      * What [bringLastFm] would bring, from two small requests ([LastFmPeek]): how many scrobbles (only the new ones
-     * after an earlier import) and their dates. Null: not connected, or Last.fm didn't answer.
+     * after an earlier import) and their dates. On failure, logs the cause to diagnostics and returns a plain-words
+     * message in [LastFmPreview.error].
      */
-    suspend fun previewLastFm(): LastFmPeek.Peek? = withContext(Dispatchers.IO) {
-        if (c.lastFm.user.value == null) return@withContext null
+    suspend fun previewLastFm(): LastFmPreview = withContext(Dispatchers.IO) {
+        if (c.lastFm.user.value == null) return@withContext LastFmPreview()
         val from = LastFmHistory.fromSeconds(c.db.imports().newest(ImportSource.LASTFM.key), lastFmFinished())
-        runCatching { LastFmPeek.peek({ page, per -> c.lastFm.recentTracksPage(page, per, from) }, from) }.getOrNull()
+        try {
+            val peek = LastFmPeek.peek(
+                fetch = { page, per -> c.lastFm.recentTracksPage(page, per, from) },
+                fromSec = from,
+                onOldestError = { cause -> AudioDiagnostics.log("imports", "lastfm peek oldest: $cause") },
+            )
+            if (peek == null) {
+                AudioDiagnostics.log("imports", "lastfm peek: unreadable response")
+                LastFmPreview(error = com.prism.music.tr(com.prism.music.R.string.imp_lastfm_err_unreadable))
+            } else {
+                LastFmPreview(peek = peek)
+            }
+        } catch (e: com.prism.music.data.lastfm.LastFm.LastFmError) {
+            AudioDiagnostics.log("imports", "lastfm peek failed: code=${e.code} ${e.message}")
+            LastFmPreview(error = lastFmPreviewError(e))
+        } catch (e: Exception) {
+            AudioDiagnostics.log("imports", "lastfm peek failed: $e")
+            LastFmPreview(error = lastFmPreviewError(e))
+        }
     }
 
     private fun lastFmFinished() = !prefs.getBoolean(LASTFM_UNFINISHED, false)
@@ -533,6 +555,18 @@ class HistoryImports(private val c: AppContainer) {
         const val AT_ONCE = 3
         const val PAUSE_MS = 1_200L
         const val WEEK_MS = 7 * 86_400_000L
+
+        /** Plain-words reason a Last.fm history preview failed, for Bring your history. */
+        internal fun lastFmPreviewError(e: Throwable): String = when (e) {
+            is com.prism.music.data.lastfm.LastFm.LastFmError -> when (e.code) {
+                17 -> com.prism.music.tr(com.prism.music.R.string.imp_lastfm_err_private)
+                6 -> com.prism.music.tr(com.prism.music.R.string.imp_lastfm_err_user)
+                8, 11, 16, 29 -> com.prism.music.tr(com.prism.music.R.string.imp_lastfm_err_busy)
+                else -> com.prism.music.tr(com.prism.music.R.string.imp_lastfm_err_api, e.code, e.apiMessage)
+            }
+            is java.io.IOException -> com.prism.music.tr(com.prism.music.R.string.imp_lastfm_err_network)
+            else -> com.prism.music.tr(com.prism.music.R.string.imp_cant_read)
+        }
 
         /**
          * Imported likes: each liked here ([likeHere]: false when it already was), then kept in Prism ([keep]) before
