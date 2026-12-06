@@ -130,7 +130,9 @@ internal class TvFollower(private val c: AppContainer, private val link: HLink, 
         lastSong = mediaItem?.mediaId
         if (applying || over) return
         // A song ending into the next: the phone gets there by itself (a moment later, its muted player being behind).
-        if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) { if (before != mediaItem?.mediaId) reachedFrom = before; return }
+        // Said at once (1.8.9.5 C4, I171): a phone waiting for this song's longer video to end moves on now, not up to a
+        // second later.
+        if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) { if (before != mediaItem?.mediaId) reachedFrom = before; sayWhere(); return }
         if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) return
         val p = c.player.player ?: return
         val f = taken ?: return
@@ -170,7 +172,13 @@ internal class TvFollower(private val c: AppContainer, private val link: HLink, 
 
     private fun act(a: TvAct) {
         send(HMsg.Act(a.copy(n = ++acts)))
-        out.execute { where()?.let { link.send(HMsg.Where(it)) } }
+        sayWhere()
+    }
+
+    /** Where the TV is, said now (off the main thread, which [where] waits on). */
+    private fun sayWhere() {
+        if (out.isShutdown) return
+        runCatching { out.execute { where()?.let { link.send(HMsg.Where(it)) } } }
     }
 
     // ------------------------------------------------------------ Where it is
