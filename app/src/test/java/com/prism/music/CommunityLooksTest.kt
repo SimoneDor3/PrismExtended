@@ -48,7 +48,9 @@ class CommunityLooksTest {
         SettingsRepository(org.robolectric.RuntimeEnvironment.getApplication(), CoroutineScope(SupervisorJob() + Dispatchers.Default))
     }
 
-    private val container by lazy { com.prism.music.AppContainer(org.robolectric.RuntimeEnvironment.getApplication()) }
+    private val made = lazy { com.prism.music.AppContainer(org.robolectric.RuntimeEnvironment.getApplication()) }
+    private val container by made
+    @org.junit.After fun close() = made.closeAfterTest()
 
     private fun color(argb: Long) = "i:${argb.toInt()}"
 
