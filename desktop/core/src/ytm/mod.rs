@@ -1,0 +1,11 @@
+//! Prism's port of Android's YouTube Music client, `data/innertube/` (D-031, plan S0.4): the JSON helpers, the models,
+//! the readers and the requests, and the client that sends them as the signed-in account.
+
+pub mod client;
+pub mod json;
+pub mod model;
+pub mod parser;
+pub mod read;
+pub mod req;
+
+pub use client::YtError;
