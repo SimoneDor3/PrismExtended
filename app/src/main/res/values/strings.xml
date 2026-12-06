@@ -6063,4 +6063,20 @@
     <string name="sleep_timer_minutes">Minutes</string>
     <string name="sleep_timer_increase">Increase</string>
     <string name="sleep_timer_decrease">Decrease</string>
+    <!-- 1.8.9.5 (C6, I190, #728): Last.fm history import preview -->
+    <plurals name="imp_lastfm_count">
+        <item quantity="one">%1$s scrobble</item>
+        <item quantity="other">%1$s scrobbles</item>
+    </plurals>
+    <string name="imp_lastfm_err_private">Last.fm is hiding your recent listening. Turn off \"Hide recent listening information\" in your Last.fm privacy settings, then try again.</string>
+    <string name="imp_lastfm_err_user">Last.fm couldn\'t find that account. Try reconnecting Last.fm in Settings.</string>
+    <string name="imp_lastfm_err_busy">Last.fm is busy right now. Try again in a moment.</string>
+    <string name="imp_lastfm_err_api">Last.fm returned an error (%1$d): %2$s</string>
+    <string name="imp_lastfm_err_network">Couldn\'t reach Last.fm. Check your connection and try again.</string>
+    <string name="imp_lastfm_err_unreadable">Last.fm sent an unexpected reply. Try again in a moment.</string>
+    <!-- 1.8.9.5 (C7, I207): Diagnostics solver failure causes -->
+    <string name="selftest_fix_solver_download">Couldn\'t download YouTube\'s player script. Check your connection or try another network, then check again.</string>
+    <string name="selftest_fix_solver_sig">YouTube\'s player script didn\'t unlock the test link. Check for a Prism update.</string>
+    <!-- 1.8.9.5 (C8, I172): Last.fm love requires Pro -->
+    <string name="lastfm_love_needs_pro">Last.fm only allows this with a Pro subscription.</string>
 </resources>

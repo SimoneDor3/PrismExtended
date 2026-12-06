@@ -344,7 +344,10 @@ internal fun LastFmRows(
                 tr(R.string.first_artist_only), options.firstArtistOnly,
                 info = tr(R.string.a_b_c_goes_to_last) + ". " + tr(R.string.last_fm_matches_one_artist_per), changed = firstArtistChanged,
             ) { onOptions(options.copy(firstArtistOnly = it)) }
-            SwitchRow(tr(R.string.love_when_i_like_a_song), options.loveOnLike, info = tr(R.string.liking_here_loves_it_on_last), changed = loveChanged) {
+            SwitchRow(
+                tr(R.string.love_when_i_like_a_song), options.loveOnLike,
+                info = tr(R.string.liking_here_loves_it_on_last) + ". " + tr(R.string.lastfm_love_needs_pro), changed = loveChanged,
+            ) {
                 onOptions(options.copy(loveOnLike = it))
             }
             LinkRow(tr(R.string.cn_disconnect_lastfm), info = tr(R.string.stops_scrobbling_and_forgets_the_connection), action = true, onClick = onDisconnect)

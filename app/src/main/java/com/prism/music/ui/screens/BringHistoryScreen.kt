@@ -225,10 +225,11 @@ fun BringHistoryScreen(bottomPadding: Dp) {
                         else if (reading == null && !looking) {
                             message = null; preview = null; lastFmPeek = null; looking = true
                             scope.launch {
-                                val peek = imports.previewLastFm()
+                                val result = imports.previewLastFm()
+                                val peek = result.peek
                                 looking = false
                                 when {
-                                    peek == null -> message = tr(R.string.imp_cant_read)
+                                    peek == null -> message = result.error ?: tr(R.string.imp_cant_read)
                                     peek.isEmpty -> message = peek.since?.let { tr(R.string.imp_lastfm_nothing_new, day(it)) } ?: tr(R.string.imp_lastfm_none)
                                     else -> lastFmPeek = peek
                                 }
@@ -258,8 +259,11 @@ fun BringHistoryScreen(bottomPadding: Dp) {
             item(key = "lastfm") {
                 Group(tr(R.string.imp_whats_in_it)) {
                     Note(
-                        if (p.since != null) trp(R.plurals.imp_lastfm_new, p.total, count(p.total), day(p.since))
-                        else trp(R.plurals.imp_lastfm_range, p.total, count(p.total), day(p.oldestAt), day(p.newestAt)),
+                        when {
+                            p.since != null -> trp(R.plurals.imp_lastfm_new, p.total, count(p.total), day(p.since))
+                            p.oldestAt != null -> trp(R.plurals.imp_lastfm_range, p.total, count(p.total), day(p.oldestAt), day(p.newestAt))
+                            else -> trp(R.plurals.imp_lastfm_count, p.total, count(p.total))
+                        },
                     )
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         PrismButton(
