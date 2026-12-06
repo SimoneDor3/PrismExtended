@@ -902,14 +902,14 @@ fn s0_4_parser_two_row_stations_and_mixes() {
 #[test]
 fn s0_4_parser_two_row_a_song_card_with_its_own_radio_is_a_song() {
     let row = json!({ "title": { "runs": [ run("A Song") ] },
-        "subtitle": { "runs": [ run("Song"), run(" • "), run("Artist") ] },
+        "subtitle": { "runs": [ run("Song"), run(" • "), run("Someone") ] },
         "navigationEndpoint": { "watchEndpoint": { "videoId": "v1", "playlistId": "RDAMVMv1" } } });
     let got = two_row(&row).unwrap();
     assert_eq!(got["kind"], "song");
     assert_eq!(got["song"]["id"], "v1");
     assert_eq!(
         got["song"]["artists"],
-        json!([ { "name": "Artist", "id": null } ])
+        json!([ { "name": "Someone", "id": null } ])
     );
     // A card that says it is a song is one, whatever radio it starts.
     let odd = json!({ "title": { "runs": [ run("A Song") ] },

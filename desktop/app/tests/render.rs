@@ -95,7 +95,8 @@ fn check(name: &str, rt: &mut Runtime<State>) {
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/renders");
     // Render before the Tab walk: tab_order moves focus, which would draw a ring.
     let rgba = render(rt);
-    let tree = serde_json::to_string_pretty(&rt.accessibility_json()).unwrap() + "\n";
+    let tree_json = rt.accessibility_json();
+    let tree = serde_json::to_string_pretty(&tree_json).unwrap() + "\n";
     let tabs = tab_order(rt).join("\n") + "\n";
     let (png_path, tree_path, tab_path) = (
         dir.join(format!("{name}.png")),
@@ -120,7 +121,10 @@ fn check(name: &str, rt: &mut Runtime<State>) {
         "{name}: no approved render; the new one is {}. Once the owner approves it: UPDATE_RENDERS=1 cargo test",
         new_png.display()
     );
-    assert_eq!(tree, read_text(&tree_path), "{name}: element tree changed");
+    // Compared as parsed JSON: key order depends on serde_json `preserve_order`, which Cargo unifies across the workspace.
+    let approved: serde_json::Value = serde_json::from_str(&read_text(&tree_path))
+        .unwrap_or_else(|e| panic!("{}: {e}", tree_path.display()));
+    assert_eq!(tree_json, approved, "{name}: element tree changed");
     assert_eq!(tabs, read_text(&tab_path), "{name}: Tab order changed");
     let off = differing(&rgba, &read_png(&png_path));
     assert!(
