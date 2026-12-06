@@ -124,115 +124,22 @@ object KeyDetector {
 
     /**
      * The song's chromagram (C … B) from the first [count] samples, or null when it's too short or nothing in it is a note.
-     *
-     * The frames' spectra live side by side in one array, whitened in place: three arrays a frame (2,000 of 12 KB each,
-     * all large objects, for a 4-minute song) were most of a scan's garbage on Android (#373's log).
+     * The same core as [Stream] (the samples are fed in pieces), so there is one implementation.
      */
     fun chroma(pcm: FloatArray, rate: Int, count: Int = pcm.size): DoubleArray? {
-        var n = 1
-        while (n * 2 <= rate * 0.75) n *= 2
-        n *= 2
-        val hop = n / 2
-        if (count < n * 8) return null
-        val fft = Fft(n)
-        val window = DoubleArray(n) { 0.5 - 0.5 * cos(2 * PI * it / n) }
-        val df = rate.toDouble() / n
-        val lo = (LOW_HZ / df).toInt().coerceAtLeast(1)
-        val hi = minOf((HIGH_HZ / df).toInt(), n / 2 - 2)
-        val re = DoubleArray(n); val im = DoubleArray(n)
-        val frames = (count - n) / hop + 1
-        val width = hi + 2
-        val spectra = DoubleArray(frames * width)
-        val energies = DoubleArray(frames)
-        for (f in 0 until frames) {
-            val at = f * hop
-            for (i in 0 until n) { re[i] = pcm[at + i] * window[i]; im[i] = 0.0 }
-            fft.transform(re, im)
-            val row = f * width
-            var e = 0.0
-            for (k in 0 until width) { val m = sqrt(re[k] * re[k] + im[k] * im[k]); spectra[row + k] = m; e += m * m }
-            energies[f] = e
-        }
-        // Quiet frames (silence, fades) say nothing about the key.
-        val loud = energies.sortedArray()[frames / 2] * 0.05
-        // Whitening: each bin against its neighbourhood (a third of an octave), so peaks count, not the overall tilt.
-        val prefix = DoubleArray(width + 1)
-        for (f in 0 until frames) {
-            if (energies[f] < loud) continue
-            val row = f * width
-            for (k in 0 until width) prefix[k + 1] = prefix[k] + spectra[row + k]
-            for (k in 0 until width) {
-                if (k < lo || k > hi) { spectra[row + k] = 0.0; continue }
-                val half = maxOf(2, (k * 0.12).roundToInt())
-                val a = maxOf(0, k - half); val b = minOf(width - 1, k + half)
-                val mean = (prefix[b + 1] - prefix[a]) / (b - a + 1)
-                spectra[row + k] = (spectra[row + k] - mean).coerceAtLeast(0.0)
-            }
-        }
-        val tuning = tuningCents(spectra, energies, loud, width, df, lo, hi)
-        // Each bin's note and weight. Higher notes in an octave cover more bins than lower ones (the FFT's bins are
-        // evenly spaced in Hz), so each note's share is divided by its bins' total weight: noise comes out flat.
-        val pcOf = IntArray(hi + 1) { -1 }
-        val wOf = DoubleArray(hi + 1)
-        val coverB = DoubleArray(12); val coverT = DoubleArray(12)
-        for (k in lo..hi) {
-            val midi = 69 + 12 * ln(k * df / 440.0) / ln(2.0) - tuning / 100
-            val nearest = midi.roundToInt()
-            val weight = 1 - 2 * abs(midi - nearest)
-            if (weight <= 0) continue
-            pcOf[k] = Math.floorMod(nearest, 12); wOf[k] = weight
-            if (k * df < BASS_TOP_HZ) coverB[pcOf[k]] += weight else coverT[pcOf[k]] += weight
-        }
-        val bass = DoubleArray(12); val treble = DoubleArray(12)
-        val fb = DoubleArray(12); val ft = DoubleArray(12)
-        for (f in 0 until frames) {
-            if (energies[f] < loud) continue
-            val row = f * width
-            fb.fill(0.0); ft.fill(0.0)
-            for (k in lo..hi) {
-                val v = spectra[row + k]
-                val pc = pcOf[k]
-                if (v <= 0 || pc < 0) continue
-                if (k * df < BASS_TOP_HZ) fb[pc] += v * wOf[k] / coverB[pc] else ft[pc] += v * wOf[k] / coverT[pc]
-            }
-            // Each frame counts by its shape, not its loudness, so a loud chorus doesn't drown the verses.
-            val sb = fb.sum(); val st = ft.sum()
-            if (sb > 0) for (i in 0 until 12) bass[i] += fb[i] / sb
-            if (st > 0) for (i in 0 until 12) treble[i] += ft[i] / st
-        }
-        val sb = bass.sum(); val st = treble.sum()
-        if (st <= 0) return null
-        return DoubleArray(12) { treble[it] / st + if (sb > 0) BASS_WEIGHT * bass[it] / sb else 0.0 }
+        val s = Stream(rate)
+        var at = 0
+        while (at < count) { val take = minOf(CHUNK, count - at); s.add(pcm, at, take); at += take }
+        return s.finishChroma()
     }
 
-    /** How far (cents, −50…50) the recording sits from A = 440 Hz, from where its spectral peaks fall. */
-    private fun tuningCents(white: DoubleArray, energies: DoubleArray, loud: Double, width: Int, df: Double, lo: Int, hi: Int): Double {
-        var x = 0.0; var y = 0.0
-        for (f in energies.indices) {
-            if (energies[f] < loud) continue
-            val row = f * width
-            for (k in maxOf(lo, 2)..hi - 1) {
-                val v = white[row + k]
-                if (v <= 0 || v < white[row + k - 1] || v < white[row + k + 1]) continue
-                // The peak's true frequency, between bins (parabolic).
-                val a = white[row + k - 1]; val c = white[row + k + 1]
-                val denom = a - 2 * v + c
-                val shift = if (denom != 0.0) 0.5 * (a - c) / denom else 0.0
-                val freq = (k + shift) * df
-                if (freq < 100) continue
-                val cents = 1200 * ln(freq / 440.0) / ln(2.0)
-                val angle = 2 * PI * cents / 100
-                x += v * cos(angle); y += v * sin(angle)
-            }
-        }
-        if (x == 0.0 && y == 0.0) return 0.0
-        return atan2(y, x) / (2 * PI) * 100
-    }
+    private const val CHUNK = 16_384
 
     /**
-     * Streaming key detector for full-song scans: processes one FFT frame at a time as decoded PCM arrives, keeping
-     * only each frame's energy, tuning vector, and 10-cent sub-semitone bass/treble histograms (~1 KB/frame instead of
-     * ~22 KB/frame for raw spectra, ~0.5 MB for a 6-minute song instead of ~11.5 MB).
+     * Key detector for full-song scans: takes decoded PCM in pieces and keeps each frame's magnitude spectrum (bins up
+     * to the top of the range) as Float, instead of the whole song's samples. The math is the old whole-song detector's,
+     * unchanged: [finishChroma] runs the median-energy loud threshold, the whitening, the tuning from every loud
+     * frame and the per-frame normalization, in Double, reading and writing the stored rows as Float.
      */
     class Stream(private val rate: Int) {
         private val n: Int = run {
@@ -249,34 +156,22 @@ object KeyDetector {
         private val width = hi + 2
         private val re = DoubleArray(n)
         private val im = DoubleArray(n)
-        private val mag = DoubleArray(width)
-        private val prefix = DoubleArray(width + 1)
         private val buf = FloatArray(n)
         private var bufLen = 0
         private var totalSamples = 0L
 
-        private val binSub = IntArray(hi + 1)
-        private val binBass = BooleanArray(hi + 1)
-
-        init {
-            for (k in lo..hi) {
-                val midi0 = 69 + 12 * ln(k * df / 440.0) / ln(2.0)
-                binSub[k] = Math.floorMod((midi0 * SUB_PER_SEMI).roundToInt(), SUB_BINS)
-                binBass[k] = k * df < BASS_TOP_HZ
-            }
-        }
-
         private var energies = DoubleArray(256)
-        private var tuneX = DoubleArray(256)
-        private var tuneY = DoubleArray(256)
-        private val frameChunks = ArrayList<FloatArray>()
+        private val chunks = ArrayList<FloatArray>()
         private var frames = 0
 
-        fun add(pcm: FloatArray, length: Int = pcm.size) {
+        fun add(pcm: FloatArray, length: Int = pcm.size) = add(pcm, 0, length)
+
+        fun add(pcm: FloatArray, offset: Int, length: Int) {
             totalSamples += length
-            var src = 0
-            while (src < length) {
-                val take = minOf(length - src, n - bufLen)
+            var src = offset
+            val end = offset + length
+            while (src < end) {
+                val take = minOf(end - src, n - bufLen)
                 System.arraycopy(pcm, src, buf, bufLen, take)
                 bufLen += take
                 src += take
@@ -291,122 +186,107 @@ object KeyDetector {
         private fun processFrame() {
             for (i in 0 until n) { re[i] = buf[i] * window[i]; im[i] = 0.0 }
             fft.transform(re, im)
+            val cIdx = frames / CHUNK_FRAMES
+            if (cIdx == chunks.size) chunks.add(FloatArray(CHUNK_FRAMES * width))
+            val chunk = chunks[cIdx]
+            val row = (frames % CHUNK_FRAMES) * width
             var e = 0.0
             for (k in 0 until width) {
                 val m = sqrt(re[k] * re[k] + im[k] * im[k])
-                mag[k] = m
+                chunk[row + k] = m.toFloat()
                 e += m * m
             }
-            // Whiten in place (depends only on this frame).
-            prefix[0] = 0.0
-            for (k in 0 until width) prefix[k + 1] = prefix[k] + mag[k]
-            for (k in 0 until width) {
-                if (k < lo || k > hi) { mag[k] = 0.0; continue }
-                val half = maxOf(2, (k * 0.12).roundToInt())
-                val a = maxOf(0, k - half); val b = minOf(width - 1, k + half)
-                val mean = (prefix[b + 1] - prefix[a]) / (b - a + 1)
-                mag[k] = (mag[k] - mean).coerceAtLeast(0.0)
-            }
-            // Tuning vector for this frame.
-            var fx = 0.0; var fy = 0.0
-            for (k in maxOf(lo, 2)..hi - 1) {
-                val v = mag[k]
-                if (v <= 0 || v < mag[k - 1] || v < mag[k + 1]) continue
-                val a = mag[k - 1]; val c = mag[k + 1]
-                val denom = a - 2 * v + c
-                val shift = if (denom != 0.0) 0.5 * (a - c) / denom else 0.0
-                val freq = (k + shift) * df
-                if (freq < 100) continue
-                val cents = 1200 * ln(freq / 440.0) / ln(2.0)
-                val angle = 2 * PI * cents / 100
-                fx += v * cos(angle); fy += v * sin(angle)
-            }
-            if (frames == energies.size) {
-                val next = energies.size * 2
-                energies = energies.copyOf(next)
-                tuneX = tuneX.copyOf(next)
-                tuneY = tuneY.copyOf(next)
-            }
+            if (frames == energies.size) energies = energies.copyOf(energies.size * 2)
             energies[frames] = e
-            tuneX[frames] = fx
-            tuneY[frames] = fy
-
-            val cIdx = frames / CHUNK_FRAMES
-            val cOff = (frames % CHUNK_FRAMES) * FRAME_FLOATS
-            if (cIdx == frameChunks.size) frameChunks.add(FloatArray(CHUNK_FRAMES * FRAME_FLOATS))
-            val chunk = frameChunks[cIdx]
-            val trebleOff = cOff + SUB_BINS
-            for (k in lo..hi) {
-                val v = mag[k].toFloat()
-                if (v <= 0f) continue
-                val s = binSub[k]
-                if (binBass[k]) chunk[cOff + s] += v else chunk[trebleOff + s] += v
-            }
             frames++
         }
 
-        fun finish(): MusicKey? {
+        /** The key, or null when the audio is too short or has no clear notes. */
+        fun finish(): MusicKey? = finishChroma()?.let { best(it) }
+
+        /** The chromagram of everything added so far, or null when it's too short or nothing in it is a note. */
+        fun finishChroma(): DoubleArray? {
             if (totalSamples < n.toLong() * 8 || frames == 0) return null
             val loud = energies.copyOf(frames).also { it.sort() }[frames / 2] * 0.05
-            var tx = 0.0; var ty = 0.0
-            for (f in 0 until frames) if (energies[f] >= loud) { tx += tuneX[f]; ty += tuneY[f] }
-            val tuning = if (tx == 0.0 && ty == 0.0) 0.0 else atan2(ty, tx) / (2 * PI) * 100
-
+            // Whitening: each bin against its neighbourhood (a third of an octave), so peaks count, not the overall tilt.
+            val prefix = DoubleArray(width + 1)
+            for (f in 0 until frames) {
+                if (energies[f] < loud) continue
+                val chunk = chunks[f / CHUNK_FRAMES]
+                val row = (f % CHUNK_FRAMES) * width
+                for (k in 0 until width) prefix[k + 1] = prefix[k] + chunk[row + k]
+                for (k in 0 until width) {
+                    if (k < lo || k > hi) { chunk[row + k] = 0f; continue }
+                    val half = maxOf(2, (k * 0.12).roundToInt())
+                    val a = maxOf(0, k - half); val b = minOf(width - 1, k + half)
+                    val mean = (prefix[b + 1] - prefix[a]) / (b - a + 1)
+                    chunk[row + k] = (chunk[row + k] - mean).coerceAtLeast(0.0).toFloat()
+                }
+            }
+            val tuning = tuningCents(loud)
+            // Each bin's note and weight. Higher notes in an octave cover more bins than lower ones (the FFT's bins are
+            // evenly spaced in Hz), so each note's share is divided by its bins' total weight: noise comes out flat.
+            val pcOf = IntArray(hi + 1) { -1 }
+            val wOf = DoubleArray(hi + 1)
             val coverB = DoubleArray(12); val coverT = DoubleArray(12)
             for (k in lo..hi) {
                 val midi = 69 + 12 * ln(k * df / 440.0) / ln(2.0) - tuning / 100
                 val nearest = midi.roundToInt()
                 val weight = 1 - 2 * abs(midi - nearest)
                 if (weight <= 0) continue
-                val pc = Math.floorMod(nearest, 12)
-                if (binBass[k]) coverB[pc] += weight else coverT[pc] += weight
+                pcOf[k] = Math.floorMod(nearest, 12); wOf[k] = weight
+                if (k * df < BASS_TOP_HZ) coverB[pcOf[k]] += weight else coverT[pcOf[k]] += weight
             }
-            val subPc = IntArray(SUB_BINS) { -1 }
-            val subW = DoubleArray(SUB_BINS)
-            for (s in 0 until SUB_BINS) {
-                val midi = s.toDouble() / SUB_PER_SEMI - tuning / 100.0
-                val nearest = midi.roundToInt()
-                val weight = 1.0 - 2.0 * abs(midi - nearest)
-                if (weight > 0) { subPc[s] = Math.floorMod(nearest, 12); subW[s] = weight }
-            }
-
             val bass = DoubleArray(12); val treble = DoubleArray(12)
             val fb = DoubleArray(12); val ft = DoubleArray(12)
             for (f in 0 until frames) {
                 if (energies[f] < loud) continue
-                val chunk = frameChunks[f / CHUNK_FRAMES]
-                val cOff = (f % CHUNK_FRAMES) * FRAME_FLOATS
-                val trebleOff = cOff + SUB_BINS
+                val chunk = chunks[f / CHUNK_FRAMES]
+                val row = (f % CHUNK_FRAMES) * width
                 fb.fill(0.0); ft.fill(0.0)
-                for (s in 0 until SUB_BINS) {
-                    val pc = subPc[s]
-                    if (pc < 0) continue
-                    val w = subW[s]
-                    val vb = chunk[cOff + s]
-                    if (vb > 0f) fb[pc] += vb * w
-                    val vt = chunk[trebleOff + s]
-                    if (vt > 0f) ft[pc] += vt * w
+                for (k in lo..hi) {
+                    val v = chunk[row + k].toDouble()
+                    val pc = pcOf[k]
+                    if (v <= 0 || pc < 0) continue
+                    if (k * df < BASS_TOP_HZ) fb[pc] += v * wOf[k] / coverB[pc] else ft[pc] += v * wOf[k] / coverT[pc]
                 }
-                var sb = 0.0; var st = 0.0
-                for (i in 0 until 12) {
-                    if (coverB[i] > 0) fb[i] /= coverB[i] else fb[i] = 0.0
-                    if (coverT[i] > 0) ft[i] /= coverT[i] else ft[i] = 0.0
-                    sb += fb[i]; st += ft[i]
-                }
+                // Each frame counts by its shape, not its loudness, so a loud chorus doesn't drown the verses.
+                val sb = fb.sum(); val st = ft.sum()
                 if (sb > 0) for (i in 0 until 12) bass[i] += fb[i] / sb
                 if (st > 0) for (i in 0 until 12) treble[i] += ft[i] / st
             }
-            frameChunks.clear()
+            chunks.clear()
             val sb = bass.sum(); val st = treble.sum()
             if (st <= 0) return null
-            val chroma = DoubleArray(12) { treble[it] / st + if (sb > 0) BASS_WEIGHT * bass[it] / sb else 0.0 }
-            return best(chroma)
+            return DoubleArray(12) { treble[it] / st + if (sb > 0) BASS_WEIGHT * bass[it] / sb else 0.0 }
+        }
+
+        /** How far (cents, −50…50) the recording sits from A = 440 Hz, from where its spectral peaks fall. */
+        private fun tuningCents(loud: Double): Double {
+            var x = 0.0; var y = 0.0
+            for (f in 0 until frames) {
+                if (energies[f] < loud) continue
+                val chunk = chunks[f / CHUNK_FRAMES]
+                val row = (f % CHUNK_FRAMES) * width
+                for (k in maxOf(lo, 2)..hi - 1) {
+                    val v = chunk[row + k].toDouble()
+                    val a = chunk[row + k - 1].toDouble(); val c = chunk[row + k + 1].toDouble()
+                    if (v <= 0 || v < a || v < c) continue
+                    // The peak's true frequency, between bins (parabolic).
+                    val denom = a - 2 * v + c
+                    val shift = if (denom != 0.0) 0.5 * (a - c) / denom else 0.0
+                    val freq = (k + shift) * df
+                    if (freq < 100) continue
+                    val cents = 1200 * ln(freq / 440.0) / ln(2.0)
+                    val angle = 2 * PI * cents / 100
+                    x += v * cos(angle); y += v * sin(angle)
+                }
+            }
+            if (x == 0.0 && y == 0.0) return 0.0
+            return atan2(y, x) / (2 * PI) * 100
         }
 
         private companion object {
-            const val SUB_PER_SEMI = 10
-            const val SUB_BINS = 12 * SUB_PER_SEMI
-            const val FRAME_FLOATS = SUB_BINS * 2
             const val CHUNK_FRAMES = 64
         }
     }

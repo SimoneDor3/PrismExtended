@@ -95,8 +95,10 @@ class SongShape(val energy: FloatArray, val bass: FloatArray) {
                 val next = e.size * 2
                 e = e.copyOf(next); b = b.copyOf(next)
             }
-            e[seconds] = sqrt(sumE / len).toFloat()
-            b[seconds] = sqrt(sumB / len).toFloat()
+            // An empty last piece (a rate of 1 Hz, or none) divides by one, as the whole-song version did.
+            val div = len.coerceAtLeast(1)
+            e[seconds] = sqrt(sumE / div).toFloat()
+            b[seconds] = sqrt(sumB / div).toFloat()
             seconds++
         }
 

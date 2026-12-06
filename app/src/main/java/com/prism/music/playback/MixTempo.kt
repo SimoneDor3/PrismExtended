@@ -545,6 +545,8 @@ class MixTempo(
                 android.net.Uri.fromFile(file)
             }
             var dumpOut: java.io.BufferedOutputStream? = null
+            var dumpFile: File? = null
+            var scanned = false
             val dumpBuf = if (com.prism.music.BuildConfig.DEBUG && context.getExternalFilesDir(null)?.let { File(it, "mix_dump").exists() } == true) {
                 java.nio.ByteBuffer.allocate(STREAM_CHUNK * 4).order(ByteOrder.LITTLE_ENDIAN)
             } else null
@@ -555,7 +557,7 @@ class MixTempo(
                             // Debug builds keep the decoded audio when asked (adb shell touch …/files/mix_dump), for tuning [Tempo.analyze].
                             if (dumpBuf != null) runCatching {
                                 val out = dumpOut ?: context.getExternalFilesDir(null)?.let { dir ->
-                                    File(dir, "mix_${id}_$rate.f32").outputStream().buffered().also { dumpOut = it }
+                                    File(dir, "mix_${id}_$rate.f32").also { dumpFile = it }.outputStream().buffered().also { dumpOut = it }
                                 }
                                 if (out != null) {
                                     dumpBuf.clear()
@@ -570,9 +572,11 @@ class MixTempo(
                         // The waveform progress bar's outline, from the same audio (1.7.4).
                         waves?.let { w -> runCatching { w.put(id, wave) } }
                     },
-                ) ?: throw java.io.IOException("couldn't decode its audio")
+                )?.also { scanned = true } ?: throw java.io.IOException("couldn't decode its audio")
             } finally {
                 runCatching { dumpOut?.close() }
+                // A scan that failed or came back empty (under 20 s) leaves no dump behind.
+                if (!scanned) runCatching { dumpFile?.delete() }
             }.also { s ->
                 // Automix's shape of the song (energy and bass a second at a time), beside its outline (1.8.8).
                 s.shape?.let { shape -> waves?.let { w -> runCatching { w.putShape(id, shape) } } }
@@ -581,9 +585,6 @@ class MixTempo(
             file.delete()
         }
     }
-
-    /** A song as mono PCM: the first [count] samples of [pcm], at [rate], and its loudest sample before (0 … 1). */
-    internal class Decoded(val pcm: FloatArray, val count: Int, val rate: Int, val peak: Float)
 
     /**
      * Decodes [uri] to mono PCM (~11–12 kHz) in pieces, handing each chunk (at most [STREAM_CHUNK] samples, in one
@@ -673,12 +674,6 @@ class MixTempo(
         /** Samples per streaming decode chunk (~16 KB of floats). */
         internal const val STREAM_CHUNK = 4096
 
-        /** Room for a song of [lengthMs] at [rate], with a little over; a song whose length isn't known starts at 3 minutes. */
-        internal fun decodedSize(lengthMs: Long, rate: Int): Int {
-            val seconds = (if (lengthMs > 0) lengthMs / 1000 else 180L).coerceAtMost(MAX_SECONDS.toLong()) + 2
-            return (seconds * rate).toInt().coerceAtLeast(1024)
-        }
-
         /**
          * Streaming scan: [feed] decodes the song in pieces and passes each chunk to its callback, returning the
          * loudest sample seen (0 … 1) or negative if decoding failed / was too short. Loudness, bands, key, waveform
@@ -733,44 +728,8 @@ class MixTempo(
             return Heard(lufs, bands, frameMs, VideoSync.WINDOW / 2 * 1000.0 / sr, key, peakDb, shape)
         }
 
-        /**
-         * A song's scan from its decoded samples ([decode]; [onSamples] sees them too: the waveform's outline). The
-         * samples (a song's are about 11 MB) are read in [hear] and let go when it returns: the steps after it (a wait of
-         * its turn, Energy's brightness, the tempo) and the result hold only what was read from them (A16 heap dump,
-         * 1.8.7.5). [step] is each analysis step waiting its turn ([ease]).
-         */
-        internal fun analyse(
-            decode: () -> Decoded,
-            onSamples: (pcm: FloatArray, count: Int, rate: Int) -> Unit = { _, _, _ -> },
-            step: () -> Unit = ::ease,
-        ): Scan {
-            val heard = hear(decode, onSamples, step)
-            step()
-            // Energy's brightness from the same bands as the tempo (1.8.3; no extra pass).
-            val brightness = runCatching { Energy.brightness(heard.bands) }.getOrNull()
-            return Scan(Tempo.analyze(heard.bands, heard.frameMs, offsetMs = heard.offsetMs), heard.lufs, heard.key, heard.peakDb, brightness, heard.shape)
-        }
-
         /** What a scan reads straight from the samples, and none of the samples themselves. */
         private class Heard(val lufs: Float?, val bands: Array<FloatArray>, val frameMs: Double, val offsetMs: Double, val key: MusicKey?, val peakDb: Float?, val shape: SongShape?)
-
-        /** The only frame that holds the decoded samples: they go when it returns. */
-        private fun hear(decode: () -> Decoded, onSamples: (pcm: FloatArray, count: Int, rate: Int) -> Unit, step: () -> Unit): Heard {
-            val decoded = decode()
-            val pcm = decoded.pcm; val rate = decoded.rate; val count = decoded.count
-            val lufs = integratedLoudness(pcm, rate, count)?.let { it + MONO_TO_STEREO_DB }
-            onSamples(pcm, count, rate)
-            // The analysis steps are seconds of work each on a slow phone: each waits its turn too ([ease]).
-            step()
-            val bands = VideoSync.bandFeatures(pcm, rate, count)
-            val frameMs = (rate / 100) * 1000.0 / rate
-            step()
-            val key = runCatching { KeyDetector.detect(pcm, rate, count) }.getOrNull()
-            val peakDb = decoded.peak.takeIf { it > 0f }?.let { (20 * kotlin.math.log10(it.toDouble())).toFloat() }
-            // Automix's shape: one pass of two low-passes over the samples, about half a kilobyte kept (1.8.8).
-            val shape = runCatching { SongShape.of(pcm, count, rate) }.getOrNull()
-            return Heard(lufs, bands, frameMs, VideoSync.WINDOW / 2 * 1000.0 / rate, key, peakDb, shape)
-        }
 
         /** When the sound last ran dry (SystemClock.elapsedRealtime; set by the playback service). */
         @Volatile var lastUnderrunAt = 0L

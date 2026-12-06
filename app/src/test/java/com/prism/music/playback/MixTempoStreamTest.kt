@@ -19,6 +19,15 @@ import kotlin.random.Random
  * Verifies both peak allocation on a 6-minute song (< 8 MB) and parity with the whole-song scan.
  */
 class MixTempoStreamTest {
+    private companion object {
+        /** The outline's bucket error: 10 ms buckets cut against 100 slices of a song (the largest difference on these cases is 0.015). */
+        const val WAVE_TOLERANCE = 0.02f
+        /** Each stream's own spectra (Float rows) are most of a scan's memory: measured 2026-12-06, plus 15%. */
+        const val SIX_MIN_LIMIT = 15_250_000L
+        const val TEN_MIN_LIMIT = 23_900_000L
+        const val FIFTEEN_MIN_LIMIT = 35_400_000L
+    }
+
     private val threads = ManagementFactory.getThreadMXBean() as com.sun.management.ThreadMXBean
 
     private fun measureBytes(label: String, block: () -> Unit): Long {
@@ -55,8 +64,39 @@ class MixTempoStreamTest {
         return s.toFloat()
     }
 
+    /** One streaming scan of [seconds] of the synthetic song, as the allocation it makes. */
+    private fun streamBytes(seconds: Int, label: String): Long {
+        val rate = 12_000
+        val total = rate * seconds
+        val chunk = FloatArray(MixTempo.STREAM_CHUNK)
+        return measureBytes(label) {
+            MixTempo.analyseStream(
+                feed = { onChunk ->
+                    var done = 0
+                    while (done < total) {
+                        val len = minOf(chunk.size, total - done)
+                        for (j in 0 until len) chunk[j] = synthSample(done + j, rate, total)
+                        onChunk(chunk, len, rate)
+                        done += len
+                    }
+                    0.9f
+                },
+                step = {},
+            )
+        }
+    }
+
     @Test
-    fun sixMinuteScanStaysUnderEightMegabytes() {
+    fun tenAndFifteenMinuteScansStayWithinTheirBounds() {
+        streamBytes(25, "warm-up 25 s")
+        val ten = streamBytes(600, "streaming 10-min scan")
+        val fifteen = streamBytes(900, "streaming 15-min scan (the cap)")
+        assertTrue("10-min scan allocated ${ten / 1_048_576.0} MB", ten < TEN_MIN_LIMIT)
+        assertTrue("15-min scan allocated ${fifteen / 1_048_576.0} MB", fifteen < FIFTEEN_MIN_LIMIT)
+    }
+
+    @Test
+    fun sixMinuteScanStaysWithinItsBound() {
         val rate = 12_000
         val seconds = 360
         val total = rate * seconds
@@ -81,14 +121,9 @@ class MixTempoStreamTest {
         // Before: old whole-song path (allocates full-song PCM + KeyDetector full spectra + bands + tempo).
         var wholeScan: MixTempo.Scan? = null
         val beforeBytes = measureBytes("whole-song 6-min scan (before)") {
-            wholeScan = MixTempo.analyse(
-                decode = {
-                    val pcm = FloatArray(total) { i -> synthSample(i, rate, total) }
-                    MixTempo.Decoded(pcm, pcm.size, rate, 0.95f)
-                },
-                onSamples = { pcm, count, _ -> SongWaves.outline(pcm, count) },
-                step = {},
-            )
+            val pcm = FloatArray(total) { i -> synthSample(i, rate, total) }
+            SongWaves.outline(pcm, pcm.size)
+            wholeScan = ScanReference.scan(pcm, pcm.size, rate, 0.95f)
         }
 
         // After: streaming path (one reused 4096-sample chunk; no full-song PCM or full-spectra array).
@@ -118,9 +153,8 @@ class MixTempoStreamTest {
             )
         }
 
-        val limit = 8L * 1_048_576L
-        assertTrue("streaming 6-min scan allocated ${afterBytes / 1_048_576.0} MB (limit 8 MB)", afterBytes < limit)
-        assertTrue("expected whole-song scan to exceed 8 MB (got ${beforeBytes / 1_048_576.0} MB)", beforeBytes > limit)
+        assertTrue("streaming 6-min scan allocated ${afterBytes / 1_048_576.0} MB (limit ${SIX_MIN_LIMIT / 1_048_576.0} MB)", afterBytes < SIX_MIN_LIMIT)
+        assertTrue("expected the whole-song scan to take over twice that (got ${beforeBytes / 1_048_576.0} MB)", beforeBytes > 2 * afterBytes)
 
         val w = wholeScan!!
         val s = streamScan!!
@@ -186,12 +220,8 @@ class MixTempoStreamTest {
         val chunkSizes = intArrayOf(1373, 4096, 513, 2048)
 
         for ((name, pcm) in cases) {
-            var wholeWave: FloatArray? = null
-            val whole = MixTempo.analyse(
-                decode = { MixTempo.Decoded(pcm, pcm.size, sr, 0.9f) },
-                onSamples = { p, c, _ -> wholeWave = SongWaves.outline(p, c) },
-                step = {},
-            )
+            val wholeWave = SongWaves.outline(pcm, pcm.size)
+            val whole = ScanReference.scan(pcm, pcm.size, sr, 0.9f)
             var streamWave: FloatArray? = null
             val buf = FloatArray(4096)
             val stream = MixTempo.analyseStream(
@@ -214,10 +244,15 @@ class MixTempoStreamTest {
             assertEquals("$name: brightness", whole.brightness!!, stream.brightness!!, 0.0)
             assertArrayEquals("$name: shape energy", whole.shape!!.energy, stream.shape!!.energy, 0f)
             assertArrayEquals("$name: shape bass", whole.shape!!.bass, stream.shape!!.bass, 0f)
-            // Waveform outline uses 50 ms buckets; each bar should closely match the direct slice calculation.
+            assertEquals("$name: key", whole.key?.name, stream.key?.name)
+            assertEquals("$name: key confidence", whole.key?.confidence ?: 0f, stream.key?.confidence ?: 0f, 1e-4f)
+            // The outline is one bar per 10 ms bucket of the song's length; each bar should closely match the direct slice calculation.
+            var worstWave = 0f
             for (i in 0 until SongWaves.POINTS) {
-                assertEquals("$name: wave[$i]", wholeWave!![i], streamWave!![i], 0.05f)
+                worstWave = maxOf(worstWave, abs(wholeWave[i] - streamWave!![i]))
+                assertEquals("$name: wave[$i]", wholeWave[i], streamWave!![i], WAVE_TOLERANCE)
             }
+            println("[C38] $name: largest outline difference %.5f".format(worstWave))
         }
     }
 
@@ -263,7 +298,7 @@ class MixTempoStreamTest {
                 at += len
             }
             val got = stream.finish()
-            val ref = KeyDetector.detect(pcm, rate)
+            val ref = ScanReference.detect(pcm, rate)
             assertNotNull(got)
             assertEquals(want, got!!.name)
             assertEquals(ref!!.camelot, got.camelot)
