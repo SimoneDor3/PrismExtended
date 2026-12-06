@@ -107,6 +107,7 @@ fun Artwork(
     shape: Shape = RoundedCornerShape(12.dp),
     size: Int = 544,
     placeholderIcon: ImageVector = PrismIcons.Song,
+    onError: (() -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     Box(
@@ -121,6 +122,7 @@ fun Artwork(
             model = hiRes(url, size),
             contentDescription = null,
             contentScale = ContentScale.Crop,
+            onError = onError?.let { cb -> { cb() } },
             modifier = Modifier.fillMaxSize(),
         )
     }
@@ -644,7 +646,7 @@ internal fun CountsAsOpenWindow() {
 @Composable
 fun PrismSheet(
     onDismiss: () -> Unit,
-    containerColor: Color = androidx.compose.material3.BottomSheetDefaults.ContainerColor,
+    containerColor: Color = if (com.prism.music.ui.theme.LocalIsDark.current && com.prism.music.ui.theme.LocalAppSettings.current.pureBlack) Color.Black else androidx.compose.material3.BottomSheetDefaults.ContainerColor,
     contentColor: Color = androidx.compose.material3.contentColorFor(containerColor),
     dragHandle: (@Composable () -> Unit)? = { androidx.compose.material3.BottomSheetDefaults.DragHandle() },
     content: @Composable androidx.compose.foundation.layout.ColumnScope.(close: (then: () -> Unit) -> Unit) -> Unit,
@@ -966,9 +968,13 @@ fun PlaylistPicker(songs: List<Song>, what: String, onDismiss: () -> Unit) {
                         ticked = if (full) null else p.id in ticked,
                         onTick = { ticked = if (p.id in ticked) ticked - p.id else ticked + p.id },
                     ) {
-                        // While some are ticked, a tap ticks too; with none, it adds at once, as before.
+                        // While some are ticked, a tap ticks too; with none, it adds (or removes if already in, #430) at once.
                         if (ticked.isNotEmpty()) { if (!full) ticked = if (p.id in ticked) ticked - p.id else ticked + p.id; return@PickerRow }
                         close {
+                            if (full) {
+                                c.scope.launch(kotlinx.coroutines.Dispatchers.Main) { removeFromPlaylistWithUndo(c, p, songs, ::toast) }
+                                return@close
+                            }
                             if (com.prism.music.data.PrismLibrary.isPrismList(p.id)) {
                                 val added = c.prismLibrary.add(p.id, songs)
                                 toast(
@@ -1065,6 +1071,56 @@ internal suspend fun addToMany(c: com.prism.music.AppContainer, targets: List<Pl
     if (into == 0) { if (failed.isEmpty()) toast(tr(R.string.already_in_those_playlists)); return }
     c.looks.offerUndo(com.prism.music.trp(R.plurals.added_to_n_playlists, into, into)) {
         c.scope.launch(kotlinx.coroutines.Dispatchers.Main) { undos.forEach { runCatching { it() } } }
+    }
+}
+
+/**
+ * I187 (#430): tapping a playlist that already has [songs] takes them out and offers an Undo bar to put them back.
+ */
+internal suspend fun removeFromPlaylistWithUndo(
+    c: com.prism.music.AppContainer,
+    playlist: PlaylistItem,
+    songs: List<Song>,
+    toast: (String) -> Unit,
+) {
+    val ids = songs.map { it.id }.distinct()
+    if (com.prism.music.data.PrismLibrary.isPrismList(playlist.id)) {
+        val current = c.prismLibrary.list(playlist.id)?.songs.orEmpty()
+        val idSet = ids.toSet()
+        val removed = current.filter { it.id in idSet }
+        if (removed.isEmpty()) return
+        c.prismLibrary.removeAll(playlist.id, idSet)
+        c.looks.offerUndo(tr(R.string.removed_from, playlist.title)) {
+            // Back where they were: the list as it was, then whatever was added to it since.
+            val now = c.prismLibrary.list(playlist.id)?.songs.orEmpty()
+            val had = current.map { it.id }.toSet()
+            c.prismLibrary.replace(playlist.id, current + now.filter { it.id !in had })
+        }
+        return
+    }
+    val io = kotlinx.coroutines.Dispatchers.IO
+    val slots = kotlinx.coroutines.withContext(io) { runCatching { c.ytm.playlistSlots(playlist.id) }.getOrNull() }
+    val pairs = ids.mapNotNull { v -> slots?.get(v)?.let { v to it } }
+    if (pairs.isEmpty()) {
+        toast(tr(R.string.couldn_t_remove_it, tr(R.string.try_again_in_a_moment)))
+        return
+    }
+    val ok = kotlinx.coroutines.withContext(io) { runCatching { c.ytm.removeAllFromPlaylist(playlist.id, pairs) }.isSuccess }
+    if (!ok) {
+        toast(tr(R.string.couldn_t_remove_it, tr(R.string.try_again_in_a_moment)))
+        return
+    }
+    val removedIds = pairs.map { it.first }
+    com.prism.music.data.PlaylistMembership.noteRemoved(playlist.id, removedIds)
+    c.library.playlistChanged(playlist.id)
+    c.looks.offerUndo(tr(R.string.removed_from, playlist.title)) {
+        c.scope.launch(kotlinx.coroutines.Dispatchers.Main) {
+            val result = kotlinx.coroutines.withContext(io) { runCatching { c.ytm.addSongsToPlaylist(playlist.id, removedIds) }.getOrNull() }
+            if ((result?.added ?: 0) + (result?.alreadyThere ?: 0) > 0) {
+                com.prism.music.data.PlaylistMembership.noteAdded(playlist.id, removedIds)
+                c.library.playlistChanged(playlist.id)
+            }
+        }
     }
 }
 

@@ -85,4 +85,39 @@ class PlaylistPickManyTest {
         compose.onNodeWithTag("pick:$list", useUnmergedTree = true).performClick()
         compose.waitUntil(5_000) { has(list) }
     }
+
+    /** I187 (#430): tapping a playlist that already has the song removes it and offers an Undo bar to put it back. */
+    @Test fun tappingATickedPlaylistRemovesTheSongAndUndoPutsItBack() {
+        val before = listOf(Song(id = "aaaaaaaaaaa", title = "First"), song, Song(id = "ccccccccccc", title = "Third"))
+        val list = container.prismLibrary.create("Road trip", before)
+        assertTrue(has(list))
+        val notes = Collections.synchronizedList(mutableListOf<UndoNote>())
+        container.scope.launch(Dispatchers.Unconfined) { container.looks.notes.collect { notes += it } }
+        show()
+        // Wait for the ✓ mark ("inPlaylist") to load from PrismLibrary.
+        compose.waitUntil(5_000) {
+            compose.onAllNodes(androidx.compose.ui.test.hasTestTag("inPlaylist:$list"), useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("pick:$list", useUnmergedTree = true).performClick()
+        compose.waitUntil(5_000) { idle(); !has(list) }
+        compose.waitUntil(5_000) { idle(); notes.isNotEmpty() }
+        assertEquals("Removed from Road trip", notes[0].label)
+        notes[0].undo!!.invoke()
+        compose.waitUntil(5_000) { idle(); has(list) }
+        // Back in its old place, not at the end.
+        assertEquals(before.map { it.id }, container.prismLibrary.list(list)!!.songs.map { it.id })
+    }
+
+    /** I187: after a song is taken out of a YouTube Music playlist, its kept copy no longer gives the playlist a ✓. */
+    @Test fun aRemovedSongNoLongerTicksAYouTubeMusicPlaylist() {
+        val contents = mapOf("VLPL1" to listOf("x", "y"), "PL2" to listOf("x"))
+        com.prism.music.data.PlaylistMembership.forget()
+        assertEquals(mapOf("VLPL1" to 1, "PL2" to 1), com.prism.music.data.PlaylistMembership.counts(listOf("x"), contents))
+        com.prism.music.data.PlaylistMembership.noteRemoved("PL1", listOf("x"))
+        assertEquals(mapOf("PL2" to 1), com.prism.music.data.PlaylistMembership.counts(listOf("x"), contents))
+        com.prism.music.data.PlaylistMembership.noteAdded("PL1", listOf("x")) // Undo
+        assertEquals(mapOf("VLPL1" to 1, "PL2" to 1), com.prism.music.data.PlaylistMembership.counts(listOf("x"), contents))
+        com.prism.music.data.PlaylistMembership.forget()
+    }
 }

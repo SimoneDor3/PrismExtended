@@ -72,7 +72,10 @@ class LastFm(
     /** Scrobbles not sent yet (offline, or Last.fm busy). */
     val waiting: StateFlow<Int> = _waiting
 
-    private val _loveUnavailable = MutableStateFlow(prefs.getBoolean(PREF_LOVE_UNAVAILABLE, false))
+    // Error 33 is remembered for a week, then love is tried again once (the listener may have taken Pro since).
+    private val _loveUnavailable = MutableStateFlow(
+        (System.currentTimeMillis() - prefs.getLong(PREF_LOVE_UNAVAILABLE_AT, 0L)) in 0 until LOVE_RETRY_MS && prefs.contains(PREF_LOVE_UNAVAILABLE_AT),
+    )
     /** True once Last.fm refused track.love/unlove with error 33 (Pro subscription required). */
     val loveUnavailable: StateFlow<Boolean> = _loveUnavailable
 
@@ -80,7 +83,7 @@ class LastFm(
         val turningLoveOn = o.loveOnLike && !_options.value.loveOnLike
         _options.value = o
         prefs.edit().putBoolean("scrobble", o.scrobble).putBoolean("first_artist", o.firstArtistOnly).putBoolean("love", o.loveOnLike).apply {
-            if (turningLoveOn) remove(PREF_LOVE_UNAVAILABLE)
+            if (turningLoveOn) remove(PREF_LOVE_UNAVAILABLE_AT)
         }.apply()
         if (turningLoveOn) _loveUnavailable.value = false
     }
@@ -105,7 +108,7 @@ class LastFm(
     }.getOrElse { AudioDiagnostics.log("lastfm", "sign-in failed: $it"); false }
 
     fun signOut() {
-        prefs.edit().remove("session").remove("user").remove("queue").remove(PREF_LOVE_UNAVAILABLE).apply()
+        prefs.edit().remove("session").remove("user").remove("queue").remove(PREF_LOVE_UNAVAILABLE_AT).apply()
         _user.value = null
         _waiting.value = 0
         _loveUnavailable.value = false
@@ -140,6 +143,7 @@ class LastFm(
 
     /** The song was liked or unliked here: loved or unloved on Last.fm too, when that's on. */
     fun liked(song: Song, liked: Boolean) {
+        if (_loveUnavailable.value && (System.currentTimeMillis() - prefs.getLong(PREF_LOVE_UNAVAILABLE_AT, 0L)) !in 0 until LOVE_RETRY_MS) _loveUnavailable.value = false
         if (!available || _user.value == null || !_options.value.loveOnLike || _loveUnavailable.value || song.isEpisode) return
         scope.launch {
             runCatching { call(mapOf("method" to if (liked) "track.love" else "track.unlove", "artist" to artistOf(song), "track" to song.title), signed = true) }
@@ -147,7 +151,7 @@ class LastFm(
                     if (e is LastFmError && e.code == ERROR_PRO_REQUIRED) {
                         if (!_loveUnavailable.value) {
                             _loveUnavailable.value = true
-                            prefs.edit().putBoolean(PREF_LOVE_UNAVAILABLE, true).apply()
+                            prefs.edit().putLong(PREF_LOVE_UNAVAILABLE_AT, System.currentTimeMillis()).apply()
                             AudioDiagnostics.log("lastfm", "love unavailable (error 33, Pro required): $e")
                         }
                     } else {
@@ -268,15 +272,16 @@ class LastFm(
         private const val MAX_NEEDED_MS = 4 * 60_000L
         private const val ERROR_INVALID_SESSION = 9
         private const val ERROR_PRO_REQUIRED = 33
-        private const val PREF_LOVE_UNAVAILABLE = "love_unavailable"
+        private const val PREF_LOVE_UNAVAILABLE_AT = "love_unavailable_at"
+        private const val LOVE_RETRY_MS = 7L * 24 * 60 * 60_000
 
         private val errJson = Json { ignoreUnknownKeys = true }
 
         /** Parses Last.fm's `{"error": code, "message": "..."}` JSON, or null when [body] isn't one. */
         internal fun parseError(body: String): Pair<Int, String>? {
             val obj = runCatching { errJson.parseToJsonElement(body) as? JsonObject }.getOrNull() ?: return null
-            val code = obj["error"]?.jsonPrimitive?.intOrNull ?: return null
-            return code to (obj["message"]?.jsonPrimitive?.contentOrNull ?: "error")
+            val code = (obj["error"] as? kotlinx.serialization.json.JsonPrimitive)?.intOrNull ?: return null
+            return code to ((obj["message"] as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull ?: "error")
         }
 
         /** `user.getRecentTracks` for [user]: one page, and with [from] (seconds) only the scrobbles since then. */

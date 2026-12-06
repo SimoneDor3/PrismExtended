@@ -657,6 +657,7 @@ class YouTubeMusic(
                 album = s.album ?: albumRef,
                 thumbnail = s.thumbnail ?: thumb,
                 explicit = s.explicit || song?.explicit == true,
+                unavailable = s.unavailable,
             )
         }
         // Each song as the page shows it (its album and cover filled in), with the video it was listed as.

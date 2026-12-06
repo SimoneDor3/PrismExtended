@@ -137,7 +137,15 @@ internal fun LsStyleRows(d: AppSettings) {
 
     PickCardsRow(
         tr(R.string.animation), LyricsMotion.entries, p.motionNow, { it.label }, info = tr(R.string.animation_info),
-        changed = p.motionNow != q.motionNow, onPick = { prefs.setLyricsMotion(it) },
+        changed = p.motionNow != q.motionNow || p.motionSpeed != q.motionSpeed,
+        value = if (p.motionNow != LyricsMotion.NONE && p.motionSpeed != q.motionSpeed) p.motionNow.label + " · " + lsMotionSpeedText(p.motionSpeed) else null,
+        footer = if (p.motionNow == LyricsMotion.NONE) null else ({
+            SliderRow(
+                tr(R.string.lyrics_motion_speed), p.motionSpeed, 0.5f..2f, ::lsMotionSpeedText,
+                steps = 14, info = tr(R.string.lyrics_motion_speed_info), changed = p.motionSpeed != q.motionSpeed,
+            ) { prefs.setLyricsMotionSpeed((it * 10).roundToInt() / 10f) }
+        }),
+        onPick = { prefs.setLyricsMotion(it) },
     ) { motion -> LyricsSample(lookFor(p.copy(motion = motion)), Modifier.fillMaxWidth(), size = 0.7f, lines = 2) }
 
     if (p.motionNow != LyricsMotion.NONE) SwitchRow(
@@ -448,6 +456,30 @@ internal fun LsSourceRows(d: AppSettings) {
         tr(R.string.ls_offset), offset.toFloat(), LS_OFFSET_RANGE, { lyricsOffsetText(lyricsOffsetSnap(it)) }, steps = LS_OFFSET_STEPS,
         info = tr(R.string.ls_offset_info), changed = offset != d.behavior.lyricsOffsetMs,
     ) { prefs.setLyricsOffsetMs(lyricsOffsetSnap(it)) }
+    LsWhereLyricsShow(d)
+}
+
+/** The "Where lyrics show" sheet's value in words: the places it has on, else "Only on the player". */
+internal fun lsWhereValue(s: AppSettings): String =
+    listOfNotNull(if (s.lyrics.onVideos) tr(R.string.ls_where_value_videos) else null).joinToString(" · ").ifBlank { tr(R.string.ls_where_value_none) }
+
+/**
+ * 1.8.9.5 (plan §12.1): one sheet for the places lyrics can show besides the lyrics page, so the page's six groups stay
+ * within their room. It takes more rows (floating lyrics adds its own); today: "Lyrics on music videos" (L1).
+ */
+@Composable
+internal fun LsWhereLyricsShow(d: AppSettings) {
+    val s = LocalAppSettings.current
+    val prefs = LocalContainer.current.settings
+    SheetRow(
+        tr(R.string.ls_where_lyrics_show), lsWhereValue(s), info = tr(R.string.ls_where_lyrics_show_info),
+        changed = s.lyrics.onVideos != d.lyrics.onVideos,
+    ) {
+        SwitchRow(
+            tr(R.string.look_lyrics_on_videos), s.lyrics.onVideos, info = tr(R.string.lyrics_on_videos_info),
+            changed = s.lyrics.onVideos != d.lyrics.onVideos,
+        ) { prefs.setLyricsOnVideos(it) }
+    }
 }
 
 /**

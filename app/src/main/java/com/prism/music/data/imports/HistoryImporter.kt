@@ -280,7 +280,8 @@ class HistoryImporter(private val db: PrismDatabase) {
             val keys = dao.reviewKeysAfter(after, PAGE)
             if (keys.isEmpty()) break
             after = keys.last()
-            n += db.withTransaction { takeBest(dao.matches(keys)) }
+            // Still waiting when its page is taken: one picked by hand meanwhile is left as picked.
+            n += db.withTransaction { takeBest(dao.matches(keys).filter { it.status == MatchStatus.REVIEW.name }) }
         }
         return n
     }

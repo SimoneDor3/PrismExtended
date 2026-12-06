@@ -243,6 +243,15 @@ class SelfTestTest {
             SelfTestChecks.SolverFailure.NO_SIGNATURE,
             LiveProbe.classifySolverError(IOException("Player JS failed: syntax error"), downloading = false),
         )
+        // Second read (1.8.9.5): a sandbox that never connects, and a network failure while solving fetches a variant.
+        assertEquals(
+            SelfTestChecks.SolverFailure.NO_SANDBOX,
+            LiveProbe.classifySolverError(java.util.concurrent.TimeoutException(), downloading = false),
+        )
+        assertEquals(
+            SelfTestChecks.SolverFailure.DOWNLOAD,
+            LiveProbe.classifySolverError(java.net.SocketTimeoutException("timeout"), downloading = false),
+        )
     }
 
     @Test fun premium() {

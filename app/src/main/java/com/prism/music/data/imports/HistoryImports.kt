@@ -489,14 +489,14 @@ class HistoryImports(private val c: AppContainer) {
 
     private val hands = object : LibraryJob.Hands {
         override suspend fun matched(keys: Collection<String>): Map<String, Song> {
-            val ids = keys.chunked(500).flatMap { c.db.imports().matches(it) }
+            val ids = keys.chunked(500).flatMap { c.db.imports().statesOf(it) }
                 .filter { MatchStatus.of(it.status).matched && it.matchedId != null }.associate { it.songKey to it.matchedId!! }
             val songs = ids.values.distinct().chunked(500).flatMap { c.db.songs().getAll(it) }.associateBy { it.id }
             return ids.mapNotNull { (k, id) -> songs[id]?.let { k to it.toSong() } }.toMap()
         }
 
         override suspend fun pending(keys: Collection<String>): Set<String> =
-            keys.chunked(500).flatMap { c.db.imports().matches(it) }.filter { MatchStatus.of(it.status) == MatchStatus.PENDING }.map { it.songKey }.toSet()
+            keys.chunked(500).flatMap { c.db.imports().statesOf(it) }.filter { MatchStatus.of(it.status) == MatchStatus.PENDING }.map { it.songKey }.toSet()
 
         override suspend fun like(songs: List<Song>) {
             val now = System.currentTimeMillis()

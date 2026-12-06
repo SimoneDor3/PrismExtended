@@ -95,6 +95,17 @@ class LastFmPeekTest {
         assertTrue("error logged with code", logged.single().contains("error 6"))
     }
 
+    @Test fun repeatImportWithAnUnreadableLastPageLeavesOutTheOneBroughtBefore() {
+        val newest = 1_700_000_000L
+        val firstPage = """{"recenttracks":{"track":[
+            {"name":"Song 1","artist":{"#text":"Artist"},"album":{"#text":"Album"},"date":{"uts":"$newest"}},
+            {"name":"Song 2","artist":{"#text":"Artist"},"album":{"#text":"Album"},"date":{"uts":"${newest - 60}"}}
+        ],"@attr":{"page":"1","perPage":"2","totalPages":"300","total":"600"}}}"""
+        val errorPage = """{"error":6,"message":"Page out of range"}"""
+        val p = runBlocking { LastFmPeek.peek({ page, _ -> if (page == 1) firstPage else errorPage }, newest - 86_400) }!!
+        assertEquals("the scrobble brought last time isn't counted again", 599, p.total)
+    }
+
     @Test fun firstPageErrorJsonReportsPlainWords() {
         val privateError = """{"error":17,"message":"Login: User required to be logged in"}"""
         try {

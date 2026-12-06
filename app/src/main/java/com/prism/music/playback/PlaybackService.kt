@@ -891,6 +891,9 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
         try { player.replaceKeepingOrder(idx, item) } finally { swappingInPlace = null }
     }
 
+    /** The queue place the last song change landed on, to tell Next from Previous ([OfflineQueue.passOver]). */
+    private var lastWindow = C.INDEX_UNSET
+
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
         // Song ↔ video and the like swap the item but it's still the same listen: the play time
         // keeps adding up, and nothing that starts a new song (history, lyrics, prefetch) runs again.
@@ -934,16 +937,19 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
             return
         }
         // Offline, songs that aren't on the phone are passed over too (#55): they'd play as far as any cached start
-        // goes and then cut to the next song.
-        if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && !song.isLive && !c.network.online.value && !c.availableOffline(song.id)) {
+        // goes and then cut to the next song. C5 (I124, I177): on Next and Previous too, each the way it was going.
+        val before = lastWindow
+        lastWindow = player.currentMediaItemIndex
+        val skipping = reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO || reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK
+        if (skipping && !song.isLive && !c.network.online.value && !c.availableOffline(song.id)) {
             // Straight to the next one that is (in play order), not just the next: that one may not be here either.
             val tl = player.currentTimeline
-            var i = tl.getNextWindowIndex(player.currentMediaItemIndex, Player.REPEAT_MODE_OFF, player.shuffleModeEnabled)
-            while (i != C.INDEX_UNSET) {
-                val next = player.getMediaItemAt(i)
-                if (next.toSong()?.isLive == true || c.availableOffline(next.mediaId)) { untrack(); player.seekTo(i, 0); return }
-                i = tl.getNextWindowIndex(i, Player.REPEAT_MODE_OFF, player.shuffleModeEnabled)
-            }
+            val shuffled = player.shuffleModeEnabled
+            val back = reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK && before >= 0 && before < tl.windowCount &&
+                tl.getPreviousWindowIndex(before, Player.REPEAT_MODE_OFF, shuffled) == player.currentMediaItemIndex
+            val step = { i: Int -> (if (back) tl.getPreviousWindowIndex(i, Player.REPEAT_MODE_OFF, shuffled) else tl.getNextWindowIndex(i, Player.REPEAT_MODE_OFF, shuffled)).let { if (it == C.INDEX_UNSET) -1 else it } }
+            val to = OfflineQueue.passOver(player.currentMediaItemIndex, step) { i -> player.getMediaItemAt(i).let { it.toSong()?.isLive == true || c.availableOffline(it.mediaId) } }
+            if (to != null) { untrack(); player.seekTo(to, 0); return }
         }
         trackedSong = song
         // For "No repeats this session": heard, however briefly (a quick skip never reaches the history).
@@ -1206,6 +1212,8 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
         // The processors that follow songs across gapless moves count by the timeline as it is now (a queue change
         // doesn't flush them), and learn a song's length once it's known.
         edges.timelineChanged(timeline)
+        // C3 (#741): this player has held songs, so emptying it later is the listener's and gets saved.
+        if (!timeline.isEmpty) heldSongs = true
         vocals.timelineChanged(timeline)
         if (reason != Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) return
         // A spoken request's songs are in: they play (the phone's VoicePlayActivity leaves that to here, so a request
@@ -2991,6 +2999,11 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
         // On this thread only what the player has to be asked for: each item's stored song as it is (not read), the
         // place, and the play order while shuffled, walked from its first song. The file is put together by the writer.
         val count = player.mediaItemCount
+        // 1.8.9.5 (I203, #741): the car disconnecting ends a service that came up empty (the car started it, nothing was
+        // restored or played yet). No save of it (the last one, or a delayed one after the car changes shuffle or repeat)
+        // may replace the queue on disk with an empty one: the next reconnect's resume would find nothing. A queue the
+        // listener cleared is still saved: the player held songs before (see [heldSongs], also set as the timeline fills).
+        if (count > 0) heldSongs = true else if (!heldSongs) return
         val songJson = List(count) { player.getMediaItemAt(it).mediaMetadata.extras?.getString(EXTRA_SONG) }
         val shuffle = player.shuffleModeEnabled
         val order = if (shuffle) player.shuffleOrder.let { so ->
@@ -3005,6 +3018,9 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
         placeKeeper.saved(currentPlace())
         if (now) writeQueue(text()) else scope.launch(queueWriter) { writeQueue(text()) }
     }
+
+    /** Whether this service's player has held songs yet (see [saveQueue]). */
+    private var heldSongs = false
 
     private val queueWriter = Dispatchers.IO.limitedParallelism(1)
 

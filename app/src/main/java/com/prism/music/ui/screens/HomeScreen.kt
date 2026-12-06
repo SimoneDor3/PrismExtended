@@ -349,8 +349,8 @@ fun HomeScreen(bottomPadding: androidx.compose.ui.unit.Dp) {
     val youtubeDialOnly = settings.speedDialYouTubeOnly && (dial?.items?.size ?: 0) >= 3
     val yoursFirst = settings.behavior.speedDialYoursFirst
     val dialRemoved by c.library.speedDialRemoved.collectAsState()
-    val dialItems = remember(dial, dialMine, youtubeDialOnly, recent, liked, yoursFirst, dialRemoved) {
-        speedDialTiles(dial?.items.orEmpty(), dialMine, (recent + liked).filter { !it.isEpisode && !it.isLive }.map(::SongItem), youtubeDialOnly, yoursFirst, dialRemoved)
+    val dialItems = remember(dial, dialMine, youtubeDialOnly, recent, liked, yoursFirst, dialRemoved, settings.home.speedDialRows) {
+        speedDialTiles(dial?.items.orEmpty(), dialMine, (recent + liked).filter { !it.isEpisode && !it.isLive }.map(::SongItem), youtubeDialOnly, yoursFirst, dialRemoved, settings.home.speedDialRows)
     }
     // Quick picks made around the artists the listener plays (their favourites, new songs from radios of their top
     // artists, YouTube's own that fit): worked out once a session, again on pull to refresh.
@@ -513,7 +513,7 @@ fun HomeScreen(bottomPadding: androidx.compose.ui.unit.Dp) {
                             val songs = remember(dls) { if (dls.isEmpty()) emptyList() else c.downloads.completedSongs() }
                             if (songs.isNotEmpty()) SongSection(cfg, cfg.titled(tr(R.string.downloads)), null, songs.take(20)) { nav.go(Routes.DOWNLOADS) }
                         }
-                        HomeSections.SPEED_DIAL -> SpeedDialSection(cfg, if (online) dialItems else dialItems.filter { it is SongItem && c.availableOffline(it.id) }, youtubeDialOnly, openItem)
+                        HomeSections.SPEED_DIAL -> SpeedDialSection(cfg, if (online) dialItems else dialItems.filter { it is SongItem && c.availableOffline(it.id) }, youtubeDialOnly, settings.home.speedDialRows, openItem)
                         HomeSections.MADE_FOR_YOU -> MadeForYouSection(cfg, offline = !online, yours = yours?.mixes.orEmpty())
                         HomeSections.NEW_RELEASES -> if (online) NewReleasesSection(cfg)
                         HomeSections.SEASONAL -> if (online) HolidaySection(cfg)
@@ -549,11 +549,13 @@ fun HomeScreen(bottomPadding: androidx.compose.ui.unit.Dp) {
                                     else c.player.playQueue(songs, 0, QueueSource(QueueKind.OTHER, cfg.titled()), shuffle = shuffle)
                                 }
                             }
+                            val (tileArt, fallbackArt) = OwnSections.rememberTileArt(cfg.key, cfg.art)
                             PinnedTile(
-                                cfg.titled(), OwnSections.kindOf(cfg.key), cfg.art,
+                                cfg.titled(), OwnSections.kindOf(cfg.key), tileArt,
                                 onOpen = { OwnSections.pageOf(cfg.key)?.let { nav.go(it) } },
                                 onPlay = { startTile(shuffle = false) },
                                 onShuffle = { startTile(shuffle = true) },
+                                fallbackArt = fallbackArt,
                                 modifier = Modifier.testTag("pinTile:${cfg.key}"),
                             )
                         } else if (OwnSections.isOwn(cfg.key)) {
@@ -1067,7 +1069,7 @@ private fun ShelfSection(cfg: HomeSectionConfig, shelf: Shelf, open: (BrowseItem
  * (and stand in on their own when YouTube has none, signed out or offline).
  */
 @Composable
-private fun SpeedDialSection(cfg: HomeSectionConfig, items: List<BrowseItem>, youtubeOnly: Boolean, open: (BrowseItem) -> Unit) {
+private fun SpeedDialSection(cfg: HomeSectionConfig, items: List<BrowseItem>, youtubeOnly: Boolean, rows: Int, open: (BrowseItem) -> Unit) {
     if (items.size < 3) return
     val c = LocalContainer.current
     val remove: (BrowseItem) -> Unit = { c.library.removeFromSpeedDial(it.id) }
@@ -1076,11 +1078,11 @@ private fun SpeedDialSection(cfg: HomeSectionConfig, items: List<BrowseItem>, yo
         SectionStyle.CAROUSEL -> ItemCarousel(items, open)
         SectionStyle.HERO -> HeroRow(items, open)
         SectionStyle.LIST -> StyledItems(SectionStyle.LIST, items, open)
-        SectionStyle.GRID, SectionStyle.DIAL -> SpeedDialPages(items, open, keepShortPage = youtubeOnly, onRemove = remove)
+        SectionStyle.GRID, SectionStyle.DIAL -> SpeedDialPages(items, open, keepShortPage = youtubeOnly, onRemove = remove, rows = rows)
     }
 }
 
-private const val SPEED_DIAL_SIZE = 27
+private fun normalizedDialRows(rows: Int): Int = if (rows in listOf(3, 5, 6)) rows else 3
 
 /**
  * Speed dial's tiles: YouTube's first, then the listener's own most played ([mine]) and, while the last page still has
@@ -1088,33 +1090,39 @@ private const val SPEED_DIAL_SIZE = 27
  * were cut to whole pages, two of them; now the last page is filled. With "YouTube Music's only" ([youtubeOnly]) only
  * YouTube's own tiles show, all of them ([speedDialPages]). With [yoursFirst] (#372: YouTube's answer to Prism isn't
  * what its app shows, and doesn't follow what you play), your own lead, and YouTube's fill in after them.
+ * I196 (#730, 1.8.9.5): [rows] (3, 5, or 6) sets how many rows of 3 tiles each page holds (up to 3 pages).
  */
 internal fun speedDialTiles(
     youtube: List<BrowseItem>, mine: List<BrowseItem>, more: List<BrowseItem>, youtubeOnly: Boolean, yoursFirst: Boolean = false,
     removed: Set<String> = emptySet(),
+    rows: Int = 3,
 ): List<BrowseItem> {
+    val r = normalizedDialRows(rows)
+    val perPage = 3 * r
+    val maxTiles = perPage * 3
     // #521: tiles the listener removed stay away, wherever they'd come from.
-    if (removed.isNotEmpty()) return speedDialTiles(youtube.filter { it.id !in removed }, mine.filter { it.id !in removed }, more.filter { it.id !in removed }, youtubeOnly, yoursFirst)
+    if (removed.isNotEmpty()) return speedDialTiles(youtube.filter { it.id !in removed }, mine.filter { it.id !in removed }, more.filter { it.id !in removed }, youtubeOnly, yoursFirst, rows = r)
     val theirs = youtube.filter { it !is MoodItem }
-    if (youtubeOnly) return theirs.distinctBy { it.id }.take(SPEED_DIAL_SIZE)
-    val first = (if (yoursFirst) mine + theirs else theirs + mine).distinctBy { it.id }.take(SPEED_DIAL_SIZE)
+    if (youtubeOnly) return theirs.distinctBy { it.id }.take(maxTiles)
+    val first = (if (yoursFirst) mine + theirs else theirs + mine).distinctBy { it.id }.take(maxTiles)
     // Whole pages: as many as there are tiles for, and a page begun is filled up from the rest.
-    val pages = minOf(SPEED_DIAL_SIZE / 9, (first.size + 8) / 9)
-    if (first.size >= pages * 9) return first
+    val pages = minOf(maxTiles / perPage, (first.size + perPage - 1) / perPage)
+    if (first.size >= pages * perPage) return first
     // Not a song whose album is a tile already.
     val shown = first.map { it.id }.toSet()
-    return (first + more.filter { (it as? SongItem)?.song?.album?.id !in shown }).distinctBy { it.id }.take(pages * 9)
+    return (first + more.filter { (it as? SongItem)?.song?.album?.id !in shown }).distinctBy { it.id }.take(pages * perPage)
 }
 
 /**
- * Speed dial's pages of 3 × 3: whole pages only (#267, 1.7.9.3: 19 tiles left a last page with one), unless there's
+ * Speed dial's pages of 3 × [rows]: whole pages only (#267, 1.7.9.3: 19 tiles left a last page with one), unless there's
  * less than a page, which shows as it is. With "YouTube Music's only" ([keepShortPage], #349) nothing can fill the last
  * page without going against the setting, and cutting it hid YouTube's own tiles (20 of them gave 2 pages, where they
  * make 3): it stays, short.
  */
-internal fun <T> speedDialPages(items: List<T>, keepShortPage: Boolean = false): List<List<T>> {
-    val whole = if (items.size > 9 && !keepShortPage) items.size - items.size % 9 else items.size
-    return items.take(whole).chunked(9)
+internal fun <T> speedDialPages(items: List<T>, keepShortPage: Boolean = false, rows: Int = 3): List<List<T>> {
+    val perPage = 3 * normalizedDialRows(rows)
+    val whole = if (items.size > perPage && !keepShortPage) items.size - items.size % perPage else items.size
+    return items.take(whole).chunked(perPage)
 }
 
 /** A shelf's items counted by kind, for the diagnostics log's Home line ("song=3 album=4 playlist=2"). */
@@ -1137,8 +1145,9 @@ internal suspend fun speedDialFromHistory(c: com.prism.music.AppContainer): List
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-internal fun SpeedDialPages(items: List<BrowseItem>, open: (BrowseItem) -> Unit, keepShortPage: Boolean = false, onRemove: ((BrowseItem) -> Unit)? = null) {
-    val pages = remember(items, keepShortPage) { speedDialPages(items, keepShortPage) }
+internal fun SpeedDialPages(items: List<BrowseItem>, open: (BrowseItem) -> Unit, keepShortPage: Boolean = false, onRemove: ((BrowseItem) -> Unit)? = null, rows: Int = 3) {
+    val r = normalizedDialRows(rows)
+    val pages = remember(items, keepShortPage, r) { speedDialPages(items, keepShortPage, r) }
     val pager = androidx.compose.foundation.pager.rememberPagerState { pages.size }
     val ui = com.prism.music.ui.theme.LocalUi.current
     val plainMenu = rememberPlayMenu()
@@ -1170,7 +1179,7 @@ internal fun SpeedDialPages(items: List<BrowseItem>, open: (BrowseItem) -> Unit,
                     }
                 }
                 // A short last page (#349) takes a full page's height, so what's under it stays put while swiping.
-                if (pages.size > 1) repeat(3 - (pages[p].size + 2) / 3) {
+                if (pages.size > 1) repeat(r - (pages[p].size + 2) / 3) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { repeat(3) { Spacer(Modifier.weight(1f).aspectRatio(1f)) } }
                 }
             }

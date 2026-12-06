@@ -201,7 +201,7 @@ class MediaTree(private val c: AppContainer) {
         parentId.startsWith("pl:") -> runCatching { c.ytm.playlistAll(parentId.removePrefix("pl:"), 200) }.getOrNull()
             ?.let { songList(parentId, it.title, it.songs) } ?: emptyList()
         parentId.startsWith("al:") -> runCatching { c.ytm.album(parentId.removePrefix("al:")) }.getOrNull()
-            ?.let { songList(parentId, it.title, it.songs) } ?: emptyList()
+            ?.let { songList(parentId, it.title, withoutGreyed(it.songs)) } ?: emptyList()
         parentId.startsWith("mix:") -> runCatching {
             // "mix:playlistId|seedVideoId|params" (stations need their seed song and params to start).
             val parts = parentId.removePrefix("mix:").split('|')
@@ -218,6 +218,9 @@ class MediaTree(private val c: AppContainer) {
             ?: emptyList()
         else -> emptyList()
     }
+
+    /** I169: an album's tracks YouTube greys out stay out of the car's lists and voice picks (all of them, if every one is greyed). */
+    private fun withoutGreyed(songs: List<Song>): List<Song> = songs.filter { !it.unavailable }.ifEmpty { songs }
 
     /** One of Home's items for the car: a song to play, or an album, playlist or artist to open; [extras] its heading. */
     private fun tile(item: com.prism.music.data.model.BrowseItem, extras: android.os.Bundle?): MediaItem? = when (item) {
@@ -429,7 +432,7 @@ class MediaTree(private val c: AppContainer) {
         val albums = c.ytm.search(listOfNotNull(title, artist).joinToString(" "), SearchFilter.ALBUMS).items.filterIsInstance<AlbumItem>()
         val album = albums.firstOrNull { VoiceSearch.names(it.title, title) >= 3 } ?: albums.firstOrNull() ?: return null
         val page = runCatching { c.ytm.album(album.id) }.getOrNull() ?: return null
-        return page.songs.takeIf { it.isNotEmpty() }?.let { VoicePick(page.title, it) }
+        return withoutGreyed(page.songs).takeIf { it.isNotEmpty() }?.let { VoicePick(page.title, it) }
     }
 
     /** The best song for [text] (the listener's own taste first, as in Search), and a radio after it. */
@@ -453,7 +456,7 @@ class MediaTree(private val c: AppContainer) {
                     songs[item.song.id] = item.song
                     VoicePick(tr(R.string.autoplay), listOf(item.song), radio = true)
                 }
-                is AlbumItem -> runCatching { c.ytm.album(item.id) }.getOrNull()?.takeIf { it.songs.isNotEmpty() }?.let { VoicePick(it.title, it.songs) }
+                is AlbumItem -> runCatching { c.ytm.album(item.id) }.getOrNull()?.takeIf { it.songs.isNotEmpty() }?.let { VoicePick(it.title, withoutGreyed(it.songs)) }
                 is ArtistItem -> artistPick(item.title)
                 is PlaylistItem -> listPick(item)
                 else -> null

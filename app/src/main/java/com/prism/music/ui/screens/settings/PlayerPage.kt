@@ -177,7 +177,7 @@ internal fun PlayerLayoutRows() {
             // What else holds it still says so (#284).
             info = if (s.meshSpeed > 0f) meshHeldBy(s, LocalContext.current) else null, changed = ch("mesh_speed"),
         ) { v -> meshMovement(v).let { (speed, colors) -> prefs.setMeshSpeed(speed); prefs.setMeshIntensity(colors) } }
-        PlayerBackground.GRADIENT -> SliderRow(
+        PlayerBackground.GRADIENT, PlayerBackground.ONE_COLOR -> SliderRow(
             tr(R.string.gradient_depth), s.view.gradientDepth, 0f..1f, ::percent, info = tr(R.string.gradient_depth_info), changed = ch("player_gradient_depth"),
         ) { prefs.setGradientDepth(it) }
         PlayerBackground.BLUR -> {
@@ -325,7 +325,7 @@ internal fun PlayerCoverRows() {
     ) { prefs.setCanvasKinds(covers = it, videos = kinds.videos) }
     SheetRow(
         tr(R.string.canvas), canvasWords(s, powerSave),
-        changed = listOf("canvas_use_videos", "canvas_videos_cellular", "canvas_video_first", "canvas_lighter", "canvas_fills_background", "canvas_keep_controls", "canvas_lyrics", "canvas_spotify_first", "canvas_moves_in_saver").any { ch(it) },
+        changed = listOf("canvas_use_videos", "canvas_videos_cellular", "canvas_video_first", "canvas_lighter", "canvas_fills_background", "canvas_brightness", "canvas_keep_controls", "canvas_lyrics", "canvas_spotify_first", "canvas_moves_in_saver").any { ch(it) },
     ) { CanvasOptions() }
 }
 
@@ -380,6 +380,11 @@ internal fun CanvasOptions() {
         tr(R.string.canvas_where), listOf(false, true), s.behavior.canvas.fillsBackground, ::canvasPlaceWords,
         info = tr(R.string.the_moving_artwork_fills_the_whole), changed = ch("canvas_fills_background"),
     ) { prefs.setCanvasFillsBackground(it) }
+    // I138 (#690, 1.8.9.5): how bright a full-screen canvas shows through its darkening (0.5..1.5, 1 = as before).
+    if (kinds.videos && s.behavior.canvas.fillsBackground) SliderRow(
+        tr(R.string.look_canvas_brightness), c.brightness, 0.5f..1.5f, ::percent,
+        info = tr(R.string.canvas_brightness_info), changed = ch("canvas_brightness"),
+    ) { prefs.setCanvasBrightness(it) }
     if (kinds.videos && s.behavior.canvas.fillsBackground) SwitchRow(
         tr(R.string.canvas_keep_controls), c.keepControls, info = tr(R.string.canvas_keep_controls_info), changed = ch("canvas_keep_controls"),
     ) { prefs.setCanvasKeepControls(it) }
@@ -671,7 +676,7 @@ val playerLookKeys: List<String> = listOf(
     "scrubber_style", "scrubber_color", "scrubber_thickness", "scrubber_thumb", "crossfade_shape", "volume_matches_progress", "player_times",
     "player_title_align", "player_title_size", "player_title_weight", "player_title_scroll", "player_artist_links",
     "cover_size", "player_art_corners", "full_bleed_artwork", "video_full_bleed", "bleed_fit", "bleed_roomy", "art_shrink_on_pause",
-    "cover_flight", "cover_flight_back", "canvas_fills_background",
+    "cover_flight", "cover_flight_back", "canvas_fills_background", "canvas_brightness",
     "player_hidden_parts", "player_handle", "show_playing_from", "player_shuffle_repeat", "hide_volume_bar", "show_output_device",
     "player_nav_band", "crossfade_mark", "blend_covers", "player_deck", "player_buttons",
     "panel_player", "queue_headings", "queue_dj_chip", "queue_lengths", "queue_played_moves", "queue_tidy",
@@ -715,9 +720,9 @@ val playerIndex: List<SettingEntry> by lazy {
             // Layout
             SettingEntry(page, g.layout, tr(R.string.layout), tr(R.string.player_layout_standard_cover_lyrics_minimal)),
             SettingEntry(page, g.layout, tr(R.string.tonearm), tr(R.string.vinyl_record_turntable_arm_needle) + " " + tr(R.string.tonearm_classic) + " " + tr(R.string.tonearm_turntable), needs = turnOn(tr(R.string.vinyl_layout)) { it.player.layout == PlayerLayout.VINYL }),
-            SettingEntry(page, g.layout, tr(R.string.background), tr(R.string.player_blur_cover_color) + " " + tr(R.string.cover_gradient) + " " + tr(R.string.look)),
+            SettingEntry(page, g.layout, tr(R.string.background), tr(R.string.player_blur_cover_color) + " " + tr(R.string.cover_gradient) + " " + tr(R.string.one_color) + " " + tr(R.string.look)),
             SettingEntry(page, g.layout, tr(R.string.show_background), needs = bg(R.string.blurred_cover, PlayerBackground.BLUR, PlayerBackground.APPEARANCE)),
-            SettingEntry(page, g.layout, tr(R.string.gradient_depth), tr(R.string.gradient_depth_info), needs = bg(R.string.cover_gradient, PlayerBackground.GRADIENT)),
+            SettingEntry(page, g.layout, tr(R.string.gradient_depth), tr(R.string.gradient_depth_info), needs = bg(R.string.cover_gradient, PlayerBackground.GRADIENT, PlayerBackground.ONE_COLOR)),
             // 1.8.0: Motion and Colors are one slider (old names still find it).
             SettingEntry(
                 page, g.layout, tr(R.string.background_movement),
@@ -786,6 +791,10 @@ val playerIndex: List<SettingEntry> by lazy {
                 page, g.cover, tr(R.string.canvas_where),
                 tr(R.string.fill_the_player) + " " + tr(R.string.full_screen) + " " + tr(R.string.settings_player_on_the_cover) + " " + tr(R.string.canvas_background_full_screen_behind),
                 needs = canvasVideos,
+            ),
+            SettingEntry(
+                page, g.cover, tr(R.string.look_canvas_brightness), tr(R.string.canvas_brightness_keywords),
+                needs = turnOn(tr(R.string.full_screen)) { CanvasKinds.shown(it).videos && it.behavior.canvas.fillsBackground },
             ),
             SettingEntry(
                 page, g.cover, tr(R.string.canvas_keep_controls), tr(R.string.canvas_keep_controls_keywords),

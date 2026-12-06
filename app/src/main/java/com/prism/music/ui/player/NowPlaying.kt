@@ -388,7 +388,7 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
     val layout = if (wideNow) com.prism.music.data.prefs.PlayerLayout.STANDARD else settings.player.layout
     // Q0 (1.8.8.5): the lyrics of the song shown, asked for at a skip-blend's press, so the lyric line never shows the
     // song fading out under the chosen one's cover; the time they follow is the shown song's too ([rememberPositionState]).
-    val lyricsState = rememberLyricsState(song, opened = lyricsOpen || settings.immersivePlayer || showProviders || layout == com.prism.music.data.prefs.PlayerLayout.LYRICS)
+    val lyricsState = rememberLyricsState(song, opened = lyricsOpen || settings.immersivePlayer || (settings.lyrics.onVideos && videoMode) || showProviders || layout == com.prism.music.data.prefs.PlayerLayout.LYRICS)
     // With the lyrics in, the best part can start where a line does (or come from the chorus, without a heat curve).
     LaunchedEffect(song.id, lyricsState.lyrics) { if (lyricsState.lyrics?.synced == true) c.bestParts.refine(song) }
     // The playhead is read only where it's shown (the scrubber), so the player isn't recomposed as the song plays.
@@ -560,7 +560,10 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
         onDispose { activity?.setPipEligible(false) }
     }
     if (videoMode && (fullscreenVideo || sidewaysFull || inPip)) {
-        FullscreenVideo(playing, forceLandscape = fullscreenVideo && !inPip, pip = inPip, onExit = { leaveFullscreenVideo() })
+        FullscreenVideo(
+            playing, forceLandscape = fullscreenVideo && !inPip, pip = inPip, onExit = { leaveFullscreenVideo() },
+            lyricsState = lyricsState, onOpenLyrics = { leaveFullscreenVideo(); openLyrics() },
+        )
         return
     }
 
@@ -740,8 +743,9 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
     LaunchedEffect(heroMode) { if (!heroMode) heroPicture = null }
     val heroT = animateFloatAsState(if (heroTarget(heroMode, artLoaded || heroPicture != null, canvasCover > 0f)) 1f else 0f, tween(420, easing = FastOutSlowInEasing), label = "hero")
     val heroVisible: () -> Float = { heroT.value * (1f - p()) }
-    // #232, #338: only one of the two is worked out, for the background that's up.
-    val onGradient = settings.player.background == com.prism.music.data.prefs.PlayerBackground.GRADIENT
+    // #232, #338, I125 (#682): only one of the two is worked out, for the background that's up.
+    val onGradient = settings.player.background == com.prism.music.data.prefs.PlayerBackground.GRADIENT ||
+        settings.player.background == com.prism.music.data.prefs.PlayerBackground.ONE_COLOR
     val mesh = rememberArtworkMesh(songArt.takeUnless { onGradient })
     val coverGradient = rememberCoverGradient(songArt.takeIf { onGradient })
     val blurImage = rememberFullArtworkBlur(songArt, settings.player.blur)
@@ -981,6 +985,11 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
                 CoverGradientBackdrop(coverGradient, settings.view.gradientDepth)
                 if (fullBlur > 0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f * fullBlur)))
             }
+            // I125 (#682): the cover's main color in lighter and darker shades, nothing blurred.
+            com.prism.music.data.prefs.PlayerBackground.ONE_COLOR -> {
+                CoverGradientBackdrop(coverGradient?.oneColor(), settings.view.gradientDepth)
+                if (fullBlur > 0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f * fullBlur)))
+            }
         }
         // Settings → Lyrics → Background (1.7.5): while the lyrics are open, their own background over the player's.
         val lyricsGround = settings.lyricsPageBackground()
@@ -1012,7 +1021,7 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
             // Darkened under the type: lighter while the controls are away, stronger under the lyrics and the queue.
             val video = clip.clip != null || clip.spotify
             Box(Modifier.fillMaxSize().testTag("canvasScrim").drawBehind {
-                val s = canvasScrim(ctl(), fullBlur, video)
+                val s = canvasScrim(ctl(), fullBlur, video, settings.behavior.canvas.brightness)
                 drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = s[0]), 0.5f to Color.Black.copy(alpha = s[1]), 1f to Color.Black.copy(alpha = s[2])))
             })
         }
@@ -1281,6 +1290,9 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
                             if (!videoBehind) MusicVideoSurface(Modifier.fillMaxSize(), fill = videoFill)
                             val chipsShown = !settings.view.videoButtonsHide || (if (videoHidesDeck) coverDeck else videoChips)
                             val chipsAlpha by animateFloatAsState(if (chipsShown) 1f else 0f, tween(180), label = "videoChips")
+                            // 1.8.9.5 (L1, I193): "Lyrics on music videos": the sung line along the video's foot, above the buttons
+                            // while they show; a tap opens the lyrics.
+                            VideoCaption(lyricsState, isPlaying && !covered, controlsShown = chipsShown || chipsAlpha > 0f, onOpenLyrics = { openLyrics() }, modifier = Modifier.align(Alignment.BottomCenter))
                             if (chipsShown || chipsAlpha > 0f) Row(Modifier.align(Alignment.BottomEnd).graphicsLayer { alpha = chipsAlpha }.padding(10.dp).testTag("videoChips"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 if (!videoBehind) VideoChip(PrismIcons.AspectRatio, if (videoFill) tr(R.string.fit_video) else tr(R.string.fill)) { videoFill = !videoFill }
                                 if (!wide) VideoChip(PrismIcons.FillIn, if (videoBehind) tr(R.string.video_in_a_box) else tr(R.string.full_bleed_video)) {
@@ -1782,7 +1794,7 @@ val LocalPip = androidx.compose.runtime.compositionLocalOf { false }
  * video alone: Android draws the window's own controls (from the media session) over it.
  */
 @Composable
-private fun FullscreenVideo(song: Song, forceLandscape: Boolean, pip: Boolean = false, onExit: () -> Unit) {
+private fun FullscreenVideo(song: Song, forceLandscape: Boolean, pip: Boolean = false, onExit: () -> Unit, lyricsState: LyricsState? = null, onOpenLyrics: () -> Unit = {}) {
     val pc = LocalContainer.current.player
     val view = LocalView.current
     val activity = view.context as? Activity
@@ -1819,6 +1831,8 @@ private fun FullscreenVideo(song: Song, forceLandscape: Boolean, pip: Boolean = 
             }),
     ) {
         MusicVideoSurface(Modifier.fillMaxSize(), fill = false)
+        // 1.8.9.5 (L1): the captions, above the scrubber while the controls show; none in picture-in-picture (too small).
+        if (lyricsState != null && !pip) VideoCaption(lyricsState, isPlaying, controlsShown = controls, onOpenLyrics, Modifier.align(Alignment.BottomCenter))
         AnimatedVisibility(controls && !pip, enter = fadeIn(), exit = fadeOut()) {
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f))) {
                 Column(Modifier.align(Alignment.TopStart).padding(24.dp)) {

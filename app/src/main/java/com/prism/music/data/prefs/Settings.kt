@@ -416,6 +416,8 @@ data class BehaviorPrefs(
     val tapSong: TapSong = TapSong.PLAYS_THE_LIST,
     /** I96 (1.8.9, #668 #671): shuffled, a tap on a song already played starts a new shuffle from it (as before), or keeps the order. */
     val playedTap: PlayedTap = PlayedTap.NEW_SHUFFLE,
+    /** I231 (1.8.9.5, #767): shuffled, a tap on a song down "Next from" skips the ones above it (off: they play after it, as before). */
+    val queueTapSkips: Boolean = false,
     /** PR #400 (1.8.4): a lyric line too long for the car's title. */
     val carLyricsLines: CarLyricsLines = CarLyricsLines.ONE_LINE,
     /** L3 (1.8.9.5, #700): the car's lyric card also shows the translated line while lyric translation is on. Off by default. */
@@ -971,11 +973,18 @@ data class ViewLook(
     val navBarTint: NavBarTint = NavBarTint.USUAL,
 )
 
-/** I184 (1.8.9.5): the tab bar's color ([ViewLook.navBarTint]). Labels come with its row. */
-enum class NavBarTint { USUAL, ACCENT }
+/** I184 (1.8.9.5): the tab bar's color ([ViewLook.navBarTint]). */
+enum class NavBarTint(val label: String) {
+    USUAL(tr(R.string.nav_bar_tint_usual)),
+    ACCENT(tr(R.string.nav_bar_tint_accent)),
+}
 
 /** I139 (1.8.9.5): what the screen is asked for ([BehaviorPrefs.screenSpeed]). PHONE is today's "Smoother scrolling" off. */
-enum class ScreenSpeed { PHONE, FASTEST, HZ60 }
+enum class ScreenSpeed(val label: String) {
+    PHONE(tr(R.string.screen_speed_phone)),
+    FASTEST(tr(R.string.screen_speed_fastest)),
+    HZ60(tr(R.string.screen_speed_60)),
+}
 
 /** #488, #559 (1.8.8.5): how rows in the queue and in song lists are set apart. */
 enum class ListRows(val label: String) { PLAIN(tr(R.string.list_rows_plain)), LINES(tr(R.string.list_rows_lines)), ALTERNATING(tr(R.string.list_rows_alternating)) }
@@ -1050,6 +1059,8 @@ enum class MenuAction(val group: MenuGroup, val fromPlayer: Boolean = false, val
     SING(MenuGroup.LYRICS), LYRICS_SOURCE(MenuGroup.LYRICS), LYRICS_TIMING(MenuGroup.LYRICS), SYNC_LYRICS(MenuGroup.LYRICS),
     SHARE_LYRICS_LRCLIB(MenuGroup.LYRICS), REPORT_WRONG_LYRICS(MenuGroup.LYRICS), TRANSLATE(MenuGroup.LYRICS),
     ROMANIZE(MenuGroup.LYRICS), LYRICS_AGAIN(MenuGroup.LYRICS), LYRICS_INTO_FILE(MenuGroup.LYRICS),
+    /** 1.8.9.5 (L1): "Lyrics on music videos", on or off, shown while a music video plays. */
+    LYRICS_ON_VIDEOS(MenuGroup.LYRICS),
     /** #345: "Show lyrics" can be folded away while the current lyric (or a cover gesture) opens them too. */
     OPEN_LYRICS(MenuGroup.PLAYING, true, foldable = true), OPEN_QUEUE(MenuGroup.PLAYING, true), VIDEO_SWITCH(MenuGroup.PLAYING, true),
     PREVIOUS(MenuGroup.PLAYING, true), NEXT(MenuGroup.PLAYING, true), DJ(MenuGroup.PLAYING, true), EQUALIZER(MenuGroup.PLAYING, true),
@@ -1323,6 +1334,11 @@ enum class PlayerBackground(val label: String) {
      * ([ViewLook.gradientDepth]). Only when picked.
      */
     GRADIENT(tr(R.string.cover_gradient)),
+    /**
+     * I125 (#682, 1.8.9.5): the cover's main color in lighter and darker shades, nothing blurred, deepening down the
+     * screen ([ViewLook.gradientDepth]). Only when picked.
+     */
+    ONE_COLOR(tr(R.string.one_color)),
 }
 enum class TransportStyle(val label: String) { GLYPHS(tr(R.string.classic)), BUTTON(tr(R.string.transport_filled_play)), OUTLINE(tr(R.string.rings)) }
 /** How wide the player's cover is: [extra] is how far it reaches into each side margin. */
@@ -2126,6 +2142,7 @@ data class AppSettings(
             behavior = behavior.copy(
                 canvas = if (!canvas) behavior.canvas else behavior.canvas.copy(enabled = false, fillsBackground = false, useVideos = false, spotifyFirst = false),
                 smoothScrolling = false,
+                screenSpeed = if (behavior.screenSpeed == ScreenSpeed.FASTEST) ScreenSpeed.PHONE else behavior.screenSpeed,
             ),
             visualizer = if (visualizerPaused) VisualizerStyle.OFF else visualizer,
             meshSpeed = if (moving) 0f else meshSpeed,
@@ -2594,6 +2611,7 @@ class SettingsRepository(
         val addToQueue = stringPreferencesKey("add_to_queue")
         val tapSong = stringPreferencesKey("tap_song")
         val playedTap = stringPreferencesKey("played_tap")
+        val queueTapSkips = booleanPreferencesKey("queue_tap_skips")
         val carLyricsLines = stringPreferencesKey("car_lyrics_lines")
         // 1.8.8.5 (#616, [BehaviorPrefs.carScreenOn]).
         val carScreenOn = booleanPreferencesKey("car_screen_on")
@@ -2784,6 +2802,8 @@ class SettingsRepository(
                 "add_to_queue", "tap_song",
                 // 1.8.9 (I96).
                 "played_tap",
+                // 1.8.9.5 (I231, #767).
+                "queue_tap_skips",
                 // 1.8.8 (plan-mix §3.2): Automix, how songs meet, as the other mix keys.
                 "mix_automix",
                 // 1.8.1 (#216): what plays and shows, not a look.
@@ -3146,6 +3166,7 @@ class SettingsRepository(
                 addToQueue = p.enum(K.addToQueue, d.behavior.addToQueue),
                 tapSong = p.enum(K.tapSong, d.behavior.tapSong),
                 playedTap = p.enum(K.playedTap, d.behavior.playedTap),
+                queueTapSkips = p[K.queueTapSkips] ?: d.behavior.queueTapSkips,
                 carLyricsLines = p.enum(K.carLyricsLines, d.behavior.carLyricsLines),
                 carTranslation = p[K.carLyricsTranslation] ?: d.behavior.carTranslation,
                 carScreenOn = p[K.carScreenOn] ?: d.behavior.carScreenOn,
@@ -4124,6 +4145,7 @@ class SettingsRepository(
     fun setAddToQueue(v: AddToQueue) = edit { it[K.addToQueue] = v.name }
     fun setTapSong(v: TapSong) = edit { it[K.tapSong] = v.name }
     fun setPlayedTap(v: PlayedTap) = edit { it[K.playedTap] = v.name }
+    fun setQueueTapSkips(v: Boolean) = edit { it[K.queueTapSkips] = v }
     fun setCarLyricsLines(v: CarLyricsLines) = edit { it[K.carLyricsLines] = v.name }
     fun setCarScreenOn(v: Boolean) = edit { it[K.carScreenOn] = v }
     fun setPlayerScreenOn(v: Boolean) = edit { it[K.playerScreenOn] = v }

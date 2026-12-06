@@ -92,6 +92,7 @@ fun HomeLibraryPage(bottomPadding: Dp, find: String? = null, showBack: Boolean =
     val recentChanged = reset.add(tr(R.string.recently_played_shows), s.behavior.recentShows, d.behavior.recentShows, { it.label }) { prefs.setRecentShows(it) }
     val topButtons = HomeChoices.topButtons(s)
     val topButtonsChanged = reset.add(tr(R.string.buttons_at_the_top_of_home), topButtons, HomeChoices.topButtons(d), { it.label }) { HomeChoices.setTopButtons(prefs, it) }
+    val speedDialRowsChanged = reset.add(tr(R.string.speed_dial_rows), s.home.speedDialRows, d.home.speedDialRows, { it.toString() }) { prefs.setSpeedDialRows(it) }
     val keyboardChanged = reset.add(tr(R.string.open_the_keyboard), s.searchKeyboard, d.searchKeyboard, onOff) { prefs.setSearchKeyboard(it) }
     val arrangeDefault = d.searchSections to d.searchChips
     val arrangeChanged = reset.add(tr(R.string.arrange_search), s.searchSections to s.searchChips, arrangeDefault, asPrismComes(arrangeDefault)) { (sections, chips) ->
@@ -150,6 +151,11 @@ fun HomeLibraryPage(bottomPadding: Dp, find: String? = null, showBack: Boolean =
                 tr(R.string.buttons_at_the_top_of_home), TopButtons.entries, topButtons, { it.label },
                 info = tr(R.string.off_podcasts_opens_from_library_playlists), changed = topButtonsChanged,
             ) { HomeChoices.setTopButtons(prefs, it) }
+            // I196 (#730, 1.8.9.5): how many rows of tiles each Speed dial page shows (3, 5, or 6).
+            ChoiceRow(
+                tr(R.string.speed_dial_rows), listOf(3, 5, 6), s.home.speedDialRows, { it.toString() },
+                info = tr(R.string.speed_dial_rows_info), changed = speedDialRowsChanged,
+            ) { prefs.setSpeedDialRows(it) }
         }
         group(HlGroups.search) {
             SwitchRow(tr(R.string.open_the_keyboard), s.searchKeyboard, info = tr(R.string.ready_to_type_when_search_opens), changed = keyboardChanged) { prefs.setSearchKeyboard(it) }
@@ -394,6 +400,7 @@ val homeLibraryIndex: List<SettingEntry> by lazy {
         SettingEntry(page, g.home, tr(R.string.continue_line), tr(R.string.continue_album_resume_greeting_hide_context)),
         SettingEntry(page, g.home, tr(R.string.recently_played_shows), tr(R.string.recently_played_albums_playlists_songs_home)),
         SettingEntry(page, g.home, tr(R.string.buttons_at_the_top_of_home), words(R.string.podcasts_button, R.string.customize_button_at_the_top)),
+        SettingEntry(page, g.home, tr(R.string.speed_dial_rows), tr(R.string.speed_dial_rows_keywords)),
         // Search
         SettingEntry(page, g.search, tr(R.string.search)),
         SettingEntry(page, g.search, tr(R.string.open_the_keyboard), tr(R.string.search_typing)),

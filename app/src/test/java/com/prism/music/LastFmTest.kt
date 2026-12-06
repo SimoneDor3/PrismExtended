@@ -93,9 +93,25 @@ class LastFmTest {
             assertTrue("persisted loveUnavailable", lfm2.loveUnavailable.value)
             lfm2.liked(song, liked = true)
             assertEquals(1, calls.get())
+
+            // A week later love is tried once more (the listener may have taken Pro since): not off for good.
+            ctx.getSharedPreferences("lastfm", Context.MODE_PRIVATE).edit()
+                .putLong("love_unavailable_at", System.currentTimeMillis() - 8L * 24 * 60 * 60_000).commit()
+            val lfm3 = LastFm(ctx, http, scope, apiKey = "k", apiSecret = "s")
+            assertFalse("a week on, love is tried again", lfm3.loveUnavailable.value)
+            lfm3.liked(song, liked = true)
+            val retryBy = System.currentTimeMillis() + 5_000
+            while (calls.get() < 2 && System.currentTimeMillis() < retryBy) Thread.sleep(10)
+            assertEquals(2, calls.get())
         } finally {
             scope.cancel()
         }
+    }
+
+    @Test fun anOddErrorAnswerIsNotAnErrorCodeAndNeverThrows() {
+        assertEquals(null, LastFm.parseError("""{"error":{"code":6},"message":["x"]}"""))
+        assertEquals(6 to "error", LastFm.parseError("""{"error":6,"message":{"text":"x"}}"""))
+        assertEquals(null, LastFm.parseError("""{"recenttracks":{"track":[]}}"""))
     }
 
     @Test fun recentTracksPagePreservesLastFmErrorCodeOnHttpError() = runBlocking {

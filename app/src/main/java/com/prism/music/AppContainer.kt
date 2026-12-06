@@ -93,7 +93,8 @@ class PrismApp : Application(), coil3.SingletonImageLoader.Factory {
         super.onConfigurationChanged(newConfig)
         // Menus' labels and other text read once would stay in the old language (seen after a change in the phone's
         // Settings → Apps → Prism → Language): Prism starts again in the new one, as its own Language page does.
-        if (AppLanguage.changed(this, language, newConfig)) AppLanguage.restart(this)
+        // Only for a real change of language, and once (I205: the Fold6's restart loop).
+        language = AppLanguage.afterChange(this, language, newConfig)
     }
 
     /**
@@ -216,6 +217,12 @@ class PrismApp : Application(), coil3.SingletonImageLoader.Factory {
         // Diagnostics also watch the screen's thread (1.7.4, #100): work that holds it up long enough to drop frames is
         // logged with where it was. The test copy (".dev") also says so in logcat (PrismStall).
         com.prism.music.playback.AudioDiagnostics.init(this)
+        // A restart for a language change, said once the log is on (the playback service turns it on as it starts).
+        container.scope.launch {
+            kotlinx.coroutines.delay(10_000)
+            if (com.prism.music.playback.AudioDiagnostics.enabled) AppLanguage.takeRestartNote(this@PrismApp)
+                ?.let { com.prism.music.playback.AudioDiagnostics.log("language", "Prism restarted for a language change at $it") }
+        }
         // How the last run ended, when it wasn't a Java crash (killed for memory, ANR, native crash: #103), off the
         // main thread (an ANR's trace can be large).
         container.scope.launch(kotlinx.coroutines.Dispatchers.IO) { runCatching { CrashLog.recordExits(this@PrismApp) } }

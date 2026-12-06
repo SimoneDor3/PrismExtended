@@ -85,6 +85,7 @@ fun PlaybackPage(bottomPadding: Dp, find: String? = null, showBack: Boolean = tr
     val addToQueueChanged = reset.add(tr(R.string.add_to_queue_puts), s.behavior.addToQueue, d.behavior.addToQueue, { it.label }) { prefs.setAddToQueue(it) }
     val tapSongChanged = reset.add(tr(R.string.tap_song_title), s.behavior.tapSong, d.behavior.tapSong, { it.label }) { prefs.setTapSong(it) }
     val playedTapChanged = reset.add(tr(R.string.played_tap_title), s.behavior.playedTap, d.behavior.playedTap, { it.label }) { prefs.setPlayedTap(it) }
+    val queueTapSkipsChanged = reset.add(tr(R.string.queue_tap_skips_title), s.behavior.queueTapSkips, d.behavior.queueTapSkips, onOff) { prefs.setQueueTapSkips(it) }
     val shuffleButtonChanged = reset.add(tr(R.string.playback_shuffle_button), s.behavior.shuffleButton, d.behavior.shuffleButton, { it.label }) { prefs.setShuffleButton(it) }
     val keepShuffleChanged = reset.add(tr(R.string.playback_keep_shuffle), s.behavior.keepShuffle, d.behavior.keepShuffle, onOff) { prefs.setKeepShuffle(it) }
     val crossfadeChanged = reset.add(tr(R.string.crossfade), crossfade, SoundChoices.crossfade(d), { it.label }) {
@@ -169,6 +170,8 @@ fun PlaybackPage(bottomPadding: Dp, find: String? = null, showBack: Boolean = tr
                 tr(R.string.played_tap_title), PlayedTap.entries, s.behavior.playedTap, { it.label },
                 info = tr(R.string.played_tap_info), changed = playedTapChanged,
             ) { prefs.setPlayedTap(it) }
+            // I231 (1.8.9.5, #767): shuffled, a tap down "Next from" skips the songs above it.
+            SwitchRow(tr(R.string.queue_tap_skips_title), s.behavior.queueTapSkips, info = tr(R.string.queue_tap_skips_info), changed = queueTapSkipsChanged) { prefs.setQueueTapSkips(it) }
             ChoiceRow(
                 tr(R.string.playback_shuffle_button), ShuffleButton.entries, s.behavior.shuffleButton, { it.label },
                 info = tr(R.string.playback_shuffle_button_info), changed = shuffleButtonChanged,
@@ -256,7 +259,8 @@ fun PlaybackPage(bottomPadding: Dp, find: String? = null, showBack: Boolean = tr
  * "Last time: …" when the last blend didn't happen.
  */
 fun crossfadeInfo(last: MixRefusal?): String {
-    val base = tr(R.string.crossfade_choice_info) + "\n\n" + tr(R.string.automix_info)
+    // I208: where the per-song transition editor is, behind the ⓘ (settings show no visible notes).
+    val base = tr(R.string.crossfade_choice_info) + "\n\n" + tr(R.string.automix_info) + "\n\n" + tr(R.string.crossfade_transition_editor_hint)
     return if (last == null) base else base + "\n\n" + mixWhyLine(last.why)
 }
 
@@ -370,6 +374,8 @@ val playbackIndex: List<SettingEntry> by lazy {
             SettingEntry(page, shuffle, tr(R.string.tap_song_title), tr(R.string.tap_song_keywords) + " " + tr(R.string.tap_song_plays_the_list) + " " + tr(R.string.tap_song_keeps_the_queue)),
             // 1.8.9: I96.
             SettingEntry(page, shuffle, tr(R.string.played_tap_title), tr(R.string.played_tap_keywords) + " " + tr(R.string.played_tap_new_shuffle) + " " + tr(R.string.played_tap_keep_order)),
+            // 1.8.9.5: I231.
+            SettingEntry(page, shuffle, tr(R.string.queue_tap_skips_title), tr(R.string.queue_tap_skips_keywords)),
             // 1.8.4: D57, #416.
             SettingEntry(page, shuffle, tr(R.string.playback_shuffle_button), tr(R.string.playback_shuffle_keywords) + " " + tr(R.string.shuffle_button_both) + " " + tr(R.string.shuffle_button_only)),
             SettingEntry(page, shuffle, tr(R.string.playback_keep_shuffle), tr(R.string.playback_shuffle_keywords)),

@@ -4118,6 +4118,9 @@
     <string name="eq_custom">Custom</string>
     <!-- #519: on the Equalizer screen, when Android refuses the effects the equalizer needs. -->
     <string name="eq_refused">Android is refusing sound effects right now. Restarting the phone fixes it.</string>
+    <string name="compatible_equalizer">Compatible equalizer</string>
+    <string name="compatible_equalizer_info">Try this if there\'s no sound while the equalizer is on. It uses Android\'s plain equalizer, which works on more phones but has fewer bands (most have 5), so neighboring sliders are combined. Prism never turns this on by itself.</string>
+    <string name="compatible_equalizer_keywords">no sound silent equalizer compatibility plain 5 band</string>
     <string name="audio_quality_x">%1$s quality</string>
     <!-- A Look's areas, as listed in "Changes your theme, colors and icons". -->
     <string name="area_theme">theme</string>
@@ -5573,6 +5576,9 @@
     <string name="played_tap_keep_order">Keep the order</string>
     <string name="played_tap_info">New shuffle from it: the song plays and every other song follows it in a fresh order. Keep the order: the song plays again and the shuffled order carries on from there.</string>
     <string name="played_tap_keywords">shuffle played again reshuffle tap order previous history</string>
+    <string name="queue_tap_skips_title">Tapping ahead skips the songs above it</string>
+    <string name="queue_tap_skips_info">While shuffled, tapping a song further down Next from plays it and carries on down the list from there. The songs above it count as skipped and go back to Played, instead of playing after it.</string>
+    <string name="queue_tap_skips_keywords">queue next from tap jump skip songs above shuffle cursor advance</string>
     <string name="tap_song_title">Tapping a song in a list</string>
     <string name="tap_song_plays_the_list">Plays the list from that song</string>
     <string name="tap_song_keeps_the_queue">Plays it now, keeps your queue</string>
@@ -6076,6 +6082,13 @@
     <string name="look_canvas_brightness">Canvas brightness</string>
     <string name="look_lyrics_on_videos">Lyrics on music videos</string>
     <string name="look_lyrics_motion_speed">Lyric animation speed</string>
+    <!-- 1.8.9.5 (L1, I193): captions on music videos; the "Where lyrics show" sheet -->
+    <string name="ls_where_lyrics_show">Where lyrics show</string>
+    <string name="ls_where_lyrics_show_info">Places lyrics can appear besides the lyrics page and the line on the player. Each one is off until you turn it on.</string>
+    <string name="ls_where_lyrics_show_keywords">captions subtitles music video clip karaoke on screen</string>
+    <string name="ls_where_value_videos">Music videos</string>
+    <string name="ls_where_value_none">Only on the player</string>
+    <string name="lyrics_on_videos_info">The line being sung shows along the bottom of a playing music video, word by word where the song has it, with its translation under it when translation is on. Tap it to open the lyrics.</string>
     <!-- 1.8.9.5 (C6, I190, #728): Last.fm history import preview -->
     <plurals name="imp_lastfm_count">
         <item quantity="one">%1$s scrobble</item>
@@ -6092,4 +6105,52 @@
     <string name="selftest_fix_solver_sig">YouTube\'s player script didn\'t unlock the test link. Check for a Prism update.</string>
     <!-- 1.8.9.5 (C8, I172): Last.fm love requires Pro -->
     <string name="lastfm_love_needs_pro">Last.fm only allows this with a Pro subscription.</string>
+    <!-- 1.8.9.5 (L5, I174): Lyric animation speed -->
+    <string name="lyrics_motion_speed">Animation speed</string>
+    <string name="lyrics_motion_speed_info">How fast each word animates as it\'s sung. 1× matches the song\'s timing.</string>
+    <string name="lyrics_motion_speed_keywords">animation speed faster slower sweep karaoke</string>
+    <!-- 1.8.9.5 (L3, #700): Translated line on Android Auto -->
+    <string name="car_translated_line">Translated line</string>
+    <string name="car_translated_line_info">Shows the translated lyric under the original line on Android Auto while lyric translation is on.</string>
+    <string name="car_translated_line_keywords">android auto car translation translated lyrics</string>
+    <string name="car_needs_translation">Turn on Lyrics in the car and Translate into first</string>
+    <!-- 1.8.9.5 (I208): pointing to the per-song transition editor under Crossfade -->
+    <string name="crossfade_transition_editor_hint">To edit one transition by hand, open a playlist, tap ⋯ on a song, and choose Transition to the next song.</string>
+    <!-- 1.8.9.5 (§5 picks A): Canvas brightness, Canvas held-still reason, Tab bar color, Speed dial rows, Screen speed -->
+    <string name="canvas_brightness_info">How bright a full-screen canvas shows through its darkening. Lower makes the controls easier to read; 100% is the usual look.</string>
+    <string name="canvas_brightness_keywords">canvas brightness dark light dim scrim visibility</string>
+    <string name="canvas_held_battery_saver">Battery saver</string>
+    <string name="canvas_held_hot">Hot phone</string>
+    <string name="nav_bar_tint_usual">Usual</string>
+    <string name="nav_bar_tint_accent">Match the accent</string>
+    <string name="nav_bar_tint_info">Tints the tab bar\'s fill with your accent color.</string>
+    <string name="nav_bar_tint_keywords">tab bar navigation color accent tint fill</string>
+    <string name="speed_dial_rows">Speed dial rows</string>
+    <string name="speed_dial_rows_info">How many rows of tiles each Speed dial page shows on Home.</string>
+    <string name="speed_dial_rows_keywords">speed dial rows tiles home grid 3 5 6</string>
+    <string name="screen_speed">Screen speed</string>
+    <string name="screen_speed_phone">Phone decides</string>
+    <string name="screen_speed_fastest">Fastest</string>
+    <string name="screen_speed_60">60 Hz</string>
+    <string name="screen_speed_info">What refresh rate Prism asks your screen for while it\'s open. Performance mode and battery saver pause Fastest; 60 Hz saves battery.</string>
+    <string name="screen_speed_keywords">refresh rate hz 60 90 120 smooth scrolling fps battery</string>
+    <string name="lyric_share_count">%1$d of %2$d lines</string>
+    <string name="lyric_share_max">You can pick up to %1$d lines</string>
+    <string name="lyric_share_story">Story</string>
+    <string name="lyric_share_square">Square</string>
+    <string name="lyric_share_colors">Cover colors</string>
+    <string name="lyric_share_blur">Blurred cover</string>
+    <string name="lyric_share_button">Share</string>
+    <string name="lyric_share_cancel">Cancel</string>
+    <string name="lyric_share_chooser">Share lyric lines</string>
+    <string name="lyric_share_pick">Pick to share</string>
+    <string name="lyric_share_failed">Couldn\'t make the picture</string>
+    <!-- 1.8.9.5 (I144, #696): Spotify session card Followed artists row -->
+    <string name="spot_session_followed_artists_sub">With your own developer app or a data download</string>
+    <string name="spot_session_followed_artists_info">Signing in on Spotify\'s page only reads your liked songs and playlists. Bring your followed artists from a Spotify data download in Bring your history, or connect with your own developer app.</string>
+    <string name="spot_session_followed_artists_data">Spotify data download</string>
+    <string name="spot_session_followed_artists_data_sub">Open Bring your history to import from your Spotify export</string>
+    <string name="spot_session_followed_artists_own_app_sub">Connect with Spotify\'s official API (needs Spotify Premium)</string>
+    <!-- 1.8.9.5 (I127, #579): Cached songs row search keywords -->
+    <string name="dd_saved_while_playing_keywords">cached songs cache offline saved while playing</string>
 </resources>

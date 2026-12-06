@@ -51,6 +51,7 @@ class HomeLibraryPageTest : HomePagesHarness() {
     private val continueLine = t(R.string.continue_line)
     private val recentShows = t(R.string.recently_played_shows)
     private val topButtons = t(R.string.buttons_at_the_top_of_home)
+    private val speedDialRows = t(R.string.speed_dial_rows)
     private val keyboard = t(R.string.open_the_keyboard)
     private val arrangeSearch = t(R.string.arrange_search)
     private val look = t(R.string.hl_card_style)
@@ -80,7 +81,7 @@ class HomeLibraryPageTest : HomePagesHarness() {
         assertBudgets("defaults")
         // The ledger's layout with a fresh install's settings.
         assertEquals(groups, groupTitles())
-        assertEquals(listOf(4, 2, 2, 6, 4, 1), groupSizes())
+        assertEquals(listOf(5, 2, 2, 6, 4, 1), groupSizes())
         assertEquals("nothing differs from how Prism comes", 0, changedRows())
         // No group is named as the page; the jump chips are there (four or more groups).
         assertTrue(groupTitles().none { it == SettingsPageId.HOME_LIBRARY.title })
@@ -92,6 +93,8 @@ class HomeLibraryPageTest : HomePagesHarness() {
         assertEquals(RecentShows.SONGS.label, valueOf(recentShows))
         assertEquals(SettingsTags.ROW_PICK, typeOf(topButtons))
         assertEquals(TopButtons.BOTH.label, valueOf(topButtons))
+        assertEquals(SettingsTags.ROW_CHOICE, typeOf(speedDialRows))
+        assertEquals("3", valueOf(speedDialRows))
         assertEquals(SettingsTags.ROW_LINK, typeOf(arrangeSearch))
         assertEquals(SettingsTags.ROW_PICK, typeOf(look))
         assertEquals(ReplayCardStyle.WASH.label, valueOf(look))
@@ -124,6 +127,9 @@ class HomeLibraryPageTest : HomePagesHarness() {
         pick(topButtons, TopButtons.NONE.label)
         until("home_podcasts_button") { !it.home.podcastsButton && !it.home.customizeTopButton }
         assertEquals(TopButtons.NONE.label, valueOf(topButtons))
+        // speed_dial_rows
+        choose(speedDialRows, "5")
+        until("speed_dial_rows") { it.home.speedDialRows == 5 }
 
         // search_keyboard
         tap(keyboard)
@@ -228,30 +234,30 @@ class HomeLibraryPageTest : HomePagesHarness() {
     @Test fun resetThisPagePutsEveryRowBack() {
         val p = container.settings
         val d = AppSettings()
-        p.setHomeContinue(!d.home.continueLine); p.setRecentShows(RecentShows.COLLECTIONS); p.setHomePodcastsButton(false)
+        p.setHomeContinue(!d.home.continueLine); p.setRecentShows(RecentShows.COLLECTIONS); p.setHomePodcastsButton(false); p.setSpeedDialRows(5)
         p.setSearchKeyboard(!d.searchKeyboard); p.setSearchSections(d.searchSections - SearchSection.MOODS)
         p.setReplayCard(ReplayCardStyle.RING.name); p.setReplayGraph(ReplayGraph.DAYS)
         p.setLibraryTiles(d.library.tiles + LibraryTile.HISTORY); p.setLibraryTabView("ALBUMS", LibraryView.GRID); p.setLibraryColumns(LibraryColumns.THREE)
         p.setLibrarySubtitles(!d.library.subtitles); p.setLibraryStartTab("ALBUMS"); p.setMergeLikedVideos(!d.mergeLikedVideos)
         p.setPlaylistGenres(!d.behavior.playlistGenres); p.setFullWidthPictures(FullWidthPictures.ALBUMS_AND_PLAYLISTS); p.setLocatePlaying(true); p.setListRows(ListRows.LINES)
         p.setArtistBio(!d.behavior.artistBio)
-        until("everything changed") { it.behavior.artistBio != d.behavior.artistBio && it.home.continueLine != d.home.continueLine }
+        until("everything changed") { it.behavior.artistBio != d.behavior.artistBio && it.home.continueLine != d.home.continueLine && it.home.speedDialRows == 5 }
         showAt(PAGE)
         assertBudgets("everything changed")
-        assertEquals(listOf(4, 2, 2, 6, 4, 1), groupSizes())
+        assertEquals(listOf(5, 2, 2, 6, 4, 1), groupSizes())
         // Every row but the link to Customize Home (a screen of its own) differs, and says so.
-        assertEquals(18, changedRows())
+        assertEquals(19, changedRows())
         // The root's line is live and short.
         val line = SettingsPageId.HOME_LIBRARY.value(stored)
         assertTrue(line, t(R.string.hl_view_mixed) in line && line.length <= 30)
         assertTrue(SettingsPageId.HOME_LIBRARY.value(d), LibraryView.LIST.label in SettingsPageId.HOME_LIBRARY.value(d))
 
         val lines = resetLines(confirm = true)
-        assertEquals(lines.joinToString("\n"), 18, lines.size)
+        assertEquals(lines.joinToString("\n"), 19, lines.size)
         assertTrue(lines.toString(), lines.any { it.startsWith("$fullWidth: ${FullWidthPictures.ALBUMS_AND_PLAYLISTS.label} → ${FullWidthPictures.PLAYLISTS.label}") })
         until("the reset") { it.behavior == d.behavior && it.view == d.view }
         until("the reset") {
-            it.home.continueLine == d.home.continueLine && it.home.podcastsButton == d.home.podcastsButton && it.searchKeyboard == d.searchKeyboard &&
+            it.home.continueLine == d.home.continueLine && it.home.podcastsButton == d.home.podcastsButton && it.home.speedDialRows == d.home.speedDialRows && it.searchKeyboard == d.searchKeyboard &&
                 it.searchSections == d.searchSections && it.replayCard == d.replayCard && it.library.tiles == d.library.tiles &&
                 it.library.views == d.library.views && it.library.columns == d.library.columns && it.library.subtitles == d.library.subtitles &&
                 it.library.startTab == d.library.startTab && it.mergeLikedVideos == d.mergeLikedVideos && it.playlistHeroCover == d.playlistHeroCover

@@ -70,6 +70,10 @@ object LastFmPeek {
             total--
             if (total <= 0) return Peek(0, null, null, since)
             oldest = nth(total)
+        } else if (since != null && oldest == null) {
+            // The last page couldn't be read: the one brought last time is still in the count (Last.fm's `from` includes it).
+            total--
+            if (total <= 0) return Peek(0, null, null, since)
         }
         return Peek(total, first.plays.first().timestamp, oldest, since)
     }
