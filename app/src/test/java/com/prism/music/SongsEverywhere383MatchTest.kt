@@ -338,8 +338,8 @@ class SongsEverywhere383MatchTest {
         assertNull(YouTubeMusic.pickSongForVideo(video, listOf(s("a", "Kajalu Chellivaa", 240, "b", "Someone Else"))))
     }
 
-    // #588 / #670 (1.8.9): a video on the credited artist's own channel may run up to 180 s longer than its song.
-    @Test fun ownChannelVideoMayRunUpTo180SecondsLonger() {
+    // #588 / #670 (1.8.9): a video on the credited artist's own channel may run up to 240 s longer than its song.
+    @Test fun ownChannelVideoMayRunUpTo240SecondsLonger() {
         val godsPlan = listOf(s("FrsOnNxIrg8", "God's Plan", 199, "Scorpion", "Drake"))
         // Drake's own channel (357 s = 158 s longer): passes.
         assertEquals("FrsOnNxIrg8", YouTubeMusic.pickSongForVideo(v("xpVfcZ0ZcFM", "God's Plan", 357, "Drake"), godsPlan)?.id)
@@ -347,7 +347,7 @@ class SongsEverywhere383MatchTest {
         // Tribute or label channel: does NOT get the 180 s allowance.
         assertNull(YouTubeMusic.pickSongForVideo(v("x", "Drake - God's Plan", 357, "Drake Tribute"), godsPlan))
         assertNull(YouTubeMusic.pickSongForVideo(v("x", "Drake - God's Plan", 357, "Republic Records"), godsPlan))
-        // 181 s longer even on the artist's own channel: still refused.
-        assertNull(YouTubeMusic.pickSongForVideo(v("x", "God's Plan", 380, "Drake"), godsPlan))
+        // 241 s longer even on the artist's own channel: still refused (240 s since 1.8.9.5, I219).
+        assertNull(YouTubeMusic.pickSongForVideo(v("x", "God's Plan", 440, "Drake"), godsPlan))
     }
 }
