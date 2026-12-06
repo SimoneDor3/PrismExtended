@@ -81,8 +81,7 @@ fun TvSettingsScreen(
         // Right from the groups enters a group's settings at its first one (the design's path), whatever its height.
         val firstSetting = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
         LazyColumn(
-            Modifier.weight(1f).fillMaxHeight().tvGlass(TvShapes.panel).padding(20.dp)
-                .testTag("$TAG_SETTINGS/panel")
+            Modifier.weight(1f).fillMaxHeight().tvGlass(TvShapes.panel).testTag("$TAG_SETTINGS/panel").padding(20.dp)
                 .focusProperties { onEnter = { if (byDpad()) firstSetting.requestFocus() } }.focusGroup(),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {

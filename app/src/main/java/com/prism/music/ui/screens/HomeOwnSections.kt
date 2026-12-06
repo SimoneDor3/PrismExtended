@@ -215,7 +215,8 @@ object OwnSections {
             value = withContext(Dispatchers.IO) {
                 val (kind, id) = key.removePrefix(HomeSections.PIN_PREFIX).split(':', limit = 2).takeIf { it.size == 2 } ?: return@withContext null
                 when (kind) {
-                    "playlist", "album" -> c.offline.page(id)?.thumbnail
+                    "playlist" -> id.removePrefix("VL").let { bare -> c.offline.page(id) ?: c.offline.page(bare) ?: c.offline.page("VL$bare") }?.thumbnail
+                    "album" -> c.offline.page(id)?.thumbnail
                     HomeSections.HOLIDAY_PIN -> c.seasonal.mix(com.prism.music.data.seasonal.HolidayMixes.PREFIX + id)?.covers?.firstOrNull()
                     else -> null
                 }

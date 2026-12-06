@@ -62,6 +62,8 @@ import com.prism.music.ui.tv.TvSettingGroup
 import com.prism.music.ui.tv.TvSettingsScreen
 import com.prism.music.ui.tv.TvTheme
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import com.prism.music.ui.screens.settings.crossfadeInfo
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -257,16 +259,25 @@ class LooksSection3Test {
             val ids = searcher.matchIds("halo", Any())
             val flow = HistorySearch.rowsFlow(plays, ids, limit = 300)
 
-            val initial = flow.first()
-            assertEquals(listOf("halo"), initial.map { it.song.id })
+            // One live collector, as the History tab holds it: removal and Undo must reach it without a new query.
+            val seen = java.util.concurrent.CopyOnWriteArrayList<List<String>>()
+            val job = launch(kotlinx.coroutines.Dispatchers.IO) { flow.collect { rows -> seen += rows.map { it.song.id } } }
+            suspend fun waitFor(what: String, ok: (List<String>?) -> Boolean) {
+                val end = System.currentTimeMillis() + 5_000
+                while (!ok(seen.lastOrNull()) && System.currentTimeMillis() < end) kotlinx.coroutines.delay(20)
+                assertTrue("$what (seen $seen)", ok(seen.lastOrNull()))
+            }
+            waitFor("the search finds the play") { it == listOf("halo") }
+            val eventId = plays.historyOf(listOf("halo"), 10, 0).first().eventId
 
             // Remove the only play of that day while searching: row disappears.
-            val removed = HistoryRemoval.remove(db, listOf(initial.first().eventId))!!
-            assertTrue("removed play disappears from search results", flow.first().isEmpty())
+            val removed = HistoryRemoval.remove(db, listOf(eventId))!!
+            waitFor("removed play disappears from search results") { it?.isEmpty() == true }
 
             // Undo brings it back.
             HistoryRemoval.restore(db, removed)
-            assertEquals("Undo brings the play back", listOf("halo"), flow.first().map { it.song.id })
+            waitFor("Undo brings the play back") { it == listOf("halo") }
+            job.cancel()
         } finally {
             db.close()
         }
@@ -289,11 +300,9 @@ class LooksSection3Test {
         compose.waitForIdle()
         compose.onNode(hasText(tr(R.string.crossfade))).performClick()
         compose.waitForIdle()
-        assertEquals(
-            "Crossfade sheet shows the transition editor hint",
-            1,
-            compose.onAllNodes(hasText(hint)).fetchSemanticsNodes().size,
-        )
+        // Behind Crossfade's ⓘ, not a visible note (settings pages show explanations only behind ⓘ).
+        assertTrue("the ⓘ names the transition editor", crossfadeInfo(null).contains(hint))
+        assertEquals("no visible note in the sheet", 0, compose.onAllNodes(hasText(hint)).fetchSemanticsNodes().size)
     }
 
     // ------------------------------------------------------------------ TV Settings right margin
@@ -314,6 +323,6 @@ class LooksSection3Test {
         val root = compose.onRoot().getUnclippedBoundsInRoot()
         val panel = compose.onNode(hasTestTag("$TAG_SETTINGS/panel")).getUnclippedBoundsInRoot()
         val rightMargin = (root.right - panel.right).value
-        assertTrue("TV Settings right panel should have ~48 dp right margin, got $rightMargin dp", rightMargin >= 44f)
+        assertTrue("TV Settings right panel should have ~48 dp right margin, got $rightMargin dp", rightMargin in 46f..50f)
     }
 }
