@@ -71,7 +71,8 @@ internal object FloatingLyricsRules {
      */
     fun follows(lines: List<LyricLine>): Boolean {
         val sung = lines.filter { it.isSung }
-        return sung.isNotEmpty() && sung.map { it.timeMs }.distinct().size > 1
+        // One sung line (an interlude, a chant) has nothing to share its time with: it follows.
+        return sung.size == 1 || sung.map { it.timeMs }.distinct().size > 1
     }
 
     /** The bubble's text at [ms] of the song (the lyrics' time). Null: nothing to show (no lines). */
