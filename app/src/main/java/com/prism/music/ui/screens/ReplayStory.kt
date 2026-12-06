@@ -123,6 +123,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
@@ -154,8 +155,8 @@ internal class ReplayStory(
     /** Artists heard for the first time in this period (null for all time, where everyone is new). */
     val newArtists: List<ArtistPlays>?,
     val personality: Personality,
-    val topArtistImage: String?,
-    val topArtistType: ArtistType,
+    topArtistImage: String?,
+    topArtistType: ArtistType,
     /** A year's story: its Rewind, with the parts only a year has. */
     val rewind: Boolean = false,
     val months: List<com.prism.music.data.db.MonthTotal> = emptyList(),
@@ -163,7 +164,7 @@ internal class ReplayStory(
     val firstSong: com.prism.music.data.db.FirstPlay? = null,
     val seasons: List<com.prism.music.data.SeasonGenre> = emptyList(),
     val prism: com.prism.music.data.PrismYear = com.prism.music.data.PrismYear(),
-    val topLyric: String? = null,
+    topLyric: String? = null,
     val previousTopArtist: String? = null,
     val previousSongCount: Int? = null,
     /** "Includes Spotify" when an imported history is counted (1.8.1): every card says so. */
@@ -176,6 +177,13 @@ internal class ReplayStory(
     val finds: List<SongPlays> = emptyList(),
     val findCount: Int = finds.size,
 ) {
+    /** A line from the #1 song; a year's story can open before it's in and take it after ([fillRewindLater], I83). */
+    var topLyric: String? by mutableStateOf(topLyric)
+
+    /** The top artist's photo and typeface; a year's story can take them after it opened too ([fillRewindLater]). */
+    var topArtistImage: String? by mutableStateOf(topArtistImage)
+    var topArtistType: ArtistType by mutableStateOf(topArtistType)
+
     /** "PRISM REWIND" for a year, "PRISM REPLAY" otherwise. */
     val brandName: String get() = if (rewind) tr(R.string.prism_rewind) else tr(R.string.prism_replay)
     /** [brandName] and what else it counts. */
@@ -198,15 +206,25 @@ internal fun ReplayStory.shownMilestones(): List<Pair<com.prism.music.data.Rewin
 
 /** A year's Rewind as its story: kept (or just worked out) by [com.prism.music.data.Rewinds], plus the top artist's type. */
 private suspend fun loadRewindStory(c: AppContainer, year: Int): ReplayStory = withContext(Dispatchers.IO) {
+    val t0 = android.os.SystemClock.elapsedRealtime()
+    fun lap(what: String) = android.util.Log.i("PrismRewind", "$year $what at ${android.os.SystemClock.elapsedRealtime() - t0} ms")
     val s = c.rewind.snapshot(year)
+    lap("snapshot")
     val lead = s.artists.firstOrNull()
-    val leadPage = lead?.artistId?.let { id -> withTimeoutOrNull(5_000) { runCatching { c.ytm.artist(id) }.getOrNull() } }
-    val leadGenre = lead?.let { withTimeoutOrNull(3_000) { runCatching { c.meta.artistGenre(it.artistName) }.getOrNull() } }
-    val leadType = if (lead?.artistId != null) ArtistTypography.forArtist(lead.artistId, leadGenre, ArtistTypography.parseAudience(leadPage?.subscribers)) else ArtistTypography.standard
+    // The page the snapshot's photo came from, looked up once; a kept year waits for it as before, the year under way
+    // gives it a moment and takes it on the top artist's slide if it's slower (I83, [rewindArtistLater]).
+    val leadPage = lead?.artistId?.let { id ->
+        if (s.frozenAt < com.prism.music.data.RewindCalendar.bounds(year).second) withTimeoutOrNull(com.prism.music.data.Rewinds.ARTIST_WAIT_MS) { c.rewind.artistPage(id) }
+        else c.rewind.artistPage(id)
+    }
+    lap("artist page")
+    val leadType = leadType(c, lead, leadPage)
+    lap("genre")
     val photos = c.scope.launch {
         c.library.fetchArtistPhotos((s.artists.take(5) + (s.newArtists ?: emptyList()).take(6)).map { it.artistId to it.artistName })
     }
     withTimeoutOrNull(6_000) { photos.join() }
+    lap("photos")
     val genreSongs = s.genreSongs.mapNotNull { (g, id) -> s.songs.firstOrNull { it.songId == id }?.let { g to it } }.toMap()
     ReplayStory(
         period = Period.year(year), title = "$year",
@@ -214,7 +232,7 @@ private suspend fun loadRewindStory(c: AppContainer, year: Int): ReplayStory = w
         plays = s.plays, activeDays = s.activeDays, songCount = s.songCount, artistCount = s.artistCount,
         songs = s.songs, artists = s.artists, genres = s.genres.map { it.genre to it.ms }, genreSongs = genreSongs,
         habits = s.habits(), newArtists = s.newArtists, personality = s.personality,
-        topArtistImage = s.topArtistImage ?: leadPage?.takeIf { com.prism.music.data.ArtistPhotos.sameArtist(it.name, lead?.artistName.orEmpty()) }?.thumbnail, topArtistType = leadType,
+        topArtistImage = leadImage(s.topArtistImage, lead, leadPage), topArtistType = leadType,
         rewind = true, months = s.months, topAlbum = s.topAlbum, firstSong = s.firstSong, seasons = s.seasons, prism = s.prism,
         topLyric = s.topLyric, previousTopArtist = s.previousTopArtist, previousSongCount = s.previousSongCount,
         includes = includesLine(c),
@@ -225,6 +243,43 @@ private suspend fun loadRewindStory(c: AppContainer, year: Int): ReplayStory = w
 /** "Includes Spotify" while an imported history is counted (1.8.1). */
 private fun includesLine(c: AppContainer): String? =
     c.imports.counted.value.takeIf { it.isNotEmpty() }?.let { s -> tr(R.string.imp_includes, s.sortedBy { it.ordinal }.joinToString(", ") { it.label }) }
+
+/** The top artist's signature typeface, by their page's audience and genre (the standard one without an id). */
+private suspend fun leadType(c: AppContainer, lead: ArtistPlays?, page: com.prism.music.data.model.ArtistPage?): ArtistType {
+    if (lead?.artistId == null) return ArtistTypography.standard
+    val genre = withTimeoutOrNull(3_000) { runCatching { c.meta.artistGenre(lead.artistName) }.getOrNull() }
+    return ArtistTypography.forArtist(lead.artistId, genre, ArtistTypography.parseAudience(page?.subscribers))
+}
+
+/**
+ * The top artist's photo: the Rewind's own, else their page's (never another artist's: a song that linked the name to
+ * the wrong page, 1.8.8; a page whose title didn't read is taken as the Rewind takes it).
+ */
+internal fun leadImage(kept: String?, lead: ArtistPlays?, page: com.prism.music.data.model.ArtistPage?): String? {
+    if (kept != null || lead == null || page == null) return kept
+    return page.takeIf { com.prism.music.data.ArtistPhotos.couldBe(it.name, lead.artistName) || com.prism.music.data.ArtistPhotos.sameArtist(it.name, lead.artistName) }?.thumbnail
+}
+
+/**
+ * What a year's story that opened early still takes when it comes (I83): its #1 song's lyric line, and its top artist's
+ * photo and typeface when their page was slower than [com.prism.music.data.Rewinds.ARTIST_WAIT_MS]. Both are a slide
+ * or more in, so the story opens without waiting for them.
+ */
+internal suspend fun fillRewindLater(c: AppContainer, story: ReplayStory) {
+    if (!story.rewind) return
+    coroutineScope {
+        if (story.topLyric == null) launch {
+            runCatching { c.rewind.lyricLater(story.period.year)?.await() }.getOrNull()?.let { story.topLyric = it }
+        }
+        val lead = story.artists.firstOrNull()
+        if (story.topArtistImage == null && lead?.artistId != null) launch {
+            val page = c.rewind.artistPage(lead.artistId) ?: return@launch
+            val type = leadType(c, lead, page)
+            leadImage(null, lead, page)?.let { story.topArtistImage = it }
+            story.topArtistType = type
+        }
+    }
+}
 
 internal suspend fun loadReplayStory(c: AppContainer, period: Period): ReplayStory {
     if (period.isYear) return loadRewindStory(c, period.year)

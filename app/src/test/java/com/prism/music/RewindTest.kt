@@ -369,6 +369,55 @@ class RewindTest {
         }
     }
 
+    /**
+     * I83: the year under way opens before its #1 song's lyric line is in (the A16 waited 2-3 s for it), and takes it
+     * after: from then on it's the same Rewind as one that waited. A Rewind that's kept for good still waits.
+     */
+    @Test
+    fun theYearUnderWayTakesItsLyricLineAfterOpening() = kotlinx.coroutines.runBlocking {
+        val zone = ZoneId.of("Europe/Berlin")
+        val dir = Files.createTempDirectory("rewind").toFile()
+        try {
+            var now = ZonedDateTime.of(2026, 12, 6, 14, 0, 0, 0, zone).toInstant().toEpochMilli()
+            val keeper = com.prism.music.data.RewindKeeper(RewindStore(dir), { now }, { zone })
+            val spotify = stats(com.prism.music.data.imports.ImportSource.SPOTIFY)
+            // Waits only for one that's kept: Prism's own plays in a finished year.
+            assertFalse(keeper.keeps(2026, stats()))
+            assertFalse(keeper.keeps(2026, spotify))
+            assertTrue(keeper.keeps(2025, stats()))
+            assertFalse(keeper.keeps(2025, spotify))
+
+            val waited = snapshot0(2026, now).copy(plays = 50, topLyric = "the line")
+            val opened = keeper.snapshot(2026, stats()) { _, _ -> waited.copy(topLyric = null) }
+            assertEquals(null, opened.topLyric)
+            // Another Rewind's line (an older one of the same year) changes nothing.
+            keeper.fillLyric(2026, now - 1, "not this one")
+            keeper.fillLyric(2025, now, "not this one")
+            assertEquals(null, keeper.snapshot(2026, stats()) { _, _ -> error("worked out again") }.topLyric)
+            keeper.fillLyric(2026, now, "the line")
+            now += 60_000L
+            assertEquals(waited, keeper.snapshot(2026, stats()) { _, _ -> error("worked out again") })
+            // A line that's there isn't replaced.
+            keeper.fillLyric(2026, waited.frozenAt, "another")
+            assertEquals("the line", keeper.snapshot(2026, stats()) { _, _ -> error("worked out again") }.topLyric)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    /** I83: the top artist's photo, whether the page came in time or after the story opened: the same rule as before. */
+    @Test
+    fun theTopArtistsPhotoIsTheSameWhenItComesLate() {
+        val lead = com.prism.music.data.db.ArtistPlays("Taylor Swift", 10, 1_000, null, "UC1")
+        fun page(name: String) = com.prism.music.data.model.ArtistPage("UC1", name, "photo", null, null, emptyList(), null, null)
+        assertEquals("kept", com.prism.music.ui.screens.leadImage("kept", lead, page("Someone Else")))
+        assertEquals("photo", com.prism.music.ui.screens.leadImage(null, lead, page("Taylor Swift")))
+        // Another artist's page (a song that linked the name to the wrong one): never their photo.
+        assertEquals(null, com.prism.music.ui.screens.leadImage(null, lead, page("Someone Else")))
+        assertEquals(null, com.prism.music.ui.screens.leadImage(null, lead, null))
+        assertEquals(null, com.prism.music.ui.screens.leadImage(null, null, page("Taylor Swift")))
+    }
+
     companion object {
         fun snapshot0(year: Int, frozenAt: Long) = RewindSnapshot(
             year = year, frozenAt = frozenAt, totalMs = 0, plays = 0, activeDays = 0, songCount = 0, artistCount = 0,
