@@ -1,0 +1,58 @@
+{
+    "card": {
+        "kind": "artist",
+        "id": "UCtopartist01",
+        "title": "Top Artist",
+        "subtitle": "Artist • 65M monthly audience",
+        "thumbnail": "https://example.test/card-b"
+    },
+    "songs": [
+        {
+            "kind": "song",
+            "song": {
+                "id": "card0000001",
+                "title": "Card Song",
+                "artists": [
+                    {
+                        "name": "Artist One",
+                        "id": "UCartist0001"
+                    }
+                ],
+                "album": null,
+                "duration_sec": 190,
+                "thumbnail": null,
+                "is_video": false,
+                "explicit": false,
+                "is_episode": false,
+                "podcast_id": null,
+                "is_upload": false
+            },
+            "plays": 10000000
+        },
+        {
+            "kind": "song",
+            "song": {
+                "id": "top00000001",
+                "title": "Top Song",
+                "artists": [
+                    {
+                        "name": "Artist One",
+                        "id": "UCartist0001"
+                    }
+                ],
+                "album": {
+                    "title": "Debut",
+                    "id": "MPREb_debut001"
+                },
+                "duration_sec": 190,
+                "thumbnail": null,
+                "is_video": false,
+                "explicit": false,
+                "is_episode": false,
+                "podcast_id": null,
+                "is_upload": false
+            },
+            "plays": 2000000000
+        }
+    ]
+}

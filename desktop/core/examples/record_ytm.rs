@@ -1,31 +1,24 @@
-//! Records the owner's YouTube Music responses for the S0.4 tests (D-030). The recordings stay on this PC:
-//! `core/tests/fixtures/ytm/` is gitignored.
+//! Records the owner's YouTube Music responses for the S0.4 tests (D-030), through Prism's own InnerTube port
+//! (`ytm::client`), the same requests Android makes. The recordings stay on this PC: `core/tests/fixtures/ytm/` is
+//! gitignored.
 //!
 //! In PowerShell, without the cookie landing in shell history:
 //! `$env:PRISM_YTM_COOKIE = Read-Host -MaskInput; cargo run -p prism_core --example record_ytm`
-//! Optional: `PRISM_YTM_QUERY` (the search text; default: the first followed artist's name).
+//! Optional: `PRISM_YTM_QUERY` (the search text; default: the first followed artist's name), `PRISM_YTM_HL` and
+//! `PRISM_YTM_GL` (the language and country; default `en` and `US`).
 //!
-//! It saves raw response bodies only: no request, no headers. It refuses a body that holds any cookie value (8
-//! characters or more), neither saves nor uses it, and ends non-zero listing what was refused or missing, by name. It
-//! needs SAPISID in the cookie. It prints a fixed label per failure, never error text, the cookie or a request.
-//! ytmapi-rs 0.3.4 has no Home query, so Home is not recorded (a gap for M2's estimate).
+//! It saves raw response bodies only, exactly as returned: no request, no headers. It refuses a body that holds any
+//! cookie value (8 characters or more, quoted or not), neither saves nor uses it, and ends non-zero listing what was
+//! refused or missing, by name. It needs SAPISID in the cookie. It prints only a name, a byte count and an item count,
+//! or a fixed label per failure: never error text, the cookie or a request. Searches and suggestions go out without
+//! the account, as on Android. Every file is staged in memory and written at the end.
 
-use prism_core::ytm::{Ytm, parse};
-use serde_json::{Value, json};
+use prism_core::ytm::client::{InnerTube, Locale, Session};
+use prism_core::ytm::model::BrowseItem;
+use prism_core::ytm::{read, req};
+use serde_json::json;
 use std::fs;
 use std::path::PathBuf;
-use ytmapi_rs::auth::BrowserToken;
-use ytmapi_rs::common::{AlbumID, ArtistChannelID, LyricsID, PlaylistID, VideoID, YoutubeID};
-use ytmapi_rs::query::search::{
-    AlbumsFilter, ArtistsFilter, BasicSearch, CommunityPlaylistsFilter, FeaturedPlaylistsFilter,
-    PodcastsFilter, SongsFilter,
-};
-use ytmapi_rs::query::{
-    GetAlbumQuery, GetArtistQuery, GetHistoryQuery, GetLibraryAlbumsQuery,
-    GetLibraryArtistSubscriptionsQuery, GetLibraryPlaylistsQuery, GetLibraryUploadSongsQuery,
-    GetLyricsIDQuery, GetLyricsQuery, GetPlaylistTracksQuery, GetSearchSuggestionsQuery,
-    GetWatchPlaylistQuery, Query, SearchQuery,
-};
 
 /// Secret values to keep out of the files: every cookie value of 8 or more characters, with and without quotes.
 fn secrets(cookie: &str) -> Vec<String> {
@@ -45,17 +38,19 @@ fn secrets(cookie: &str) -> Vec<String> {
     out
 }
 
-/// Every file the recorder must produce.
-const NAMES: [&str; 20] = [
+/// Every file the recorder must produce: the 21 recordings and `ids.json`.
+const NAMES: [&str; 22] = [
     "library_playlists",
     "liked_songs",
     "history",
     "library_albums",
     "library_artists",
+    "library_track_artists",
     "library_uploads",
     "playlist",
     "album",
     "artist",
+    "home",
     "search_all",
     "search_songs",
     "search_albums",
@@ -93,67 +88,61 @@ impl Out {
         if self.refuse(name, &body) {
             return None;
         }
-        println!("{name}: recorded ({} bytes)", body.len());
+        match items_in(name, &body) {
+            Some(n) => println!("{name}: recorded ({} bytes, {n} items)", body.len()),
+            None => println!("{name}: recorded ({} bytes)", body.len()),
+        }
         self.staged.push((name.to_owned(), body.clone()));
         Some(body)
     }
 }
 
-/// The raw body of one query.
-async fn raw<Q: Query<BrowserToken>>(yt: &Ytm, query: &Q) -> Result<String, ytmapi_rs::Error> {
-    yt.api().raw_json_query::<Q>(query).await
+/// How many items the reader for `name` finds in `body`; `None` where no reader of this slice reads it.
+fn items_in(name: &str, body: &str) -> Option<usize> {
+    let v = read::read_json(body).ok()?;
+    Some(match name {
+        "library_playlists" => read::library_page(&v).items.len(),
+        "liked_songs" | "playlist" => read::playlist_songs(&v).items.len(),
+        "history" => read::songs(&v).len(),
+        "library_albums" => read::library_albums(&v).len(),
+        "library_artists" | "library_track_artists" => read::library_artists(&v).len(),
+        "library_uploads" => read::uploads(&v).items.len(),
+        "search_all" => {
+            let t = read::search_top(&v);
+            t.songs.len() + usize::from(t.card.is_some())
+        }
+        "search_songs"
+        | "search_albums"
+        | "search_artists"
+        | "search_featured_playlists"
+        | "search_community_playlists"
+        | "search_podcasts" => read::search(&v).items.len(),
+        "search_suggestions" => read::suggestions(&v).texts.len(),
+        _ => return None,
+    })
 }
 
-/// Requests, refuses a body with a secret, and (when `keep`) stages it. Prints a fixed label per failure kind,
-/// never the error text: it can hold the response body or the account's data.
-async fn fetch<Q: Query<BrowserToken>>(
+/// One request: asks, refuses a body with a secret, stages it. Prints a fixed label on failure, never the error text.
+async fn fetch(
     out: &mut Out,
-    yt: &Ytm,
+    yt: &InnerTube,
     name: &str,
-    query: &Q,
-    keep: bool,
+    request: &req::Request,
+    anonymous: bool,
 ) -> Option<String> {
-    let body = match raw(yt, query).await {
-        Ok(b) => b,
-        Err(_) => {
-            println!("{name}: request failed (no detail printed)");
-            return None;
-        }
+    let got = if anonymous {
+        yt.post_anonymous_raw(request).await
+    } else {
+        yt.post_raw(request).await
     };
-    if !keep {
-        return if out.refuse(name, &body) {
-            None
-        } else {
-            Some(body)
-        };
-    }
-    let body = out.stage(name, body)?;
-    // Parse the body again, offline, so the owner sees at once what ytmapi-rs cannot read.
-    if parse(body.clone(), query).is_err() {
-        println!("{name}: recorded, but ytmapi-rs does not parse it (no detail printed)");
-    }
-    Some(body)
+    let Ok(body) = got else {
+        println!("{name}: request failed (no detail printed)");
+        return None;
+    };
+    out.stage(name, body)
 }
 
-/// Parses a clean body for the ids that follow-up requests need. A failure is named, never detailed.
-fn parse_ids<Q: Query<BrowserToken>>(
-    name: &str,
-    body: Option<String>,
-    query: &Q,
-) -> Option<Q::Output> {
-    let body = body?;
-    match parse(body, query) {
-        Ok(v) => Some(v),
-        Err(_) => {
-            println!("{name}: cannot read ids from it; the recordings that need them are skipped");
-            None
-        }
-    }
-}
-
-/// An id that is not a user playlist: "LM", "SE", "RDxx" mixes, and anything else without a user prefix.
 fn is_user_playlist(id: &str) -> bool {
-    let id = id.strip_prefix("VL").unwrap_or(id);
     id.starts_with("PL") || id.starts_with("OLAK")
 }
 
@@ -175,13 +164,17 @@ async fn main() {
         );
         std::process::exit(2)
     }
-    let yt = match Ytm::from_cookie(&cookie).await {
-        Ok(y) => y,
-        Err(_) => {
-            eprintln!("Sign-in failed (no detail printed).");
-            std::process::exit(1)
-        }
-    };
+    let hl = std::env::var("PRISM_YTM_HL").unwrap_or_else(|_| "en".into());
+    let gl = std::env::var("PRISM_YTM_GL").unwrap_or_else(|_| "US".into());
+    let yt = InnerTube::new(
+        Some(Session {
+            cookie,
+            visitor_data: String::new(),
+            data_sync_id: String::new(),
+            auth_user: 0,
+        }),
+        Locale::new(&hl, &gl),
+    );
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/ytm");
     let mut out = Out {
         dir,
@@ -189,135 +182,155 @@ async fn main() {
         staged: Vec::new(),
         refused: Vec::new(),
     };
+    let parsed = |body: Option<String>| body.and_then(|b| read::read_json(&b).ok());
 
     // Library.
     let body = fetch(
         &mut out,
         &yt,
         "library_playlists",
-        &GetLibraryPlaylistsQuery,
-        true,
+        &req::browse("FEmusic_liked_playlists", None),
+        false,
     )
     .await;
-    let playlist_id = parse_ids("library_playlists", body, &GetLibraryPlaylistsQuery)
-        .and_then(|l| {
-            l.iter()
-                .map(|p| p.playlist_id.get_raw().to_owned())
+    let playlist_id = parsed(body)
+        .map(|v| {
+            read::library_page(&v)
+                .items
+                .iter()
+                .filter(|i| matches!(i, BrowseItem::Playlist { .. }))
+                .map(|i| i.id().to_owned())
                 .find(|id| is_user_playlist(id))
+                .unwrap_or_default()
         })
         .unwrap_or_default();
 
-    let liked_query = GetPlaylistTracksQuery::new(PlaylistID::from_raw("LM"));
-    let liked = fetch(&mut out, &yt, "liked_songs", &liked_query, true).await;
-    let video_id = liked
-        .and_then(|b| first_video_id(&serde_json::from_str::<Value>(&b).ok()?))
+    let body = fetch(
+        &mut out,
+        &yt,
+        "liked_songs",
+        &req::browse("VLLM", None),
+        false,
+    )
+    .await;
+    let video_id = parsed(body)
+        .and_then(|v| read::playlist_songs(&v).items.first().map(|s| s.id.clone()))
         .unwrap_or_default();
 
-    fetch(&mut out, &yt, "history", &GetHistoryQuery, true).await;
+    fetch(
+        &mut out,
+        &yt,
+        "history",
+        &req::browse("FEmusic_history", None),
+        false,
+    )
+    .await;
 
-    let albums_query = GetLibraryAlbumsQuery::default();
-    let body = fetch(&mut out, &yt, "library_albums", &albums_query, true).await;
-    let album_id = parse_ids("library_albums", body, &albums_query)
-        .and_then(|a| a.first().map(|x| x.album_id.get_raw().to_owned()))
+    let body = fetch(
+        &mut out,
+        &yt,
+        "library_albums",
+        &req::browse("FEmusic_liked_albums", None),
+        false,
+    )
+    .await;
+    let album_id = parsed(body)
+        .and_then(|v| {
+            read::library_albums(&v)
+                .iter()
+                .find(|i| matches!(i, BrowseItem::Album { .. }))
+                .map(|i| i.id().to_owned())
+        })
         .unwrap_or_default();
 
-    let artists_query = GetLibraryArtistSubscriptionsQuery::default();
-    let body = fetch(&mut out, &yt, "library_artists", &artists_query, true).await;
-    let (artist_id, artist_name) = parse_ids("library_artists", body, &artists_query)
-        .and_then(|a| {
-            a.first()
-                .map(|x| (x.channel_id.get_raw().to_owned(), x.name.clone()))
+    let body = fetch(
+        &mut out,
+        &yt,
+        "library_artists",
+        &req::browse("FEmusic_library_corpus_artists", None),
+        false,
+    )
+    .await;
+    let (artist_id, artist_name) = parsed(body)
+        .and_then(|v| {
+            read::library_artists(&v)
+                .iter()
+                .find(|i| matches!(i, BrowseItem::Artist { .. }))
+                .map(|i| (i.id().to_owned(), i.title().to_owned()))
         })
         .unwrap_or_default();
 
     fetch(
         &mut out,
         &yt,
+        "library_track_artists",
+        &req::browse("FEmusic_library_corpus_track_artists", None),
+        false,
+    )
+    .await;
+    fetch(
+        &mut out,
+        &yt,
         "library_uploads",
-        &GetLibraryUploadSongsQuery::default(),
-        true,
+        &req::browse("FEmusic_library_privately_owned_tracks", None),
+        false,
     )
     .await;
 
-    // Pages.
+    // Pages and Home.
     if !playlist_id.is_empty() {
-        let q = GetPlaylistTracksQuery::new(PlaylistID::from_raw(playlist_id.clone()));
-        fetch(&mut out, &yt, "playlist", &q, true).await;
+        let id = format!("VL{playlist_id}");
+        fetch(&mut out, &yt, "playlist", &req::browse(&id, None), false).await;
     }
     if !album_id.is_empty() {
-        let q = GetAlbumQuery::new(AlbumID::from_raw(album_id.clone()));
-        fetch(&mut out, &yt, "album", &q, true).await;
+        fetch(&mut out, &yt, "album", &req::browse(&album_id, None), false).await;
     }
     if !artist_id.is_empty() {
-        let q = GetArtistQuery::new(ArtistChannelID::from_raw(artist_id.clone()));
-        fetch(&mut out, &yt, "artist", &q, true).await;
+        fetch(
+            &mut out,
+            &yt,
+            "artist",
+            &req::browse(&artist_id, None),
+            false,
+        )
+        .await;
     }
+    fetch(
+        &mut out,
+        &yt,
+        "home",
+        &req::browse("FEmusic_home", None),
+        false,
+    )
+    .await;
 
-    // Search, one call per chip in design/search.md: All, Songs, Albums, Artists, Playlists, Podcasts.
+    // Search, one call per chip in design/search.md: All, Songs, Albums, Artists, Playlists, Podcasts. Without the account.
     let search_query = std::env::var("PRISM_YTM_QUERY").unwrap_or_else(|_| artist_name.clone());
     if !search_query.is_empty() {
-        let sq = || search_query.clone();
-        fetch(
-            &mut out,
-            &yt,
-            "search_all",
-            &SearchQuery::<BasicSearch>::from(sq()),
-            true,
-        )
-        .await;
-        fetch(
-            &mut out,
-            &yt,
-            "search_songs",
-            &SearchQuery::new_filtered(sq(), SongsFilter),
-            true,
-        )
-        .await;
-        fetch(
-            &mut out,
-            &yt,
-            "search_albums",
-            &SearchQuery::new_filtered(sq(), AlbumsFilter),
-            true,
-        )
-        .await;
-        fetch(
-            &mut out,
-            &yt,
-            "search_artists",
-            &SearchQuery::new_filtered(sq(), ArtistsFilter),
-            true,
-        )
-        .await;
-        fetch(
-            &mut out,
-            &yt,
-            "search_featured_playlists",
-            &SearchQuery::new_filtered(sq(), FeaturedPlaylistsFilter),
-            true,
-        )
-        .await;
-        fetch(
-            &mut out,
-            &yt,
-            "search_community_playlists",
-            &SearchQuery::new_filtered(sq(), CommunityPlaylistsFilter),
-            true,
-        )
-        .await;
-        fetch(
-            &mut out,
-            &yt,
-            "search_podcasts",
-            &SearchQuery::new_filtered(sq(), PodcastsFilter),
-            true,
-        )
-        .await;
+        use req::SearchFilter::*;
+        for (name, filter) in [
+            ("search_all", Top),
+            ("search_songs", Songs),
+            ("search_albums", Albums),
+            ("search_artists", Artists),
+            ("search_featured_playlists", FeaturedPlaylists),
+            ("search_community_playlists", Playlists),
+            ("search_podcasts", Podcasts),
+        ] {
+            fetch(
+                &mut out,
+                &yt,
+                name,
+                &req::search(&search_query, filter),
+                true,
+            )
+            .await;
+        }
         fetch(
             &mut out,
             &yt,
             "search_suggestions",
-            &GetSearchSuggestionsQuery::new(sq()),
+            &req::suggestions(&search_query),
             true,
         )
         .await;
@@ -326,16 +339,29 @@ async fn main() {
     // Radio and lyrics.
     let mut lyrics_id = String::new();
     if !video_id.is_empty() {
-        let q = GetWatchPlaylistQuery::new_from_video_id(VideoID::from_raw(video_id.clone()));
-        fetch(&mut out, &yt, "watch_playlist", &q, true).await;
-        let id_query = GetLyricsIDQuery::new(VideoID::from_raw(video_id.clone()));
-        let body = fetch(&mut out, &yt, "lyrics_id", &id_query, false).await;
-        if let Some(id) = parse_ids("lyrics_id", body, &id_query) {
-            lyrics_id = id.get_raw().to_owned();
+        let radio = format!("RDAMVM{video_id}");
+        let body = fetch(
+            &mut out,
+            &yt,
+            "watch_playlist",
+            &req::next(Some(&video_id), Some(&radio), None, None),
+            false,
+        )
+        .await;
+        if let Some(id) = parsed(body).and_then(|v| read::lyrics_browse_id(&v)) {
+            lyrics_id = id;
+        } else {
+            println!("watch_playlist: no lyrics id in it; lyrics is skipped");
         }
         if !lyrics_id.is_empty() {
-            let q = GetLyricsQuery::new(LyricsID::from_raw(lyrics_id.clone()));
-            fetch(&mut out, &yt, "lyrics", &q, true).await;
+            fetch(
+                &mut out,
+                &yt,
+                "lyrics",
+                &req::browse(&lyrics_id, None),
+                false,
+            )
+            .await;
         }
     }
 
@@ -343,6 +369,7 @@ async fn main() {
         "playlist_id": playlist_id,
         "album_id": album_id,
         "artist_channel_id": artist_id,
+        "artist_name": artist_name,
         "video_id": video_id,
         "lyrics_id": lyrics_id,
         "search_query": search_query,
@@ -369,24 +396,11 @@ async fn main() {
         .copied()
         .filter(|n| !written.iter().any(|w| w == n))
         .collect();
-    println!("Home: not recorded, ytmapi-rs 0.3.4 has no Home query.");
+    // `library_uploads` may hold nothing: the owner's account has no uploads. The file is still written.
     if !out.refused.is_empty() || !write_failed.is_empty() || !missing.is_empty() {
         eprintln!("Refused (cookie value in body): {:?}", out.refused);
         eprintln!("Write failed: {write_failed:?}");
-        eprintln!("Missing of the 20: {missing:?}");
+        eprintln!("Missing of the 22: {missing:?}");
         std::process::exit(1)
-    }
-}
-
-/// The first `videoId` anywhere in a raw body.
-fn first_video_id(v: &Value) -> Option<String> {
-    match v {
-        Value::Object(o) => o
-            .get("videoId")
-            .and_then(Value::as_str)
-            .map(str::to_owned)
-            .or_else(|| o.values().find_map(first_video_id)),
-        Value::Array(a) => a.iter().find_map(first_video_id),
-        _ => None,
     }
 }

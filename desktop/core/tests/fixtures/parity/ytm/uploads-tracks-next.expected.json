@@ -1,0 +1,25 @@
+{
+    "items": [
+        {
+            "id": "pageTwo0001",
+            "title": "Page Two Song",
+            "artists": [
+                {
+                    "name": "Nobody Linked",
+                    "id": null
+                }
+            ],
+            "album": null,
+            "duration_sec": 0,
+            "thumbnail": null,
+            "is_video": false,
+            "explicit": false,
+            "is_episode": false,
+            "podcast_id": null,
+            "is_upload": true
+        }
+    ],
+    "rows": 1,
+    "next": null,
+    "entities": {}
+}

@@ -1,0 +1,132 @@
+{
+    "context": {
+        "client": {
+            "clientName": "WEB_REMIX",
+            "clientVersion": "1.20260928.13.00",
+            "hl": "en",
+            "gl": "US",
+            "platform": "DESKTOP",
+            "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36"
+        },
+        "user": {}
+    },
+    "requests": [
+        {
+            "name": "browse_library",
+            "endpoint": "browse",
+            "body": {
+                "browseId": "FEmusic_liked_playlists"
+            }
+        },
+        {
+            "name": "browse_continuation",
+            "endpoint": "browse",
+            "body": {
+                "continuation": "TOKEN"
+            }
+        },
+        {
+            "name": "browse_liked",
+            "endpoint": "browse",
+            "body": {
+                "browseId": "VLLM"
+            }
+        },
+        {
+            "name": "search_top",
+            "endpoint": "search",
+            "body": {
+                "query": "test query"
+            }
+        },
+        {
+            "name": "search_songs",
+            "endpoint": "search",
+            "body": {
+                "query": "test query",
+                "params": "EgWKAQIIAWoMEA4QChADEAQQCRAF"
+            }
+        },
+        {
+            "name": "search_videos",
+            "endpoint": "search",
+            "body": {
+                "query": "test query",
+                "params": "EgWKAQIQAWoMEA4QChADEAQQCRAF"
+            }
+        },
+        {
+            "name": "search_albums",
+            "endpoint": "search",
+            "body": {
+                "query": "test query",
+                "params": "EgWKAQIYAWoMEA4QChADEAQQCRAF"
+            }
+        },
+        {
+            "name": "search_artists",
+            "endpoint": "search",
+            "body": {
+                "query": "test query",
+                "params": "EgWKAQIgAWoMEA4QChADEAQQCRAF"
+            }
+        },
+        {
+            "name": "search_featured_playlists",
+            "endpoint": "search",
+            "body": {
+                "query": "test query",
+                "params": "EgeKAQQoADgBagwQDhAKEAMQBBAJEAU="
+            }
+        },
+        {
+            "name": "search_playlists",
+            "endpoint": "search",
+            "body": {
+                "query": "test query",
+                "params": "EgeKAQQoAEABagwQDhAKEAMQBBAJEAU="
+            }
+        },
+        {
+            "name": "search_podcasts",
+            "endpoint": "search",
+            "body": {
+                "query": "test query",
+                "params": "EgWKAQJQAWoMEA4QChADEAQQCRAF"
+            }
+        },
+        {
+            "name": "search_episodes",
+            "endpoint": "search",
+            "body": {
+                "query": "test query",
+                "params": "EgWKAQJIAWoMEA4QChADEAQQCRAF"
+            }
+        },
+        {
+            "name": "search_continuation",
+            "endpoint": "search",
+            "body": {
+                "continuation": "TOKEN"
+            }
+        },
+        {
+            "name": "suggestions",
+            "endpoint": "music/get_search_suggestions",
+            "body": {
+                "input": "test query"
+            }
+        },
+        {
+            "name": "next_radio",
+            "endpoint": "next",
+            "body": {
+                "videoId": "dQw4w9WgXcQ",
+                "playlistId": "RDAMVMdQw4w9WgXcQ",
+                "isAudioOnly": true,
+                "enablePersistentPlaylistPanel": true,
+                "tunerSettingValue": "AUTOMIX_SETTING_NORMAL"
+            }
+        }
+    ]
+}

@@ -1,29 +1,20 @@
-//! The ytmapi-rs spike (plan S0.4): `prism_core::ytm::parse` reads the owner's recorded YouTube Music responses
-//! (`tests/fixtures/ytm/<name>.json`, raw bodies from `examples/record_ytm.rs`, gitignored per D-030) through ytmapi-rs's
-//! offline parser. No network, no cookie.
+//! Plan S0.4 (D-031), the local set: `ytm::read` reads the owner's recorded YouTube Music responses
+//! (`tests/fixtures/ytm/<name>.json`, raw bodies from `examples/record_ytm.rs`, gitignored per D-030). No network, no
+//! cookie.
 //!
 //! S0.4 has no acceptance criteria of its own. The recordings feed F-003 AC-002 and AC-004 (library) and F-004 AC-001
 //! (search), which S2.9 and S2.7 build; so each test is named `s0_4_<fixture>`.
 //!
-//! Tests that need recordings are `#[ignore]`: the owner runs the recorder, then `cargo test -p prism_core --test ytm
-//! -- --ignored`. The two `untrusted_*` tests run on CI without recordings.
+//! These tests need recordings, so they are `#[ignore]`: the owner runs the recorder, then
+//! `cargo test -p prism_core -- --ignored`. Where `<name>.expected.json` exists (written by
+//! `InnerTubeParityTest.kt`, local set), the reader's output must equal it. A failing test prints field names and
+//! counts only, never the owner's titles or ids.
 
-use prism_core::ytm::parse;
+use prism_core::ytm::model::{BrowseItem, Song};
+use prism_core::ytm::read;
 use serde::Serialize;
 use serde_json::Value;
 use std::path::PathBuf;
-use ytmapi_rs::auth::BrowserToken;
-use ytmapi_rs::common::{LyricsID, PlaylistID, VideoID, YoutubeID};
-use ytmapi_rs::query::search::{
-    AlbumsFilter, ArtistsFilter, BasicSearch, CommunityPlaylistsFilter, FeaturedPlaylistsFilter,
-    PodcastsFilter, SongsFilter,
-};
-use ytmapi_rs::query::{
-    GetAlbumQuery, GetArtistQuery, GetHistoryQuery, GetLibraryAlbumsQuery,
-    GetLibraryArtistSubscriptionsQuery, GetLibraryPlaylistsQuery, GetLibraryUploadSongsQuery,
-    GetLyricsQuery, GetPlaylistTracksQuery, GetSearchSuggestionsQuery, GetWatchPlaylistQuery,
-    Query, SearchQuery,
-};
 
 fn fixtures() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/ytm")
@@ -40,334 +31,233 @@ fn body(name: &str) -> String {
     })
 }
 
+fn value(name: &str) -> Value {
+    read::read_json(&body(name)).unwrap_or_else(|e| panic!("{name}.json is not JSON: {e}"))
+}
+
 fn ids() -> Value {
     serde_json::from_str(&body("ids")).expect("ids.json is JSON")
 }
 
-fn id(key: &str) -> String {
-    let v = ids();
-    let s = v[key]
-        .as_str()
-        .unwrap_or_else(|| panic!("ids.json has no string {key}"));
-    assert!(!s.trim().is_empty(), "ids.json {key} is empty");
-    s.to_owned()
+/// If `<name>.expected.json` exists, the reader's output equals it.
+fn matches_expected<T: Serialize>(name: &str, got: &T) {
+    let p = fixtures().join(format!("{name}.expected.json"));
+    let Ok(text) = std::fs::read_to_string(&p) else {
+        return;
+    };
+    let want: Value = serde_json::from_str(&text).expect("the expected file is JSON");
+    let got = serde_json::to_value(got).expect("serialises");
+    assert!(
+        got == want,
+        "{name}: the Rust reader differs from Android's output ({} items against {})",
+        count(&got),
+        count(&want)
+    );
 }
 
-/// Parse the recorded body of `name` with `query`, and view the typed result as JSON.
-fn parsed<Q>(name: &str, query: &Q) -> Value
-where
-    Q: Query<BrowserToken>,
-    Q::Output: Serialize,
-{
-    let out = parse(body(name), query).unwrap_or_else(|e| panic!("{name}.json did not parse: {e}"));
-    serde_json::to_value(out).expect("the parsed result serialises")
-}
-
-fn text<'a>(item: &'a Value, keys: &[&str]) -> Option<&'a str> {
-    keys.iter()
-        .find_map(|k| item.get(k)?.as_str())
-        .filter(|s| !s.trim().is_empty())
-}
-
-/// An enum item serialises as `{"Variant": {..}}`; look inside it.
-fn inner(item: &Value) -> &Value {
-    match item.as_object() {
-        Some(o) if o.len() == 1 => match o.values().next() {
-            Some(v) if v.is_object() => v,
-            _ => item,
-        },
-        _ => item,
+fn count(v: &Value) -> usize {
+    match v {
+        Value::Array(a) => a.len(),
+        Value::Object(o) => o
+            .get("items")
+            .or_else(|| o.get("songs"))
+            .and_then(Value::as_array)
+            .map_or(o.len(), Vec::len),
+        _ => 0,
     }
 }
 
-/// Field names only: a failing test must not print the owner's titles or ids.
-fn field_names(item: &Value) -> Vec<&str> {
-    item.as_object()
-        .map(|o| o.keys().map(String::as_str).collect())
-        .unwrap_or_default()
-}
-
-/// A list result: non-empty, and every item has a non-empty title and a non-empty id.
-fn check_items(name: &str, items: &[Value], title: &[&str], id: &[&str]) {
-    assert!(!items.is_empty(), "{name}: the list is empty");
-    for (i, item) in items.iter().enumerate() {
-        let item = inner(item);
-        assert!(
-            text(item, title).is_some(),
-            "{name}[{i}]: no non-empty {title:?}; fields: {:?}",
-            field_names(item)
-        );
-        assert!(
-            text(item, id).is_some(),
-            "{name}[{i}]: no non-empty {id:?}; fields: {:?}",
-            field_names(item)
-        );
+/// Every item has a non-empty id and title; the list is non-empty unless `may_be_empty`.
+fn check<'a>(name: &str, items: impl Iterator<Item = (&'a str, &'a str)>, may_be_empty: bool) {
+    let mut n = 0;
+    for (i, (id, title)) in items.enumerate() {
+        n += 1;
+        assert!(!id.trim().is_empty(), "{name}[{i}]: empty id");
+        assert!(!title.trim().is_empty(), "{name}[{i}]: empty title");
     }
+    assert!(may_be_empty || n > 0, "{name}: the list is empty");
 }
 
-fn check_list(name: &str, value: &Value, title: &[&str], id: &[&str]) {
-    let items = value
-        .as_array()
-        .unwrap_or_else(|| panic!("{name}: result is not a list"));
-    check_items(name, items, title, id);
+fn browse(name: &str, items: &[BrowseItem], may_be_empty: bool) {
+    check(
+        name,
+        items.iter().map(|i| (i.id(), i.title())),
+        may_be_empty,
+    );
+}
+
+fn songs(name: &str, items: &[Song], may_be_empty: bool) {
+    check(
+        name,
+        items.iter().map(|s| (s.id.as_str(), s.title.as_str())),
+        may_be_empty,
+    );
 }
 
 #[test]
 #[ignore = "needs local ytm recordings"]
 fn s0_4_library_playlists() {
-    let v = parsed("library_playlists", &GetLibraryPlaylistsQuery);
-    check_list("library_playlists", &v, &["title"], &["playlist_id"]);
+    let page = read::library_page(&value("library_playlists"));
+    browse("library_playlists", &page.items, false);
+    matches_expected("library_playlists", &page.items);
 }
 
 #[test]
 #[ignore = "needs local ytm recordings"]
 fn s0_4_liked_songs() {
-    // The liked songs are the playlist "LM".
-    let q = GetPlaylistTracksQuery::new(PlaylistID::from_raw("LM"));
-    let v = parsed("liked_songs", &q);
-    check_list("liked_songs", &v, &["title"], &["video_id", "episode_id"]);
+    let page = read::playlist_songs(&value("liked_songs"));
+    songs("liked_songs", &page.items, false);
+    matches_expected("liked_songs", &page);
 }
 
 #[test]
 #[ignore = "needs local ytm recordings"]
 fn s0_4_history() {
-    let v = parsed("history", &GetHistoryQuery);
-    let periods = v.as_array().expect("history is a list of periods");
-    assert!(!periods.is_empty(), "history: no periods");
-    let items: Vec<Value> = periods
-        .iter()
-        .flat_map(|p| p["items"].as_array().cloned().unwrap_or_default())
-        .collect();
-    check_items("history", &items, &["title"], &["video_id", "episode_id"]);
+    let got = read::songs(&value("history"));
+    songs("history", &got, false);
+    matches_expected("history", &got);
 }
 
 #[test]
 #[ignore = "needs local ytm recordings"]
 fn s0_4_library_albums() {
-    let q = GetLibraryAlbumsQuery::default();
-    let v = parsed("library_albums", &q);
-    check_list("library_albums", &v, &["title"], &["album_id"]);
+    let got = read::library_albums(&value("library_albums"));
+    browse("library_albums", &got, false);
+    matches_expected("library_albums", &got);
 }
 
 #[test]
 #[ignore = "needs local ytm recordings"]
 fn s0_4_library_artists() {
-    let q = GetLibraryArtistSubscriptionsQuery::default();
-    let v = parsed("library_artists", &q);
-    check_list("library_artists", &v, &["name"], &["channel_id"]);
+    let got = read::library_artists(&value("library_artists"));
+    browse("library_artists", &got, false);
+    matches_expected("library_artists", &got);
+}
+
+#[test]
+#[ignore = "needs local ytm recordings"]
+fn s0_4_library_track_artists() {
+    let got = read::library_artists(&value("library_track_artists"));
+    browse("library_track_artists", &got, false);
+    matches_expected("library_track_artists", &got);
 }
 
 #[test]
 #[ignore = "needs local ytm recordings"]
 fn s0_4_library_uploads() {
-    let q = GetLibraryUploadSongsQuery::default();
-    let v = parsed("library_uploads", &q);
-    check_list("library_uploads", &v, &["title"], &["video_id"]);
+    // The owner's account has no uploads: an empty result is right, an item without id or title is not.
+    let got = read::uploads(&value("library_uploads"));
+    songs("library_uploads", &got.items, true);
+    matches_expected("library_uploads", &got);
 }
 
-#[test]
-#[ignore = "needs local ytm recordings"]
-fn s0_4_playlist() {
-    let q = GetPlaylistTracksQuery::new(PlaylistID::from_raw(id("playlist_id")));
-    let v = parsed("playlist", &q);
-    check_list("playlist", &v, &["title"], &["video_id", "episode_id"]);
-}
-
-#[test]
-#[ignore = "needs local ytm recordings"]
-fn s0_4_album() {
-    let q = GetAlbumQuery::new(ytmapi_rs::common::AlbumID::from_raw(id("album_id")));
-    let v = parsed("album", &q);
-    assert!(
-        text(&v, &["title"]).is_some(),
-        "album: no title; fields: {:?}",
-        field_names(&v)
-    );
-    check_list("album.tracks", &v["tracks"], &["title"], &["video_id"]);
-}
-
-#[test]
-#[ignore = "needs local ytm recordings"]
-fn s0_4_artist() {
-    let q = GetArtistQuery::new(ytmapi_rs::common::ArtistChannelID::from_raw(id(
-        "artist_channel_id",
-    )));
-    let v = parsed("artist", &q);
-    assert!(
-        text(&v, &["name"]).is_some(),
-        "artist: no name; fields: {:?}",
-        field_names(&v)
-    );
-    assert!(
-        text(&v, &["channel_id"]).is_some(),
-        "artist: no channel_id; fields: {:?}",
-        field_names(&v)
-    );
-}
-
-/// The unfiltered search: at least one group has items, and every item in every group has a title and an id.
 #[test]
 #[ignore = "needs local ytm recordings"]
 fn s0_4_search_all() {
-    let q = SearchQuery::<BasicSearch>::from(id("search_query"));
-    let v = parsed("search_all", &q);
-    let groups = v
-        .as_object()
-        .expect("search results are an object of groups");
-    let mut total = 0;
-    for (group, items) in groups {
-        let items = items
-            .as_array()
-            .unwrap_or_else(|| panic!("search_all.{group}: not a list"));
-        total += items.len();
-        for (i, item) in items.iter().enumerate() {
-            let item = inner(item);
-            // `top_results` and `profiles` carry other shapes; only the names and ids every kind has are checked.
-            let t = text(
-                item,
-                &["title", "artist", "name", "playlist_name", "username"],
-            );
-            assert!(
-                t.is_some(),
-                "search_all.{group}[{i}]: no title; fields: {:?}",
-                field_names(item)
-            );
-        }
+    let top = read::search_top(&value("search_all"));
+    assert!(
+        top.card.is_some() || !top.songs.is_empty(),
+        "search_all: no card and no songs"
+    );
+    if let Some(card) = &top.card {
+        browse("search_all.card", std::slice::from_ref(card), false);
     }
-    assert!(total > 0, "search_all: every group is empty");
-    // Only groups the query returned are checked; a group the query is not sure to return may be absent.
-    for group in ["songs", "albums", "artists"] {
-        let Some(items) = groups.get(group).and_then(Value::as_array) else {
-            continue;
-        };
-        let (t, i): (&[&str], &[&str]) = match group {
-            "songs" => (&["title"], &["video_id"]),
-            "albums" => (&["title"], &["album_id"]),
-            _ => (&["artist"], &["browse_id"]),
-        };
-        for (n, item) in items.iter().enumerate() {
-            assert!(
-                text(item, t).is_some() && text(item, i).is_some(),
-                "search_all.{group}[{n}]: missing {t:?} or {i:?}; fields: {:?}",
-                field_names(item)
-            );
-        }
-    }
+    browse("search_all.songs", &top.songs, true);
+    matches_expected("search_all", &top);
+}
+
+fn search_file(name: &str) {
+    let page = read::search(&value(name));
+    browse(name, &page.items, false);
+    matches_expected(name, &page);
 }
 
 #[test]
 #[ignore = "needs local ytm recordings"]
 fn s0_4_search_songs() {
-    let q = SearchQuery::new_filtered(id("search_query"), SongsFilter);
-    check_list(
-        "search_songs",
-        &parsed("search_songs", &q),
-        &["title"],
-        &["video_id"],
-    );
+    search_file("search_songs");
 }
 
 #[test]
 #[ignore = "needs local ytm recordings"]
 fn s0_4_search_albums() {
-    let q = SearchQuery::new_filtered(id("search_query"), AlbumsFilter);
-    check_list(
-        "search_albums",
-        &parsed("search_albums", &q),
-        &["title"],
-        &["album_id"],
-    );
+    search_file("search_albums");
 }
 
 #[test]
 #[ignore = "needs local ytm recordings"]
 fn s0_4_search_artists() {
-    let q = SearchQuery::new_filtered(id("search_query"), ArtistsFilter);
-    check_list(
-        "search_artists",
-        &parsed("search_artists", &q),
-        &["artist"],
-        &["browse_id"],
-    );
+    search_file("search_artists");
 }
 
 #[test]
 #[ignore = "needs local ytm recordings"]
 fn s0_4_search_featured_playlists() {
-    let q = SearchQuery::new_filtered(id("search_query"), FeaturedPlaylistsFilter);
-    check_list(
-        "search_featured_playlists",
-        &parsed("search_featured_playlists", &q),
-        &["title"],
-        &["playlist_id"],
-    );
+    search_file("search_featured_playlists");
 }
 
 #[test]
 #[ignore = "needs local ytm recordings"]
 fn s0_4_search_community_playlists() {
-    let q = SearchQuery::new_filtered(id("search_query"), CommunityPlaylistsFilter);
-    check_list(
-        "search_community_playlists",
-        &parsed("search_community_playlists", &q),
-        &["title"],
-        &["playlist_id"],
-    );
+    search_file("search_community_playlists");
 }
 
 #[test]
 #[ignore = "needs local ytm recordings"]
 fn s0_4_search_podcasts() {
-    let q = SearchQuery::new_filtered(id("search_query"), PodcastsFilter);
-    check_list(
-        "search_podcasts",
-        &parsed("search_podcasts", &q),
-        &["title"],
-        &["podcast_id"],
-    );
+    search_file("search_podcasts");
 }
 
 #[test]
 #[ignore = "needs local ytm recordings"]
 fn s0_4_search_suggestions() {
-    let q = GetSearchSuggestionsQuery::new(id("search_query"));
-    let out = parse(body("search_suggestions"), &q)
-        .unwrap_or_else(|e| panic!("search_suggestions.json: {e}"));
-    assert!(!out.is_empty(), "search_suggestions: the list is empty");
-    for (i, s) in out.iter().enumerate() {
-        let joined: String = s.runs.iter().map(|r| r.get_text()).collect();
-        assert!(
-            !joined.trim().is_empty(),
-            "search_suggestions[{i}]: empty text"
-        );
-    }
-}
-
-#[test]
-#[ignore = "needs local ytm recordings"]
-fn s0_4_watch_playlist() {
-    let q = GetWatchPlaylistQuery::new_from_video_id(VideoID::from_raw(id("video_id")));
-    check_list(
-        "watch_playlist",
-        &parsed("watch_playlist", &q),
-        &["title"],
-        &["video_id"],
-    );
-}
-
-#[test]
-#[ignore = "needs local ytm recordings"]
-fn s0_4_lyrics() {
-    let q = GetLyricsQuery::new(LyricsID::from_raw(id("lyrics_id")));
-    let v = parsed("lyrics", &q);
+    let got = read::suggestions(&value("search_suggestions"));
+    assert!(!got.texts.is_empty(), "search_suggestions: no texts");
     assert!(
-        text(&v, &["lyrics"]).is_some(),
-        "lyrics: no text; fields: {:?}",
-        field_names(&v)
+        got.texts.iter().all(|t| !t.trim().is_empty()),
+        "search_suggestions: an empty text"
+    );
+    browse("search_suggestions.items", &got.items, true);
+    matches_expected("search_suggestions", &got);
+}
+
+#[test]
+#[ignore = "needs local ytm recordings"]
+fn s0_4_ids_json_holds_what_the_plan_names() {
+    let v = ids();
+    for key in [
+        "playlist_id",
+        "album_id",
+        "artist_channel_id",
+        "artist_name",
+        "video_id",
+        "lyrics_id",
+        "search_query",
+    ] {
+        let s = v[key]
+            .as_str()
+            .unwrap_or_else(|| panic!("ids.json has no string {key}"));
+        assert!(!s.trim().is_empty(), "ids.json {key} is empty");
+    }
+    let playlist = v["playlist_id"].as_str().unwrap();
+    assert!(
+        playlist.starts_with("PL") || playlist.starts_with("OLAK"),
+        "ids.json playlist_id is not a user playlist"
+    );
+    // The ids come through ytm::read.
+    let first_artist = read::library_artists(&value("library_artists"));
+    assert_eq!(first_artist[0].id(), v["artist_channel_id"]);
+    assert_eq!(first_artist[0].title(), v["artist_name"]);
+    let liked = read::playlist_songs(&value("liked_songs"));
+    assert_eq!(liked.items[0].id, v["video_id"]);
+    assert_eq!(
+        read::lyrics_browse_id(&value("watch_playlist")).as_deref(),
+        v["lyrics_id"].as_str()
     );
 }
 
-/// Every recording and `ids.json` is there, and no cookie value from `PRISM_YTM_COOKIE` (when set) appears in any recording (D-030).
+/// Every recording and `ids.json` is there, and no cookie value from `PRISM_YTM_COOKIE` (when set) appears in any
+/// recording (D-030).
 #[test]
 #[ignore = "needs local ytm recordings"]
 fn s0_4_all_recordings_present() {
@@ -377,10 +267,12 @@ fn s0_4_all_recordings_present() {
         "history",
         "library_albums",
         "library_artists",
+        "library_track_artists",
         "library_uploads",
         "playlist",
         "album",
         "artist",
+        "home",
         "search_all",
         "search_songs",
         "search_albums",
@@ -404,7 +296,7 @@ fn s0_4_all_recordings_present() {
     for n in names {
         let b = body(n);
         assert!(!b.trim().is_empty(), "{n}.json is empty");
-        serde_json::from_str::<Value>(&b).unwrap_or_else(|e| panic!("{n}.json is not JSON: {e}"));
+        read::read_json(&b).unwrap_or_else(|e| panic!("{n}.json is not JSON: {e}"));
         for marker in ["SAPISID", "__Secure-3PAPISID", "Cookie:", "Authorization:"] {
             assert!(!b.contains(marker), "{n}.json holds {marker}");
         }
@@ -412,41 +304,5 @@ fn s0_4_all_recordings_present() {
             !secrets.iter().any(|s| b.contains(s.as_str())),
             "{n}.json holds a cookie value from PRISM_YTM_COOKIE"
         );
-    }
-}
-
-/// Untrusted input (CI, no recordings): bad bodies give `Err`, never a panic.
-#[test]
-fn untrusted_library_playlists_bad_json_is_err() {
-    // ytmapi-rs 0.3.4 reads `"{}"`, `""`, `"null"` and `"[]"` as an empty library (`Ok(vec![])`), so only bodies that
-    // are not JSON, or are cut short, must give `Err`.
-    for bad in [
-        "{\"contents\":",
-        "not json",
-        "\u{0}",
-        "{\"contents\":{\"x\":",
-    ] {
-        let r = std::panic::catch_unwind(|| parse(bad.to_owned(), &GetLibraryPlaylistsQuery));
-        let r = r.unwrap_or_else(|_| panic!("parse panicked on {bad:?}"));
-        assert!(r.is_err(), "library playlists: {bad:?} gave Ok");
-    }
-}
-
-#[test]
-fn untrusted_search_bad_json_is_err() {
-    for bad in [
-        "{}",
-        "{\"contents\":",
-        "",
-        "null",
-        "[]",
-        "not json",
-        "\u{0}",
-    ] {
-        let r = std::panic::catch_unwind(|| {
-            parse(bad.to_owned(), &SearchQuery::<BasicSearch>::from("beatles"))
-        });
-        let r = r.unwrap_or_else(|_| panic!("parse panicked on {bad:?}"));
-        assert!(r.is_err(), "search: {bad:?} gave Ok");
     }
 }

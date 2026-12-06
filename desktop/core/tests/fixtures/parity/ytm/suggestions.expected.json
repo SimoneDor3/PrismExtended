@@ -1,0 +1,41 @@
+{
+    "texts": [
+        "test query",
+        "test query live",
+        "testing"
+    ],
+    "items": [
+        {
+            "kind": "song",
+            "song": {
+                "id": "sugg0000001",
+                "title": "Suggested Song",
+                "artists": [
+                    {
+                        "name": "Artist One",
+                        "id": "UCartist0001"
+                    }
+                ],
+                "album": {
+                    "title": "Debut",
+                    "id": "MPREb_debut001"
+                },
+                "duration_sec": 190,
+                "thumbnail": null,
+                "is_video": false,
+                "explicit": false,
+                "is_episode": false,
+                "podcast_id": null,
+                "is_upload": false
+            },
+            "plays": null
+        },
+        {
+            "kind": "artist",
+            "id": "UCsugg000001",
+            "title": "Suggested Artist",
+            "subtitle": "Artist",
+            "thumbnail": null
+        }
+    ]
+}

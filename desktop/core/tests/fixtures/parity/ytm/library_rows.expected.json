@@ -1,0 +1,23 @@
+[
+    {
+        "kind": "artist",
+        "id": "UCartistA0001",
+        "title": "Artist A",
+        "subtitle": "12 songs",
+        "thumbnail": "https://example.test/ar-a"
+    },
+    {
+        "kind": "artist",
+        "id": "UCartistB0002",
+        "title": "Artist B",
+        "subtitle": "3 songs",
+        "thumbnail": null
+    },
+    {
+        "kind": "artist",
+        "id": "UCartistC0003",
+        "title": "Artist C",
+        "subtitle": "Subscribed",
+        "thumbnail": null
+    }
+]

@@ -1,0 +1,128 @@
+{
+    "items": [
+        {
+            "kind": "song",
+            "song": {
+                "id": "srch0000001",
+                "title": "Popular Song",
+                "artists": [
+                    {
+                        "name": "Artist One",
+                        "id": "UCartist0001"
+                    }
+                ],
+                "album": {
+                    "title": "Debut",
+                    "id": "MPREb_debut001"
+                },
+                "duration_sec": 190,
+                "thumbnail": null,
+                "is_video": false,
+                "explicit": false,
+                "is_episode": false,
+                "podcast_id": null,
+                "is_upload": false
+            },
+            "plays": 189000000
+        },
+        {
+            "kind": "song",
+            "song": {
+                "id": "srch0000002",
+                "title": "Small Song",
+                "artists": [
+                    {
+                        "name": "Artist One",
+                        "id": "UCartist0001"
+                    }
+                ],
+                "album": null,
+                "duration_sec": 130,
+                "thumbnail": null,
+                "is_video": false,
+                "explicit": false,
+                "is_episode": false,
+                "podcast_id": null,
+                "is_upload": false
+            },
+            "plays": 1500
+        },
+        {
+            "kind": "song",
+            "song": {
+                "id": "srch0000003",
+                "title": "Concert Video",
+                "artists": [
+                    {
+                        "name": "Jack Johnson",
+                        "id": null
+                    }
+                ],
+                "album": null,
+                "duration_sec": 188,
+                "thumbnail": null,
+                "is_video": true,
+                "explicit": false,
+                "is_episode": false,
+                "podcast_id": null,
+                "is_upload": false
+            },
+            "plays": 120000000
+        },
+        {
+            "kind": "song",
+            "song": {
+                "id": "srch0000004",
+                "title": "Quiet Song",
+                "artists": [
+                    {
+                        "name": "Artist One",
+                        "id": "UCartist0001"
+                    }
+                ],
+                "album": null,
+                "duration_sec": 190,
+                "thumbnail": null,
+                "is_video": false,
+                "explicit": false,
+                "is_episode": false,
+                "podcast_id": null,
+                "is_upload": false
+            },
+            "plays": null
+        },
+        {
+            "kind": "album",
+            "id": "MPREb_found001",
+            "title": "Found Album",
+            "subtitle": "Album • Artist One • 2019",
+            "thumbnail": null,
+            "playlist_id": null
+        },
+        {
+            "kind": "artist",
+            "id": "UCfound00001",
+            "title": "Found Artist",
+            "subtitle": "Artist • 65M monthly audience",
+            "thumbnail": null
+        },
+        {
+            "kind": "playlist",
+            "id": "PLfound0001",
+            "title": "Found Playlist",
+            "subtitle": "Playlist • Someone • 40 songs",
+            "thumbnail": null,
+            "is_mix": false,
+            "seed_video_id": null,
+            "params": null
+        },
+        {
+            "kind": "podcast",
+            "id": "MPSPfound0001",
+            "title": "Found Show",
+            "subtitle": "Podcast • A Host",
+            "thumbnail": null
+        }
+    ],
+    "next": "SEARCHTOKEN"
+}

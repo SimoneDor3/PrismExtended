@@ -1,0 +1,52 @@
+{
+    "items": [
+        {
+            "id": "Uise6RPKoek",
+            "title": "A Sky Full Of Stars",
+            "artists": [
+                {
+                    "name": "Coldplay",
+                    "id": "FEmusic_library_privately_owned_artist_detaila_po_CICr2crg7OWpchIIY29sZHBsYXk"
+                },
+                {
+                    "name": "Avicii",
+                    "id": "FEmusic_library_privately_owned_artist_detaila_po_AVICII"
+                }
+            ],
+            "album": {
+                "title": "Ghost Stories",
+                "id": "FEmusic_library_privately_owned_release_detailb_po_GHOST"
+            },
+            "duration_sec": 268,
+            "thumbnail": "https://lh3.googleusercontent.com/upload-one=w120-h120",
+            "is_video": false,
+            "explicit": false,
+            "is_episode": false,
+            "podcast_id": null,
+            "is_upload": true
+        },
+        {
+            "id": "Dtffhy8WJgw",
+            "title": "Hold Me (Original Mix)",
+            "artists": [
+                {
+                    "name": "Jakko",
+                    "id": "FEmusic_library_privately_owned_artist_detaila_po_CICr2crg7OWpchIFamFra28"
+                }
+            ],
+            "album": null,
+            "duration_sec": 0,
+            "thumbnail": null,
+            "is_video": false,
+            "explicit": false,
+            "is_episode": false,
+            "podcast_id": null,
+            "is_upload": true
+        }
+    ],
+    "rows": 3,
+    "next": "HAND-TOKEN-2",
+    "entities": {
+        "Uise6RPKoek": "t_po_CICr2crg7OWpchDpjPjrBA"
+    }
+}

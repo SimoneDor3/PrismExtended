@@ -1,0 +1,52 @@
+[
+    {
+        "kind": "playlist",
+        "id": "PLroad0001",
+        "title": "Road Trip",
+        "subtitle": "Playlist • Me",
+        "thumbnail": "https://example.test/road-big",
+        "is_mix": false,
+        "seed_video_id": null,
+        "params": null
+    },
+    {
+        "kind": "playlist",
+        "id": "PLgym00002",
+        "title": "Gym Mix",
+        "subtitle": "Playlist • Me • 42 songs",
+        "thumbnail": null,
+        "is_mix": false,
+        "seed_video_id": null,
+        "params": null
+    },
+    {
+        "kind": "playlist",
+        "id": "RDEMstation3",
+        "title": "My Supermix",
+        "subtitle": "Station • Some Band, Other Band",
+        "thumbnail": null,
+        "is_mix": true,
+        "seed_video_id": null,
+        "params": "wAEB"
+    },
+    {
+        "kind": "playlist",
+        "id": "RDCLAK0004",
+        "title": "Chill Mix",
+        "subtitle": "Playlist",
+        "thumbnail": null,
+        "is_mix": false,
+        "seed_video_id": null,
+        "params": null
+    },
+    {
+        "kind": "playlist",
+        "id": "RDTMAK5uy_plain",
+        "title": "Plain Mix",
+        "subtitle": "Mix",
+        "thumbnail": null,
+        "is_mix": true,
+        "seed_video_id": null,
+        "params": "wAEB8gECGAE%3D"
+    }
+]

@@ -1,0 +1,139 @@
+[
+    {
+        "id": "song0000001",
+        "title": "Song With Album",
+        "artists": [
+            {
+                "name": "Artist One",
+                "id": "UCartist0001"
+            }
+        ],
+        "album": {
+            "title": "Debut",
+            "id": "MPREb_debut001"
+        },
+        "duration_sec": 190,
+        "thumbnail": "https://example.test/s1-b",
+        "is_video": false,
+        "explicit": false,
+        "is_episode": false,
+        "podcast_id": null,
+        "is_upload": false
+    },
+    {
+        "id": "vid00000001",
+        "title": "A Music Video",
+        "artists": [
+            {
+                "name": "Video Band",
+                "id": "UCvideo00001"
+            }
+        ],
+        "album": null,
+        "duration_sec": 245,
+        "thumbnail": null,
+        "is_video": true,
+        "explicit": false,
+        "is_episode": false,
+        "podcast_id": null,
+        "is_upload": false
+    },
+    {
+        "id": "song0000003",
+        "title": "Explicit Song",
+        "artists": [
+            {
+                "name": "Rapper",
+                "id": "UCrapper0001"
+            }
+        ],
+        "album": null,
+        "duration_sec": 179,
+        "thumbnail": null,
+        "is_video": false,
+        "explicit": true,
+        "is_episode": false,
+        "podcast_id": null,
+        "is_upload": false
+    },
+    {
+        "id": "upl00000001",
+        "title": "My Upload",
+        "artists": [
+            {
+                "name": "Me",
+                "id": null
+            }
+        ],
+        "album": null,
+        "duration_sec": 300,
+        "thumbnail": null,
+        "is_video": false,
+        "explicit": false,
+        "is_episode": false,
+        "podcast_id": null,
+        "is_upload": true
+    },
+    {
+        "id": "epi00000001",
+        "title": "Song Filed As Episode",
+        "artists": [
+            {
+                "name": "Some Singer",
+                "id": null
+            }
+        ],
+        "album": null,
+        "duration_sec": 213,
+        "thumbnail": null,
+        "is_video": true,
+        "explicit": false,
+        "is_episode": false,
+        "podcast_id": null,
+        "is_upload": false
+    },
+    {
+        "id": "epi00000002",
+        "title": "Real Episode",
+        "artists": [
+            {
+                "name": "The Show",
+                "id": null
+            }
+        ],
+        "album": null,
+        "duration_sec": 0,
+        "thumbnail": null,
+        "is_video": false,
+        "explicit": false,
+        "is_episode": true,
+        "podcast_id": "MPSPshow00001",
+        "is_upload": false
+    },
+    {
+        "id": "song0000007",
+        "title": "Unlinked Artists",
+        "artists": [
+            {
+                "name": "First",
+                "id": null
+            },
+            {
+                "name": "Second",
+                "id": null
+            },
+            {
+                "name": "Third",
+                "id": null
+            }
+        ],
+        "album": null,
+        "duration_sec": 190,
+        "thumbnail": null,
+        "is_video": false,
+        "explicit": false,
+        "is_episode": false,
+        "podcast_id": null,
+        "is_upload": false
+    }
+]

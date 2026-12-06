@@ -1,0 +1,26 @@
+[
+    {
+        "kind": "album",
+        "id": "MPREb_alb00001",
+        "title": "First Album",
+        "subtitle": "Album • Band One • 2020",
+        "thumbnail": "https://example.test/a1",
+        "playlist_id": "OLAKalbum001"
+    },
+    {
+        "kind": "album",
+        "id": "MPREb_alb00002",
+        "title": "Second Single",
+        "subtitle": "Single • Band Two • 2021",
+        "thumbnail": null,
+        "playlist_id": null
+    },
+    {
+        "kind": "album",
+        "id": "MPREb_alb00003",
+        "title": "앨범 제목",
+        "subtitle": "Album • 아이유 • 2026",
+        "thumbnail": null,
+        "playlist_id": null
+    }
+]

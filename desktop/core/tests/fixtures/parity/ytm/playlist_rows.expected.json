@@ -1,0 +1,69 @@
+{
+    "items": [
+        {
+            "id": "pl000000001",
+            "title": "Opening Track",
+            "artists": [
+                {
+                    "name": "Artist One",
+                    "id": "UCartist0001"
+                }
+            ],
+            "album": {
+                "title": "Debut",
+                "id": "MPREb_debut001"
+            },
+            "duration_sec": 190,
+            "thumbnail": "https://example.test/p1-b",
+            "is_video": false,
+            "explicit": false,
+            "is_episode": false,
+            "podcast_id": null,
+            "is_upload": false
+        },
+        {
+            "id": "pl000000002",
+            "title": "Second Track",
+            "artists": [
+                {
+                    "name": "Artist One",
+                    "id": "UCartist0001"
+                },
+                {
+                    "name": "Guest",
+                    "id": "UCguest00001"
+                }
+            ],
+            "album": null,
+            "duration_sec": 3723,
+            "thumbnail": null,
+            "is_video": false,
+            "explicit": false,
+            "is_episode": false,
+            "podcast_id": null,
+            "is_upload": false
+        },
+        {
+            "id": "pl000000001",
+            "title": "Opening Track",
+            "artists": [
+                {
+                    "name": "Artist One",
+                    "id": "UCartist0001"
+                }
+            ],
+            "album": {
+                "title": "Debut",
+                "id": "MPREb_debut001"
+            },
+            "duration_sec": 190,
+            "thumbnail": null,
+            "is_video": false,
+            "explicit": false,
+            "is_episode": false,
+            "podcast_id": null,
+            "is_upload": false
+        }
+    ],
+    "next": "PLTOKEN"
+}
