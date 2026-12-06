@@ -22,6 +22,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -31,7 +32,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.prism.music.R
-import com.prism.music.data.db.ImportMatchEntity
+import com.prism.music.data.db.ReviewRow
 import com.prism.music.data.imports.HistoryImporter
 import com.prism.music.data.imports.HistoryImports
 import com.prism.music.data.imports.ImportPreview
@@ -447,6 +448,7 @@ private fun SpotifyLiveRow() {
 fun ImportReviewScreen(bottomPadding: Dp) {
     val c = LocalContainer.current
     val review by c.imports.review.collectAsState(null)
+    val withMatch by c.imports.reviewWithCandidates.collectAsState(0)
     val context = androidx.compose.ui.platform.LocalContext.current
     var confirming by remember { mutableStateOf<Int?>(null) }
     var taking by remember { mutableStateOf(false) }
@@ -455,7 +457,6 @@ fun ImportReviewScreen(bottomPadding: Dp) {
         if (list == null) { item { com.prism.music.ui.components.LoadingState() }; return@SubPage }
         if (list.isEmpty()) { item { EmptyState(PrismIcons.Check, tr(R.string.imp_all_sorted), tr(R.string.imp_all_sorted_body)) }; return@SubPage }
         // #541 (1.8.8.5): every song at once, each with its first match, after one confirm.
-        val withMatch = list.count { HistoryImporter.candidatesOf(it).isNotEmpty() }
         if (withMatch > 0) item(key = "takeAll") {
             PrismOutlinedButton(onClick = { confirming = withMatch }, modifier = Modifier.testTag(IMPORT_TAKE_ALL), enabled = !taking) {
                 Text(tr(R.string.imp_take_best_for_all))
@@ -492,10 +493,11 @@ internal const val IMPORT_TAKE_ALL_YES = "import:takeAll:yes"
 internal const val IMPORT_PLAYLISTS = "import:playlists"
 
 @Composable
-private fun ReviewCard(m: ImportMatchEntity) {
+private fun ReviewCard(m: ReviewRow) {
     val c = LocalContainer.current
     val ui = LocalUi.current
-    val candidates = remember(m.candidates) { HistoryImporter.candidatesOf(m) }
+    // Each row reads its own candidates when it shows (#743): the list itself carries none.
+    val candidates by produceState(emptyList<Song>(), m.songKey) { value = runCatching { c.imports.candidatesFor(m.songKey) }.getOrDefault(emptyList()) }
     val length = m.durationMs.takeIf { it > 0 }?.let { tr(R.string.imp_length, clock(it / 1000)) }
     Group("${m.title} · ${m.artist}") {
         listOfNotNull(m.album, length).joinToString(" · ").takeIf { it.isNotBlank() }?.let { Note(it) }

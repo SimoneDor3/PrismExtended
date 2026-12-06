@@ -143,7 +143,13 @@ class HistoryImports(private val c: AppContainer) {
 
     val summaries: Flow<List<com.prism.music.data.db.ImportSummary>> = c.db.imports().summariesFlow()
     val statuses: Flow<List<com.prism.music.data.db.StatusCount>> = c.db.imports().statusFlow()
-    val review: Flow<List<com.prism.music.data.db.ImportMatchEntity>> = c.db.imports().reviewFlow()
+    val review: Flow<List<com.prism.music.data.db.ReviewRow>> = c.db.imports().reviewRowsFlow()
+    val reviewWithCandidates: Flow<Int> = c.db.imports().reviewWithCandidatesFlow()
+
+    /** One waiting song's candidates (read when its row shows, not with the list). */
+    suspend fun candidatesFor(key: String): List<Song> = withContext(Dispatchers.IO) {
+        HistoryImporter.candidatesOf(c.db.imports().candidatesOf(key))
+    }
 
     /** Reading files or Last.fm now: what's read so far (null when nothing is). */
     val reading = MutableStateFlow<Reading?>(null)
@@ -396,7 +402,7 @@ class HistoryImports(private val c: AppContainer) {
      * listed for it ([HistoryImporter.takeBest]), then the library follows once. Returns how many were taken.
      */
     suspend fun takeBestForAll(): Int = withContext(Dispatchers.IO) {
-        val n = importer.takeBest(c.db.imports().reviewFlow().first())
+        val n = importer.takeBestPaged()
         if (n > 0) applyLibrary()
         n
     }
