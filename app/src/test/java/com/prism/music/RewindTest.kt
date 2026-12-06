@@ -418,6 +418,72 @@ class RewindTest {
         assertEquals(null, com.prism.music.ui.screens.leadImage(null, null, page("Taylor Swift")))
     }
 
+    /** I83 second read: a lookup that ends without a page is dropped even when every caller had given up on it. */
+    @Test
+    fun aFailedArtistLookupIsTriedAgainEvenIfNobodyWasWaiting() = kotlinx.coroutines.runBlocking {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        var lookups = 0
+        val page = com.prism.music.data.model.ArtistPage("UC1", "A", "photo", null, null, emptyList(), null, null)
+        val cache = com.prism.music.data.ArtistPageCache(kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO)) { _ ->
+            lookups++
+            if (lookups == 1) { gate.await(); null } else page
+        }
+        // The only caller gives up (the 1.5 s cap) before the lookup is over.
+        assertNull(kotlinx.coroutines.withTimeoutOrNull(100) { cache.get("UC1") })
+        gate.complete(Unit)
+        val until = System.currentTimeMillis() + 5_000
+        while (cache.size > 0 && System.currentTimeMillis() < until) kotlinx.coroutines.delay(10)
+        assertEquals(0, cache.size)
+        assertEquals(page, cache.get("UC1"))
+        assertEquals(2, lookups)
+        // A page that came is shared, not looked up again.
+        assertEquals(page, cache.get("UC1"))
+        assertEquals(2, lookups)
+    }
+
+    /** I83 second read: a year that wasn't kept when its build began isn't kept by it, even if the clock crosses the finish meanwhile. */
+    @Test
+    fun aRewindBuiltWithoutWaitingIsNotKeptWhenTheYearEndsDuringTheBuild() = kotlinx.coroutines.runBlocking {
+        val zone = ZoneId.of("Europe/Berlin")
+        val dir = Files.createTempDirectory("rewind").toFile()
+        try {
+            var now = ZonedDateTime.of(2027, 1, 1, 5, 59, 0, 0, zone).toInstant().toEpochMilli()
+            val keeper = com.prism.music.data.RewindKeeper(RewindStore(dir), { now }, { zone })
+            val s = keeper.snapshot(2026, stats()) { y, _ ->
+                now = ZonedDateTime.of(2027, 1, 1, 6, 30, 0, 0, zone).toInstant().toEpochMilli()
+                snapshot0(y, now).copy(plays = 50)
+            }
+            assertEquals(50, s.plays)
+            assertTrue(RewindStore(dir).years().isEmpty())
+            // Opened again later, the year over, it's kept.
+            now += 11 * 60_000L
+            keeper.snapshot(2026, stats()) { y, _ -> snapshot0(y, now).copy(plays = 50) }
+            assertEquals(listOf(2026), RewindStore(dir).years())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    /** I83 second read: the late lyric line belongs to the #1 song it was looked up for, never another song's story. */
+    @Test
+    fun theLateLyricLineIsOnlyForItsOwnSong() {
+        val line = kotlinx.coroutines.CompletableDeferred<String?>("a line")
+        val later = com.prism.music.data.Rewinds.LaterLyric(2026, 1L, "song1", line)
+        assertEquals(line, later.lineFor(2026, "song1"))
+        assertNull(later.lineFor(2026, "song2"))
+        assertNull(later.lineFor(2026, null))
+        assertNull(later.lineFor(2025, "song1"))
+    }
+
+    /** I83 second read: the artist's page is still fetched late when the photo is there but the typeface is still the standard one. */
+    @Test
+    fun theArtistPageIsFetchedLateForAMissingPhotoOrTypeface() {
+        assertTrue(com.prism.music.ui.screens.artistLaterNeeded(null, true))
+        assertTrue(com.prism.music.ui.screens.artistLaterNeeded("photo", true))
+        assertTrue(com.prism.music.ui.screens.artistLaterNeeded(null, false))
+        assertFalse(com.prism.music.ui.screens.artistLaterNeeded("photo", false))
+    }
+
     companion object {
         fun snapshot0(year: Int, frozenAt: Long) = RewindSnapshot(
             year = year, frozenAt = frozenAt, totalMs = 0, plays = 0, activeDays = 0, songCount = 0, artistCount = 0,

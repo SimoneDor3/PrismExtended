@@ -241,8 +241,10 @@ class RewindKeeper(
         if (prismOnly) store.load(year)?.let { return it }
         val sources = stats.sources.toSet()
         recent?.takeIf { it.year == year && clock() - it.frozenAt in 0 until RECENT_MS && recentSources == sources }?.let { return it }
+        // Decided before the build: a year that wasn't kept when it began isn't kept by it, however long it took.
+        val keep = keeps(year, stats)
         val s = build(year, stats)
-        if (keeps(year, stats) && s.plays > 0) runCatching { store.save(s) }.onFailure { android.util.Log.w("PrismRewind", "couldn't keep Rewind $year", it) }
+        if (keep && s.plays > 0) runCatching { store.save(s) }.onFailure { android.util.Log.w("PrismRewind", "couldn't keep Rewind $year", it) }
         else { recent = s; recentSources = sources }
         return s
     }

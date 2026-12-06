@@ -217,7 +217,7 @@ private suspend fun loadRewindStory(c: AppContainer, year: Int): ReplayStory = w
         if (s.frozenAt < com.prism.music.data.RewindCalendar.bounds(year).second) withTimeoutOrNull(com.prism.music.data.Rewinds.ARTIST_WAIT_MS) { c.rewind.artistPage(id) }
         else c.rewind.artistPage(id)
     }
-    lap("artist page")
+    lap("page")
     val leadType = leadType(c, lead, leadPage)
     lap("genre")
     val photos = c.scope.launch {
@@ -269,17 +269,20 @@ internal suspend fun fillRewindLater(c: AppContainer, story: ReplayStory) {
     if (!story.rewind) return
     coroutineScope {
         if (story.topLyric == null) launch {
-            runCatching { c.rewind.lyricLater(story.period.year)?.await() }.getOrNull()?.let { story.topLyric = it }
+            runCatching { c.rewind.lyricLater(story.period.year, story.songs.firstOrNull()?.songId)?.await() }.getOrNull()?.let { story.topLyric = it }
         }
         val lead = story.artists.firstOrNull()
-        if (story.topArtistImage == null && lead?.artistId != null) launch {
+        if (lead?.artistId != null && artistLaterNeeded(story.topArtistImage, story.topArtistType.key == ArtistTypography.standard.key)) launch {
             val page = c.rewind.artistPage(lead.artistId) ?: return@launch
             val type = leadType(c, lead, page)
-            leadImage(null, lead, page)?.let { story.topArtistImage = it }
+            if (story.topArtistImage == null) leadImage(null, lead, page)?.let { story.topArtistImage = it }
             story.topArtistType = type
         }
     }
 }
+
+/** Whether the top artist's page is still worth fetching late: no photo yet, or the typeface is still the standard one. */
+internal fun artistLaterNeeded(image: String?, standardType: Boolean): Boolean = image == null || standardType
 
 internal suspend fun loadReplayStory(c: AppContainer, period: Period): ReplayStory {
     if (period.isYear) return loadRewindStory(c, period.year)
