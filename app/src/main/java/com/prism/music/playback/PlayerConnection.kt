@@ -1183,11 +1183,14 @@ class PlayerConnection(private val context: Context, private val c: AppContainer
         val ahead = pos > order.indexOf(p.currentMediaItemIndex)
         val playedAfter = order.getOrNull(pos - 1)?.takeIf { pos > 0 }?.let { p.getMediaItemAt(it).mediaId }
         val playedBefore = order.getOrNull(pos + 1)?.takeIf { pos >= 0 }?.let { p.getMediaItemAt(it).mediaId }
+        // I242: the playing song with nothing after it: the player goes back to the first song, so "on its side of the
+        // playing song" would put it back at the top. Its place is the end.
+        val wasLast = index == p.currentMediaItemIndex && playedBefore == null
         removeAt(index)
         return {
             withPlayer { q ->
                 val now = playOrder(q)
-                val spot = QueueEdit.undoSpot(
+                val spot = if (wasLast) now.size else QueueEdit.undoSpot(
                     now.map { q.getMediaItemAt(it).mediaId }, now.indexOf(q.currentMediaItemIndex), playedAfter, playedBefore, ahead,
                     near = pos.coerceAtLeast(0),
                 )

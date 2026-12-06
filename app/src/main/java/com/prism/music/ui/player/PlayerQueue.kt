@@ -108,6 +108,19 @@ fun InlineQueue(onRevealPlayer: () -> Unit, onHidePlayer: () -> Unit, modifier: 
     var undo by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
     LaunchedEffect(undo) { if (undo != null) { kotlinx.coroutines.delay(8_000); undo = null } }
     val remove: (QueueEntry) -> Unit = { entry -> pc.removeForUndo(entry.index)?.let { undo = entry.song.title to it } }
+    // I242 (#771): "Not for me" from a song's ⋯ here takes it out too (the playing one: on to the next). Undo puts it back,
+    // takes the mark off, and likes it again if marking it is what unliked it.
+    val notForMe: (QueueEntry) -> Unit = { entry ->
+        val liked = c.library.isLiked(entry.song.id)
+        c.library.setDisliked(entry.song, true)
+        pc.removeForUndo(entry.index)?.let { putBack ->
+            undo = entry.song.title to {
+                putBack()
+                c.library.setDisliked(entry.song, false)
+                if (liked) c.library.setLiked(entry.song, true)
+            }
+        }
+    }
 
     // A queue made for editing (R11, #159): hold a song to pick several and move or take them out together; each song's
     // ⋯ has the same for one; "Lock" keeps the order still (no drag handles, no swiping away) while you scroll.
@@ -133,6 +146,7 @@ fun InlineQueue(onRevealPlayer: () -> Unit, onHidePlayer: () -> Unit, modifier: 
                 com.prism.music.ui.components.SheetItem(PrismIcons.Close, tr(R.string.remove_from_the_queue)) { remove(e) },
                 com.prism.music.ui.components.SheetItem(PrismIcons.Delete, tr(R.string.clear_everything_after_this), danger = true) { pc.clearAfter(e.index) },
             ),
+            onNotForMe = { notForMe(e) },
         ) { menuFor = null }
     }
     adding?.let { songs -> com.prism.music.ui.components.PlaylistPicker(songs, tr(R.string.from_your_queue)) { adding = null } }
