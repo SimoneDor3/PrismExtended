@@ -117,7 +117,7 @@ object LookCode {
         val t = text ?: return null
         val at = t.indexOf(PREFIX)
         if (at < 0) return null
-        val body = t.substring(at + PREFIX.length).takeWhile { it.isLetterOrDigit() || it == '-' || it == '_' }
+        val body = codeBody(t.substring(at + PREFIX.length))
         return if (body.isEmpty()) null else PREFIX + body
     }
 
@@ -544,4 +544,22 @@ object LookLabels {
         val count = rows?.coerceAtLeast(1) ?: changed.size
         return if (count == 1) one else tr(R.string.and_more_4, one, count - 1)
     }
+}
+
+private const val BACKSLASH = '\\'
+
+/**
+ * The code body at the start of [rest]: letters, digits, "-" and "_". Reddit's Markdown writes "_" and "-" as `\_` and `\-`
+ * when a code is copied from a comment, so a backslash right before either is dropped instead of ending the code.
+ */
+internal fun codeBody(rest: String): String {
+    val sb = StringBuilder()
+    var i = 0
+    while (i < rest.length) {
+        val c = rest[i]
+        if (c == BACKSLASH && i + 1 < rest.length && (rest[i + 1] == '_' || rest[i + 1] == '-')) { i++; continue }
+        if (c.isLetterOrDigit() || c == '-' || c == '_') sb.append(c) else break
+        i++
+    }
+    return sb.toString()
 }
