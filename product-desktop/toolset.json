@@ -1,5 +1,5 @@
 {
-  "stack": ["rust", "rune", "tokio", "rusqlite", "ytmapi-rs", "yt-dlp", "libmpv"],
+  "stack": ["rust", "rune", "tokio", "rusqlite", "innertube (Rust port of Android)", "reqwest", "yt-dlp", "libmpv"],
   "tests": ["cargo test", "rune headless render (PNG + element tree)", "cargo clippy", "rustfmt"],
   "ecc": {
     "reviewer": "rust-reviewer",
