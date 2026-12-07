@@ -185,16 +185,43 @@ class YouTubeMusic(
          * I219 (1.8.9.5): what a bracket may say about a release's wording without naming another recording: "Gin and Juice
          * (Explicit)", "(Clean)". Only inside brackets (a song can be named "Clean"), and only these words alone.
          */
-        private val EDITION_WORDS = setOf("explicit", "clean", "uncensored", "censored", "dirty")
+        private val EDITION_WORDS = setOf("explicit", "clean", "uncensored", "censored", "dirty", "edited")
+        /** What a video's own label may add in its bracket: "(Official HD Video - Edited)", "(Official Video - Extended Version)". */
+        private val VIDEO_CUT_WORDS = setOf("version", "extended", "original", "full")
+        /** Whole brackets that describe a music video's staging: "NKEMAKONAM (THE MOVIE)". */
+        private val FILM_PHRASES = setOf("the movie", "short film", "the short film")
+        /**
+         * I219: the cut a release is sold as, not another recording: YouTube Music has Stromae's "Alors on danse" only as
+         * "(Radio Edit)". Taken only when no song of the plain title fits.
+         */
+        private val RELEASE_TAG = Regex("""\s*[(\[]\s*(?:radio edit|radio version|single version|single edit|album version)\s*[)\]]""", RegexOption.IGNORE_CASE)
+        /** "… ft. Joeboy & Kuami Eugene" outside brackets (up to the next bracket). */
+        private val OPEN_FEAT = Regex("""\s(?:ft\.|feat\.|featuring\s)[^(\[|]*""", RegexOption.IGNORE_CASE)
+        /** A take word an unbracketed "ft. …" may run into ("Water ft. Travis Scott Remix"): then it isn't dropped (second read). */
+        private val TAKE_TAIL = Regex("""\b(?:remix|mix|live|acoustic|version|edit|slowed|sped|reverb|instrumental|cover|karaoke|extended|demo|session|unplugged|rework|vip|bootleg|flip|refix)\b""", RegexOption.IGNORE_CASE)
+        /** A title that calls itself the official video: "(Official Music Video)", "Official HD Video". */
+        private val OFFICIAL_VIDEO = Regex("""\bofficial\b[\p{L}\s]{0,12}\bvideo\b""", RegexOption.IGNORE_CASE)
+
+        /** Whether a bracket's text ([inside], lowercase) says nothing about which recording it is. */
+        private fun saysNothingOfTheTake(inside: String): Boolean {
+            val words = inside.split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
+            if (words.isEmpty()) return false
+            // "(Official Video)" is the video's.
+            if (words.all { it in VIDEO_WORDS }) return true
+            // "(Explicit)", "(Dirty Version)"; with "video" in it, the video's own cut too.
+            if (words.all { it in VIDEO_WORDS || it in EDITION_WORDS || it == "version" } && words.any { it in EDITION_WORDS }) return true
+            if ("video" in words && words.all { it in VIDEO_WORDS || it in EDITION_WORDS || it in VIDEO_CUT_WORDS }) return true
+            if (words.joinToString(" ") in FILM_PHRASES) return true
+            // A sung hook as a subtitle: CKay's "love nwantiti (ah ah ah)".
+            if (words.size >= 2 && words[0].length <= 3 && words[0].all { it.isLetter() } && words.all { it == words[0] }) return true
+            // "(Telugu)" / "(Telugu Version)" is the dub's language, checked apart.
+            return words.any { it in LANGUAGES } && words.all { it in LANGUAGES || it == "version" }
+        }
 
         private fun matchNorm(s: String) = s.lowercase()
             .replace(FROM_TAG, " ")
             .replace(FEAT_TAG, " ")
-            .replace(SONG_FOR_VIDEO_BRACKETS) { m ->
-                val words = m.value.trim('(', ')', '[', ']', ' ').split(Regex("\\s+"))
-                // "(Official Video)" is the video's; "(Telugu)" / "(Telugu Version)" the dub's language, checked apart.
-                if (words.all { it in VIDEO_WORDS } || (words.size <= 2 && words.all { it in VIDEO_WORDS || it in EDITION_WORDS }) || (words.any { it in LANGUAGES } && words.all { it in LANGUAGES || it == "version" })) " " else m.value
-            }
+            .replace(SONG_FOR_VIDEO_BRACKETS) { m -> if (saysNothingOfTheTake(m.value.trim('(', ')', '[', ']', ' '))) " " else m.value }
             .replace(Regex("\\b(${VIDEO_WORDS.joinToString("|")})\\b"), " ")
             .replace(Regex("[^\\p{L}\\p{N}]"), "")
 
@@ -245,7 +272,20 @@ class YouTubeMusic(
         internal fun songForVideoQuery(video: Song): String? {
             val (rawTitle, artistName) = videoParts(video)
             if (matchNorm(rawTitle).isBlank()) return null
-            return "${rawTitle.replace(FROM_TAG, " ").replace(Regex("\\(.*?\\)|\\[.*?]"), " ").trim()} $artistName".trim()
+            return "${rawTitle.replace(FROM_TAG, " ").replace(SONG_FOR_VIDEO_BRACKETS, " ").trim()} $artistName".trim()
+        }
+
+        /**
+         * I219: [songForVideoQuery] with the brackets that name a recording kept ("Water (Remix) Tyla"): without them the
+         * search gives the plain song, which the matcher then refuses. Null when the title has none.
+         */
+        internal fun songForVideoTakeQuery(video: Song): String? {
+            val (rawTitle, artistName) = videoParts(video)
+            val kept = rawTitle.replace(FROM_TAG, " ").replace(FEAT_TAG, " ")
+                .replace(SONG_FOR_VIDEO_BRACKETS) { m -> if (matchNorm(m.value).isBlank()) " " else m.value }
+                .replace(Regex("\\s+"), " ").trim()
+            if (matchNorm(rawTitle).isBlank()) return null
+            return "$kept $artistName".trim().takeIf { SONG_FOR_VIDEO_BRACKETS.containsMatchIn(kept) }
         }
 
         /**
@@ -303,7 +343,12 @@ class YouTubeMusic(
             val title = matchNorm(rawTitle)
             if (title.isBlank()) return null
             // A label's title whose last "Song" was kept as the name's ([withoutLabelTail]) may still mean the song without it.
-            val titles = setOfNotNull(title, matchNorm(rawTitle.replace(LABEL_TAIL, "")).takeIf { "| " in video.title && it.isNotBlank() })
+            // I219: "ft. …" written outside brackets names who else is on it, as "(feat. …)" does.
+            val titles = setOfNotNull(
+                title,
+                matchNorm(rawTitle.replace(LABEL_TAIL, "")).takeIf { "| " in video.title && it.isNotBlank() },
+                OPEN_FEAT.find(rawTitle)?.takeIf { !TAKE_TAIL.containsMatchIn(it.value) }?.let { matchNorm(rawTitle.replace(OPEN_FEAT, " ")) }?.takeIf { it.isNotBlank() },
+            )
             val artist = matchNorm(artistName)
             val videoLanguages = languages(video.title)
             // An artist's own music video often runs longer than the song (an intro, a scene after it: "bad guy", 206 s for a
@@ -332,14 +377,26 @@ class YouTubeMusic(
             val credited = video.artists.map { matchNorm(it.name) }.filter { it.isNotBlank() }
             fun byAnyArtist(s: Song) = byArtist(s, artist) || credited.any { byArtist(s, it) }
             // Only an exact title counts; a near miss would put the wrong song's lyrics on the video. A Telugu dub isn't the Tamil song.
-            val titled = results.filter { s ->
-                !s.isVideo && matchNorm(s.title) in titles && languages(s.title).let { l -> l.isEmpty() || videoLanguages.isEmpty() || l.any { it in videoLanguages } }
-            }
+            fun sameLanguage(s: Song) = languages(s.title).let { l -> l.isEmpty() || videoLanguages.isEmpty() || l.any { it in videoLanguages } }
+            val titled = results.filter { s -> !s.isVideo && matchNorm(s.title) in titles && sameLanguage(s) }
             val fits = titled.filter { s -> (artist.isBlank() || byAnyArtist(s)) && lengthFits(s) }
             // #383: a label's upload ("Junglee Music Telugu") of a soundtrack YouTube credits to "Various Artists" names no
             // singer to compare: it counts only as the one song of that title the search gives, and of a fitting length.
-            val chosen = fits.ifEmpty {
+            val various = fits.ifEmpty {
                 titled.singleOrNull()?.takeIf { s -> s.artists.isNotEmpty() && s.artists.all { matchNorm(it.name) in VARIOUS } && lengthFits(s) }?.let(::listOf).orEmpty()
+            }
+            // I219: no song of the plain title: the same title sold as its radio edit or single version.
+            val released = various.ifEmpty {
+                results.filter { s ->
+                    !s.isVideo && RELEASE_TAG.containsMatchIn(s.title) && matchNorm(s.title.replace(RELEASE_TAG, " ")) in titles &&
+                        sameLanguage(s) && (artist.isBlank() || byAnyArtist(s)) && lengthFits(s)
+                }
+            }
+            // I219: an official video may be a cut-down edit of a long song (Eminem's "Beautiful": 255 s of 393). Only the
+            // artist's own upload that calls itself the official video, and never under three fifths of the song.
+            val chosen = released.ifEmpty {
+                if (!ownTake || video.durationSec <= 0 || !OFFICIAL_VIDEO.containsMatchIn(video.title)) emptyList()
+                else titled.filter { s -> isOwnChannel(s) && s.durationSec > video.durationSec && video.durationSec * 5 >= s.durationSec * 3 }
             }
             // #383 (1.8.7): a label's upload credits whom it likes ("Dandiya India": Mukesh, the song Suchitra): the same title
             // and a fitting length, but nobody shared. Only kept for a confirmation that doesn't rest on names.
@@ -994,6 +1051,11 @@ class YouTubeMusic(
         val query = songForVideoQuery(video) ?: return null
         val results = search(query, SearchFilter.SONGS).items.filterIsInstance<SongItem>().map { it.song }
         pickSongForVideo(video, results, anyLength)?.let { return it }
+        // I219: a remix's video: asked again with the bracket that names it (one request, only when nothing fit).
+        songForVideoTakeQuery(video)?.let { take ->
+            runCatching { search(take, SearchFilter.SONGS).items.filterIsInstance<SongItem>().map { it.song } }.getOrNull()
+                ?.let { pickSongForVideo(video, it, anyLength) }?.let { return it }
+        }
         // #383 (1.8.7): the title matches but nobody is shared. The video's title may name the song's film or album; a
         // playlist row's title is often cut to the song's name, so its watch page's full title is asked for then.
         if (!waitsOnConfirmation(video, results, anyLength)) return null
