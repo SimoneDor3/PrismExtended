@@ -10,5 +10,9 @@
     "started": "2026-12-06",
     "tests_locked": "704199150c23a2f22419ea9a362c3e6bfcd82051",
     "guarded": null
+  },
+  "S1.1": {
+    "base": "555fdeb8c2005b922d149a5338219d84593df57c",
+    "started": "2026-12-07"
   }
 }
