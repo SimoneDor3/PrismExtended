@@ -1351,9 +1351,10 @@ private fun ReplayTeaser(cfg: HomeSectionConfig, now: Long) {
     val dark = com.prism.music.ui.theme.LocalIsDark.current
     val scheme = MaterialTheme.colorScheme
     val months = soFar.months
-    // The listener's pick of looks (Settings → Home screen → Replay card); December's Rewind card keeps its own below.
-    if (!rewind) {
-        val look = ReplayCardStyle.entries.firstOrNull { it.name == LocalAppSettings.current.replayCard } ?: ReplayCardStyle.WASH
+    val look = ReplayCardStyle.entries.firstOrNull { it.name == LocalAppSettings.current.replayCard } ?: ReplayCardStyle.WASH
+    // The listener's pick of looks (Settings → Home & Library → Replay card); in December the default Wash look keeps
+    // RewindHomeCard below, while any other picked look draws ReplayCard worded for Rewind.
+    if (homeYearCard(rewind, look) == HomeYearCard.STYLED) {
         val coverUrl = top.first?.thumbnail?.takeIf { look == ReplayCardStyle.COVER }
         val art = if (coverUrl != null) coil3.compose.rememberAsyncImagePainter(coverUrl) else null
         // How far through the year, to the minute; looked at again every 10 minutes while Home is open (the Ring shows
@@ -1363,9 +1364,12 @@ private fun ReplayTeaser(cfg: HomeSectionConfig, now: Long) {
         }
         ReplayCard(
             look,
-            ReplayCardData(year, total.full, months, top.first?.title, top.first?.artistName, top.second?.artistName, yearDone, 0, soFar.graph),
+            ReplayCardData(year, total.full, months, top.first?.title, top.first?.artistName, top.second?.artistName, yearDone, 0, soFar.graph, rewind = rewind),
             art, Modifier.padding(vertical = ui.gap(16.dp)),
-        ) { nav.go(Routes.REPLAY) }
+        ) {
+            if (rewind) c.rewindRequest.value = year
+            nav.go(Routes.REPLAY)
+        }
         return
     }
     RewindHomeCard(
@@ -1378,6 +1382,15 @@ private fun ReplayTeaser(cfg: HomeSectionConfig, now: Long) {
         modifier = Modifier.padding(horizontal = 16.dp, vertical = ui.gap(16.dp)),
     )
 }
+
+internal enum class HomeYearCard { REWIND_CARD, STYLED }
+
+/**
+ * Which full-width card Home draws for the year so far: in December (once Rewind is open), the default Wash look
+ * keeps [RewindHomeCard], while any other picked [ReplayCardStyle] draws [ReplayCard] in that look worded for Rewind.
+ */
+internal fun homeYearCard(rewind: Boolean, style: ReplayCardStyle): HomeYearCard =
+    if (rewind && style == ReplayCardStyle.WASH) HomeYearCard.REWIND_CARD else HomeYearCard.STYLED
 
 /**
  * December's Rewind teaser card on Home. Unlike the non-December [ReplayCard], no month bars are drawn on the trailing
