@@ -71,7 +71,7 @@ Everything is worked out on your phone. See every change in the [changelog](CHAN
 <td width="50%">
 
 ### Lyrics, word by word
-Lyrics from ten sources, with translations and pronunciation for languages like Korean, Japanese and Arabic. Pick from six styles, or turn the cover and lyrics into a full-screen lyric video.
+Lyrics from ten sources, with translations and pronunciation for languages like Korean, Japanese and Arabic. Pick from six styles, or turn the cover and lyrics into a full-screen lyric video. If you like, the sung line can also show along the bottom of music videos or in a small bubble over your other apps, and you can share a few lines as a picture.
 
 </td>
 </tr>
