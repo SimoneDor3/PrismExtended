@@ -7,16 +7,19 @@ import com.prism.music.playback.SoundAlign
 import com.prism.music.playback.SoundAligner
 import com.prism.music.playback.SoundProbe
 import com.prism.music.playback.SoundRing
+import com.prism.music.playback.SoundWatch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.sin
 
 /**
@@ -180,7 +183,7 @@ class SoundAlignTest {
         var clock = 0L
         val main = ring(183_000, 12.0, frames(183_070))
         val tail = ring(189_000, 5.0, frames(189_000))
-        val aligner = SoundAligner(main, CoroutineScope(SupervisorJob()), Dispatchers.Unconfined) { clock }
+        val aligner = SoundAligner(main, CoroutineScope(SupervisorJob()), Dispatchers.Unconfined, clock = { clock })
         assertNull(aligner.apart(tail))
         // Not again so soon: still the one comparison.
         clock += 100
@@ -189,5 +192,190 @@ class SoundAlignTest {
         assertEquals(-70L, aligner.apart(tail))
         main.reset(190_000_000, rate)
         assertNull(aligner.apart(tail))
+    }
+
+    // --- 1.8.9.5 review of #761 ---
+
+    /** [seconds] of stereo float sound, frame k being [at] (k). */
+    private fun pcmFloat(seconds: Double, at: (Long) -> Float): ByteBuffer {
+        val frames = (seconds * rate).toInt()
+        val b = ByteBuffer.allocateDirect(frames * 8).order(ByteOrder.nativeOrder())
+        for (k in 0 until frames) { val s = at(k.toLong()); b.putFloat(s); b.putFloat(s) }
+        b.flip()
+        return b
+    }
+
+    private fun aligner(main: SoundRing, clock: () -> Long, compare: (com.prism.music.playback.Sound, com.prism.music.playback.Sound) -> Double? = SoundAlign::lagMs) =
+        SoundAligner(main, CoroutineScope(SupervisorJob()), Dispatchers.Unconfined, clock, compare)
+
+    /**
+     * Once two reads agree, the lag is held: a quiet stretch after it (a fade-out) can't take it back, and nothing more is
+     * compared. Fails without the hold: the quiet read came back null, Mix took it as in step and shifted the tail back.
+     */
+    @Test
+    fun aConfirmedLagIsHeldThroughAQuietStretch() {
+        var clock = 0L
+        var compared = 0
+        val main = ring(183_000, 12.0, frames(183_070))
+        val tail = ring(189_000, 5.0, frames(189_000))
+        val a = aligner(main, { clock }) { m, t -> compared++; SoundAlign.lagMs(m, t) }
+        assertNull(a.apart(tail))
+        clock += SoundAligner.EVERY_MS
+        assertEquals(-70L, a.apart(tail))
+        // Both go quiet for longer than the stretch compared: a read now says nothing.
+        main.add(pcm(2.0) { 0f }, false, 2)
+        tail.add(pcm(2.0) { 0f }, false, 2)
+        assertNull(SoundAlign.lagMs(main.snapshot()!!, tail.snapshot()!!))
+        repeat(8) {
+            clock += SoundAligner.EVERY_MS
+            assertEquals(-70L, a.apart(tail))
+        }
+        assertEquals("compared after it was confirmed", 2, compared)
+        // A seek (a flush) and it's gone.
+        tail.reset(150_000_000, rate)
+        assertNull(a.apart(tail))
+    }
+
+    /** Two reads in a row that disagree: nothing is said. */
+    @Test
+    fun twoReadsThatDisagreeSayNothing() {
+        var clock = 0L
+        val main = ring(183_000, 12.0, frames(183_070))
+        val tail = ring(189_000, 5.0, frames(189_000))
+        val a = aligner(main, { clock })
+        assertNull(a.apart(tail))
+        // From here on the main player is 30 ms ahead, not 70.
+        main.add(pcm(2.0) { content(frames(195_030) + it) }, false, 2)
+        tail.add(pcm(2.0) { content(frames(194_000) + it) }, false, 2)
+        assertEquals(-30.0, SoundAlign.lagMs(main.snapshot()!!, tail.snapshot()!!)!!, 1.0)
+        clock += SoundAligner.EVERY_MS
+        assertNull(a.apart(tail))
+        // Two that agree again, and it's said.
+        clock += SoundAligner.EVERY_MS
+        assertEquals(-30L, a.apart(tail))
+    }
+
+    /**
+     * A beat that repeats exactly, every 200 ms (inside the ±250 ms looked through: two places match as well) or every
+     * 500 ms (outside it): never a wrong lag, only the right one or nothing.
+     */
+    @Test
+    fun aRepeatingBeatNeverGivesAWrongLag() {
+        for (periodMs in listOf(200L, 500L)) {
+            val period = frames(periodMs)
+            val beat = { g: Long -> content(Math.floorMod(g, period)) }
+            val main = SoundRing().apply { armed = true; reset(183_000_000, rate); add(pcm(12.0) { beat(frames(183_070) + it) }, false, 2) }
+            val tail = SoundRing().apply { armed = true; reset(189_000_000, rate); add(pcm(5.0) { beat(frames(189_000) + it) }, false, 2) }
+            val lag = SoundAlign.lagMs(main.snapshot()!!, tail.snapshot()!!)
+            assertTrue("$periodMs ms beat: $lag", lag == null || abs(lag + 70) < 1)
+            if (periodMs == 200L) assertNull("two places match as well", lag)
+        }
+    }
+
+    /** About -60 dBFS: too quiet to line up by. */
+    @Test
+    fun nearSilenceSaysNothing() {
+        val quiet = { g: Long -> content(g) * 0.003f }
+        val main = SoundRing().apply { armed = true; reset(183_000_000, rate); add(pcm(12.0) { quiet(frames(183_070) + it) }, false, 2) }
+        val tail = SoundRing().apply { armed = true; reset(189_000_000, rate); add(pcm(5.0) { quiet(frames(189_000) + it) }, false, 2) }
+        assertNull(SoundAlign.lagMs(main.snapshot()!!, tail.snapshot()!!))
+    }
+
+    /** The two at different sample rates: their samples aren't the same length of time, so nothing is said. */
+    @Test
+    fun differentSampleRatesSayNothing() {
+        val main = SoundRing().apply { armed = true; reset(183_000_000, 44_100); add(pcm(12.0) { content(frames(183_070) + it) }, false, 2) }
+        val tail = ring(189_000, 5.0, frames(189_000))
+        assertNull(SoundAlign.lagMs(main.snapshot()!!, tail.snapshot()!!))
+    }
+
+    /** Float sound (lossless, or float output) is read as well as 16-bit. */
+    @Test
+    fun floatSoundIsReadToo() {
+        val main = SoundRing().apply { armed = true; reset(183_000_000, rate); add(pcmFloat(12.0) { content(frames(183_070) + it) }, true, 2) }
+        val tail = SoundRing().apply { armed = true; reset(189_000_000, rate); add(pcmFloat(5.0) { content(frames(189_000) + it) }, true, 2) }
+        assertEquals(-70.0, SoundAlign.lagMs(main.snapshot()!!, tail.snapshot()!!)!!, 0.5)
+    }
+
+    private fun allocatedBytes(): Long =
+        (java.lang.management.ManagementFactory.getThreadMXBean() as com.sun.management.ThreadMXBean).getThreadAllocatedBytes(Thread.currentThread().id)
+
+    /**
+     * On the playback thread nothing is made: the room is made when it's armed (on the main thread), and each buffer is
+     * read where it is. Fails on the first version: a view of every buffer, and the room made at the first buffer.
+     */
+    @Test
+    fun keepingSoundMakesNothingOnThePlaybackThread() {
+        val r = SoundRing()
+        r.reset(0, rate)
+        val buffer = pcm(0.01) { content(it) }
+        r.add(buffer, false, 2)
+        r.armed = true
+        allocatedBytes()
+        val before = allocatedBytes()
+        repeat(500) { r.add(buffer, false, 2) }
+        val made = allocatedBytes() - before
+        assertTrue("$made bytes made", made < 1_000)
+        assertEquals("the buffer is left where it was", 0, buffer.position())
+        assertNotNull(r.snapshot())
+    }
+
+    private fun room(r: SoundRing) = (SoundRing::class.java.getDeclaredField("data").apply { isAccessible = true }.get(r) as FloatArray).size
+
+    /** Disarmed, its room goes (and a flush while disarmed doesn't bring it back). */
+    @Test
+    fun disarmedTheRoomGoes() {
+        val r = ring(0, 2.0, 0)
+        assertEquals(SoundRing.CAPACITY, room(r))
+        r.armed = false
+        assertEquals(0, room(r))
+        r.reset(5_000_000, rate)
+        r.add(pcm(1.0) { content(it) }, false, 2)
+        assertEquals(0, room(r))
+        assertNull(r.snapshot())
+    }
+
+    /** Past its room it wraps round: what it gives is still the last seconds, in order. */
+    @Test
+    fun aWrappedRingGivesTheLastSecondsInOrder() {
+        val r = ring(0, 10.0, 0)
+        val s = r.snapshot()!!
+        val from = (s.firstUs / s.stepUs).toLong()
+        for (k in listOf(0, 1, 7_999, 16_000, 31_999, 32_000, 47_999)) {
+            var sum = 0f
+            for (j in 0 until 6) sum += (content((from + k) * 6 + j).coerceIn(-1f, 1f) * 32767).toInt().toShort() / 32768f
+            assertEquals("sample $k", sum / 6, s.samples[k], 1e-6f)
+        }
+    }
+
+    /**
+     * The rings are armed only while a blend's second player is around, and let go (room and all, and the aligner's last
+     * read of it) when it's released; released twice, nothing goes wrong.
+     */
+    @Test
+    fun theWatchArmsWhileASecondPlayerIsAroundAndLetsGoAfter() {
+        var clock = 0L
+        val probe = SoundRing()
+        val a = aligner(probe, { clock })
+        val watch = SoundWatch(probe, a)
+        val shift = ShiftProcessor()
+        watch.made(shift)
+        assertTrue(probe.armed); assertTrue(shift.heard.armed)
+        probe.reset(183_000_000, rate); probe.add(pcm(12.0) { content(frames(183_070) + it) }, false, 2)
+        processor(shift, 189_000_000)
+        shift.queueInput(pcm(5.0) { content(frames(189_000) + it) }); shift.getOutput()
+        a.apart(shift.heard); clock += SoundAligner.EVERY_MS
+        assertEquals(-70L, a.apart(shift.heard))
+        watch.released(shift)
+        watch.released(shift)
+        assertTrue(!probe.armed && !shift.heard.armed)
+        assertEquals(0, room(probe)); assertEquals(0, room(shift.heard))
+        assertNull(SoundAligner::class.java.getDeclaredField("last").apply { isAccessible = true }.get(a))
+        // Another blend: armed again.
+        val next = ShiftProcessor()
+        watch.made(next)
+        assertTrue(probe.armed)
+        watch.released(next)
+        assertTrue(!probe.armed)
     }
 }

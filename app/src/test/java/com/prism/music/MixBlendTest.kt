@@ -16,6 +16,10 @@ import com.prism.music.playback.EXTRA_VIDEO
 import com.prism.music.playback.MixEngine
 import com.prism.music.playback.MixState
 import com.prism.music.playback.ShiftProcessor
+import com.prism.music.playback.SoundAlign
+import com.prism.music.playback.SoundAligner
+import com.prism.music.playback.SoundRing
+import com.prism.music.playback.SoundWatch
 import com.prism.music.playback.SkipFade
 import com.prism.music.playback.SkipKind
 import com.prism.music.playback.Tempo
@@ -80,6 +84,8 @@ class MixBlendTest {
             set(v) { hold(); field = v }
         var volume = 1f
         var released = false
+        /** What the service does as the player is let go (its analytics' onPlayerReleased). */
+        var onRelease: () -> Unit = {}
         var repeat = Player.REPEAT_MODE_OFF
         /** When non-null, reported position freezes at this value even while playing (simulates an AudioTrack timestamp stall). */
         var stalledPosition: Long? = null
@@ -148,7 +154,7 @@ class MixBlendTest {
                 }
                 "setMediaItem" -> { items = listOf(args!![0] as MediaItem); index = 0; null }
                 "prepare" -> { state = Player.STATE_READY; null }
-                "release" -> { playWhenReady = false; released = true; null }
+                "release" -> { playWhenReady = false; released = true; onRelease(); null }
                 else -> when (method.returnType) {
                     java.lang.Boolean.TYPE -> false
                     java.lang.Integer.TYPE -> 0
@@ -185,7 +191,7 @@ class MixBlendTest {
         engine.start()
     }
 
-    private fun makeEngine(skip: SkipFade? = null, soundApart: (ShiftProcessor) -> Long? = { null }) = MixEngine(
+    private fun makeEngine(skip: SkipFade? = null, soundApart: (ShiftProcessor) -> Long? = { null }, watch: SoundWatch? = null) = MixEngine(
         main = main.player,
         scope = scope,
         tempo = context.container.mixTempo,
@@ -195,7 +201,11 @@ class MixBlendTest {
         // As the service's: no blend into or out of video mode.
         allowed = { from, to -> from.videoModeId == null && to.videoModeId == null },
         scanFromPhone = {},
-        buildTail = { shift -> shifts += shift; Fake("tail ${tails.size}", Player.STATE_IDLE).also { tails += it }.player },
+        buildTail = { shift ->
+            shifts += shift
+            watch?.made(shift)
+            Fake("tail ${tails.size}", Player.STATE_IDLE).also { tails += it; it.onRelease = { watch?.released(shift) } }.player
+        },
         onSettled = { settled++ },
         state = state,
         skip = skip,
@@ -937,5 +947,86 @@ class MixBlendTest {
         val apart = leadInWithSound()
         assertTrue("apart by their positions: $apart ms", abs(apart) <= 8)
         assertEquals("taken from the sound", 0L, field("soundLag"))
+    }
+
+    /** Sound that never repeats (as music does, near enough), at frame [g] of the song. */
+    private fun sound(g: Long): Short {
+        var h = g * -7046029254386353131L
+        h = h xor (h ushr 29); h *= -4658895280553007687L; h = h xor (h ushr 32)
+        return (((h and 0xFFFF).toFloat() / 0xFFFF - 0.5f) * 20_000).toInt().toShort()
+    }
+
+    private fun mono(frames: Int, at: (Int) -> Short): java.nio.ByteBuffer {
+        val b = java.nio.ByteBuffer.allocateDirect(frames * 2).order(java.nio.ByteOrder.nativeOrder())
+        repeat(frames) { b.putShort(at(it)) }
+        b.flip()
+        return b
+    }
+
+    /**
+     * Review of #761: the sound of both is really compared (a [SoundAligner], as the service has it). The main player plays
+     * 70 ms further on than it says; once that's confirmed, both go quiet (a fade-out) and the comparing can't tell any
+     * more. The tail stays where the sound put it. Fails without the hold: the quiet read came back as "not known", Mix took
+     * the two as in step by their positions and moved the tail back 70 ms just before the blend.
+     */
+    @Test
+    fun aGapConfirmedByTheSoundHoldsThroughAQuietStretch() {
+        val probe = SoundRing()
+        val aligner = SoundAligner(probe, scope, Dispatchers.Unconfined)
+        val watch = SoundWatch(probe, aligner)
+        engine.release()
+        engine = makeEngine(soundApart = { aligner.apart(it.heard) }, watch = watch)
+        engine.start()
+        runUntil("the second player plays along") { tails.singleOrNull()?.isPlaying() == true }
+        val shift = shifts.single()
+        soundFlows(shift)
+        // The main player's sound, 70 ms on from its place, kept 300 ms ahead of the tail's (it's decoded ahead of it).
+        val ahead = 70 * 48
+        probe.reset(188_000_000, 48_000)
+        var mainFrame = 0L
+        fun mainSound(frames: Int, quiet: Boolean) {
+            val from = mainFrame
+            probe.add(mono(frames) { if (quiet) 0 else sound(188L * 48_000 + from + it + ahead) }, false, 1)
+            mainFrame += frames
+        }
+        mainSound(48_000 + 300 * 48, false)
+        var tailFrame = 0L
+        while (main.position() < 193_600) {
+            val quiet = main.position() >= 190_400
+            val from = tailFrame
+            shift.queueInput(mono(480) { if (quiet) 0 else sound(189L * 48_000 + from + it) })
+            shift.getOutput()
+            tailFrame += 480
+            mainSound(480, quiet)
+            run(10)
+        }
+        assertNull(handOver)
+        // By now the sound can't be compared any more.
+        assertNull(SoundAlign.lagMs(probe.snapshot()!!, shift.heard.snapshot()!!))
+        val apart = tails.single().position() + shift.shiftedMs - main.position()
+        assertTrue("apart by their positions: $apart ms", apart in 62L..78L)
+        assertTrue("left ${field("offset")} ms apart", abs(field("offset") as Long) <= 8)
+    }
+
+    /** A blend let go in its lead-in: both players' sound is let go too (nothing armed, no room kept, nothing remembered). */
+    @Test
+    fun aBlendLetGoLeavesNoSoundKept() {
+        val probe = SoundRing()
+        val aligner = SoundAligner(probe, scope, Dispatchers.Unconfined)
+        val watch = SoundWatch(probe, aligner)
+        engine.release()
+        engine = makeEngine(soundApart = { aligner.apart(it.heard) }, watch = watch)
+        engine.start()
+        toLeadIn()
+        val heard = shifts.single().heard
+        assertTrue(probe.armed && heard.armed)
+        mixOn = false
+        run(1_500)
+        assertAllBack()
+        assertFalse(probe.armed || heard.armed)
+        for (r in listOf(probe, heard)) {
+            assertEquals(0, (SoundRing::class.java.getDeclaredField("data").apply { isAccessible = true }.get(r) as FloatArray).size)
+        }
+        assertNull(SoundAligner::class.java.getDeclaredField("last").apply { isAccessible = true }.get(aligner))
     }
 }

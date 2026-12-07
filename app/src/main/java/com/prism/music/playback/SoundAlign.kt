@@ -40,55 +40,63 @@ class Sound(
 /**
  * The last [SECONDS] of a player's decoded sound, mono and thinned to about [RATE_HZ], each sample at the place the
  * player gives it: where its sound was last flushed to ([reset], a seek or a new song) plus the frames since. Only kept
- * while [armed] (the frames are counted either way, so the places stay right); written on the playback thread, read
- * ([snapshot]) on any.
+ * while [armed] (the frames are counted either way, so the places stay right), and its room only exists then: it's made
+ * when armed (on the main thread) and dropped when disarmed, never on the playback thread, which [add]s without making
+ * anything. [snapshot] can be read on any thread.
  */
 class SoundRing {
-    @Volatile var armed = false
+    private val lock = Any()
+    @Volatile private var on = false
+
+    var armed: Boolean
+        get() = on
         set(v) {
-            if (v == field) return
-            synchronized(this) { validFrom = Long.MAX_VALUE } // armed: kept from the next whole sample on ([add])
-            field = v
+            synchronized(lock) {
+                if (v == on) return
+                on = v
+                // Armed: kept from the next whole sample on ([add]).
+                validFrom = Long.MAX_VALUE
+                data = if (v) FloatArray(CAPACITY) else EMPTY
+            }
         }
 
+    private var configured = false
     private var rate = 48_000
     private var every = 6
     private var firstUs = 0L
     /** Thinned samples since [reset] (stored or not), and the first of them still stored. */
     private var count = 0L
-    private var validFrom = 0L
+    private var validFrom = Long.MAX_VALUE
     private var acc = 0f
     private var accN = 0
-    /** How many thinned samples are kept (0 until the first [reset]); the room itself is only made once armed. */
-    private var capacity = 0
-    private var data = FloatArray(0)
-
-    /** A flush: from here the sound starts at [positionOffsetUs], at [sampleRate]. */
-    @Synchronized
-    fun reset(positionOffsetUs: Long, sampleRate: Int) {
-        rate = sampleRate.coerceAtLeast(1)
-        every = (rate / RATE_HZ.toDouble()).roundToInt().coerceAtLeast(1)
-        capacity = (SECONDS * rate / every).toInt()
-        if (data.isNotEmpty() && data.size != capacity) data = FloatArray(capacity)
-        firstUs = if (positionOffsetUs == C.TIME_UNSET) 0 else positionOffsetUs
-        count = 0; validFrom = if (armed) 0 else Long.MAX_VALUE; acc = 0f; accN = 0
-        resets++
-    }
+    private var data = EMPTY
 
     /** How many times the sound has been flushed: a measurement from before the last one no longer holds. */
     @Volatile var resets = 0L
         private set
 
-    /** Reads [buffer]'s frames (not moving its position): 16-bit or float PCM, [channels] of them. */
+    /** A flush: from here the sound starts at [positionOffsetUs], at [sampleRate]. */
+    fun reset(positionOffsetUs: Long, sampleRate: Int) {
+        synchronized(lock) { restart(positionOffsetUs, sampleRate) }
+    }
+
+    private fun restart(positionOffsetUs: Long, sampleRate: Int) {
+        configured = true
+        rate = sampleRate.coerceAtLeast(1)
+        every = (rate / RATE_HZ.toDouble()).roundToInt().coerceAtLeast(1)
+        firstUs = if (positionOffsetUs == C.TIME_UNSET) 0 else positionOffsetUs
+        count = 0; validFrom = if (on) 0 else Long.MAX_VALUE; acc = 0f; accN = 0
+        resets++
+    }
+
+    /** Reads [buffer]'s frames where they are (its position isn't moved): 16-bit or float PCM, [channels] of them. */
     fun add(buffer: ByteBuffer, float: Boolean, channels: Int) {
         if (channels <= 0) return
-        val b = buffer.duplicate().order(ByteOrder.nativeOrder())
         val sampleBytes = if (float) 4 else 2
-        val frames = b.remaining() / (sampleBytes * channels)
-        val keep = armed
-        synchronized(this) {
-            if (capacity == 0) return
-            if (!keep) {
+        val frames = buffer.remaining() / (sampleBytes * channels)
+        synchronized(lock) {
+            if (!configured) return
+            if (!on) {
                 // Only counted (the places stay right), nothing read: the main player's ring is idle most of the time.
                 val all = accN + frames
                 count += all / every
@@ -96,18 +104,20 @@ class SoundRing {
                 acc = 0f
                 return
             }
-            var i = b.position()
-            if (data.size != capacity) { data = FloatArray(capacity); validFrom = Long.MAX_VALUE }
             if (validFrom == Long.MAX_VALUE) validFrom = count + if (accN == 0) 0 else 1
+            val d = data
+            var at = (count % d.size).toInt()
+            var i = buffer.position()
             for (f in 0 until frames) {
                 var s = 0f
                 for (c in 0 until channels) {
-                    s += if (float) b.getFloat(i) else b.getShort(i) / 32768f
+                    s += if (float) buffer.getFloat(i) else buffer.getShort(i) / 32768f
                     i += sampleBytes
                 }
                 acc += s / channels
                 if (++accN == every) {
-                    data[(count % data.size).toInt()] = acc / every
+                    d[at] = acc / every
+                    if (++at == d.size) at = 0
                     count++; acc = 0f; accN = 0
                 }
             }
@@ -115,20 +125,34 @@ class SoundRing {
     }
 
     /** What's kept now, oldest first; null when there's too little to compare (under a second). */
-    @Synchronized
     fun snapshot(): Sound? {
-        if (data.size != capacity || validFrom == Long.MAX_VALUE) return null
-        val from = maxOf(validFrom, count - data.size)
-        val n = (count - from).toInt()
-        if (n < RATE_HZ) return null
-        val out = FloatArray(n) { data[((from + it) % data.size).toInt()] }
-        val step = every * 1_000_000.0 / rate
-        return Sound(out, firstUs + from * step, step)
+        if (!on) return null
+        val out = FloatArray(CAPACITY)
+        var n = 0
+        var first = 0.0
+        var step = 0.0
+        synchronized(lock) {
+            if (!on || validFrom == Long.MAX_VALUE) return null
+            val size = data.size
+            val from = maxOf(validFrom, count - size)
+            n = (count - from).toInt()
+            if (n < RATE_HZ) return null
+            val start = (from % size).toInt()
+            val head = minOf(n, size - start)
+            System.arraycopy(data, start, out, 0, head)
+            System.arraycopy(data, 0, out, head, n - head)
+            step = every * 1_000_000.0 / rate
+            first = firstUs + from * step
+        }
+        return Sound(if (n == out.size) out else out.copyOf(n), first, step)
     }
 
     companion object {
         const val RATE_HZ = 8_000
         const val SECONDS = 6.0
+        /** Samples kept: [SECONDS] at [RATE_HZ] (a little more or less time at rates that don't thin to it exactly). */
+        const val CAPACITY = (SECONDS * RATE_HZ).toInt()
+        private val EMPTY = FloatArray(0)
     }
 }
 
@@ -248,8 +272,9 @@ object SoundAlign {
 
 /**
  * [MixEngine]'s soundApart: compares the main player's sound ([main], a [SoundProbe]'s) with a tail's ([ShiftProcessor.heard])
- * on [work], every [EVERY_MS] at most, and answers at once with what was last found. A lag is only given once two
- * comparisons in a row agree to within [AGREE_MS], and only while neither player's sound has been flushed since.
+ * on [work], every [EVERY_MS] at most, and answers at once with what's known. A lag is given once two comparisons in a
+ * row agree to within [AGREE_MS]; from then on it's held (and nothing more is compared) until either player's sound is
+ * flushed or the tail changes, so a quiet or unsure stretch later (a fade-out) can't take it back just before the blend.
  * Called on the main thread.
  */
 class SoundAligner(
@@ -257,37 +282,75 @@ class SoundAligner(
     private val scope: CoroutineScope,
     private val work: CoroutineDispatcher = Dispatchers.Default,
     private val clock: () -> Long = { android.os.SystemClock.elapsedRealtime() },
+    private val compare: (Sound, Sound) -> Double? = SoundAlign::lagMs,
 ) {
-    private class Found(val tail: SoundRing, val mainResets: Long, val tailResets: Long, val lagMs: Double?, val before: Double?)
+    private class Read(val tail: SoundRing, val mainResets: Long, val tailResets: Long, val lagMs: Double?, val confirmed: Long?)
 
-    @Volatile private var last: Found? = null
+    private val lock = Any()
+    private var last: Read? = null
     private var job: Job? = null
     private var startedAt = Long.MIN_VALUE
 
+    /** The last read for [tail], while it still holds (neither sound flushed since). */
+    private fun current(tail: SoundRing, mainResets: Long, tailResets: Long): Read? = synchronized(lock) {
+        last?.takeIf { it.tail === tail && it.mainResets == mainResets && it.tailResets == tailResets }
+    }
+
     fun apart(tail: SoundRing): Long? {
+        val mainResets = main.resets
+        val tailResets = tail.resets
+        current(tail, mainResets, tailResets)?.confirmed?.let { return it }
         val now = clock()
         if (job?.isActive != true && (startedAt == Long.MIN_VALUE || now - startedAt >= EVERY_MS)) {
             startedAt = now
-            // Read before the sound is: a flush in between leaves this comparison stale, never wrongly current.
-            val mainResets = main.resets
-            val tailResets = tail.resets
             job = scope.launch(work) {
                 val m = main.snapshot()
                 val t = tail.snapshot()
-                val lag = if (m != null && t != null) SoundAlign.lagMs(m, t) else null
-                val prev = last?.takeIf { it.tail === tail && it.mainResets == mainResets && it.tailResets == tailResets }
-                last = Found(tail, mainResets, tailResets, lag, prev?.lagMs)
+                val lag = if (m != null && t != null) compare(m, t) else null
+                synchronized(lock) {
+                    // Stale (a flush since, or the tail let go): dropped.
+                    if (main.resets != mainResets || tail.resets != tailResets || !tail.armed) return@synchronized
+                    val prev = last?.takeIf { it.tail === tail && it.mainResets == mainResets && it.tailResets == tailResets }
+                    // A confirmed value is never replaced by a later read.
+                    if (prev?.confirmed != null) return@synchronized
+                    val before = prev?.lagMs
+                    val confirmed = if (lag != null && before != null && abs(lag - before) <= AGREE_MS) lag.roundToLong() else null
+                    last = Read(tail, mainResets, tailResets, lag, confirmed)
+                }
             }
         }
-        val f = last ?: return null
-        if (f.tail !== tail || f.mainResets != main.resets || f.tailResets != tail.resets) return null
-        val a = f.lagMs ?: return null
-        val b = f.before ?: return null
-        return if (abs(a - b) <= AGREE_MS) a.roundToLong() else null
+        return current(tail, mainResets, tailResets)?.confirmed
+    }
+
+    /** [tail]'s player is gone: nothing of it is kept. */
+    fun forget(tail: SoundRing) {
+        synchronized(lock) { if (last?.tail === tail) last = null }
     }
 
     companion object {
         const val EVERY_MS = 250L
         const val AGREE_MS = 4.0
+    }
+}
+
+/**
+ * Keeps the sound ([SoundRing]s armed) only while a blend's second player is around: the main player's probe and each
+ * second player's own, from when it's made to when it's released. Main thread.
+ */
+class SoundWatch(private val probe: SoundRing, private val aligner: SoundAligner) {
+    private var tails = 0
+
+    fun made(shift: ShiftProcessor) {
+        if (shift.heard.armed) return
+        shift.heard.armed = true
+        probe.armed = true
+        tails++
+    }
+
+    fun released(shift: ShiftProcessor) {
+        if (!shift.heard.armed) return
+        shift.heard.armed = false
+        aligner.forget(shift.heard)
+        if (--tails <= 0) { tails = 0; probe.armed = false }
     }
 }

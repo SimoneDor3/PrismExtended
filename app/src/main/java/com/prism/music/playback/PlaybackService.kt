@@ -168,8 +168,7 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
      */
     private val soundProbe = SoundProbe()
     private val soundAligner by lazy { SoundAligner(soundProbe.ring, scope) }
-    /** Blend second players not yet released (the probe keeps the sound while there are any). */
-    private var mixTails = 0
+    private val soundWatch by lazy { SoundWatch(soundProbe.ring, soundAligner) }
     @Volatile private var headLevel: LevelMeter? = null
     private var songLoudness: Float? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -703,14 +702,9 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
 
     /** #761: a blend's second player: its sound and the main player's are kept ([SoundAligner]) until it's released. */
     private fun mixTail(shift: ShiftProcessor, t: ExoPlayer): ExoPlayer {
-        shift.heard.armed = true
-        soundProbe.ring.armed = true
-        mixTails++
+        soundWatch.made(shift)
         t.addAnalyticsListener(object : AnalyticsListener {
-            override fun onPlayerReleased(eventTime: AnalyticsListener.EventTime) {
-                shift.heard.armed = false
-                if (--mixTails <= 0) { mixTails = 0; soundProbe.ring.armed = false }
-            }
+            override fun onPlayerReleased(eventTime: AnalyticsListener.EventTime) = soundWatch.released(shift)
         })
         return t
     }
