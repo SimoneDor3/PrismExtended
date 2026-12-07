@@ -102,6 +102,12 @@ class MixEngine(
     private val shapeOf: (String) -> SongShape? = { null },
     /** Where [shapeOf] is read: never the main thread, where this engine's loop runs. */
     private val shapeReads: kotlinx.coroutines.CoroutineDispatcher = kotlinx.coroutines.Dispatchers.IO,
+    /**
+     * #761: how much further apart the tail's sound is from the main player's than their positions say (ms, the tail
+     * ahead positive), found by comparing the sound itself ([SoundAligner]); null while not known for sure. Asked often
+     * while the two play along, so it must answer at once (the comparing happens elsewhere).
+     */
+    private val soundApart: (ShiftProcessor) -> Long? = { null },
 ) {
     /** Wakes the loop early (a skip-blend just started: its first steps can't wait out a long idle look). */
     private val wakes = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
@@ -203,6 +209,8 @@ class MixEngine(
     private var windowFrom = 0L
     /** How far the tail is ahead of the main player (ms) by the last full window since it was shifted; null until measured. */
     private var offset: Long? = null
+    /** #761: the part of the last [offset] heard in the sound and not in the positions ([soundApart]; 0 for none). */
+    private var soundLag = 0L
     /** The main player's position less the clock, by the last window (for timing the cross-over between readings). */
     private var clockLead = Long.MIN_VALUE
     /** How long the cross-over to the tail takes, settled as the blend comes up (0 until then). */
@@ -413,6 +421,7 @@ class MixEngine(
         mainLost.reset()
         state.mark.value = BlendMark(p.fromId, p.startMs, p.lengthMs)
         phase = Phase.PREPARED
+        soundLag = 0L
         note("planned ${p.fromId} -> ${p.toId}: blend at ${p.startMs} ms for ${p.lengthMs} ms, next from ${p.inMs} ms" +
             (if (p.beats) ", tempo ×%.3f, on the beat".format(p.ratio) else "") +
             (p.saved?.let { ", the listener's own (${it.style.key}, playlist ${it.playlistId})" } ?: "") + moveLine(p))
@@ -843,9 +852,14 @@ class MixEngine(
         if (t.isPlaying && main.isPlaying && now - syncActionAt > SETTLE_READINGS_MS) {
             mainLead = maxOf(mainLead, pos - now)
             tailLead = maxOf(tailLead, tailPosition(t) - now)
+            // #761: a player can be tens of ms from where it says it is (the main one after a seek, on some phones), which
+            // its position can't show; the sound can. Under [IN_STEP_MS] it's left out, so a blend in step is as before.
+            val lag = shifter?.let(soundApart)?.takeIf { abs(it) >= IN_STEP_MS } ?: 0L
             if (windowFrom == 0L) windowFrom = now
             if (now - windowFrom >= WINDOW_MS) {
-                val off = tailLead - mainLead
+                if (lag != 0L && abs(lag - soundLag) > 2) note("by their sound the tail is $lag ms further ahead of the ending song than their positions say")
+                soundLag = lag
+                val off = tailLead - mainLead + lag
                 offset = off
                 clockLead = mainLead
                 mainLead = Long.MIN_VALUE; tailLead = Long.MIN_VALUE; windowFrom = 0L
@@ -940,7 +954,7 @@ class MixEngine(
         blendFurthest = p.inMs
         lastProgress = 0f
         phase = Phase.BLENDING
-        note("blend ${p.fromId} -> ${p.toId} started (tail $d ms off, crossed over in $handoverMs ms, put off ${p.postponed} times; tail stopped $tailStops times in the lead-in, $tailStoppedMs ms)" + moveLine(p))
+        note("blend ${p.fromId} -> ${p.toId} started (tail $d ms off${if (soundLag != 0L) ", $soundLag ms of it by the sound" else ""}, crossed over in $handoverMs ms, put off ${p.postponed} times; tail stopped $tailStops times in the lead-in, $tailStoppedMs ms)" + moveLine(p))
         return 20
     }
 

@@ -162,6 +162,13 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
     private val normalizer = NormalizerProcessor()
     /** 1.8.8.5: how loud the main player's sound is now, and the skip-blend head's ([SkipFade]'s level match). */
     private val mainLevel = LevelMeter()
+    /**
+     * #761: the main player's sound as it comes from the decoder (first in its chain), compared with a blend's second
+     * player's to find what their positions can't show. Only kept while a blend's second player is around ([mixTail]).
+     */
+    private val soundProbe = SoundProbe()
+    private val soundAligner by lazy { SoundAligner(soundProbe.ring, scope) }
+    private val soundWatch by lazy { SoundWatch(soundProbe.ring, soundAligner) }
     @Volatile private var headLevel: LevelMeter? = null
     private var songLoudness: Float? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -269,7 +276,7 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
                     // was left out (#210).
                     .setAudioProcessorChain(
                         EdgeSilenceProcessor.Chain(
-                            edges, listOfNotNull(vocals, edges, transitionFx, headphoneEq, spatial, normalizer, mainLevel, mainTap, androidx.media3.exoplayer.audio.TeeAudioProcessor(VisualizerTap)).toTypedArray(),
+                            edges, listOfNotNull(soundProbe, vocals, edges, transitionFx, headphoneEq, spatial, normalizer, mainLevel, mainTap, androidx.media3.exoplayer.audio.TeeAudioProcessor(VisualizerTap)).toTypedArray(),
                         )
                     )
                     .build(), floatOutput)
@@ -555,7 +562,7 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
             whyNot = { from, to -> mixWhyNot(from, to, mixWhyHeld(c.sing.onNow, c.cast.casting, togetherNow())) },
             // Its song's end is waiting for it: no scan makes way for the listener's touches meanwhile (#343).
             scanFromPhone = { id -> scope.launch { MixTempo.urgently { c.mixTempo.measure(id, network = false) } } },
-            buildTail = ::buildTailPlayer,
+            buildTail = { shift -> mixTail(shift, buildTailPlayer(shift)) },
             onSettled = ::restoreMusicSpeed,
             pitch = ::pitchNow,
             curve = { c.settings.current.sound.crossfadeCurve },
@@ -569,8 +576,9 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
             // Crossfade's fourth choice (Settings → Playback → Crossfade → Automix).
             automix = { c.settings.current.mix.let { it.on && it.automix } },
             mainFx = transitionFx,
-            buildFxTail = { shift, fx -> buildTailPlayer(shift, normalizeGainDb, fx) },
+            buildFxTail = { shift, fx -> mixTail(shift, buildTailPlayer(shift, normalizeGainDb, fx)) },
             shapeOf = { id -> c.waves.shape(id) },
+            soundApart = { shift -> soundAligner.apart(shift.heard) },
         ).also { it.start() }
         if (com.prism.music.BuildConfig.DEBUG) PlaybackServices.mixForTest = mix
         // Prism Connect: the speaker or TV being cast to plays what this player plays, and its volume is the session's.
@@ -691,6 +699,15 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
      * session), on the same output, and no audio focus of its own.
      */
     private fun buildTailPlayer(shift: ShiftProcessor): ExoPlayer = buildTailPlayer(shift, normalizeGainDb)
+
+    /** #761: a blend's second player: its sound and the main player's are kept ([SoundAligner]) until it's released. */
+    private fun mixTail(shift: ShiftProcessor, t: ExoPlayer): ExoPlayer {
+        soundWatch.made(shift)
+        t.addAnalyticsListener(object : AnalyticsListener {
+            override fun onPlayerReleased(eventTime: AnalyticsListener.EventTime) = soundWatch.released(shift)
+        })
+        return t
+    }
 
     /**
      * 1.8.8 Mix it yourself: one of the transition editor's two small players ([MixPreview]) for [item]: the queue's
