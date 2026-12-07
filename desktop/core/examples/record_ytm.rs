@@ -7,6 +7,14 @@
 //! Optional: `PRISM_YTM_QUERY` (the search text; default: the first followed artist's name), `PRISM_YTM_HL` and
 //! `PRISM_YTM_GL` (the language and country; default `en` and `US`).
 //!
+//! Brand account: without these two the main Google account is read, and a brand account's library comes back empty.
+//! `PRISM_YTM_DATASYNC_ID` is the value of `ytcfg.get('DATASYNC_ID')` on music.youtube.com ("brand||user" for a
+//! brand account, "user||" for the main one). `PRISM_YTM_AUTHUSER` is the `X-Goog-AuthUser` request header (a number;
+//! default 0). Set them the same way as the cookie, so they stay out of shell history:
+//! `$env:PRISM_YTM_DATASYNC_ID = Read-Host -MaskInput` and `$env:PRISM_YTM_AUTHUSER = Read-Host -MaskInput`.
+//! They are never printed, and the data sync id and each of its `||` parts (8 characters or more) join the secret
+//! guard, so no saved body holds them.
+//!
 //! It saves raw response bodies only, exactly as returned: no request, no headers. It refuses a body that holds any
 //! cookie value (8 characters or more, quoted or not, written literally or as JSON escapes it) and a body that is not
 //! JSON; it neither saves nor uses a refused body. The others are still written, so a run with a refusal leaves a
@@ -38,6 +46,16 @@ fn secrets(cookie: &str) -> Vec<String> {
         }
     }
     out
+}
+
+/// Adds the data sync id and each of its `||` parts, when 8 characters or more, to `out`.
+fn add_sync_secrets(out: &mut Vec<String>, data_sync_id: &str) {
+    let id = data_sync_id.trim();
+    for cand in std::iter::once(id).chain(id.split("||").map(str::trim)) {
+        if cand.len() >= 8 && !out.iter().any(|o| o == cand) {
+            out.push(cand.to_owned());
+        }
+    }
 }
 
 /// True if `body` holds a secret as written, or in a string or key that JSON escaping hides (`\/`, `=` and every
@@ -186,7 +204,19 @@ async fn main() {
         eprintln!("  $env:PRISM_YTM_COOKIE = Read-Host -MaskInput");
         std::process::exit(2)
     });
-    let secrets = secrets(&cookie);
+    let data_sync_id = std::env::var("PRISM_YTM_DATASYNC_ID")
+        .unwrap_or_default()
+        .trim()
+        .to_owned();
+    let auth_user = match std::env::var("PRISM_YTM_AUTHUSER") {
+        Ok(v) if !v.trim().is_empty() => v.trim().parse::<u32>().unwrap_or_else(|_| {
+            eprintln!("PRISM_YTM_AUTHUSER must be a number (no value printed).");
+            std::process::exit(2)
+        }),
+        _ => 0,
+    };
+    let mut secrets = secrets(&cookie);
+    add_sync_secrets(&mut secrets, &data_sync_id);
     let has_sapisid = cookie
         .split(';')
         .filter_map(|p| p.trim().split_once('='))
@@ -203,8 +233,8 @@ async fn main() {
         Some(Session {
             cookie,
             visitor_data: String::new(),
-            data_sync_id: String::new(),
-            auth_user: 0,
+            data_sync_id,
+            auth_user,
         }),
         Locale::new(&hl, &gl),
     );
