@@ -39,6 +39,8 @@ enum class TourAnchor {
     CROSSFADE,
     /** Settings → Playback → Queue and shuffle: the "Add to queue puts songs" row (1.8.8.5's "Show me"). */
     ADD_TO_QUEUE,
+    /** Settings → Lyrics & Sing → Sources and timing: the "Where lyrics show" row (1.8.9.5's Show me). */
+    WHERE_LYRICS_SHOW,
     ;
 
     /** `Modifier.tourAnchor(this)`, for a file that would rather not import it (one line to merge). */

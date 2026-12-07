@@ -141,6 +141,8 @@ const val V1_8_8 = 68
 const val V1_8_8_5 = 70
 /** Prism 1.8.9 (build 71): lyrics, from everyone (sync them yourself, share them to LRCLIB). */
 const val V1_8_9 = 71
+/** Prism 1.8.9.5 (build 72): lyrics, everywhere (on music videos, over other apps, in the car, shared as a picture). */
+const val V1_8_9_5 = 72
 
     /**
      * 1.8.8's headline card (`tour_188_mix_*`) is worded from what Mix ships (2026-11-22, in all languages). Its Show me
@@ -155,7 +157,7 @@ const val V1_8_9 = 71
         V1_7 to "1.7", V1_7_2 to "1.7.2", V1_7_3 to "1.7.3", V1_7_4 to "1.7.4", V1_7_5 to "1.7.5", V1_7_6 to "1.7.6",
         V1_7_7 to "1.7.7", V1_7_8 to "1.7.8", V1_7_9 to "1.7.9", V1_7_9_2 to "1.7.9.2", V1_8_0 to "1.8.0", V1_8_1 to "1.8.1",
         V1_8_2 to "1.8.2", V1_8_3 to "1.8.3", V1_8_4 to "1.8.4", V1_8_5 to "1.8.5", V1_8_6 to "1.8.6", V1_8_7 to "1.8.7",
-        V1_8_7_5 to "1.8.7.5", V1_8_7_6 to "1.8.7.6", V1_8_8 to "1.8.8", V1_8_8_5 to "1.8.8.5", V1_8_9 to "1.8.9",
+        V1_8_7_5 to "1.8.7.5", V1_8_7_6 to "1.8.7.6", V1_8_8 to "1.8.8", V1_8_8_5 to "1.8.8.5", V1_8_9 to "1.8.9", V1_8_9_5 to "1.8.9.5",
     )
 
     /**
@@ -948,6 +950,34 @@ const val V1_8_9 = 71
         ),
         // 1.8.8, the first release under the two-card rule (plan-tour.md §3 C, D8): the headline, whose Show me uses the
         // coach, then "Also new"; four points each at most.
+        // 1.8.9.5: lyrics everywhere (headline, Show me on "Where lyrics show"), then the rest.
+        TourStep(
+            V1_8_9_5, PrismIcons.Lyrics, tr(R.string.tour_1895_lyrics_title),
+            tr(R.string.tour_1895_lyrics_about),
+            listOf(
+                tr(R.string.tour_1895_lyrics_point_1, tr(R.string.look_lyrics_on_videos)),
+                tr(R.string.tour_1895_lyrics_point_2, tr(R.string.floating_lyrics)),
+                tr(R.string.tour_1895_lyrics_point_3),
+                tr(R.string.tour_1895_lyrics_point_4),
+            ),
+            listOf(PrismIcons.Video, PrismIcons.Share),
+            showMe = Routes.settings(SettingsPageId.LYRICS_SING.key, find = tr(R.string.ls_sources_and_timing)),
+            topic = TourTopic.PLAYING,
+            coach = ShowMeCoach(TourAnchor.WHERE_LYRICS_SHOW, tr(R.string.tour_1895_lyrics_coach, tr(R.string.ls_where_lyrics_show))),
+        ),
+        TourStep(
+            V1_8_9_5, PrismIcons.Check, tr(R.string.also_new),
+            tr(R.string.tour_189_also_about),
+            listOf(
+                tr(R.string.tour_1895_also_speed, tr(R.string.lyrics_motion_speed)),
+                tr(R.string.tour_1895_also_offline),
+                tr(R.string.tour_1895_also_duck, tr(R.string.playback_pause_on_duck)),
+                tr(R.string.tour_1895_also_cover),
+            ),
+            listOf(PrismIcons.Speed, PrismIcons.CloudOff),
+            support = true,
+            topic = TourTopic.PLAYING,
+        ),
         // 1.8.9: lyrics you sync yourself and share (headline, Show me on the player's Lyrics button), then the rest.
         TourStep(
             V1_8_9, PrismIcons.Lyrics, tr(R.string.tour_189_lyrics_title),
