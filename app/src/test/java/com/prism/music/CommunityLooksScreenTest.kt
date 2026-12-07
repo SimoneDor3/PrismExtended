@@ -1,5 +1,6 @@
 package com.prism.music
 
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -36,7 +37,7 @@ import java.io.File
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], application = android.app.Application::class, qualifiers = "w360dp-h12000dp-xhdpi")
-class CommunityLooksScreenTest : ThemeLooksPageHarness() {
+class CommunityLooksScreenTest : ThemeLooksPageHarness(androidx.compose.ui.test.junit4.v2.createComposeRule()) {
     /** A code that reads as a Look: the repository's own first entry. */
     private val code: String by lazy {
         Regex("\"code\"\\s*:\\s*\"([^\"]+)\"").find(File("../themes/index.json").readText())!!.groupValues[1]
@@ -80,6 +81,25 @@ class CommunityLooksScreenTest : ThemeLooksPageHarness() {
         val community = groups().first { it.first == "Community" }.second.map { titleOf(it) }
         assertEquals(listOf("Community Looks", "Add your Look"), community)
         assertTrue("no Look of the gallery is drawn on the page: ${looksShown()}", looksShown().isEmpty())
+    }
+
+    /**
+     * The list is read off the main thread; what it says must be put on screen from the main thread, as in the app. Under
+     * the old compose rule it was written on the reading thread, and the screen now and then stayed on its spinner (see
+     * [ComposeTestThreadTest]).
+     */
+    @Test fun theLoadedListIsTakenOnTheMainThread() {
+        seed(3)
+        val main = Thread.currentThread()
+        val wrote = java.util.Collections.synchronizedList(ArrayList<Pair<Thread, Gallery>>())
+        val watch = Snapshot.registerGlobalWriteObserver { if (it === gallery) wrote += Thread.currentThread() to Snapshot.withoutReadObservation { gallery.value } }
+        try {
+            show { CommunityLooksScreen(0.dp) }
+            waitFor("the answer") { wrote.any { it.second is Gallery.Shown } }
+        } finally {
+            watch.dispose()
+        }
+        assertEquals(emptyList<String>(), wrote.filter { it.first !== main }.map { "${it.second.javaClass.simpleName} on ${it.first.name}" })
     }
 
     @Test fun theScreenListsNewestFirst() {
