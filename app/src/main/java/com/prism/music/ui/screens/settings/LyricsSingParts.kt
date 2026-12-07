@@ -475,7 +475,9 @@ internal fun LsWhereLyricsShow(d: AppSettings) {
     val s = LocalAppSettings.current
     val prefs = LocalContainer.current.settings
     SheetRow(
-        tr(R.string.ls_where_lyrics_show), lsWhereValue(s), info = tr(R.string.ls_where_lyrics_show_info),
+        tr(R.string.ls_where_lyrics_show), lsWhereValue(s),
+        modifier = com.prism.music.ui.tour.TourAnchor.WHERE_LYRICS_SHOW.mark,
+        info = tr(R.string.ls_where_lyrics_show_info),
         changed = s.lyrics.onVideos != d.lyrics.onVideos || s.lyrics.floating != d.lyrics.floating,
     ) {
         SwitchRow(

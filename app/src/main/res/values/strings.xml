@@ -3884,6 +3884,18 @@
     <string name="tour_189_also_shuffle">%1$s: keep the shuffled order, or shuffle again</string>
     <string name="tour_189_also_episodes">Episodes for later can be rearranged, and episodes taken out</string>
     <string name="tour_189_also_widget">Widget buttons grow when you make the widget bigger</string>
+    <!-- 1.8.9.5's What's new: the headline (lyrics everywhere) and "Also new". -->
+    <string name="tour_1895_lyrics_title">Lyrics, everywhere</string>
+    <string name="tour_1895_lyrics_about">Lyrics can now show in more places than the lyrics page.</string>
+    <string name="tour_1895_lyrics_point_1">%1$s: the sung line along the bottom of a music video</string>
+    <string name="tour_1895_lyrics_point_2">%1$s: the line in a small bubble over your other apps</string>
+    <string name="tour_1895_lyrics_point_3">The translated line under the original in Android Auto</string>
+    <string name="tour_1895_lyrics_point_4">Hold a lyric line to pick a few, then share them as a picture</string>
+    <string name="tour_1895_lyrics_coach">Tap %1$s to turn them on.</string>
+    <string name="tour_1895_also_speed">%1$s: lyric words animate slower or faster</string>
+    <string name="tour_1895_also_offline">With no internet, play and shuffle pick only songs that play offline</string>
+    <string name="tour_1895_also_duck">%1$s: the music pauses instead of getting quieter</string>
+    <string name="tour_1895_also_cover">Choose what a tap on the player\'s cover does</string>
     <!-- Counts (1.7.9): each language gives its own forms (Polish and Arabic have more than English). -->
     <plurals name="n_songs">
         <item quantity="one">%d song</item>

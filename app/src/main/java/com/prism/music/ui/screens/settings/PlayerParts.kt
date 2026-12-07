@@ -499,6 +499,7 @@ internal fun resetPlayerPage(prefs: SettingsRepository, s: AppSettings) {
 internal fun SheetRow(
     title: String,
     value: String,
+    modifier: Modifier = Modifier,
     info: String? = null,
     changed: Boolean = false,
     icon: ImageVector? = null,
@@ -506,7 +507,7 @@ internal fun SheetRow(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     var open by rememberSaveable(title, "player-sheet") { mutableStateOf(false) }
-    LinkRow(title, value = value, icon = icon, info = info, changed = changed) { open = true }
+    LinkRow(title, modifier = modifier, value = value, icon = icon, info = info, changed = changed) { open = true }
     if (open) {
         if (sheetTitle != null) RowsSheet(sheetTitle, { open = false }, info, content)
         else UntitledSheet({ open = false }, content)

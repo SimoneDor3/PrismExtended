@@ -475,4 +475,22 @@ class TourTest {
             } else assertTrue("$route isn't a page the tour knows", route in routes)
         }
     }
+
+    /**
+     * 1.8.9.5 (build 72): its two cards — Lyrics, everywhere (Show me opens Lyrics & Sing at Sources and timing, coach
+     * on Where lyrics show), then Also new carrying support; four points each.
+     */
+    @Test
+    fun the1895Cards() {
+        val cards = Tour.allSteps.filter { it.since == Tour.V1_8_9_5 }
+        assertEquals(listOf(tr(R.string.tour_1895_lyrics_title), tr(R.string.also_new)), cards.map { it.title })
+        assertTrue(cards.all { it.points.size == 4 && it.points.all { p -> p.isNotBlank() } && "%" !in (it.points + it.body).joinToString() })
+        val head = cards.first()
+        assertEquals(com.prism.music.ui.tour.TourAnchor.WHERE_LYRICS_SHOW, head.coach!!.anchor)
+        val (key, find) = parse(head.showMe!!)
+        val page = SettingsPageId.LYRICS_SING
+        assertEquals(SettingsTarget(page, tr(R.string.ls_sources_and_timing)), SettingsMap.resolve(key, find))
+        assertTrue(page.index.any { it.group == tr(R.string.ls_sources_and_timing) && it.title == tr(R.string.ls_where_lyrics_show) })
+        assertEquals(listOf(false, true), cards.map { it.support })
+    }
 }
