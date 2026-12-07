@@ -21,6 +21,7 @@ What changed in each release. Older releases are described on the [Releases page
 - **Apple Lossless (ALAC) files play** from your own music, through Prism's own decoder when the phone's can't (#657).
 - **Compatible equalizer.** For phones where the music goes silent while the equalizer is on (seen on some POCO phones): Settings, Sound & quality. Off until you turn it on.
 - Hi-res FLAC files show the visualizer, and skipping between them no longer remakes the sound output (#673).
+- A crossfade no longer jumps back a little at the start of the blend after you skipped ahead in the song, which was easy to hear on fast songs (#761).
 - Music videos try YouTube's other ways to play after a refusal (#558).
 - More music videos in a playlist play the song's studio sound, not the video's: edited, extended and radio-edit labels, remixes and cut-down official videos are matched right (#588).
 - Music videos cast to a Prism TV play to their end.
