@@ -258,7 +258,57 @@ The findings go back to BUILD.
 - **S0.5: Link crypto, wire and mDNS.** `core/src/link/*`; Kotlin `app/src/test/.../connect/LinkVectorsTest.kt` writes `fixtures/link/vectors.json`. ACs: F-009 AC-001 (protocol part). Tests: CT byte-equality with the Kotlin vectors (X25519, HKDF, proof, Passkey commit/opens, SealedChannel seal/open, transcript string); manual check that the phone lists the PC. Depends on S0.1.
 
 ### M1: Your phone signs the PC in (J-01)
-- **S1.1: Local database, ready for sync.** `core/src/db.rs`, `schema.sql`: songs, likes, plays, Prism playlists, folders, saved albums, starred artists, prefs key-value, Home layout, lyrics, podcast shows and progress, downloads list. Every synced row has `changed_at` and `deleted`. `PRAGMA user_version` migrations, `secure_delete=ON`. ACs: groundwork for F-003 AC-003. Tests: CT create and migrate, idempotent. Depends on S0.1.
+- **S1.1: Local database, ready for sync.** `core/src/db.rs`, `core/src/schema.sql`: songs, likes, plays, Prism playlists, folders, saved albums, starred artists, prefs key-value, Home layout, lyrics, podcast shows and progress, downloads list. Every synced row has `changed_at` and `deleted`. `PRAGMA user_version` migrations, `secure_delete=ON`. ACs: groundwork for F-003 AC-003. Depends on S0.1.
+  - **Scope:** the schema, opening and migrating. No typed read or write methods: S1.4, S2.10, S3.1, S4.1, S5.x and S6.x add them on `Db` when they need them, and S6.1 settles the sync semantics. The data directory's path is S1.5's.
+  - **Interface:**
+    - `core/Cargo.toml`: add `rusqlite = { version = "0.32", features = ["bundled"] }` (SQLite compiled in; no system library on Windows). Integration tests use it directly; no re-export.
+    - `lib.rs`: `pub mod db;`. `db.rs` holds `const SCHEMA: &str = include_str!("schema.sql");`.
+    - `pub const SCHEMA_VERSION: i32 = 1;`
+    - `pub const MIGRATIONS: &[&str] = &[SCHEMA];`. Entry `i` takes `user_version` `i` to `i + 1`. A later slice appends a step and bumps `SCHEMA_VERSION`; it never edits a shipped step.
+    - `pub const TABLES: &[&str]`: every table below, in the order listed. `pub const SYNCED_TABLES: &[&str]`: the ones marked synced, in the same order.
+    - `#[derive(Debug)] pub enum DbError { Sqlite(rusqlite::Error), TooNew { found: i32, supported: i32 } }`, with `Display`, `std::error::Error` and `From<rusqlite::Error>`.
+    - `pub struct Db` (owns one `rusqlite::Connection`; `Send`, not `Sync`).
+      - `Db::open(path: &Path) -> Result<Db, DbError>`: creates the file if missing, but not missing parent folders (that is `Err(Sqlite)`). Sets `journal_mode=WAL`, `foreign_keys=ON`, `secure_delete=ON`, `busy_timeout=5000`, then calls `migrate`.
+      - `Db::open_in_memory() -> Result<Db, DbError>`: the same without WAL (SQLite reports `memory`).
+      - `Db::conn(&self) -> &rusqlite::Connection`, `Db::conn_mut(&mut self) -> &mut rusqlite::Connection`.
+      - `Db::user_version(&self) -> Result<i32, DbError>`.
+    - `pub fn migrate(conn: &mut rusqlite::Connection) -> Result<(), DbError>` is `migrate_steps(conn, MIGRATIONS)`.
+    - `pub fn migrate_steps(conn: &mut rusqlite::Connection, steps: &[&str]) -> Result<(), DbError>` (the test hook). It reads `user_version` as `v` and takes `n = steps.len() as i32`. If `v > n`, it returns `TooNew { found: v, supported: n }` and writes nothing. Otherwise it runs each step from `v` on, each in its own transaction that also sets `PRAGMA user_version` to the step's number. A step that fails rolls back its transaction and returns the error; earlier steps stay. At `v == n` it does nothing.
+  - **Schema, version 1** (`schema.sql`, plain `CREATE TABLE` and `CREATE INDEX`, no `IF NOT EXISTS`, no `PRAGMA`):
+    - Times are `INTEGER` milliseconds since the Unix epoch, UTC, as Android's `System.currentTimeMillis()`. Booleans are `INTEGER NOT NULL` 0 or 1.
+    - Every synced table ends with `changed_at INTEGER NOT NULL, deleted INTEGER NOT NULL DEFAULT 0 CHECK (deleted IN (0, 1))`. A removal sets `deleted = 1` and keeps the row (tombstone). Tables not synced have neither column.
+    - Columns mirror Android's names (`BringSong`, `BringPlay`, `PrismList`, `SavedAlbum`, `SavedPlaylist`, `PlaylistFolder`) in snake_case.
+
+      | Table | Synced | Columns (before `changed_at`, `deleted`) | Key |
+      |---|---|---|---|
+      | `songs` | no (song facts; they travel with likes and plays) | `id TEXT`, `title TEXT NOT NULL`, `artist_name TEXT NOT NULL DEFAULT ''`, `artist_id TEXT`, `album_title TEXT`, `album_id TEXT`, `duration_sec INTEGER NOT NULL DEFAULT 0`, `thumbnail TEXT`, `is_video INTEGER NOT NULL DEFAULT 0`, `primary_artist TEXT NOT NULL DEFAULT ''`, `artists_json TEXT` | `id` |
+      | `likes` | yes | `song_id TEXT`, `liked_at INTEGER NOT NULL` | `song_id` |
+      | `plays` | yes | `song_id TEXT NOT NULL`, `played_at INTEGER NOT NULL`, `played_ms INTEGER NOT NULL`, `source TEXT`, `excluded INTEGER NOT NULL DEFAULT 0`; index `plays_played_at` on `played_at` | `(song_id, played_at)`: the same play twice is one play, as `BringOver` |
+      | `playlists` (Prism's own) | yes | `id TEXT`, `title TEXT NOT NULL`, `description TEXT NOT NULL DEFAULT ''`, `smart_json TEXT`, `created_at INTEGER NOT NULL`, `updated_at INTEGER NOT NULL` | `id` |
+      | `playlist_songs` | no (travels with its playlist row, whose `changed_at` covers it) | `playlist_id TEXT NOT NULL REFERENCES playlists(id) ON DELETE CASCADE`, `position INTEGER NOT NULL`, `song_id TEXT NOT NULL` | `(playlist_id, position)` |
+      | `folders` | yes | `id TEXT`, `name TEXT NOT NULL`, `created_at INTEGER NOT NULL` | `id` |
+      | `folder_playlists` | no (travels with its folder) | `folder_id TEXT NOT NULL REFERENCES folders(id) ON DELETE CASCADE`, `position INTEGER NOT NULL`, `playlist_id TEXT NOT NULL` | `(folder_id, position)` |
+      | `saved_albums` | yes | `id TEXT`, `title TEXT NOT NULL`, `subtitle TEXT NOT NULL DEFAULT ''`, `thumbnail TEXT`, `playlist_id TEXT`, `saved_at INTEGER NOT NULL` | `id` |
+      | `saved_playlists` | yes (Android's `SavedPlaylist`, in the same `prism.json` S1.4 reads) | `id TEXT`, `title TEXT NOT NULL`, `subtitle TEXT NOT NULL DEFAULT ''`, `thumbnail TEXT`, `saved_at INTEGER NOT NULL` | `id` |
+      | `starred_artists` | yes | `id TEXT`, `name TEXT NOT NULL`, `thumbnail TEXT`, `starred_at INTEGER NOT NULL` | `id` |
+      | `prefs` | yes (S6.2 applies the allowlist; device-only rows are never sent) | `store TEXT NOT NULL`, `key TEXT NOT NULL`, `value TEXT NOT NULL` (Android's typed text: `b:`, `i:`, `l:`, `f:`, `s:`, `ss:`) | `(store, key)`, as Bring's `Map<store, Map<key, value>>` |
+      | `home_layout` | yes | `id TEXT` (a section id, or `pin:` + item id), `position INTEGER NOT NULL`, `data TEXT NOT NULL DEFAULT '{}'` (JSON; S4.1 defines it from `HomePrefs`) | `id` |
+      | `lyrics` | no (local cache) | `song_id TEXT NOT NULL`, `source TEXT NOT NULL`, `format TEXT NOT NULL`, `body TEXT NOT NULL`, `fetched_at INTEGER NOT NULL` | `(song_id, source)` |
+      | `podcast_shows` | yes | `id TEXT`, `kind TEXT NOT NULL CHECK (kind IN ('rss', 'ytm'))`, `feed_url TEXT`, `title TEXT NOT NULL`, `author TEXT NOT NULL DEFAULT ''`, `thumbnail TEXT`, `followed_at INTEGER NOT NULL` | `id` |
+      | `episode_progress` | yes | `episode_id TEXT`, `show_id TEXT`, `position_ms INTEGER NOT NULL`, `duration_ms INTEGER NOT NULL DEFAULT 0`, `played INTEGER NOT NULL DEFAULT 0` | `episode_id` |
+      | `downloads` | yes (the phone's list; no audio, F-009 AC-005) | `song_id TEXT`, `title TEXT NOT NULL`, `artist_name TEXT NOT NULL DEFAULT ''`, `thumbnail TEXT`, `downloaded_at INTEGER NOT NULL` | `song_id` |
+
+      The key is the `PRIMARY KEY`. Only the two child tables have foreign keys: a like or play may arrive before its song.
+  - **Tests** (CT, `core/tests/db.rs`; files in a fresh temp folder per test, made with `std::env::temp_dir()` plus a unique name, removed at the end; no new dev-dependency):
+    - Create: `Db::open` on a new file gives `user_version() == SCHEMA_VERSION`. Every name in `TABLES` is in `sqlite_master`, and no other table is (ignoring `sqlite_%`).
+    - Columns: by `PRAGMA table_info`, each `SYNCED_TABLES` entry has `changed_at` (INTEGER, not null) and `deleted` (INTEGER, not null, default `0`). Each other table has neither.
+    - Pragmas on the file db: `secure_delete` = 1, `foreign_keys` = 1, `journal_mode` = `wal`. On `open_in_memory`: `secure_delete` = 1, `foreign_keys` = 1, `user_version` = 1.
+    - Idempotent: open, insert one `likes` row, drop, open again. `user_version` is unchanged, the row is there, and `SELECT sql FROM sqlite_master ORDER BY name` is identical before and after. `migrate` called twice on one connection returns `Ok` both times.
+    - Migrate from 0: a file made by plain `rusqlite::Connection::open` (version 0, no tables) opens through `Db::open` at version 1 with every table.
+    - Too new: a file with `PRAGMA user_version = 99` gives `Err(DbError::TooNew { found: 99, supported: 1 })`; afterwards its version is still 99 and it has no tables.
+    - Failed step: `migrate_steps(conn, &[MIGRATIONS[0], "CREATE TABLE x(a); SELECT no_such_function();"])` on a new in-memory connection returns `Err(DbError::Sqlite(_))`. `user_version` is 1 and table `x` does not exist.
+    - Constraints: inserting `deleted = 2` fails. Deleting a `playlists` row removes its `playlist_songs` rows. Inserting `plays` with the same `(song_id, played_at)` twice fails.
+    - Missing folder: `Db::open` on `<temp>/no_such_dir/prism.db` gives `Err(DbError::Sqlite(_))`.
 - **S1.2: Link server and pairing (the PC shows the code).** Port of `HandoffPeer.serve` (handshake, pair, auth), `PairingCode` (a new code after every try), limits of 5 tries a minute per address and 20 for all (`PAIR_ASKS_PER_MINUTE*`), `LinkGate` caps (6 / 3), LAN-only accept, deadlines (15 s handshake, 180 s pairing). ACs: **F-009 AC-001**. Tests: CT Rust caller against Rust receiver in-process; wrong code refused and a new code issued; the 6th try in a minute refused; transcript matches the Kotlin vectors. Owner end to end in CP1. Depends on S0.5, S1.1.
 - **S1.3: Sign-in, account and sign-out.** Handle `sign_in` (filter to `SIGN_IN_KEYS`, cookie required); `core/src/secrets.rs` (Credential Manager); build `ytm::Session` from `cookie`, `visitor_data`, `data_sync_id` and `auth_user` (`Handoff.kt:793`); account name and picture from `account_name` and `account_avatar`, with no request; `Locale` from the Windows user locale; a visitor id the client fetches goes back into the stored session; sign-out deletes the secret and account-scoped rows. Interface: `secrets::{save_session(&Session), load_session() -> Option<Session>, delete_session()}`, one Credential Manager entry. ACs: **F-003 AC-001, AC-006**. Tests: CT with a fixture sign-in sent over the link; after sign-out, a scan of the data directory and the db/WAL bytes for the cookie value finds nothing. Depends on S0.4, S1.2.
 - **S1.4: Bring receive (phone to PC, today's format).** Bring begin/chunk/got/end; size and SHA-256 checks; port of `Backup.readBring` (manifest, `bring/history.json`, `bring/prefs.json`, `files/library/prism.json`, `bring/look.txt`) with zip limits; merge in one transaction. ACs: **F-009 AC-006** (receive side); part of AC-003. Tests: CT on a fixture bundle produced by a Kotlin test with `Backup.writeBring`; link cut mid-way leaves the db unchanged; a corrupted hash is denied with the db unchanged. Depends on S1.1, S1.2.
@@ -386,6 +436,8 @@ The findings go back to BUILD.
 - **Silent partial reads:** Kotlin's `runCatching` becomes quiet stops in Rust (library paging, `likedSongs.complete`, the 404 fallback). The silent-failure hunter checks S0.4, S2.8a and S2.9.
 - **The podcast branch is not in this working tree.** It exists only as `origin/feat/podcast-new-episodes-and-discovery` (`PodcastDirectory.kt` is not under `app/src/main`). See Q1.
 - **Phone reachability for auto-sync:** the phone's server runs only while it is "available for handoff" (`Handoff.setAvailable`) and while the app process is alive. See Q4.
+- **Tombstones grow without end.** S1.1 keeps every `deleted = 1` row; S6.1 decides when one may be pruned (after both sides have seen it). Plays never get removed on Android, so they are the large table, not tombstones.
+- **The S1.1 schema is a guess at later shapes** (`home_layout.data`, `podcast_shows`, `episode_progress`, `lyrics`). A slice that needs another shape appends a migration step; shipped steps are never edited.
 - **The session secret** must not stay on disk after sign-out (F-003 AC-006). Keep it in Windows Credential Manager (`keyring`), never in SQLite.
 - **Network inputs** (RSS, bundles, lyrics, the directory) are untrusted. Port `RssGuard`'s checks, the bundle size and unpacked limits (64 MB / 128 MB, from `Backup.kt`), and validate song ids against `[A-Za-z0-9_-]{11}` before calling yt-dlp (no shell).
 - **Mockup vs render drift is judged, not pixel-diffed.** HTML and Rune draw text and blur differently, so the UI reviewer flags visible drift (layout, spacing, colour, type, states) rather than pixel differences. The element-tree snapshots pin structure and order objectively.
