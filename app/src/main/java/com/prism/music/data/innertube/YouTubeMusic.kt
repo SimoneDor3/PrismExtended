@@ -197,6 +197,8 @@ class YouTubeMusic(
         private val RELEASE_TAG = Regex("""\s*[(\[]\s*(?:radio edit|radio version|single version|single edit|album version)\s*[)\]]""", RegexOption.IGNORE_CASE)
         /** "… ft. Joeboy & Kuami Eugene" outside brackets (up to the next bracket). */
         private val OPEN_FEAT = Regex("""\s(?:ft\.|feat\.|featuring\s)[^(\[|]*""", RegexOption.IGNORE_CASE)
+        /** A take word an unbracketed "ft. …" may run into ("Water ft. Travis Scott Remix"): then it isn't dropped (second read). */
+        private val TAKE_TAIL = Regex("""\b(?:remix|mix|live|acoustic|version|edit|slowed|sped|reverb|instrumental|cover|karaoke|extended|demo|session|unplugged|rework|vip|bootleg|flip|refix)\b""", RegexOption.IGNORE_CASE)
         /** A title that calls itself the official video: "(Official Music Video)", "Official HD Video". */
         private val OFFICIAL_VIDEO = Regex("""\bofficial\b[\p{L}\s]{0,12}\bvideo\b""", RegexOption.IGNORE_CASE)
 
@@ -345,7 +347,7 @@ class YouTubeMusic(
             val titles = setOfNotNull(
                 title,
                 matchNorm(rawTitle.replace(LABEL_TAIL, "")).takeIf { "| " in video.title && it.isNotBlank() },
-                matchNorm(rawTitle.replace(OPEN_FEAT, " ")).takeIf { it.isNotBlank() },
+                OPEN_FEAT.find(rawTitle)?.takeIf { !TAKE_TAIL.containsMatchIn(it.value) }?.let { matchNorm(rawTitle.replace(OPEN_FEAT, " ")) }?.takeIf { it.isNotBlank() },
             )
             val artist = matchNorm(artistName)
             val videoLanguages = languages(video.title)

@@ -93,6 +93,27 @@ class StudioTrackI219Test {
         assertNull(pick(v("MxjrsDV8Aeo", "love nwantiti [German Remix] (feat. ElGrandeToto)", 171, "CKay"), original, remix))
     }
 
+    /** Second read (Neon): an open "ft. …" that runs into a take word, and other takes' brackets, stay another recording. */
+    @Test fun anOpenFeaturingNeverSwallowsATakeAndOtherTakesStayApart() {
+        val water = s("w", "Water", 200, "Water", "Tyla")
+        assertEquals("w", pick(v("x", "Water ft. Travis Scott", 201, "Tyla"), water))
+        for (title in listOf(
+            "Water ft. Travis Scott Remix", "Water featuring Travis Scott Acoustic", "Water feat. Travis Scott Live",
+            "Water ft. Travis Scott Sped Up", "Water (Official Video) (Live at Wembley)", "Water (Original Mix)",
+            "Water (Full Version)", "Water (The Movie Version)", "Water (Extended Mix)",
+        )) assertNull(title, pick(v("x", title, 201, "Tyla"), water))
+        // A cut-down official video of a live take isn't the studio song.
+        val beautiful = s("F4yb0CBd4I4", "Beautiful", 393, "Relapse (Deluxe)", "Eminem")
+        assertNull(pick(v("x", "Beautiful (Official Music Video) (Live)", 255, "Eminem"), beautiful))
+    }
+
+    @Test fun aMatchOnTheFirstSearchAsksNoSecond() = kotlinx.coroutines.runBlocking {
+        val yt = FakeYouTube(signedIn = false) { _, _ -> 200 to "{}" }
+        yt.ytm.songForVideo(v("x", "Water", 201, "Tyla"))
+        // No bracket that names a take: never a second search.
+        assertEquals(listOf("Water Tyla"), yt.sentTo("search").map { it["query"].toString().trim('"') })
+    }
+
     @Test fun anOfficialVideoMayBeACutDownEditOfALongSong() {
         val beautiful = s("F4yb0CBd4I4", "Beautiful", 393, "Relapse (Deluxe)", "Eminem")
         assertEquals(beautiful.id, pick(v("lgT1AidzRWM", "Beautiful (Official Music Video)", 255, "Eminem"), beautiful))
