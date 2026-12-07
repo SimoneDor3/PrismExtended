@@ -8,12 +8,14 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackParameters
+import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.test.core.app.ApplicationProvider
 import com.prism.music.playback.EXTRA_VIDEO
 import com.prism.music.playback.MixEngine
 import com.prism.music.playback.MixState
+import com.prism.music.playback.ShiftProcessor
 import com.prism.music.playback.SkipFade
 import com.prism.music.playback.SkipKind
 import com.prism.music.playback.Tempo
@@ -165,6 +167,8 @@ class MixBlendTest {
 
     private val main = Fake("main", Player.STATE_READY)
     private val tails = ArrayList<Fake>()
+    /** Each second player's shift, as the engine made it. */
+    private val shifts = ArrayList<ShiftProcessor>()
     private var mixOn = true
     private var beats = false
     private var settled = 0
@@ -181,7 +185,7 @@ class MixBlendTest {
         engine.start()
     }
 
-    private fun makeEngine(skip: SkipFade? = null) = MixEngine(
+    private fun makeEngine(skip: SkipFade? = null, soundApart: (ShiftProcessor) -> Long? = { null }) = MixEngine(
         main = main.player,
         scope = scope,
         tempo = context.container.mixTempo,
@@ -191,10 +195,11 @@ class MixBlendTest {
         // As the service's: no blend into or out of video mode.
         allowed = { from, to -> from.videoModeId == null && to.videoModeId == null },
         scanFromPhone = {},
-        buildTail = { Fake("tail ${tails.size}", Player.STATE_IDLE).also { tails += it }.player },
+        buildTail = { shift -> shifts += shift; Fake("tail ${tails.size}", Player.STATE_IDLE).also { tails += it }.player },
         onSettled = { settled++ },
         state = state,
         skip = skip,
+        soundApart = soundApart,
     )
 
     @After
@@ -877,5 +882,60 @@ class MixBlendTest {
         assertEquals("next", main.mediaId)
         assertAllBack()
         assertEquals(1, settled)
+    }
+
+    // --- #761 (1.8.9.5): the two players' sound apart by more than their positions say ---
+
+    /**
+     * The second player's sound passes through its shift as it plays (10 ms at a time, with the clock), so a shift the
+     * engine asks for really moves it, as on a phone.
+     */
+    private fun soundFlows(shift: ShiftProcessor) {
+        shift.configure(AudioProcessor.AudioFormat(48_000, 1, C.ENCODING_PCM_16BIT))
+        shift.flush(AudioProcessor.StreamMetadata.Builder().setPositionOffsetUs(189_000_000).build())
+    }
+
+    private fun play10ms(shift: ShiftProcessor) {
+        val b = java.nio.ByteBuffer.allocateDirect(480 * 2).order(java.nio.ByteOrder.nativeOrder())
+        repeat(480) { b.putShort(1000) }
+        b.flip()
+        shift.queueInput(b)
+        shift.getOutput()
+    }
+
+    /** Runs to just before the hand-over with the second player's sound flowing; how far apart the two say they are. */
+    private fun leadInWithSound(): Long {
+        runUntil("the second player plays along") { tails.singleOrNull()?.isPlaying() == true }
+        val shift = shifts.single()
+        soundFlows(shift)
+        while (main.position() < 193_600) { play10ms(shift); run(10) }
+        assertNull(handOver)
+        return tails.single().position() + shift.shiftedMs - main.position()
+    }
+
+    /**
+     * The A16, #761: after a seek the main player plays 70 ms further on than it says, and the second player is right. By
+     * their positions in step; by their sound the second player is 70 ms behind, so it's moved 70 ms on before the blend
+     * (its position then reads 70 ms ahead). Fails on the old code: no shift, and the hand-over played 70 ms again.
+     */
+    @Test
+    fun aSecondPlayerBehindByItsSoundIsMovedOnByThatMuch() {
+        engine.release()
+        engine = makeEngine(soundApart = { -70L })
+        engine.start()
+        val apart = leadInWithSound()
+        assertTrue("apart by their positions: $apart ms", apart in 62L..78L)
+        assertTrue("left ${field("offset")} ms apart", abs(field("offset") as Long) <= 8)
+    }
+
+    /** Under 8 ms apart by the sound, nothing changes: the blend goes on in step by the positions, as before. */
+    @Test
+    fun aFewMsApartByTheSoundChangesNothing() {
+        engine.release()
+        engine = makeEngine(soundApart = { 5L })
+        engine.start()
+        val apart = leadInWithSound()
+        assertTrue("apart by their positions: $apart ms", abs(apart) <= 8)
+        assertEquals("taken from the sound", 0L, field("soundLag"))
     }
 }
