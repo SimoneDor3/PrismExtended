@@ -67,6 +67,7 @@ What changed in each release. Older releases are described on the [Releases page
 - The Last.fm import says what really went wrong instead of "Couldn't read that" (#728, #773), and Rewind can use your Last.fm scrobbles (#776).
 - Last.fm "love" explains it needs Last.fm Pro, and stops retrying.
 - Rewind opens in under 2 seconds, and Prism uses less memory after a song's first play.
+- In December, Home's Replay card keeps the card style you picked, worded for Rewind (#751).
 - The Spotify card explains where followed artists come from (#696).
 - Diagnostics says what really went wrong when YouTube's links can't be unlocked.
 - Clearer words in a few settings, from the 1.8.9 settings walk.
