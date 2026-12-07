@@ -6197,4 +6197,15 @@
     <string name="gb_cover_tap">Appui</string>
     <string name="gb_cover_tap_info">Ce que fait un appui simple sur la pochette du lecteur. Avec la disposition Pochette ou sur une vidéo en plein écran, un appui affiche ou masque toujours les commandes.</string>
     <string name="gb_cover_tap_keywords">appui pochette simple toucher illustration action lecture pause paroles file d’attente j’aime bord à bord immersif full bleed</string>
+    <string name="tour_1895_lyrics_title">Les paroles, partout</string>
+    <string name="tour_1895_lyrics_about">Les paroles peuvent maintenant s’afficher ailleurs que sur la page des paroles.</string>
+    <string name="tour_1895_lyrics_point_1">%1$s : la ligne chantée en bas d’un clip</string>
+    <string name="tour_1895_lyrics_point_2">%1$s : la ligne dans une petite bulle par-dessus vos autres applis</string>
+    <string name="tour_1895_lyrics_point_3">La ligne traduite sous l’originale dans Android Auto</string>
+    <string name="tour_1895_lyrics_point_4">Maintenez une ligne des paroles pour en choisir quelques-unes, puis partagez-les en image</string>
+    <string name="tour_1895_lyrics_coach">Appuyez sur %1$s pour les activer.</string>
+    <string name="tour_1895_also_speed">%1$s : les mots des paroles s’animent plus lentement ou plus vite</string>
+    <string name="tour_1895_also_offline">Sans internet, la lecture et l’aléatoire ne choisissent que des titres disponibles hors ligne</string>
+    <string name="tour_1895_also_duck">%1$s : la musique se met en pause au lieu de baisser</string>
+    <string name="tour_1895_also_cover">Choisissez l’effet d’un appui sur la pochette du lecteur</string>
 </resources>

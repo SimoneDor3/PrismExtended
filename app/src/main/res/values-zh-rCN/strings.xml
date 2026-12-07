@@ -6015,4 +6015,15 @@
     <string name="gb_cover_tap">点按</string>
     <string name="gb_cover_tap_info">在播放器封面上点按一下执行的操作。在“封面”布局或全屏视频上，点按仍然用于显示或隐藏控件。</string>
     <string name="gb_cover_tap_keywords">点按 封面 单击 操作 播放 暂停 歌词 队列 喜欢 全幅 沉浸 tap cover</string>
+    <string name="tour_1895_lyrics_title">歌词，无处不在</string>
+    <string name="tour_1895_lyrics_about">除了歌词页面，歌词现在还能显示在更多地方。</string>
+    <string name="tour_1895_lyrics_point_1">%1$s：在音乐视频底部显示正在唱的那一行</string>
+    <string name="tour_1895_lyrics_point_2">%1$s：在其他应用上方的小气泡里显示这一行</string>
+    <string name="tour_1895_lyrics_point_3">在 Android Auto 中，原文下方显示翻译</string>
+    <string name="tour_1895_lyrics_point_4">长按一行歌词可多选几行，然后以图片分享</string>
+    <string name="tour_1895_lyrics_coach">点按“%1$s”即可开启。</string>
+    <string name="tour_1895_also_speed">%1$s：让歌词逐字动画变慢或变快</string>
+    <string name="tour_1895_also_offline">没有网络时，播放和随机播放只挑选可离线播放的歌曲</string>
+    <string name="tour_1895_also_duck">%1$s：音乐会暂停，而不是调低音量</string>
+    <string name="tour_1895_also_cover">选择点按播放器封面时执行的操作</string>
 </resources>

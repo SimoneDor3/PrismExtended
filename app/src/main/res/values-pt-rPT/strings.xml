@@ -6197,4 +6197,15 @@
     <string name="gb_cover_tap">Toque</string>
     <string name="gb_cover_tap_info">O que faz um único toque na capa do leitor. No esquema Capa ou sobre um vídeo em ecrã inteiro, tocar continua a mostrar ou ocultar os controlos.</string>
     <string name="gb_cover_tap_keywords">toque capa um toque arte ação reproduzir pausa letra fila gosto margem a margem imersivo tap cover</string>
+    <string name="tour_1895_lyrics_title">Letras, em todo o lado</string>
+    <string name="tour_1895_lyrics_about">Agora a letra pode aparecer em mais sítios além da página da letra.</string>
+    <string name="tour_1895_lyrics_point_1">%1$s: a linha cantada na parte de baixo de um vídeo de música</string>
+    <string name="tour_1895_lyrics_point_2">%1$s: a linha num pequeno balão sobre as tuas outras aplicações</string>
+    <string name="tour_1895_lyrics_point_3">A linha traduzida por baixo da original no Android Auto</string>
+    <string name="tour_1895_lyrics_point_4">Mantém premida uma linha da letra para escolher algumas e partilhá-las como imagem</string>
+    <string name="tour_1895_lyrics_coach">Toca em %1$s para os ligar.</string>
+    <string name="tour_1895_also_speed">%1$s: as palavras da letra animam-se mais devagar ou mais depressa</string>
+    <string name="tour_1895_also_offline">Sem internet, reproduzir e o modo aleatório escolhem só músicas que tocam offline</string>
+    <string name="tour_1895_also_duck">%1$s: a música faz pausa em vez de baixar o volume</string>
+    <string name="tour_1895_also_cover">Escolhe o que faz um toque na capa do leitor</string>
 </resources>

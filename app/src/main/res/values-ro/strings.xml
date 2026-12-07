@@ -6197,4 +6197,15 @@
     <string name="gb_cover_tap">Atingere</string>
     <string name="gb_cover_tap_info">Ce face o singură atingere pe coperta din player. În aspectul Copertă sau peste un videoclip pe tot ecranul, atingerea arată sau ascunde în continuare comenzile.</string>
     <string name="gb_cover_tap_keywords">atingere copertă o atingere imagine acțiune redare pauză versuri coadă apreciere margine la margine imersiv tap cover</string>
+    <string name="tour_1895_lyrics_title">Versuri, peste tot</string>
+    <string name="tour_1895_lyrics_about">Versurile pot apărea acum în mai multe locuri, nu doar pe pagina de versuri.</string>
+    <string name="tour_1895_lyrics_point_1">„%1$s”: rândul cântat în partea de jos a unui videoclip muzical</string>
+    <string name="tour_1895_lyrics_point_2">„%1$s”: rândul într-o bulă mică peste celelalte aplicații</string>
+    <string name="tour_1895_lyrics_point_3">Rândul tradus sub cel original în Android Auto</string>
+    <string name="tour_1895_lyrics_point_4">Ține apăsat pe un rând din versuri ca să alegi câteva, apoi distribuie-le ca imagine</string>
+    <string name="tour_1895_lyrics_coach">Atinge „%1$s” ca să le pornești.</string>
+    <string name="tour_1895_also_speed">„%1$s”: cuvintele din versuri se animă mai lent sau mai rapid</string>
+    <string name="tour_1895_also_offline">Fără internet, redarea și amestecarea aleg doar melodii care se redau offline</string>
+    <string name="tour_1895_also_duck">„%1$s”: muzica intră în pauză în loc să se audă mai încet</string>
+    <string name="tour_1895_also_cover">Alege ce face o atingere pe coperta din player</string>
 </resources>

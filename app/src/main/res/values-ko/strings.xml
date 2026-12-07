@@ -6015,4 +6015,15 @@
     <string name="gb_cover_tap">탭</string>
     <string name="gb_cover_tap_info">플레이어의 커버를 한 번 탭하면 할 동작이에요. 커버 레이아웃이나 전체 화면 동영상에서는 그대로 탭하면 컨트롤이 표시되거나 숨겨져요.</string>
     <string name="gb_cover_tap_keywords">탭 커버 한 번 탭 동작 재생 일시중지 가사 대기열 좋아요 꽉 찬 화면 몰입 tap cover</string>
+    <string name="tour_1895_lyrics_title">어디서나 가사</string>
+    <string name="tour_1895_lyrics_about">이제 가사 페이지 말고도 더 많은 곳에서 가사를 볼 수 있어요.</string>
+    <string name="tour_1895_lyrics_point_1">%1$s: 뮤직비디오 아래쪽에 지금 부르는 줄 표시</string>
+    <string name="tour_1895_lyrics_point_2">%1$s: 다른 앱 위의 작은 말풍선에 그 줄 표시</string>
+    <string name="tour_1895_lyrics_point_3">Android Auto에서 원문 아래에 번역한 줄 표시</string>
+    <string name="tour_1895_lyrics_point_4">가사 줄을 길게 눌러 몇 줄을 고른 뒤 이미지로 공유하세요</string>
+    <string name="tour_1895_lyrics_coach">%1$s 항목을 탭해 켜세요.</string>
+    <string name="tour_1895_also_speed">%1$s: 가사 단어 애니메이션을 더 느리게 또는 빠르게</string>
+    <string name="tour_1895_also_offline">인터넷이 없으면 재생과 셔플은 오프라인에서 재생되는 곡만 골라요</string>
+    <string name="tour_1895_also_duck">%1$s: 음악 소리가 작아지는 대신 일시중지돼요</string>
+    <string name="tour_1895_also_cover">플레이어의 커버를 탭하면 할 동작을 고르세요</string>
 </resources>

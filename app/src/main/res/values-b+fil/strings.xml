@@ -6106,4 +6106,15 @@
     <string name="gb_cover_tap">Tap</string>
     <string name="gb_cover_tap_info">Ang ginagawa ng isang tap sa cover sa player. Sa layout na Cover o sa ibabaw ng full-screen na video, ipinapakita o itinatago pa rin ng tap ang mga control.</string>
     <string name="gb_cover_tap_keywords">tap cover isang tap artwork aksyon play pause lyrics queue like full bleed immersive</string>
+    <string name="tour_1895_lyrics_title">Lyrics, kahit saan</string>
+    <string name="tour_1895_lyrics_about">Puwede nang lumabas ang lyrics sa mas maraming lugar, hindi lang sa page ng lyrics.</string>
+    <string name="tour_1895_lyrics_point_1">%1$s: ang kinakantang linya sa ibaba ng music video</string>
+    <string name="tour_1895_lyrics_point_2">%1$s: ang linya sa maliit na bubble sa ibabaw ng iba mong app</string>
+    <string name="tour_1895_lyrics_point_3">Ang isinaling linya sa ilalim ng orihinal sa Android Auto</string>
+    <string name="tour_1895_lyrics_point_4">Pindutin nang matagal ang isang linya para pumili ng ilan, saka i-share bilang larawan</string>
+    <string name="tour_1895_lyrics_coach">I-tap ang %1$s para i-on ang mga ito.</string>
+    <string name="tour_1895_also_speed">%1$s: mas mabagal o mas mabilis ang animation ng mga salita sa lyrics</string>
+    <string name="tour_1895_also_offline">Kapag walang internet, mga kantang tumutugtog offline lang ang pinipili ng play at shuffle</string>
+    <string name="tour_1895_also_duck">%1$s: nagpa-pause ang music sa halip na humina</string>
+    <string name="tour_1895_also_cover">Piliin ang gagawin ng tap sa cover ng player</string>
 </resources>

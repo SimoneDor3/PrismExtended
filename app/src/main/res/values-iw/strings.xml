@@ -6197,4 +6197,15 @@
     <string name="gb_cover_tap">הקשה</string>
     <string name="gb_cover_tap_info">מה עושה הקשה אחת על העטיפה בנגן. בפריסת העטיפה או מעל סרטון במסך מלא, הקשה עדיין מציגה או מסתירה את הפקדים.</string>
     <string name="gb_cover_tap_keywords">הקשה עטיפה הקשה אחת תמונה פעולה ניגון השהיה מילים תור לייק מסך מלא סוחף tap cover</string>
+    <string name="tour_1895_lyrics_title">מילים, בכל מקום</string>
+    <string name="tour_1895_lyrics_about">עכשיו המילים יכולות להופיע בעוד מקומות מלבד דף המילים.</string>
+    <string name="tour_1895_lyrics_point_1">%1$s: השורה המושרת בתחתית הקליפ</string>
+    <string name="tour_1895_lyrics_point_2">%1$s: השורה בבועה קטנה מעל אפליקציות אחרות</string>
+    <string name="tour_1895_lyrics_point_3">השורה המתורגמת מתחת למקור ב-Android Auto</string>
+    <string name="tour_1895_lyrics_point_4">לחצו לחיצה ארוכה על שורה כדי לבחור כמה, ואז שתפו אותן כתמונה</string>
+    <string name="tour_1895_lyrics_coach">הקישו על %1$s כדי להפעיל אותן.</string>
+    <string name="tour_1895_also_speed">%1$s: מילות השיר מונפשות לאט יותר או מהר יותר</string>
+    <string name="tour_1895_also_offline">בלי אינטרנט, הפעלה וערבוב בוחרים רק שירים שמתנגנים במצב לא מקוון</string>
+    <string name="tour_1895_also_duck">%1$s: המוזיקה מושהית במקום להיחלש</string>
+    <string name="tour_1895_also_cover">בחרו מה עושה הקשה על העטיפה בנגן</string>
 </resources>

@@ -6197,4 +6197,15 @@
     <string name="gb_cover_tap">Tocco</string>
     <string name="gb_cover_tap_info">Cosa fa un singolo tocco sulla copertina del player. Con il layout Copertina o sopra un video a schermo intero, il tocco continua a mostrare o nascondere i controlli.</string>
     <string name="gb_cover_tap_keywords">tocco copertina singolo tocco immagine azione riproduci pausa testo coda mi piace a tutto schermo immersivo full bleed</string>
+    <string name="tour_1895_lyrics_title">Testi, ovunque</string>
+    <string name="tour_1895_lyrics_about">Ora i testi possono apparire in più posti, non solo nella pagina dei testi.</string>
+    <string name="tour_1895_lyrics_point_1">%1$s: la riga cantata in basso su un video musicale</string>
+    <string name="tour_1895_lyrics_point_2">%1$s: la riga in una piccola bolla sopra le altre app</string>
+    <string name="tour_1895_lyrics_point_3">La riga tradotta sotto l\'originale in Android Auto</string>
+    <string name="tour_1895_lyrics_point_4">Tieni premuta una riga del testo per sceglierne alcune e condividerle come immagine</string>
+    <string name="tour_1895_lyrics_coach">Tocca %1$s per attivarli.</string>
+    <string name="tour_1895_also_speed">%1$s: le parole dei testi si animano più lentamente o più velocemente</string>
+    <string name="tour_1895_also_offline">Senza internet, riproduzione e casuale scelgono solo brani che funzionano offline</string>
+    <string name="tour_1895_also_duck">%1$s: la musica va in pausa invece di abbassarsi</string>
+    <string name="tour_1895_also_cover">Scegli cosa fa un tocco sulla copertina del player</string>
 </resources>

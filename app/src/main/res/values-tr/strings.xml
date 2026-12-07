@@ -6106,4 +6106,15 @@
     <string name="gb_cover_tap">Dokunma</string>
     <string name="gb_cover_tap_info">Oynatıcıdaki kapağa tek dokunmanın ne yaptığı. Kapak düzeninde veya tam ekran videonun üzerinde dokunmak yine kontrolleri gösterir ya da gizler.</string>
     <string name="gb_cover_tap_keywords">dokunma kapak tek dokunuş eylem oynat duraklat şarkı sözleri sıra beğen tam ekran sürükleyici tap cover</string>
+    <string name="tour_1895_lyrics_title">Sözler, her yerde</string>
+    <string name="tour_1895_lyrics_about">Sözler artık yalnızca sözler sayfasında değil, başka yerlerde de görünebilir.</string>
+    <string name="tour_1895_lyrics_point_1">%1$s: söylenen satır müzik videosunun alt kısmında</string>
+    <string name="tour_1895_lyrics_point_2">%1$s: satır, diğer uygulamalarının üzerinde küçük bir balonda</string>
+    <string name="tour_1895_lyrics_point_3">Android Auto\'da çevrilen satır, asıl satırın altında</string>
+    <string name="tour_1895_lyrics_point_4">Bir söz satırına basılı tut, birkaçını seç ve resim olarak paylaş</string>
+    <string name="tour_1895_lyrics_coach">Açmak için %1$s seçeneğine dokun.</string>
+    <string name="tour_1895_also_speed">%1$s: söz kelimeleri daha yavaş ya da daha hızlı canlanır</string>
+    <string name="tour_1895_also_offline">İnternet yokken çalma ve karıştırma yalnızca çevrimdışı çalan şarkıları seçer</string>
+    <string name="tour_1895_also_duck">%1$s: müziğin sesi kısılmak yerine müzik duraklar</string>
+    <string name="tour_1895_also_cover">Oynatıcıdaki kapağa dokununca ne olacağını seç</string>
 </resources>

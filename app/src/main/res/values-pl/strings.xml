@@ -6288,4 +6288,15 @@
     <string name="gb_cover_tap">Dotknięcie</string>
     <string name="gb_cover_tap_info">Co robi pojedyncze dotknięcie okładki w odtwarzaczu. W układzie Okładka lub na pełnoekranowym wideo dotknięcie nadal pokazuje lub ukrywa sterowanie.</string>
     <string name="gb_cover_tap_keywords">dotknięcie okładka pojedyncze grafika akcja odtwórz pauza tekst kolejka polubienie od krawędzi do krawędzi immersyjny tap cover</string>
+    <string name="tour_1895_lyrics_title">Teksty wszędzie</string>
+    <string name="tour_1895_lyrics_about">Tekst może się teraz pojawiać w większej liczbie miejsc, nie tylko na stronie tekstu.</string>
+    <string name="tour_1895_lyrics_point_1">%1$s: śpiewany wers u dołu teledysku</string>
+    <string name="tour_1895_lyrics_point_2">%1$s: wers w małym dymku nad innymi aplikacjami</string>
+    <string name="tour_1895_lyrics_point_3">Przetłumaczony wers pod oryginałem w Android Auto</string>
+    <string name="tour_1895_lyrics_point_4">Przytrzymaj wers tekstu, wybierz kilka i udostępnij je jako obrazek</string>
+    <string name="tour_1895_lyrics_coach">Stuknij %1$s, aby je włączyć.</string>
+    <string name="tour_1895_also_speed">%1$s: słowa tekstu animują się wolniej lub szybciej</string>
+    <string name="tour_1895_also_offline">Bez internetu odtwarzanie i losowanie wybierają tylko utwory dostępne offline</string>
+    <string name="tour_1895_also_duck">%1$s: muzyka się zatrzymuje, zamiast cichnąć</string>
+    <string name="tour_1895_also_cover">Wybierz, co robi stuknięcie w okładkę w odtwarzaczu</string>
 </resources>

@@ -6015,4 +6015,15 @@
     <string name="gb_cover_tap">輕觸</string>
     <string name="gb_cover_tap_info">在播放器封面上輕觸一下時執行的動作。在「封面」版面或全螢幕影片上，輕觸仍是顯示或隱藏控制項。</string>
     <string name="gb_cover_tap_keywords">輕觸 封面 單擊 動作 播放 暫停 歌詞 待播清單 喜歡 滿版 沉浸 tap cover</string>
+    <string name="tour_1895_lyrics_title">歌詞，無所不在</string>
+    <string name="tour_1895_lyrics_about">除了歌詞頁面，歌詞現在還能顯示在更多地方。</string>
+    <string name="tour_1895_lyrics_point_1">%1$s：在音樂影片底部顯示正在唱的那一行</string>
+    <string name="tour_1895_lyrics_point_2">%1$s：在其他應用程式上方的小泡泡裡顯示這一行</string>
+    <string name="tour_1895_lyrics_point_3">在 Android Auto 中，原文下方顯示翻譯</string>
+    <string name="tour_1895_lyrics_point_4">長按一行歌詞可多選幾行，然後以圖片分享</string>
+    <string name="tour_1895_lyrics_coach">輕觸「%1$s」即可開啟。</string>
+    <string name="tour_1895_also_speed">%1$s：讓歌詞逐字動畫變慢或變快</string>
+    <string name="tour_1895_also_offline">沒有網路時，播放和隨機播放只挑選可離線播放的歌曲</string>
+    <string name="tour_1895_also_duck">%1$s：音樂會暫停，而不是調低音量</string>
+    <string name="tour_1895_also_cover">選擇輕觸播放器封面時執行的動作</string>
 </resources>

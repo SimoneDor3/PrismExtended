@@ -6015,4 +6015,15 @@
     <string name="gb_cover_tap">Ketuk</string>
     <string name="gb_cover_tap_info">Apa yang dilakukan satu ketukan pada sampul di pemutar. Di tata letak Sampul atau di atas video layar penuh, ketukan tetap menampilkan atau menyembunyikan kontrol.</string>
     <string name="gb_cover_tap_keywords">ketuk sampul sekali ketuk aksi putar jeda lirik antrean suka layar penuh imersif tap cover</string>
+    <string name="tour_1895_lyrics_title">Lirik, di mana saja</string>
+    <string name="tour_1895_lyrics_about">Kini lirik bisa muncul di lebih banyak tempat, tidak hanya di halaman lirik.</string>
+    <string name="tour_1895_lyrics_point_1">%1$s: baris yang dinyanyikan di bagian bawah video musik</string>
+    <string name="tour_1895_lyrics_point_2">%1$s: baris dalam gelembung kecil di atas aplikasi lain</string>
+    <string name="tour_1895_lyrics_point_3">Baris terjemahan di bawah baris asli di Android Auto</string>
+    <string name="tour_1895_lyrics_point_4">Tahan satu baris lirik untuk memilih beberapa, lalu bagikan sebagai gambar</string>
+    <string name="tour_1895_lyrics_coach">Ketuk %1$s untuk mengaktifkannya.</string>
+    <string name="tour_1895_also_speed">%1$s: animasi kata lirik lebih lambat atau lebih cepat</string>
+    <string name="tour_1895_also_offline">Tanpa internet, putar dan acak hanya memilih lagu yang bisa diputar offline</string>
+    <string name="tour_1895_also_duck">%1$s: musik dijeda, bukan dikecilkan</string>
+    <string name="tour_1895_also_cover">Pilih fungsi ketukan pada sampul di pemutar</string>
 </resources>

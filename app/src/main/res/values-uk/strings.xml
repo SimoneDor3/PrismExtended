@@ -6288,4 +6288,15 @@
     <string name="gb_cover_tap">Дотик</string>
     <string name="gb_cover_tap_info">Що робить один дотик до обкладинки в плеєрі. У макеті «Обкладинка» або поверх повноекранного відео дотик, як і раніше, показує чи ховає елементи керування.</string>
     <string name="gb_cover_tap_keywords">дотик тап обкладинка дія відтворення пауза текст черга вподобати на весь екран занурення tap cover</string>
+    <string name="tour_1895_lyrics_title">Тексти всюди</string>
+    <string name="tour_1895_lyrics_about">Тепер текст може показуватися не лише на сторінці тексту.</string>
+    <string name="tour_1895_lyrics_point_1">«%1$s»: рядок, що звучить, унизу музичного відео</string>
+    <string name="tour_1895_lyrics_point_2">«%1$s»: рядок у маленькій бульбашці поверх інших додатків</string>
+    <string name="tour_1895_lyrics_point_3">Переклад рядка під оригіналом в Android Auto</string>
+    <string name="tour_1895_lyrics_point_4">Утримуй рядок тексту, вибери кілька й поділися ними як зображенням</string>
+    <string name="tour_1895_lyrics_coach">Торкнися «%1$s», щоб увімкнути їх.</string>
+    <string name="tour_1895_also_speed">«%1$s»: слова тексту анімуються повільніше або швидше</string>
+    <string name="tour_1895_also_offline">Без інтернету відтворення й перемішування беруть лише пісні, що грають офлайн</string>
+    <string name="tour_1895_also_duck">«%1$s»: музика стає на паузу, а не тихішає</string>
+    <string name="tour_1895_also_cover">Вибери, що робить дотик до обкладинки в плеєрі</string>
 </resources>

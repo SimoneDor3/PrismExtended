@@ -6106,4 +6106,15 @@
     <string name="gb_cover_tap">ট্যাপ</string>
     <string name="gb_cover_tap_info">প্লেয়ারের কভারে একবার ট্যাপ করলে কী হবে। কভার লেআউটে বা ফুল-স্ক্রিন ভিডিওর ওপর ট্যাপ করলে আগের মতোই কন্ট্রোল দেখায় বা লুকায়।</string>
     <string name="gb_cover_tap_keywords">ট্যাপ কভার একবার ট্যাপ আর্টওয়ার্ক কাজ চালান থামান লিরিক্স সারি লাইক ফুল ব্লিড ইমারসিভ tap cover</string>
+    <string name="tour_1895_lyrics_title">লিরিক্স, সবখানে</string>
+    <string name="tour_1895_lyrics_about">লিরিক্স এখন লিরিক্স পেজ ছাড়াও আরও অনেক জায়গায় দেখা যায়।</string>
+    <string name="tour_1895_lyrics_point_1">%1$s: মিউজিক ভিডিওর নিচের দিকে গাওয়া লাইনটি</string>
+    <string name="tour_1895_lyrics_point_2">%1$s: অন্য অ্যাপের ওপরে একটি ছোট বাবলে লাইনটি</string>
+    <string name="tour_1895_lyrics_point_3">Android Auto-তে মূল লাইনের নিচে অনুবাদ করা লাইন</string>
+    <string name="tour_1895_lyrics_point_4">কয়েকটি লাইন বাছতে একটি লাইন চেপে ধরুন, তারপর ছবি হিসেবে শেয়ার করুন</string>
+    <string name="tour_1895_lyrics_coach">এগুলো চালু করতে %1$s-এ ট্যাপ করুন।</string>
+    <string name="tour_1895_also_speed">%1$s: লিরিক্সের শব্দের অ্যানিমেশন ধীরে বা দ্রুত</string>
+    <string name="tour_1895_also_offline">ইন্টারনেট না থাকলে, চালানো আর শাফেলে শুধু অফলাইনে চলে এমন গান বাছা হয়</string>
+    <string name="tour_1895_also_duck">%1$s: গানের আওয়াজ কমার বদলে গান থেমে যায়</string>
+    <string name="tour_1895_also_cover">প্লেয়ারের কভারে ট্যাপ করলে কী হবে বাছুন</string>
 </resources>

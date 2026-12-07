@@ -6288,4 +6288,15 @@
     <string name="gb_cover_tap">Klepnutí</string>
     <string name="gb_cover_tap_info">Co udělá jedno klepnutí na obal v přehrávači. V rozložení Obal nebo na videu přes celou obrazovku klepnutí dál zobrazuje a skrývá ovládání.</string>
     <string name="gb_cover_tap_keywords">klepnutí obal jedno klepnutí obrázek akce přehrát pauza text fronta líbí se až do okrajů pohlcující tap cover</string>
+    <string name="tour_1895_lyrics_title">Texty všude</string>
+    <string name="tour_1895_lyrics_about">Texty se teď můžou zobrazovat i jinde než jen na stránce textů.</string>
+    <string name="tour_1895_lyrics_point_1">%1$s: zpívaný řádek dole v hudebním videu</string>
+    <string name="tour_1895_lyrics_point_2">%1$s: řádek v malé bublině přes tvoje ostatní aplikace</string>
+    <string name="tour_1895_lyrics_point_3">Přeložený řádek pod originálem v Android Auto</string>
+    <string name="tour_1895_lyrics_point_4">Podrž řádek textu, vyber jich pár a sdílej je jako obrázek</string>
+    <string name="tour_1895_lyrics_coach">Klepnutím na %1$s je zapneš.</string>
+    <string name="tour_1895_also_speed">%1$s: slova textu se animují pomaleji nebo rychleji</string>
+    <string name="tour_1895_also_offline">Bez internetu vybírají přehrávání a míchání jen skladby, které hrají offline</string>
+    <string name="tour_1895_also_duck">%1$s: hudba se místo ztlumení pozastaví</string>
+    <string name="tour_1895_also_cover">Vyber, co udělá klepnutí na obal v přehrávači</string>
 </resources>

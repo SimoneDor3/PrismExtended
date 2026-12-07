@@ -6015,4 +6015,15 @@
     <string name="gb_cover_tap">タップ</string>
     <string name="gb_cover_tap_info">プレーヤーのジャケットを 1 回タップしたときの動作です。カバー レイアウトや全画面の動画上では、これまでどおりタップでコントロールの表示と非表示を切り替えます。</string>
     <string name="gb_cover_tap_keywords">タップ ジャケット シングルタップ 動作 再生 一時停止 歌詞 キュー 高評価 全面 没入 tap cover</string>
+    <string name="tour_1895_lyrics_title">どこでも歌詞</string>
+    <string name="tour_1895_lyrics_about">歌詞が、歌詞ページ以外の場所にも表示できるようになりました。</string>
+    <string name="tour_1895_lyrics_point_1">%1$s：ミュージック ビデオの下部に、歌っている行を表示</string>
+    <string name="tour_1895_lyrics_point_2">%1$s：ほかのアプリの上の小さな吹き出しに、その行を表示</string>
+    <string name="tour_1895_lyrics_point_3">Android Auto では、原文の下に翻訳した行を表示</string>
+    <string name="tour_1895_lyrics_point_4">歌詞の行を長押しして何行か選び、画像で共有できます</string>
+    <string name="tour_1895_lyrics_coach">「%1$s」をタップしてオンにします。</string>
+    <string name="tour_1895_also_speed">%1$s：歌詞の言葉のアニメーションを遅くしたり速くしたりできます</string>
+    <string name="tour_1895_also_offline">ネットがないときは、再生とシャッフルでオフライン再生できる曲だけを選びます</string>
+    <string name="tour_1895_also_duck">%1$s：音量を下げる代わりに音楽を一時停止します</string>
+    <string name="tour_1895_also_cover">プレーヤーのジャケットをタップしたときの動作を選べます</string>
 </resources>

@@ -6106,4 +6106,15 @@
     <string name="gb_cover_tap">Πάτημα</string>
     <string name="gb_cover_tap_info">Τι κάνει ένα απλό πάτημα στο εξώφυλλο της οθόνης αναπαραγωγής. Στη διάταξη Εξώφυλλο ή πάνω από βίντεο πλήρους οθόνης, το πάτημα εξακολουθεί να εμφανίζει ή να κρύβει τα χειριστήρια.</string>
     <string name="gb_cover_tap_keywords">πάτημα εξώφυλλο ενέργεια αναπαραγωγή παύση στίχοι ουρά μου αρέσει πλήρης οθόνη καθηλωτική tap cover</string>
+    <string name="tour_1895_lyrics_title">Στίχοι, παντού</string>
+    <string name="tour_1895_lyrics_about">Οι στίχοι μπορούν πλέον να εμφανίζονται σε περισσότερα σημεία, όχι μόνο στη σελίδα στίχων.</string>
+    <string name="tour_1895_lyrics_point_1">«%1$s»: η γραμμή που τραγουδιέται στο κάτω μέρος ενός μουσικού βίντεο</string>
+    <string name="tour_1895_lyrics_point_2">«%1$s»: η γραμμή σε μια μικρή φούσκα πάνω από τις άλλες εφαρμογές σου</string>
+    <string name="tour_1895_lyrics_point_3">Η μεταφρασμένη γραμμή κάτω από την πρωτότυπη στο Android Auto</string>
+    <string name="tour_1895_lyrics_point_4">Κράτα πατημένη μια γραμμή στίχων, διάλεξε μερικές και μοιράσου τες ως εικόνα</string>
+    <string name="tour_1895_lyrics_coach">Πάτα «%1$s» για να τα ενεργοποιήσεις.</string>
+    <string name="tour_1895_also_speed">«%1$s»: οι λέξεις των στίχων κινούνται πιο αργά ή πιο γρήγορα</string>
+    <string name="tour_1895_also_offline">Χωρίς internet, η αναπαραγωγή και η τυχαία σειρά διαλέγουν μόνο τραγούδια που παίζουν εκτός σύνδεσης</string>
+    <string name="tour_1895_also_duck">«%1$s»: η μουσική σταματά προσωρινά αντί να χαμηλώνει</string>
+    <string name="tour_1895_also_cover">Διάλεξε τι κάνει ένα πάτημα στο εξώφυλλο της οθόνης αναπαραγωγής</string>
 </resources>

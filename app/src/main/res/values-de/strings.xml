@@ -6106,4 +6106,15 @@
     <string name="gb_cover_tap">Tippen</string>
     <string name="gb_cover_tap_info">Was einmaliges Tippen auf das Cover im Player macht. Im Layout Cover oder über einem bildschirmfüllenden Video blendet Tippen weiterhin die Steuerung ein oder aus.</string>
     <string name="gb_cover_tap_keywords">tippen cover einmal antippen artwork aktion wiedergabe pause songtext warteschlange gefällt mir vollflächig immersiv full bleed</string>
+    <string name="tour_1895_lyrics_title">Songtexte, überall</string>
+    <string name="tour_1895_lyrics_about">Songtexte können jetzt an mehr Orten erscheinen als nur auf der Songtextseite.</string>
+    <string name="tour_1895_lyrics_point_1">%1$s: die gesungene Zeile unten im Musikvideo</string>
+    <string name="tour_1895_lyrics_point_2">%1$s: die Zeile in einer kleinen Blase über deinen anderen Apps</string>
+    <string name="tour_1895_lyrics_point_3">Die übersetzte Zeile unter dem Original in Android Auto</string>
+    <string name="tour_1895_lyrics_point_4">Halte eine Songtextzeile gedrückt, wähle ein paar aus und teile sie als Bild</string>
+    <string name="tour_1895_lyrics_coach">Tippe auf %1$s, um sie einzuschalten.</string>
+    <string name="tour_1895_also_speed">%1$s: Songtextwörter animieren langsamer oder schneller</string>
+    <string name="tour_1895_also_offline">Ohne Internet wählen Wiedergabe und Shuffle nur Songs, die offline laufen</string>
+    <string name="tour_1895_also_duck">%1$s: die Musik pausiert, statt leiser zu werden</string>
+    <string name="tour_1895_also_cover">Wähle, was ein Tippen auf das Cover im Player macht</string>
 </resources>

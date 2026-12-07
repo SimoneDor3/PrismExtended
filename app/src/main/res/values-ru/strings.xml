@@ -6288,4 +6288,15 @@
     <string name="gb_cover_tap">Нажатие</string>
     <string name="gb_cover_tap_info">Что делает одно нажатие на обложку в плеере. В макете «Обложка» или поверх полноэкранного видео нажатие по-прежнему показывает или скрывает элементы управления.</string>
     <string name="gb_cover_tap_keywords">нажатие тап обложка действие воспроизведение пауза текст очередь лайк на весь экран погружение tap cover</string>
+    <string name="tour_1895_lyrics_title">Тексты повсюду</string>
+    <string name="tour_1895_lyrics_about">Теперь текст может показываться не только на странице текста.</string>
+    <string name="tour_1895_lyrics_point_1">«%1$s»: звучащая строка внизу клипа</string>
+    <string name="tour_1895_lyrics_point_2">«%1$s»: строка в маленьком пузыре поверх других приложений</string>
+    <string name="tour_1895_lyrics_point_3">Перевод строки под оригиналом в Android Auto</string>
+    <string name="tour_1895_lyrics_point_4">Удерживай строку текста, выбери несколько и поделись ими как картинкой</string>
+    <string name="tour_1895_lyrics_coach">Нажми «%1$s», чтобы включить их.</string>
+    <string name="tour_1895_also_speed">«%1$s»: слова текста анимируются медленнее или быстрее</string>
+    <string name="tour_1895_also_offline">Без интернета воспроизведение и перемешивание берут только песни, доступные офлайн</string>
+    <string name="tour_1895_also_duck">«%1$s»: музыка ставится на паузу, а не становится тише</string>
+    <string name="tour_1895_also_cover">Выбери, что делает нажатие на обложку в плеере</string>
 </resources>

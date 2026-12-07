@@ -6106,4 +6106,15 @@
     <string name="gb_cover_tap">ضربه</string>
     <string name="gb_cover_tap_info">یک ضربه روی کاور پخش‌کننده چه کاری کند. در چیدمان کاور یا روی ویدیوی تمام‌صفحه، ضربه همچنان کنترل‌ها را نشان می‌دهد یا پنهان می‌کند.</string>
     <string name="gb_cover_tap_keywords">ضربه کاور یک ضربه تصویر عملکرد پخش توقف متن آهنگ صف پسندیدن تمام‌صفحه tap cover</string>
+    <string name="tour_1895_lyrics_title">متن آهنگ، همه‌جا</string>
+    <string name="tour_1895_lyrics_about">متن آهنگ حالا می‌تواند جاهای بیشتری غیر از صفحه متن آهنگ نمایش داده شود.</string>
+    <string name="tour_1895_lyrics_point_1">%1$s: خطی که خوانده می‌شود در پایین موزیک‌ویدیو</string>
+    <string name="tour_1895_lyrics_point_2">%1$s: همان خط در حبابی کوچک روی برنامه‌های دیگر</string>
+    <string name="tour_1895_lyrics_point_3">خط ترجمه‌شده زیر خط اصلی در Android Auto</string>
+    <string name="tour_1895_lyrics_point_4">یک خط متن را نگه دارید تا چند خط انتخاب کنید، بعد آن‌ها را به‌صورت تصویر به اشتراک بگذارید</string>
+    <string name="tour_1895_lyrics_coach">برای روشن کردنشان روی %1$s ضربه بزنید.</string>
+    <string name="tour_1895_also_speed">%1$s: واژه‌های متن آهنگ کندتر یا تندتر حرکت می‌کنند</string>
+    <string name="tour_1895_also_offline">بدون اینترنت، پخش و پخش تصادفی فقط آهنگ‌هایی را انتخاب می‌کنند که آفلاین پخش می‌شوند</string>
+    <string name="tour_1895_also_duck">%1$s: موسیقی به‌جای کم شدن صدا متوقف می‌شود</string>
+    <string name="tour_1895_also_cover">انتخاب کنید ضربه روی کاور پخش‌کننده چه کند</string>
 </resources>

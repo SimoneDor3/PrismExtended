@@ -6015,4 +6015,15 @@
     <string name="gb_cover_tap">Ketik</string>
     <string name="gb_cover_tap_info">Tindakan satu ketikan pada kulit di pemain. Dalam susun atur Kulit atau di atas video skrin penuh, ketikan masih memaparkan atau menyembunyikan kawalan.</string>
     <string name="gb_cover_tap_keywords">ketik kulit sekali ketik tindakan main jeda lirik baris gilir suka skrin penuh imersif tap cover</string>
+    <string name="tour_1895_lyrics_title">Lirik, di mana-mana</string>
+    <string name="tour_1895_lyrics_about">Lirik kini boleh dipaparkan di lebih banyak tempat, bukan hanya di halaman lirik.</string>
+    <string name="tour_1895_lyrics_point_1">%1$s: baris yang dinyanyikan di bahagian bawah video muzik</string>
+    <string name="tour_1895_lyrics_point_2">%1$s: baris itu dalam gelembung kecil di atas apl lain</string>
+    <string name="tour_1895_lyrics_point_3">Baris terjemahan di bawah baris asal dalam Android Auto</string>
+    <string name="tour_1895_lyrics_point_4">Tahan satu baris lirik untuk memilih beberapa, kemudian kongsi sebagai gambar</string>
+    <string name="tour_1895_lyrics_coach">Ketik %1$s untuk menghidupkannya.</string>
+    <string name="tour_1895_also_speed">%1$s: perkataan lirik beranimasi lebih perlahan atau lebih laju</string>
+    <string name="tour_1895_also_offline">Tanpa internet, main dan rombak hanya memilih lagu yang boleh dimainkan di luar talian</string>
+    <string name="tour_1895_also_duck">%1$s: muzik dijeda, bukan diperlahankan</string>
+    <string name="tour_1895_also_cover">Pilih tindakan ketikan pada kulit album di pemain</string>
 </resources>

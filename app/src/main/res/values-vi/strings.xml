@@ -6015,4 +6015,15 @@
     <string name="gb_cover_tap">Nhấn</string>
     <string name="gb_cover_tap_info">Việc xảy ra khi nhấn một lần vào ảnh bìa trên trình phát. Ở bố cục Ảnh bìa hoặc trên video toàn màn hình, nhấn vẫn để hiện hoặc ẩn nút điều khiển.</string>
     <string name="gb_cover_tap_keywords">nhấn ảnh bìa một lần thao tác phát tạm dừng lời bài hát danh sách chờ thích tràn viền toàn màn hình tap cover</string>
+    <string name="tour_1895_lyrics_title">Lời bài hát, ở mọi nơi</string>
+    <string name="tour_1895_lyrics_about">Giờ lời bài hát có thể hiện ở nhiều nơi hơn, không chỉ ở trang lời bài hát.</string>
+    <string name="tour_1895_lyrics_point_1">%1$s: dòng đang hát nằm dọc cuối video nhạc</string>
+    <string name="tour_1895_lyrics_point_2">%1$s: dòng đó trong bong bóng nhỏ trên các ứng dụng khác</string>
+    <string name="tour_1895_lyrics_point_3">Dòng dịch nằm dưới dòng gốc trên Android Auto</string>
+    <string name="tour_1895_lyrics_point_4">Nhấn giữ một dòng lời để chọn vài dòng, rồi chia sẻ dạng ảnh</string>
+    <string name="tour_1895_lyrics_coach">Nhấn vào %1$s để bật.</string>
+    <string name="tour_1895_also_speed">%1$s: từng từ trong lời chuyển động chậm hơn hoặc nhanh hơn</string>
+    <string name="tour_1895_also_offline">Khi không có mạng, phát và phát ngẫu nhiên chỉ chọn bài phát được ngoại tuyến</string>
+    <string name="tour_1895_also_duck">%1$s: nhạc tạm dừng thay vì nhỏ đi</string>
+    <string name="tour_1895_also_cover">Chọn việc xảy ra khi nhấn vào ảnh bìa trên trình phát</string>
 </resources>

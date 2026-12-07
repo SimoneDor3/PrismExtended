@@ -6106,4 +6106,15 @@
     <string name="gb_cover_tap">Koppintás</string>
     <string name="gb_cover_tap_info">Mit csinál egy koppintás a lejátszó borítóján. Borító elrendezésben vagy teljes képernyős videó felett a koppintás továbbra is megjeleníti vagy elrejti a vezérlőket.</string>
     <string name="gb_cover_tap_keywords">koppintás borító egy koppintás kép művelet lejátszás szünet dalszöveg lejátszási sor kedvelés kifutó magával ragadó tap cover</string>
+    <string name="tour_1895_lyrics_title">Dalszöveg, mindenhol</string>
+    <string name="tour_1895_lyrics_about">A dalszöveg mostantól több helyen is megjelenhet, nem csak a dalszöveg oldalon.</string>
+    <string name="tour_1895_lyrics_point_1">„%1$s”: az énekelt sor a zenei videó alján</string>
+    <string name="tour_1895_lyrics_point_2">„%1$s”: a sor egy kis buborékban a többi alkalmazás felett</string>
+    <string name="tour_1895_lyrics_point_3">A lefordított sor az eredeti alatt, az Android Auto felületén</string>
+    <string name="tour_1895_lyrics_point_4">Tarts lenyomva egy dalszövegsort, válassz ki párat, és oszd meg képként</string>
+    <string name="tour_1895_lyrics_coach">Koppints erre a bekapcsolásukhoz: „%1$s”.</string>
+    <string name="tour_1895_also_speed">„%1$s”: a dalszöveg szavai lassabban vagy gyorsabban animálódnak</string>
+    <string name="tour_1895_also_offline">Internet nélkül a lejátszás és a keverés csak offline is szóló dalokat választ</string>
+    <string name="tour_1895_also_duck">„%1$s”: a zene halkulás helyett szünetel</string>
+    <string name="tour_1895_also_cover">Válaszd ki, mit tegyen a lejátszó borítójára koppintás</string>
 </resources>

@@ -6106,4 +6106,15 @@
     <string name="gb_cover_tap">Tik</string>
     <string name="gb_cover_tap_info">Wat één tik op de cover in de speler doet. In de indeling Cover of over een video op volledig scherm toont of verbergt een tik nog steeds de bediening.</string>
     <string name="gb_cover_tap_keywords">tikken cover enkele tik artwork actie afspelen pauzeren songtekst wachtrij liken randvullend meeslepend full bleed</string>
+    <string name="tour_1895_lyrics_title">Songteksten, overal</string>
+    <string name="tour_1895_lyrics_about">Songteksten kunnen nu op meer plekken verschijnen dan alleen de songtekstpagina.</string>
+    <string name="tour_1895_lyrics_point_1">%1$s: de gezongen regel onderaan een muziekvideo</string>
+    <string name="tour_1895_lyrics_point_2">%1$s: de regel in een kleine bubbel boven je andere apps</string>
+    <string name="tour_1895_lyrics_point_3">De vertaalde regel onder het origineel in Android Auto</string>
+    <string name="tour_1895_lyrics_point_4">Houd een songtekstregel ingedrukt, kies er een paar en deel ze als afbeelding</string>
+    <string name="tour_1895_lyrics_coach">Tik op %1$s om ze aan te zetten.</string>
+    <string name="tour_1895_also_speed">%1$s: woorden in songteksten bewegen langzamer of sneller</string>
+    <string name="tour_1895_also_offline">Zonder internet kiezen afspelen en shuffle alleen nummers die offline spelen</string>
+    <string name="tour_1895_also_duck">%1$s: de muziek pauzeert in plaats van zachter te worden</string>
+    <string name="tour_1895_also_cover">Kies wat een tik op de cover in de speler doet</string>
 </resources>

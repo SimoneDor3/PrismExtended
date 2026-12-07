@@ -6197,4 +6197,15 @@
     <string name="gb_cover_tap">Toque</string>
     <string name="gb_cover_tap_info">Qué hace un solo toque en la portada del reproductor. Con el diseño Portada o sobre un video a pantalla completa, tocar sigue mostrando u ocultando los controles.</string>
     <string name="gb_cover_tap_keywords">toque portada un toque carátula acción reproducir pausa letra cola me gusta a sangre inmersivo full bleed</string>
+    <string name="tour_1895_lyrics_title">Letras, en todas partes</string>
+    <string name="tour_1895_lyrics_about">La letra ahora puede aparecer en más lugares además de la página de la letra.</string>
+    <string name="tour_1895_lyrics_point_1">%1$s: la línea que se canta en la parte de abajo de un video musical</string>
+    <string name="tour_1895_lyrics_point_2">%1$s: la línea en una pequeña burbuja sobre tus otras apps</string>
+    <string name="tour_1895_lyrics_point_3">La línea traducida debajo de la original en Android Auto</string>
+    <string name="tour_1895_lyrics_point_4">Mantén presionada una línea de la letra para elegir algunas y compartirlas como imagen</string>
+    <string name="tour_1895_lyrics_coach">Toca %1$s para activarlos.</string>
+    <string name="tour_1895_also_speed">%1$s: las palabras de la letra se animan más lento o más rápido</string>
+    <string name="tour_1895_also_offline">Sin internet, reproducir y aleatorio eligen solo canciones que suenan sin conexión</string>
+    <string name="tour_1895_also_duck">%1$s: la música se pausa en vez de bajar el volumen</string>
+    <string name="tour_1895_also_cover">Elige qué hace un toque en la portada del reproductor</string>
 </resources>

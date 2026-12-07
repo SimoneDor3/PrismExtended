@@ -6015,4 +6015,15 @@
     <string name="gb_cover_tap">แตะ</string>
     <string name="gb_cover_tap_info">สิ่งที่เกิดขึ้นเมื่อแตะปกบนเพลเยอร์หนึ่งครั้ง ในเลย์เอาต์ปกหรือบนวิดีโอเต็มหน้าจอ การแตะจะยังคงแสดงหรือซ่อนปุ่มควบคุม</string>
     <string name="gb_cover_tap_keywords">แตะ ปก แตะครั้งเดียว การทำงาน เล่น หยุดชั่วคราว เนื้อเพลง คิว ถูกใจ เต็มจอ อิมเมอร์ซีฟ tap cover</string>
+    <string name="tour_1895_lyrics_title">เนื้อเพลงได้ทุกที่</string>
+    <string name="tour_1895_lyrics_about">ตอนนี้เนื้อเพลงแสดงได้หลายที่มากขึ้น ไม่ใช่แค่ในหน้าเนื้อเพลง</string>
+    <string name="tour_1895_lyrics_point_1">%1$s: บรรทัดที่กำลังร้องอยู่ด้านล่างของมิวสิกวิดีโอ</string>
+    <string name="tour_1895_lyrics_point_2">%1$s: บรรทัดนั้นในบับเบิลเล็ก ๆ บนแอปอื่นของคุณ</string>
+    <string name="tour_1895_lyrics_point_3">บรรทัดคำแปลใต้ต้นฉบับใน Android Auto</string>
+    <string name="tour_1895_lyrics_point_4">กดค้างที่บรรทัดเนื้อเพลงเพื่อเลือกหลายบรรทัด แล้วแชร์เป็นรูปภาพ</string>
+    <string name="tour_1895_lyrics_coach">แตะ %1$s เพื่อเปิดใช้</string>
+    <string name="tour_1895_also_speed">%1$s: คำในเนื้อเพลงเคลื่อนไหวช้าลงหรือเร็วขึ้น</string>
+    <string name="tour_1895_also_offline">เมื่อไม่มีอินเทอร์เน็ต การเล่นและสุ่มเพลงจะเลือกเฉพาะเพลงที่เล่นออฟไลน์ได้</string>
+    <string name="tour_1895_also_duck">%1$s: เพลงจะหยุดชั่วคราวแทนการเบาเสียง</string>
+    <string name="tour_1895_also_cover">เลือกว่าการแตะปกบนเพลเยอร์จะทำอะไร</string>
 </resources>
