@@ -219,3 +219,5 @@
 {"t": "2026-12-07T22:45:52+01:00", "kind": "test", "text": "Owner's recording: 19 of 22, local tests 12/17; recorder reads the main account, not the owner's brand account", "item": "mvp", "slice": "S0.4", "tests": "12/17"}
 {"t": "2026-12-07T22:45:52+01:00", "kind": "build", "text": "Tester: S0.4, round 3", "item": "mvp", "phase": "TESTS", "slice": "S0.4", "round": 3, "agent": "tdd-guide", "role": "Tester", "model": "sonnet", "status": "working"}
 {"t": "2026-12-07T22:48:00+01:00", "kind": "build", "text": "S0.4 recorder: brand account via PRISM_YTM_DATASYNC_ID and PRISM_YTM_AUTHUSER, both guarded and never printed", "item": "mvp", "phase": "TESTS", "slice": "S0.4", "round": 3, "agent": "tdd-guide", "model": "sonnet", "status": "done"}
+{"t": "2026-12-07T23:50:39+01:00", "kind": "test", "text": "Owner's recording (brand account): 21 of 22, local tests 15/17; history refused by the secret guard, nothing saved", "item": "mvp", "slice": "S0.4", "tests": "15/17"}
+{"t": "2026-12-07T23:50:39+01:00", "kind": "build", "text": "Owner signed off S0.4; the local history check moves to S2.9", "item": "mvp", "phase": "DONE", "slice": "S0.4"}
