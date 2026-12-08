@@ -1,11 +1,11 @@
-//! S1.3: sign-in, account and sign-out (F-003 AC-001, AC-006; D-016, D-020, D-034, D-035).
+//! S1.3: sign-in, account and sign-out (F-003 AC-001, AC-006; D-016, D-020, D-034, D-035, D-036).
 //!
-//! The phone sends the YouTube Music session over the paired link; the PC keeps it sealed in the db with a key in
-//! Credential Manager (a `MemoryKeys` here), builds the account's `InnerTube` client from it, and on sign-out leaves
+//! The phone sends the YouTube Music session over the paired link; the PC keeps it sealed in the db with a key in a
+//! DPAPI-protected file (D-036; a `MemoryKeys` here, the real `DpapiFile` where noted), builds the account's `InnerTube` client from it, and on sign-out leaves
 //! nothing of it on disk. Every test works in its own temp folder or in memory.
 //!
 //! The interface these tests hold `prism_core` to (plan S1.3, Interface):
-//! - `secrets::{TARGET, AAD, SecretError, KeyStore, CredentialManager (windows), MemoryKeys, seal_session,
+//! - `secrets::{KEY_FILE, AAD, SecretError, KeyStore, DpapiFile (windows), MemoryKeys, seal_session,
 //!   open_session, save_session, load_session, delete_session}`.
 //! - `account::{SIGN_IN_KEYS, PREFS_STORE, ACCOUNT_SCOPED, AccountInfo, SignInError, Accounts}`.
 //! - `ytm::client::{Locale::from_tag, Locale::system, InnerTube::with_visitor_saver, Session: PartialEq}`.
@@ -23,7 +23,7 @@ use prism_core::link::peer::{
 };
 use prism_core::link::wire::Link;
 use prism_core::secrets::{
-    AAD, KeyStore, MemoryKeys, SecretError, TARGET, delete_session, load_session, open_session,
+    AAD, KEY_FILE, KeyStore, MemoryKeys, SecretError, delete_session, load_session, open_session,
     save_session, seal_session,
 };
 use prism_core::ytm::client::{Locale, Session};
@@ -188,12 +188,13 @@ fn clock() -> Clock {
 }
 
 fn pc_on(db: Arc<Mutex<Db>>, keys: Arc<MemoryKeys>) -> Pc {
-    let accounts = Arc::new(Accounts::with(
-        db.clone(),
-        keys.clone() as Arc<dyn KeyStore>,
-        clock(),
-        en(),
-    ));
+    pc_with_store(db, keys.clone() as Arc<dyn KeyStore>, keys)
+}
+
+/// A PC whose key store is [store]. [keys] is only what `Pc::keys` shows: pass an unused `MemoryKeys` when [store]
+/// is another kind (the real `DpapiFile`).
+fn pc_with_store(db: Arc<Mutex<Db>>, store: Arc<dyn KeyStore>, keys: Arc<MemoryKeys>) -> Pc {
+    let accounts = Arc::new(Accounts::with(db.clone(), store, clock(), en()));
     let local = Arc::new(
         PcLocal::open(db.clone(), PC_NAME)
             .expect("PcLocal")
@@ -464,7 +465,7 @@ fn f003_ac001_the_names_the_plan_pins() {
         ACCOUNT_SCOPED,
         &["DELETE FROM prefs WHERE store = 'account'"]
     );
-    assert_eq!(TARGET, "Prism Desktop/YouTube Music session key");
+    assert_eq!(KEY_FILE, "session.key");
     assert_eq!(AAD, b"prism.session.v1");
     assert_eq!(
         reason::COULDNT_SAVE_SIGN_IN,
@@ -1076,7 +1077,12 @@ async fn f003_ac006_a_client_of_an_earlier_sign_in_does_not_write_into_the_next_
 fn f003_ac006_after_sign_out_no_file_in_the_data_folder_holds_the_session() {
     let dir = Dir::new();
     let db = Arc::new(Mutex::new(Db::open(&dir.file("prism.db")).expect("db")));
-    let pc = pc_on(db.clone(), Arc::new(MemoryKeys::default()));
+    #[cfg(windows)]
+    let store: Arc<dyn KeyStore> =
+        Arc::new(prism_core::secrets::DpapiFile::new(dir.file(KEY_FILE)));
+    #[cfg(not(windows))]
+    let store: Arc<dyn KeyStore> = Arc::new(MemoryKeys::default());
+    let pc = pc_with_store(db.clone(), store.clone(), Arc::new(MemoryKeys::default()));
     let phone = Phone::paired_with(&pc);
     let (mut v, account) = fixture();
     v.insert("visitor_data".into(), "s:PrismTestVisitor0001".into());
@@ -1096,10 +1102,28 @@ fn f003_ac006_after_sign_out_no_file_in_the_data_folder_holds_the_session() {
 
     // While signed in: the session is sealed, so nothing of it is in the clear.
     assert_eq!(found_in(&dir, &secrets_), Vec::<String>::new(), "signed in");
+    let key_bytes = store.get().unwrap().expect("a key is held while signed in");
+    #[cfg(windows)]
+    {
+        let on_disk = std::fs::read(dir.file(KEY_FILE)).expect("the key file exists");
+        assert!(!on_disk.is_empty());
+        assert!(
+            !on_disk.windows(32).any(|w| w == key_bytes),
+            "the key file does not hold the raw key"
+        );
+    }
 
     assert!(pc.accounts.sign_out().is_ok());
 
-    assert_eq!(pc.keys.key(), None);
+    assert_eq!(store.get().unwrap(), None);
+    #[cfg(windows)]
+    {
+        assert!(!dir.file(KEY_FILE).exists(), "session.key is deleted");
+        assert!(
+            !dir.file(&format!("{KEY_FILE}.tmp")).exists(),
+            "session.key.tmp is absent"
+        );
+    }
     assert_eq!(account_rows(&db), vec![]);
     assert!(!pc.accounts.signed_in());
     let wal = dir.file("prism.db-wal");
@@ -1119,6 +1143,12 @@ fn f003_ac006_after_sign_out_no_file_in_the_data_folder_holds_the_session() {
         Vec::<String>::new(),
         "after sign-out"
     );
+    for (name, bytes) in dir.files() {
+        assert!(
+            !bytes.windows(32).any(|w| w == key_bytes),
+            "{name} holds the key bytes"
+        );
+    }
     // The folder has the files it should: the scan reads something.
     assert!(
         dir.files()
@@ -1249,7 +1279,7 @@ fn f003_ac006_account_rows_without_a_key_start_signed_out_with_neither_left() {
     let (db, keys, accounts) = bare();
     let (fix, account) = fixture();
     accounts.sign_in(&fix, &account).unwrap();
-    keys.delete().unwrap(); // a wiped Credential Manager
+    keys.delete().unwrap(); // a deleted key file
     let again = Accounts::with(db.clone(), keys.clone() as Arc<dyn KeyStore>, clock(), en());
     assert_eq!(again.session(), None);
     assert!(!again.signed_in());
@@ -1662,73 +1692,162 @@ fn f003_ac001_the_system_locale_is_a_valid_locale() {
     assert!(l.gl.len() == 2 && l.gl.bytes().all(|b| b.is_ascii_uppercase()));
 }
 
-// ------------------------------------------------------------------------------------------------ Credential Manager
+// ------------------------------------------------------------------------------------------------ DPAPI key file
 
 #[cfg(windows)]
-mod credential_manager {
+mod dpapi_file {
     use super::*;
-    use prism_core::secrets::CredentialManager;
+    use prism_core::secrets::DpapiFile;
 
-    /// Deletes the test's entry when the test ends, also on a failed assertion.
-    struct Cleanup(CredentialManager);
-    impl Drop for Cleanup {
-        fn drop(&mut self) {
-            let _ = self.0.delete();
+    fn tmp_of(path: &std::path::Path) -> PathBuf {
+        let mut o = path.as_os_str().to_owned();
+        o.push(".tmp");
+        PathBuf::from(o)
+    }
+
+    fn no_tmp(dir: &Dir, step: &str) {
+        let left: Vec<String> = dir
+            .files()
+            .into_iter()
+            .map(|(n, _)| n)
+            .filter(|n| n.ends_with(".tmp"))
+            .collect();
+        assert!(left.is_empty(), "{step}: left {left:?}");
+    }
+
+    fn random(n: usize) -> Vec<u8> {
+        let mut b = vec![0u8; n];
+        getrandom::getrandom(&mut b).unwrap();
+        b
+    }
+
+    #[test]
+    fn f003_ac006_the_key_file_is_set_read_replaced_and_deleted() {
+        let dir = Dir::new();
+        let path = dir.file("session.key");
+        let f = DpapiFile::new(&path);
+        assert_eq!(f.get().unwrap(), None, "no file");
+        assert!(!path.exists(), "new and get touch no file");
+        f.set(&key(1)).unwrap();
+        assert!(path.exists());
+        no_tmp(&dir, "after set");
+        assert_eq!(f.get().unwrap(), Some(key(1)));
+        let mixed: [u8; 32] = std::array::from_fn(|i| (i * 8 + 3) as u8);
+        f.set(&mixed).unwrap();
+        no_tmp(&dir, "after replace");
+        assert_eq!(f.get().unwrap(), Some(mixed), "replaced");
+        f.delete().unwrap();
+        assert_eq!(f.get().unwrap(), None);
+        assert!(!path.exists(), "the file is gone");
+        no_tmp(&dir, "after delete");
+        assert!(f.delete().is_ok(), "a second delete is Ok");
+        no_tmp(&dir, "after second delete");
+    }
+
+    #[test]
+    fn f003_ac006_delete_removes_a_leftover_tmp_file() {
+        let dir = Dir::new();
+        let path = dir.file("session.key");
+        let f = DpapiFile::new(&path);
+        f.set(&key(9)).unwrap();
+        std::fs::write(tmp_of(&path), b"left by a crash").unwrap();
+        f.delete().unwrap();
+        assert!(!path.exists());
+        assert!(!tmp_of(&path).exists());
+    }
+
+    #[test]
+    fn f003_ac006_keys_of_zero_bytes_and_high_bytes_survive() {
+        let dir = Dir::new();
+        let f = DpapiFile::new(dir.file("session.key"));
+        for k in [[0x00u8; 32], [0xffu8; 32]] {
+            f.set(&k).unwrap();
+            assert_eq!(f.get().unwrap(), Some(k));
         }
     }
 
-    fn unique() -> String {
-        let nanos = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_nanos())
-            .unwrap_or(0);
-        format!("Prism Desktop test {}-{nanos}", std::process::id())
+    #[test]
+    fn f003_ac006_two_paths_in_one_folder_do_not_share_a_key() {
+        let dir = Dir::new();
+        let (a, b) = (
+            DpapiFile::new(dir.file("a.key")),
+            DpapiFile::new(dir.file("b.key")),
+        );
+        a.set(&key(4)).unwrap();
+        assert_eq!(b.get().unwrap(), None);
+        b.set(&key(5)).unwrap();
+        a.delete().unwrap();
+        assert_eq!(b.get().unwrap(), Some(key(5)));
+        assert_eq!(a.get().unwrap(), None);
     }
 
     #[test]
-    fn f003_ac006_the_entry_is_set_read_replaced_and_deleted() {
-        let target = unique();
-        let cm = CredentialManager::with_target(&target);
-        let _clean = Cleanup(CredentialManager::with_target(&target));
-        assert_eq!(cm.get().unwrap(), None);
-        cm.set(&key(1)).unwrap();
-        assert_eq!(cm.get().unwrap(), Some(key(1)));
-        let mut mixed = [0u8; 32];
-        for (i, b) in mixed.iter_mut().enumerate() {
-            *b = (i * 8 + 3) as u8; // bytes above 0x7f and a nul-free spread: the blob is raw bytes
+    fn f003_ac006_the_key_file_does_not_hold_the_key() {
+        let dir = Dir::new();
+        let path = dir.file("session.key");
+        let f = DpapiFile::new(&path);
+        for k in [key(7), std::array::from_fn(|i| (i * 7 + 1) as u8)] {
+            f.set(&k).unwrap();
+            let bytes = std::fs::read(&path).unwrap();
+            assert!(!bytes.is_empty());
+            assert!(!bytes.windows(32).any(|w| w == k), "raw key in the file");
         }
-        cm.set(&mixed).unwrap();
-        assert_eq!(cm.get().unwrap(), Some(mixed), "replaced");
-        cm.delete().unwrap();
-        assert_eq!(cm.get().unwrap(), None);
-        assert!(cm.delete().is_ok(), "a second delete is Ok");
     }
 
     #[test]
-    fn f003_ac006_a_key_with_zero_bytes_and_high_bytes_survives() {
-        let target = unique();
-        let cm = CredentialManager::with_target(&target);
-        let _clean = Cleanup(CredentialManager::with_target(&target));
-        let k: [u8; 32] = std::array::from_fn(|i| if i % 2 == 0 { 0 } else { 0xff });
-        cm.set(&k).unwrap();
-        assert_eq!(cm.get().unwrap(), Some(k));
+    fn f003_ac006_a_file_dpapi_refuses_is_no_key() {
+        let dir = Dir::new();
+        for (name, bytes) in [("empty", Vec::new()), ("random", random(64))] {
+            let path = dir.file(&format!("{name}.key"));
+            std::fs::write(&path, &bytes).unwrap();
+            let f = DpapiFile::new(&path);
+            assert!(matches!(f.get(), Ok(None)), "{name}: {:?}", f.get());
+        }
     }
 
     #[test]
-    fn f003_ac006_two_targets_do_not_share_an_entry() {
-        let (a, b) = (unique(), format!("{} b", unique()));
-        let (ca, cb) = (
-            CredentialManager::with_target(&a),
-            CredentialManager::with_target(&b),
-        );
-        let _g = (
-            Cleanup(CredentialManager::with_target(&a)),
-            Cleanup(CredentialManager::with_target(&b)),
-        );
-        ca.set(&key(4)).unwrap();
-        assert_eq!(cb.get().unwrap(), None);
-        cb.set(&key(5)).unwrap();
-        ca.delete().unwrap();
-        assert_eq!(cb.get().unwrap(), Some(key(5)));
+    fn f003_ac006_start_up_on_an_unusable_key_file_signs_out_and_clears_file_and_rows() {
+        for (name, bytes) in [("empty", Vec::new()), ("random", random(64))] {
+            let dir = Dir::new();
+            let path = dir.file("session.key");
+            let db = Arc::new(Mutex::new(Db::open(&dir.file("prism.db")).expect("db")));
+            let store = || Arc::new(DpapiFile::new(&path)) as Arc<dyn KeyStore>;
+            let first = Accounts::with(db.clone(), store(), clock(), en());
+            let (fix, account) = fixture();
+            first.sign_in(&fix, &account).unwrap();
+            assert!(!account_rows(&db).is_empty());
+            std::fs::write(&path, &bytes).unwrap();
+            let again = Accounts::with(db.clone(), store(), clock(), en());
+            assert_eq!(again.session(), None, "{name}");
+            assert!(!again.signed_in(), "{name}");
+            assert_eq!(account_rows(&db), vec![], "{name}");
+            assert!(!path.exists(), "{name}: the file is cleared");
+            assert!(!tmp_of(&path).exists(), "{name}");
+        }
+    }
+
+    #[test]
+    fn f003_ac006_a_signed_in_pc_restarts_signed_in_on_the_real_key_file() {
+        let dir = Dir::new();
+        let path = dir.file("session.key");
+        let db = Arc::new(Mutex::new(Db::open(&dir.file("prism.db")).expect("db")));
+        let store = || Arc::new(DpapiFile::new(&path)) as Arc<dyn KeyStore>;
+        let first = Accounts::with(db.clone(), store(), clock(), en());
+        let (fix, account) = fixture();
+        first.sign_in(&fix, &account).unwrap();
+        let again = Accounts::with(db.clone(), store(), clock(), en());
+        assert_eq!(again.session(), first.session());
+        assert!(again.signed_in());
+    }
+
+    #[test]
+    fn f003_ac006_set_in_a_folder_that_does_not_exist_is_error_3_and_makes_no_file() {
+        let dir = Dir::new();
+        let path = dir.file("missing").join("session.key");
+        let f = DpapiFile::new(&path);
+        let r = f.set(&key(1));
+        assert!(matches!(r, Err(SecretError::Store { code: 3 })), "{r:?}");
+        assert!(!path.exists());
+        assert!(!dir.file("missing").exists(), "no folder is made");
     }
 }
