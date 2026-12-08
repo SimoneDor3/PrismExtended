@@ -6,6 +6,7 @@ What past builds taught. Every plan reads this file. Chef adds lines with `chef.
 
 - 2026-12-06 mvp: A slice that ports code must pin every public signature in the plan (return types, enums, test hooks); S0.4's tester stopped twice on interface gaps.
 - 2026-12-08 mvp: Every slice entry names its public interface (module, types, functions, errors, test hooks) before the tester starts; S1.1 and S1.2 lacked one and cost a planner round each
+- 2026-12-08 mvp: A rule that limits a structured value (JSON list, set) must cut whole entries and keep it parseable; a byte cut cost S1.4 a round
 
 ## For Chef
 

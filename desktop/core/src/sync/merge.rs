@@ -314,6 +314,25 @@ fn same_ignoring_case(a: &str, b: &str) -> bool {
             .all(|(x, y)| x == y || upper(x) == upper(y) || lower(upper(x)) == lower(upper(y)))
 }
 
+/// The PC's entries, then the brought ones while the value stays within [MAX_VALUE], each whole: an entry that does not
+/// fit is skipped, so the value is always a valid list. `None` when nothing new fits, or the PC's own already pass it.
+fn fit<T: Serialize>(tag: &str, own: Vec<T>, add: Vec<T>) -> Option<Vec<T>> {
+    let mut size = units(tag) + units(&serde_json::to_string(&own).ok()?);
+    if size > MAX_VALUE {
+        return None;
+    }
+    let mut all = own;
+    let had = all.len();
+    for e in add {
+        let more = units(&serde_json::to_string(&e).ok()?) + usize::from(!all.is_empty());
+        if size + more <= MAX_VALUE {
+            size += more;
+            all.push(e);
+        }
+    }
+    (all.len() > had).then_some(all)
+}
+
 /// A list preference joined: the PC's entries, then the phone's it doesn't have. `None` when nothing is new.
 fn join_lists(name: &str, key: &str, mine: Option<&str>, theirs: &str) -> Option<String> {
     match name {
@@ -332,11 +351,7 @@ fn join_lists(name: &str, key: &str, mine: Option<&str>, theirs: &str) -> Option
                     ..f
                 })
                 .collect();
-            if add.is_empty() {
-                return None;
-            }
-            let mut all = a;
-            all.extend(add);
+            let mut all = fit("s:", a, add)?;
             all.sort_by_key(|f| std::cmp::Reverse(f.at));
             Some(format!("s:{}", serde_json::to_string(&all).ok()?))
         }
@@ -359,11 +374,7 @@ fn join_lists(name: &str, key: &str, mine: Option<&str>, theirs: &str) -> Option
                     ..e
                 })
                 .collect();
-            if add.is_empty() {
-                return None;
-            }
-            let mut all = a;
-            all.extend(add);
+            let all = fit("s:", a, add)?;
             Some(format!("s:{}", serde_json::to_string(&all).ok()?))
         }
         "dislikes" => {
@@ -379,11 +390,7 @@ fn join_lists(name: &str, key: &str, mine: Option<&str>, theirs: &str) -> Option
                 .into_iter()
                 .filter(|id| VIDEO_ID.is_match(id) && !have.contains(id))
                 .collect();
-            if new.is_empty() {
-                return None;
-            }
-            let mut all = a;
-            all.extend(new);
+            let all = fit("ss:", a, new)?;
             Some(format!("ss:{}", serde_json::to_string(&all).ok()?))
         }
         _ => None,
@@ -413,8 +420,7 @@ pub fn merge_prefs(
         }
         if lists.contains(&k.as_str()) {
             if let Some(joined) = join_lists(name, k, mine.get(k.as_str()).copied(), v) {
-                // Cut after the join, so a list never grows past the limit.
-                out.push((k.clone(), cut(&joined, MAX_VALUE).into()));
+                out.push((k.clone(), joined));
             }
         } else if !mine.contains_key(k.as_str()) {
             out.push((k.clone(), v.clone()));
