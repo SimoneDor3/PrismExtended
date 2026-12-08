@@ -6301,4 +6301,5 @@
     <string name="tour_1895_also_cover">Выбери, что делает нажатие на обложку в плеере</string>
     <string name="tv_ambient_keep_player">Оставлять плеер на экране</string>
     <string name="tv_ambient_keep_info">Оставлять плеер на экране: пока играет музыка, плеер остаётся на экране вместо фонового экрана или заставки телевизора.</string>
+    <string name="moved">Перемещено: «%1$s»</string>
 </resources>

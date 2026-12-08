@@ -6210,4 +6210,5 @@
     <string name="tour_1895_also_cover">בחרו מה עושה הקשה על העטיפה בנגן</string>
     <string name="tv_ambient_keep_player">להשאיר את הנגן מוצג</string>
     <string name="tv_ambient_keep_info">להשאיר את הנגן מוצג: בזמן שמוזיקה מתנגנת, הנגן נשאר על המסך, במקום המסך הרגוע או שומר המסך של הטלוויזיה.</string>
+    <string name="moved">״%1$s״ הועבר</string>
 </resources>

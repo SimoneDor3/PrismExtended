@@ -6210,4 +6210,5 @@
     <string name="tour_1895_also_cover">Elige qué hace un toque en la portada del reproductor</string>
     <string name="tv_ambient_keep_player">Mantener el reproductor</string>
     <string name="tv_ambient_keep_info">Mantener el reproductor: el reproductor sigue en pantalla mientras suena música, en lugar de la pantalla ambiente o el salvapantallas de la TV.</string>
+    <string name="moved">Se movió “%1$s”</string>
 </resources>

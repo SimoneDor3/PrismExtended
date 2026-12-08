@@ -6119,4 +6119,5 @@
     <string name="tour_1895_also_cover">Oynatıcıdaki kapağa dokununca ne olacağını seç</string>
     <string name="tv_ambient_keep_player">Oynatıcı ekranda kalsın</string>
     <string name="tv_ambient_keep_info">Oynatıcı ekranda kalsın: müzik çalarken ortam ekranı veya TV\'nin ekran koruyucusu yerine oynatıcı ekranda kalır.</string>
+    <string name="moved">“%1$s” taşındı</string>
 </resources>

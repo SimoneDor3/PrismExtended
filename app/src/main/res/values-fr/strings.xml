@@ -6210,4 +6210,5 @@
     <string name="tour_1895_also_cover">Choisissez l’effet d’un appui sur la pochette du lecteur</string>
     <string name="tv_ambient_keep_player">Garder le lecteur affiché</string>
     <string name="tv_ambient_keep_info">Garder le lecteur affiché : le lecteur reste à l\'écran pendant la lecture de musique, à la place de l\'écran d\'ambiance ou de l\'économiseur d\'écran du téléviseur.</string>
+    <string name="moved">« %1$s » déplacé</string>
 </resources>

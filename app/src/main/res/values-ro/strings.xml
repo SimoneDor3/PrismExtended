@@ -6210,4 +6210,5 @@
     <string name="tour_1895_also_cover">Alege ce face o atingere pe coperta din player</string>
     <string name="tv_ambient_keep_player">Păstrează playerul pe ecran</string>
     <string name="tv_ambient_keep_info">Păstrează playerul pe ecran: playerul rămâne pe ecran cât cântă muzica, în locul ecranului ambiental sau al economizorului de ecran al televizorului.</string>
+    <string name="moved">„%1$s” a fost mutat</string>
 </resources>

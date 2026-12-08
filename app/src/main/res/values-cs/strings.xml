@@ -6301,4 +6301,5 @@
     <string name="tour_1895_also_cover">Vyber, co udělá klepnutí na obal v přehrávači</string>
     <string name="tv_ambient_keep_player">Nechat přehrávač zobrazený</string>
     <string name="tv_ambient_keep_info">Nechat přehrávač zobrazený: když hraje hudba, na obrazovce zůstává přehrávač místo klidné obrazovky nebo spořiče obrazovky televize.</string>
+    <string name="moved">Přesunuto „%1$s“</string>
 </resources>

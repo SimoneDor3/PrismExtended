@@ -6028,4 +6028,5 @@
     <string name="tour_1895_also_cover">プレーヤーのジャケットをタップしたときの動作を選べます</string>
     <string name="tv_ambient_keep_player">プレーヤーを表示したままにする</string>
     <string name="tv_ambient_keep_info">プレーヤーを表示したままにする：音楽の再生中は、アンビエント画面やテレビのスクリーンセーバーに切り替わらず、プレーヤーが表示され続けます。</string>
+    <string name="moved">「%1$s」を移動しました</string>
 </resources>

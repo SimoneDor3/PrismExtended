@@ -6119,4 +6119,5 @@
     <string name="tour_1895_also_cover">প্লেয়ারের কভারে ট্যাপ করলে কী হবে বাছুন</string>
     <string name="tv_ambient_keep_player">প্লেয়ার চালু রাখুন</string>
     <string name="tv_ambient_keep_info">প্লেয়ার চালু রাখুন: গান চলার সময় অ্যাম্বিয়েন্ট স্ক্রিন বা টিভির স্ক্রিনসেভারের বদলে প্লেয়ারই স্ক্রিনে থাকে।</string>
+    <string name="moved">“%1$s” স্থানান্তর করা হয়েছে</string>
 </resources>

@@ -6119,4 +6119,5 @@
     <string name="tour_1895_also_cover">Wähle, was ein Tippen auf das Cover im Player macht</string>
     <string name="tv_ambient_keep_player">Player anzeigen lassen</string>
     <string name="tv_ambient_keep_info">Player anzeigen lassen: Während Musik läuft, bleibt der Player auf dem Bildschirm, statt des Ruhebildschirms oder des Bildschirmschoners des Fernsehers.</string>
+    <string name="moved">„%1$s“ verschoben</string>
 </resources>

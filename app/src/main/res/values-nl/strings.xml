@@ -6119,4 +6119,5 @@
     <string name="tour_1895_also_cover">Kies wat een tik op de cover in de speler doet</string>
     <string name="tv_ambient_keep_player">Speler in beeld houden</string>
     <string name="tv_ambient_keep_info">Speler in beeld houden: de speler blijft op het scherm terwijl er muziek speelt, in plaats van het sfeerscherm of de screensaver van de tv.</string>
+    <string name="moved">“%1$s” verplaatst</string>
 </resources>

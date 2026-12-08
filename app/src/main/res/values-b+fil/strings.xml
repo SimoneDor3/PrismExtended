@@ -6119,4 +6119,5 @@
     <string name="tour_1895_also_cover">Piliin ang gagawin ng tap sa cover ng player</string>
     <string name="tv_ambient_keep_player">Panatilihin ang player</string>
     <string name="tv_ambient_keep_info">Panatilihin ang player: nananatili sa screen ang player habang may tumutugtog, sa halip na ambient screen o screensaver ng TV.</string>
+    <string name="moved">Inilipat ang “%1$s”</string>
 </resources>

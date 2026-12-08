@@ -6119,4 +6119,5 @@
     <string name="tour_1895_also_cover">Διάλεξε τι κάνει ένα πάτημα στο εξώφυλλο της οθόνης αναπαραγωγής</string>
     <string name="tv_ambient_keep_player">Διατήρηση οθόνης αναπαραγωγής</string>
     <string name="tv_ambient_keep_info">Διατήρηση οθόνης αναπαραγωγής: όσο παίζει μουσική, μένει η οθόνη αναπαραγωγής, αντί για την ήρεμη οθόνη ή την προφύλαξη οθόνης της τηλεόρασης.</string>
+    <string name="moved">Μετακινήθηκε το «%1$s»</string>
 </resources>

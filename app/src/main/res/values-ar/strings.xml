@@ -6483,4 +6483,5 @@
     <string name="tour_1895_also_cover">اختر ما تفعله النقرة على غلاف المشغّل</string>
     <string name="tv_ambient_keep_player">إبقاء المشغّل ظاهرًا</string>
     <string name="tv_ambient_keep_info">إبقاء المشغّل ظاهرًا: يبقى المشغّل على الشاشة أثناء تشغيل الموسيقى، بدلًا من الشاشة الهادئة أو شاشة توقف التلفزيون.</string>
+    <string name="moved">تم نقل «%1$s»</string>
 </resources>

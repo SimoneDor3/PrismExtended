@@ -6028,4 +6028,5 @@
     <string name="tour_1895_also_cover">เลือกว่าการแตะปกบนเพลเยอร์จะทำอะไร</string>
     <string name="tv_ambient_keep_player">แสดงเพลเยอร์ค้างไว้</string>
     <string name="tv_ambient_keep_info">แสดงเพลเยอร์ค้างไว้: ขณะเพลงเล่น เพลเยอร์จะอยู่บนหน้าจอต่อไป แทนหน้าจอบรรยากาศหรือภาพพักหน้าจอของทีวี</string>
+    <string name="moved">ย้าย “%1$s” แล้ว</string>
 </resources>

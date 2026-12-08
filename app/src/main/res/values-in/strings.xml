@@ -6028,4 +6028,5 @@
     <string name="tour_1895_also_cover">Pilih fungsi ketukan pada sampul di pemutar</string>
     <string name="tv_ambient_keep_player">Tetap tampilkan pemutar</string>
     <string name="tv_ambient_keep_info">Tetap tampilkan pemutar: pemutar tetap ada di layar saat musik diputar, alih-alih layar ambien atau screensaver TV.</string>
+    <string name="moved">“%1$s” dipindahkan</string>
 </resources>

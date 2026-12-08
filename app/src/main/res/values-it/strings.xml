@@ -6210,4 +6210,5 @@
     <string name="tour_1895_also_cover">Scegli cosa fa un tocco sulla copertina del player</string>
     <string name="tv_ambient_keep_player">Tieni il player a schermo</string>
     <string name="tv_ambient_keep_info">Tieni il player a schermo: il player resta visibile mentre suona la musica, al posto dello schermo ambiente o del salvaschermo della TV.</string>
+    <string name="moved">“%1$s” spostato</string>
 </resources>
