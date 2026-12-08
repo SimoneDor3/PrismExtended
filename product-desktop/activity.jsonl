@@ -265,3 +265,5 @@
 {"t": "2026-12-08T11:07:03+01:00", "kind": "build", "text": "S1.2 round 2: 5 of 6 fixes in, 330 pass; failed-save text and screen state undecided (gap)", "item": "mvp", "phase": "BUILD", "slice": "S1.2", "round": 2, "agent": "builder", "model": "opus", "status": "done"}
 {"t": "2026-12-08T11:07:03+01:00", "kind": "gap", "text": "Q-006 found during build S1.2: When the PC cannot save a pairing after the code matched, what does the phone read and what does the Pair screen show?", "item": "mvp", "slice": "S1.2"}
 {"t": "2026-12-08T11:08:28+01:00", "kind": "decision", "text": "D-033 accepted: A pairing that can't be saved: try again with a new code"}
+{"t": "2026-12-08T11:08:39+01:00", "kind": "build", "text": "Builder: S1.2, round 3", "item": "mvp", "phase": "BUILD", "slice": "S1.2", "round": 3, "agent": "builder", "role": "Builder", "model": "sonnet", "status": "working"}
+{"t": "2026-12-08T11:11:33+01:00", "kind": "build", "text": "S1.2 round 3: D-033 in (couldn't save: denial, new code); 337 pass", "item": "mvp", "phase": "BUILD", "slice": "S1.2", "round": 3, "tests": "337/337", "agent": "builder", "model": "opus", "status": "done"}

@@ -34,6 +34,7 @@ pub mod reason {
     pub const TOO_MANY_TRIES: &str = "Too many pairing tries. Wait a minute.";
     pub const NO_MATCH: &str = "That code didn't match. Try again for a new one.";
     pub const COULDNT_REACH: &str = "Couldn't reach it";
+    pub const COULDNT_SAVE: &str = "Couldn't save the pairing. Try again.";
     pub const NO_ANSWER: &str = "It didn't answer";
 
     pub fn not_paired(them: &str, me: &str) -> String {
@@ -439,7 +440,7 @@ impl Peer {
         }
         let key = crypto::pairing_key(p.shared, p.transcript);
         if !self.local.save_pairing(p.device, p.them, &key) {
-            return Err(Served::Ended);
+            return Err(deny(link, reason::COULDNT_SAVE.into(), false));
         }
         let _ = link.send(&Msg::Paired);
         link.deadline(Some(t.handshake));
@@ -560,7 +561,9 @@ impl Peer {
                     _ => return failed(&reason::didnt_answer(&them)),
                 }
                 let k = crypto::pairing_key(&shared, &tr);
-                self.local.save_pairing(&device, &them, &k);
+                if !self.local.save_pairing(&device, &them, &k) {
+                    return failed(reason::COULDNT_SAVE);
+                }
                 k
             }
         };
@@ -1248,6 +1251,8 @@ impl Local for PcLocal {
             });
         drop(db);
         if saved.is_err() {
+            // D-033: back to waiting, with a new code for the next try.
+            self.open_pairing();
             return false;
         }
         self.set_state(PairState::Paired {

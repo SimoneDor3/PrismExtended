@@ -20,7 +20,7 @@
   "S1.2": {
     "base": "e7ff59a021edfe7882bfbb58105a080d0f83aa9e",
     "started": "2026-12-08",
-    "tests_locked": "713cdbefd02358ae922d111cb9ad784859a7d7bd",
+    "tests_locked": "5f9bb89ccaf94094c5705447f041f5c41af79bde",
     "guarded": null
   }
 }
