@@ -443,7 +443,106 @@ The findings go back to BUILD.
     - The pairing keys live in plain SQLite, as Android keeps them in private SharedPreferences. They sit in `prefs`, a synced table: S6.2's allowlist must never include `connect_handoff`; Android's backup drops it too (`Backup.kt:360`).
     - The receive-only `Msg` variants accept any JSON payload where Kotlin would refuse a malformed one; the PC only answers them `Denied`.
     - `LATEST` for unsupported commands and `pairing_closed` are copy the phone shows; M6 (Q2) may change them.
-- **S1.3: Sign-in, account and sign-out.** Handle `sign_in` (filter to `SIGN_IN_KEYS`, cookie required); `core/src/secrets.rs` (Credential Manager); build `ytm::Session` from `cookie`, `visitor_data`, `data_sync_id` and `auth_user` (`Handoff.kt:793`); account name and picture from `account_name` and `account_avatar`, with no request; `Locale` from the Windows user locale; a visitor id the client fetches goes back into the stored session; sign-out deletes the secret and account-scoped rows. Interface: `secrets::{save_session(&Session), load_session() -> Option<Session>, delete_session()}`, one Credential Manager entry. ACs: **F-003 AC-001, AC-006**. Tests: CT with a fixture sign-in sent over the link; after sign-out, a scan of the data directory and the db/WAL bytes for the cookie value finds nothing. Depends on S0.4, S1.2.
+- **S1.3: Sign-in, account and sign-out.** Handle `sign_in` (filter to `SIGN_IN_KEYS`, cookie required); `core/src/secrets.rs` (a key in Credential Manager, the session sealed with it in the db, D-016); build `ytm::Session` from `cookie`, `visitor_data`, `data_sync_id` and `auth_user` (`Handoff.kt:793`), applied as D-020 says; account name and picture from `account_name` and `account_avatar`, with no request; `Locale` from the Windows user locale; a visitor id the client fetches goes back into the stored session; sign-out deletes the key, the sealed session and the account-scoped rows, then checkpoints the WAL. ACs: **F-003 AC-001, AC-006**. Tests: CT with a fixture sign-in sent over the link; after sign-out, a scan of the data directory and the db/WAL bytes for the cookie value finds nothing. Depends on S0.4, S1.2.
+  - **Ported:** `Handoff.signIn` (`Handoff.kt:472-486`), `SIGN_IN_KEYS` (`:793`), the typed text of `BackupValue.tag`/`put` (`BackupValue.kt:21-46`) for the values the phone sends (`Settings.forBackup`, `Settings.kt:3470-3475`), `AppSettings.isLoggedIn` (`Settings.kt:2042`: the cookie contains `SAPISID`), the visitor-id save of `InnerTube.fetchClientVersion` (`InnerTube.kt:30`, `:176-185`), and the sign-out of `SettingsScreen.signOut` (`SettingsScreen.kt:277-282`) with `Settings.logout` (`Settings.kt:3628-3631`) and `LibraryRepository.forgetAccount` (`LibraryRepository.kt:111-119`). Storage follows D-016, not Android's DataStore.
+  - **Scope:** storing, loading and removing the session and the account's name, email, picture and sending phone; the PC's `Local::sign_in`; building the `InnerTube` client for later slices. Not here: drawing the picture (S1.5, S4.3), the Settings account card and its Sign out button (S4.6), `setOnboarded` and the first-run flag (S1.5), `library.syncInBackground` (S2.9), a content-country override of `gl` (the slice that ports that setting). The S1.1 schema holds no account library copy or account Home yet: S2.9 and S2.11 append their `DELETE`s to `ACCOUNT_SCOPED` when they add them.
+  - **Interface:**
+    - `core/Cargo.toml`: the `windows-sys` features become `["Win32_Networking_WinSock", "Win32_Foundation", "Win32_Security_Credentials", "Win32_Globalization"]`. No new crate: AES-GCM, base64, getrandom and serde are already there. Credential Manager is called through `windows-sys` (`CredWriteW`, `CredReadW`, `CredFree`, `CredDeleteW`), not `keyring` (D-016 names it as an example): `keyring` 3 falls back to a mock store without a feature flag and stores passwords as UTF-16, and `windows-sys` is already a dependency.
+    - `lib.rs`: `pub mod account; pub mod secrets;`.
+    - `ytm::client`, additions only (S0.4's tests stay as they are):
+      - `Session` also derives `PartialEq, Eq`. Its `Debug` stays as it is.
+      - `Locale::from_tag(tag: &str) -> Locale`: subtags split on `-` or `_`. `hl` is the first subtag; `gl` is the first later subtag of exactly 2 ASCII letters, else `""`; then `Locale::new(hl, gl)`. So `it-IT` is `it`/`IT`, `zh-Hans-CN` is `zh`/`CN`, `es-419` is `es`/`US` (as Java's country `419` fails `InnerTube.kt:90`), `ca-ES-valencia` is `ca`/`ES`, `en` and `""` are `en`/`US`.
+      - `Locale::system() -> Locale`: `from_tag` of `GetUserDefaultLocaleName` on Windows; `en`/`US` if that call fails, and on other targets.
+      - `InnerTube::with_visitor_saver(self, save: Arc<dyn Fn(&str) + Send + Sync>) -> InnerTube`, Android's `saveVisitorData` (`InnerTube.kt:30`). `save` is called at most once per client, inside the one-time fetch, with the page's `VISITOR_DATA`, and only when the fetch took one (the session has a blank `visitor_data`, or there is no session; `:181-182`). Without a saver nothing changes.
+    - `secrets` (D-016: a random key in Credential Manager; the session sealed with it in the db):
+      - `pub const TARGET: &str = "Prism Desktop/YouTube Music session key"`, the one Credential Manager entry.
+      - `pub const AAD: &[u8] = b"prism.session.v1"`.
+      - `#[derive(Debug)] pub enum SecretError { Store { code: u32 }, Db(DbError), WalBusy }`, with `Display`, `std::error::Error` and `From<DbError>`. `code` is the Win32 error. No variant holds a key, a cookie or any session value; `Display` names the kind only.
+      - `pub trait KeyStore: Send + Sync`, the test hook for Credential Manager:
+        - `get(&self) -> Result<Option<[u8; 32]>, SecretError>`: `None` when there is no entry or its blob is not 32 bytes.
+        - `set(&self, key: &[u8; 32]) -> Result<(), SecretError>`: creates or replaces.
+        - `delete(&self) -> Result<(), SecretError>`: `Ok` when there is no entry.
+      - `pub struct CredentialManager` (`cfg(windows)`), `impl KeyStore`: `new()` is `with_target(TARGET)`; `with_target(target: &str)` is for tests. A `CRED_TYPE_GENERIC` credential, `Persist = CRED_PERSIST_LOCAL_MACHINE` (kept across logons, never roamed), `UserName = "Prism Desktop"`, the 32 key bytes as the blob. `ERROR_NOT_FOUND` (1168) is `None` for `get` and `Ok` for `delete`.
+      - `#[derive(Default)] pub struct MemoryKeys`, `impl KeyStore`, public so integration tests can use it: `key(&self) -> Option<[u8; 32]>` shows what is held; `fail_writes(&self, on: bool)`: while on, `set` and `delete` return `Err(Store { code: 5 })` and change nothing.
+      - `seal_session(key: &[u8; 32], s: &Session) -> Vec<u8>`: AES-256-GCM, a fresh 12-byte nonce from `getrandom`, `AAD`, over the JSON `{"cookie","visitor_data","data_sync_id","auth_user"}`. Output: nonce, then ciphertext and tag.
+      - `open_session(key: &[u8; 32], sealed: &[u8]) -> Option<Session>`: `None` when shorter than 28 bytes, on a failed tag, on JSON that is not that shape, or on a blank cookie.
+      - The sealed session is the `prefs` row store `account::PREFS_STORE`, key `session`, value `s:` + standard Base64 of `seal_session`, `deleted = 0`, `changed_at = now_ms`.
+      - `save_session(keys: &dyn KeyStore, db: &Db, s: &Session, now_ms: i64) -> Result<(), SecretError>`: uses the stored key, else makes one (32 `getrandom` bytes) and `set`s it first; then upserts the `session` row.
+      - `load_session(keys: &dyn KeyStore, db: &Db) -> Option<Session>`: `None` when there is no key, no row, a value that is not `s:` + Base64, or `open_session` fails. A store or db error is also `None`.
+      - `delete_session(keys: &dyn KeyStore, db: &Db) -> Result<(), SecretError>`: `delete`s the key and hard-deletes the `session` row (no tombstone: the store never syncs). It tries both and returns the first error.
+    - `account`:
+      - `pub const SIGN_IN_KEYS: &[&str] = &["cookie", "visitor_data", "data_sync_id", "auth_user", "account_name", "account_email", "account_avatar"]` (`Handoff.kt:793`).
+      - `pub const PREFS_STORE: &str = "account"`. Its rows: `session` (above), `account_name`, `account_email`, `account_avatar`, `signed_in_from`, each `s:<text>`, `changed_at = clock()`, `deleted = 0`. It is device-only (D-027): S6.2's allowlist never includes it, as `connect_handoff` (D-032).
+      - `pub const ACCOUNT_SCOPED: &[&str] = &["DELETE FROM prefs WHERE store = 'account'"]`: run in order, in one transaction, at sign-out and before a new sign-in is written. Later slices append the `DELETE`s for the account's library copy and Home.
+      - Values are Android's typed text (`BackupValue.kt:21-46`): the text after the first `:`. A string value is used only with the `s` tag; `auth_user` only with `i` and a `u32`, else `0`; any other tag counts as missing.
+      - `#[derive(Debug, Clone, PartialEq, Eq)] pub struct AccountInfo { pub name: String, pub email: String, pub avatar: String, pub from: String }`. `avatar` is the picture's URL as sent; `from` is the phone's name (settings.md: "Signed in through Pixel 9").
+      - `#[derive(Debug)] pub enum SignInError { NoCookie, Secret(SecretError) }`, with `Display` and `std::error::Error`, no values.
+      - `pub struct Accounts`, `Send + Sync`, shared as `Arc<Accounts>`. It holds the session in memory under one `Mutex`, with an epoch counter. `sign_in`, `sign_out` and the visitor saver hold that lock for their whole run. Lock order: its own lock, then the db's. A poisoned lock is recovered as in `link::peer`.
+        - `Accounts::open(db: Arc<Mutex<Db>>, keys: Arc<dyn KeyStore>) -> Accounts` is `with(db, keys, system_clock(), Locale::system())`.
+        - `Accounts::with(db, keys, clock: Clock, locale: Locale) -> Accounts`: `load_session`. If that gives `None`, it clears a half state (a crash mid sign-in or sign-out, or a wiped Credential Manager): `keys.delete()` and `ACCOUNT_SCOPED`, errors ignored.
+        - `session(&self) -> Option<Session>`, `locale(&self) -> Locale`.
+        - `signed_in(&self) -> bool`: a session whose cookie contains `SAPISID` (`Settings.kt:2042`).
+        - `account(&self) -> Result<Option<AccountInfo>, DbError>`: `None` when there is no session; missing rows read as `""`.
+        - `sign_in(&self, values: &BTreeMap<String, String>, from: &str) -> Result<AccountInfo, SignInError>`:
+          1. Keep only `SIGN_IN_KEYS`. A cookie that is missing, not `s:`, or blank after trimming gives `NoCookie`, and nothing changes. Kotlin checks the tagged text, so `"s:"` passes there; the PC refuses it.
+          2. Build `Session { cookie, visitor_data, data_sync_id, auth_user }` and the `AccountInfo`; missing strings are `""`.
+          3. A new key each time: make 32 random bytes and `keys.set` them, replacing any old key (an old sealed session becomes unreadable).
+          4. One transaction: `ACCOUNT_SCOPED`, then the `session` row and the four info rows. This is Kotlin's `forgetAccount` before `fromBackup` when another account was signed in (`Handoff.kt:478-480`).
+          5. Step 3 or 4 failing gives `Secret(..)`. The PC is then signed out: `keys.delete()`, `ACCOUNT_SCOPED` and the session in memory dropped, errors ignored.
+          6. Success: the session in memory, the epoch + 1.
+        - `sign_out(&self) -> Result<(), SecretError>`, in this order, every step run whatever the one before gave:
+          1. The session in memory dropped, the epoch + 1.
+          2. `keys.delete()`.
+          3. `ACCOUNT_SCOPED` in one transaction.
+          4. `PRAGMA wal_checkpoint(TRUNCATE)`. A result row with `busy != 0` is `WalBusy`. This is the S1.1 leftover: `secure_delete` does not clear WAL frames, and `journal_size_limit = 0` makes the WAL file 0 bytes.
+          It returns the first error. Nothing is sent to the phone: it stays signed in.
+        - `client(self: &Arc<Self>) -> InnerTube` is `client_at(ORIGIN)`. `client_at(self: &Arc<Self>, base_url: &str) -> InnerTube` is for tests: `InnerTube::with_base_url(session if signed_in() else None, locale, base_url)` with a visitor saver. The saver holds a `Weak<Accounts>` and the epoch at build time. It acts only if the epoch is unchanged and the session's `visitor_data` is blank: it sets it in memory and calls `save_session` with the stored key and a new nonce. A save error is ignored, as Kotlin's `edit` is.
+    - `link::peer`, additions only (S1.2's tests stay as they are):
+      - `reason::COULDNT_SAVE_SIGN_IN = "Couldn't save the sign-in. Try again."` (D-034).
+      - `PairState::SignedIn { account: String, from: String }`, Kotlin's `_signedIn.tryEmit(account)` (`Handoff.kt:484`), for S1.5 to move from `pair.md` to `first-sync.md`.
+      - `PcLocal::with_accounts(self, accounts: Arc<Accounts>) -> PcLocal`. `open` and `with` keep their signatures.
+      - `PcLocal::sign_in(values, account, from)`. Without accounts it keeps the trait default (`LATEST`). With them: `NoCookie` gives `Some(reason::not_a_tv(&self.name()))`, Kotlin's text at `Handoff.kt:476`; `Secret(_)` gives `Some(COULDNT_SAVE_SIGN_IN)`; `Ok` sets `PairState::SignedIn { account, from }` and gives `None`.
+  - **Fixture:** `desktop/core/tests/fixtures/link/sign_in.json`, hand-written, invented values only, in the shape `Settings.forBackup` sends: `{ "account": "listener@example.com", "values": { … } }`. The values: `cookie` `s:SAPISID=PrismTestSapisid0001; __Secure-3PAPISID=PrismTestSapisid0001; SID=PrismTestSid0000000001`, `visitor_data` `s:` (blank), `data_sync_id` `s:BRAND123||USER456`, `auth_user` `i:1`, `account_name`, `account_email`, `account_avatar` (`s:`), plus three keys that must not arrive: `account_saved_at` `l:1700000000000`, `discord_token` `s:DiscordMustNotArrive01`, `lastfm_session` `s:LastfmMustNotArrive01`.
+  - **Tests** (CT, `core/tests/account.rs`. Files go in a fresh temp folder per test, as in `db.rs`. Keys are `MemoryKeys`; the clock is fixed. Link tests use S1.2's `Server::start_at(peer, 0)`, a paired `MemLocal` caller and `PcLocal::with(..).with_accounts(..)`):
+    - Over the link (AC-001): `request(SignIn { values, account })` from the fixture gives `Done { peer: None }`.
+      - `pair_state()` is `SignedIn { account: "listener@example.com", from: <caller name> }`.
+      - `account()` holds the fixture's name, email and picture, and `from`.
+      - `session()` holds the cookie, `data_sync_id` and `auth_user` 1.
+      - The db holds no row and no byte of the three extra keys' values.
+    - Refused: a fixture without `cookie`, or with `s:`, `s:   `, `i:5` or `cookie` only under another key, gives `Failed { not_a_tv(pc name) }`. Nothing is in `MemoryKeys`, no `account` row exists, and the state is not `SignedIn`.
+    - Save failure: `fail_writes(true)` gives `Failed { COULDNT_SAVE_SIGN_IN }`, signed out, no rows. A test trigger `BEFORE INSERT ON prefs WHEN NEW.store = 'account' BEGIN SELECT RAISE(ABORT, 'x'); END` gives the same, and the key is gone.
+    - Typed text: `auth_user` `i:2` is 2; `i:-1`, `i:x`, `s:3` and missing are 0. `s:a:b` is `a:b`.
+    - Account applied (D-020): `client_at` a local server (the `ytm_client.rs` setup) sends `Cookie`, `X-Goog-AuthUser: 1` and `context.user.onBehalfOfUser == "BRAND123"`. A session whose cookie lacks `SAPISID` builds a client with `signed_in() == false` that sends no `Cookie`.
+    - Visitor id:
+      - A blank `visitor_data` and a `GET /` page holding `"VISITOR_DATA":"CgtQcmlzbVZpc2l0b3I%3D"`: after one `post`, `session().visitor_data` is that value. A new `Accounts::with` on the same db and keys loads it.
+      - With a visitor id already set, the saver is not called.
+      - A client built before `sign_out`, whose first request runs after it, leaves `MemoryKeys` empty and no `account` row.
+    - Sign in twice: the second account replaces the first. The key held differs. No row of the first account is left.
+    - Sign-out scan (AC-006, D-016), on a file db:
+      - Sign in over the link. Before sign-out, no file in the temp folder holds the cookie or any of its values of 8 characters or more.
+      - Then `sign_out()` is `Ok`. `MemoryKeys::key()` is `None`, and `prefs` has no `account` row.
+      - The `-wal` file is absent or 0 bytes.
+      - The bytes of every file in the folder (db, `-wal`, `-shm`) hold none of: the cookie values, the account's name, email and picture URL, the Base64 text of the sealed session.
+      - The test runs no checkpoint of its own.
+    - `sign_out` with `fail_writes(true)`: `Err(Store { .. })`; the rows are gone anyway and `signed_in()` is false. `sign_out` when signed out is `Ok`.
+    - Start-up: `account` rows without a key, or a key without a `session` row, give `with(..)` signed out with neither left.
+    - `secrets`:
+      - `open_session(seal_session(k, s))` equals `s`.
+      - A wrong key, one flipped byte, a 27-byte input or another AAD give `None`.
+      - Two seals of one session differ.
+    - `Locale::from_tag`: the cases above, plus `sr-Latn-RS` (`sr`/`RS`), `qps-ploc` (`qps`/`US`), `x-IV` (`en`/`US`), `en_GB` (`en`/`GB`).
+    - Credential Manager (`cfg(windows)`, runs on CI): `CredentialManager::with_target("Prism Desktop test <pid>-<nanos>")`:
+      - `get` is `None`; after `set`, `get` gives the key back; after `delete`, `get` is `None`.
+      - A second `delete` is `Ok`.
+    - Concurrency: 8 threads mixing `sign_in` and `sign_out` on one `Arc<Accounts>`. In the end, either `load_session` equals `session()`, or there is no key and no row.
+    - Leaks: `Debug` and `Display` of `SecretError`, `SignInError` and `Session` never hold the cookie.
+  - **Risks of this slice:**
+    - The session is a `String` in memory and is not wiped on sign-out; F-003 AC-006 is about disk. The key in memory is not wiped either.
+    - Credential Manager keeps its entries as files in the user profile, encrypted with DPAPI, and `CredDeleteW` does not overwrite them. D-016 accepts this: with the key gone, any sealed copy left in SQLite free pages or the WAL cannot be read.
+    - `Accounts::with` clearing a half state also signs out a listener whose Credential Manager was wiped (a profile reset). That is the intended result.
+  - **Owner settled, 2026-12-08:**
+    1. A sign-in the PC can't save: the phone shows "Couldn't save the sign-in. Try again." and the PC is left signed out, also when another account was signed in before (D-034).
+    2. Sign-out deletes the visitor id with the other six sign-in values; the PC keeps no visitor id while signed out, unlike Android (D-035, follows D-016).
 - **S1.4: Bring receive (phone to PC, today's format).** Bring begin/chunk/got/end; size and SHA-256 checks; port of `Backup.readBring` (manifest, `bring/history.json`, `bring/prefs.json`, `files/library/prism.json`, `bring/look.txt`) with zip limits; merge in one transaction. ACs: **F-009 AC-006** (receive side); part of AC-003. Tests: CT on a fixture bundle produced by a Kotlin test with `Backup.writeBring`; link cut mid-way leaves the db unchanged; a corrupted hash is denied with the db unchanged. Depends on S1.1, S1.2.
 - **S1.5: UI shell plus the Pair and First sync screens [UI].** `app/src/theme.rs` (port of `ui/theme/Tokens.kt`, `Theme.kt`, `ColorMath.kt` basics, `WindowLayout.kt` breakpoints), rail, title bar, `screens/pair.rs` (code + QR `prism://pair?h&p&n&c&s=1` per `Handoff.pairingLink`; all pair.md states), `screens/first_sync.rs` (first-sync.md states, with the parts today's bundle carries). ACs: F-009 AC-001 (UI). Tests: HR of each state against `mockups/pair-*.png` and `first-sync-*.png`. UI review: `pair.md`, `first-sync.md`, `welcome.md`. Depends on S0.2, S1.2 to S1.4.
 
@@ -490,7 +589,7 @@ The findings go back to BUILD.
 
 ### M6: Two-way sync (Android side included)
 - **S6.1: Sync bundle v3 spec and shared fixtures.** ADR in `docs/adr/`: the bring format plus per-item `changedAt` and tombstones for likes, playlists, folders, saved albums, starred artists, history, podcast shows and progress, Home layout, the allowlisted settings, and the downloads list. `fixtures/sync/{a,b,expected}`. ACs: groundwork. Tests: the fixtures parse in both languages. Depends on S1.4.
-- **S6.2: Rust merge.** Newest wins per item, removals included; device-only keys never sent or applied. ACs: **F-009 AC-003, AC-004; F-008 AC-008; F-007 AC-005; F-003 AC-003, AC-005** (sync part). Tests: CT on the fixture states. Depends on S6.1.
+- **S6.2: Rust merge.** Newest wins per item, removals included; device-only keys never sent or applied: the `prefs` stores `connect_handoff` (D-032) and `account` (D-016, S1.3) are never sent or applied, with a test for each. ACs: **F-009 AC-003, AC-004; F-008 AC-008; F-007 AC-005; F-003 AC-003, AC-005** (sync part). Tests: CT on the fixture states. Depends on S6.1.
 - **S6.3: Android change times.** Room migration (`sync_changes` table: kind, key, changedAt, deleted); hooks in the library, the `PrismLibrary` file, the prefs in `BringOver.PREFS`, the Settings allowlist, `EpisodeProgress`, `RssPodcasts`, the Home layout. ACs: **F-009 AC-007** (part). Tests: new Robolectric tests; the existing suite stays green. Depends on S6.1.
 - **S6.4: Android merge.** Kotlin merge under the same rules (extends `BringOver.merge` without breaking TV Bring). ACs: **F-009 AC-003** (Kotlin), **AC-007**. Tests: a Kotlin test on the same fixtures gives the same `expected`. Depends on S6.3.
 - **S6.5: Sync exchange protocol.** New sealed messages: both sides send their bundle (reusing the chunk/hash scheme in `BringTransfer.kt`), both check, only then does each merge; merges are idempotent so a retry converges. Android accepts a PC peer for sync (a `pc`/desktop flag; see Q2) and can be the caller. ACs: **F-009 AC-006, AC-007; F-008 AC-008**. Tests: CT and Kotlin tests for a cut link and a corrupted bundle on each side (nothing changes); a Rust-to-Rust two-peer test. Depends on S6.2, S6.4.
@@ -574,7 +673,7 @@ The findings go back to BUILD.
 - **Phone reachability for auto-sync:** the phone's server runs only while it is "available for handoff" (`Handoff.setAvailable`) and while the app process is alive. See Q4.
 - **Tombstones grow without end.** S1.1 keeps every `deleted = 1` row; S6.1 decides when one may be pruned (after both sides have seen it). Plays never get removed on Android, so they are the large table, not tombstones.
 - **The S1.1 schema is a guess at later shapes** (`home_layout.data`, `podcast_shows`, `episode_progress`, `lyrics`). A slice that needs another shape appends a migration step; shipped steps are never edited.
-- **The session secret** must not stay on disk after sign-out (F-003 AC-006). Keep it in Windows Credential Manager (`keyring`), never in SQLite.
+- **The session secret** must not stay on disk after sign-out (F-003 AC-006). Per D-016: a random key in Windows Credential Manager, the session sealed with it (AES-256-GCM) in the `prefs` store `account`; sign-out deletes both and ends with `wal_checkpoint(TRUNCATE)`.
 - **Network inputs** (RSS, bundles, lyrics, the directory) are untrusted. Port `RssGuard`'s checks, the bundle size and unpacked limits (64 MB / 128 MB, from `Backup.kt`), and validate song ids against `[A-Za-z0-9_-]{11}` before calling yt-dlp (no shell).
 - **Mockup vs render drift is judged, not pixel-diffed.** HTML and Rune draw text and blur differently, so the UI reviewer flags visible drift (layout, spacing, colour, type, states) rather than pixel differences. The element-tree snapshots pin structure and order objectively.
 - **browser-qa only reaches the mockup side.** The app is native Rune, so no browser can drive it. The UI reviewer's evidence for the app is the headless render's PNG, element tree and Tab-order trace. `browser-qa` captures the mockups (S0.6) and opens the side-by-side compare page. Live interaction on the real window (hover, drag feel, media keys) is checked by the owner at checkpoints.
@@ -586,7 +685,7 @@ The findings go back to BUILD.
 3. **If the Rune spike falls short** (no GPU blur, no variable font weight, or no headless render at the pinned rev): bump the rev, build the missing piece ourselves, or reopen D-001? *Recommendation: decide at CP0 with the spike's findings; building small missing pieces is fine, reopening D-001 only if headless render is missing.*
 4. **The phone's side of auto-sync.** The phone answers only while Prism is open, or running with "available for handoff" on. Is "syncs when Prism is open on the phone, and every 5 min while it runs" enough? *Recommendation: yes. That matches AC-002 ("while both run") and adds no battery-hungry background job on the phone.*
 5. **Where the PC shows the phone's downloads list** (F-009 AC-005), while the Downloads page stays hidden until F-010 (D-007). *Recommendation: count it on first sync and in Settings → Devices ("12 downloads on Pixel 9"); the full list page comes with F-010.*
-6. **The account session stored in Windows Credential Manager**, never in Prism's files. *Recommendation: yes. This is how F-003 AC-006 ("not left on disk") can be checked.*
+6. **Settled by D-016 (2026-12-03):** a key in Windows Credential Manager, the session sealed with it in the database.
 7. **"Looks like Android" checks:** element-tree tests pin parts and order automatically, the UI reviewer judges visual drift, and pixel matching across two frameworks isn't possible. You approve each screen's PNG once; after that, tests flag any change. *Recommendation: yes, approval snapshots.*
 8. **Keeping yt-dlp current.** YouTube changes often break old yt-dlp versions. *Recommendation: the app runs yt-dlp's own signed self-update weekly, with Settings showing the version.* If current yt-dlp needs a JavaScript runtime (Deno), that ships too, about +40 to 80 MB.
 9. **Android release vehicle.** The M6 Android changes ship as a normal Prism update on their own branch and PR, merged before CP6. *Recommendation: yes.* The PC refuses two-way sync with an older phone and says "update Prism on your phone".

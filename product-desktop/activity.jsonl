@@ -270,3 +270,8 @@
 {"t": "2026-12-08T11:11:33+01:00", "kind": "build", "text": "Tester: S1.2, round 2", "item": "mvp", "phase": "VERIFY", "slice": "S1.2", "round": 2, "agent": "tdd-guide", "role": "Tester", "model": "sonnet", "status": "working"}
 {"t": "2026-12-08T11:18:55+01:00", "kind": "test", "text": "S1.2 tester verify r2: 14 new tests, 351 pass; each accept after the first waits ~100 ms", "item": "mvp", "phase": "VERIFY", "slice": "S1.2", "round": 2, "tests": "351/351", "agent": "tdd-guide", "model": "opus", "status": "done"}
 {"t": "2026-12-08T11:30:14+01:00", "kind": "build", "text": "Owner accepted S1.2 after 3 rounds; the 100 ms accept wait moves to S1.5", "item": "mvp", "phase": "DONE", "slice": "S1.2", "tests": "351/351"}
+{"t": "2026-12-08T11:30:36+01:00", "kind": "build", "text": "S1.3 start: planner pins the full interface before the tester", "item": "mvp", "phase": "PLAN", "slice": "S1.3"}
+{"t": "2026-12-08T11:30:36+01:00", "kind": "build", "text": "Planner: S1.3, round 2", "item": "mvp", "phase": "PLAN", "slice": "S1.3", "round": 2, "agent": "planner", "role": "Planner", "model": "opus", "status": "working"}
+{"t": "2026-12-08T11:36:53+01:00", "kind": "build", "text": "S1.3 planner: interface pinned (secrets per D-016, account, KeyStore hook); 2 points wait for the owner", "item": "mvp", "phase": "PLAN", "slice": "S1.3", "agent": "planner", "model": "opus", "status": "waiting"}
+{"t": "2026-12-08T11:38:22+01:00", "kind": "decision", "text": "D-034 accepted: A sign-in that can't be saved leaves the PC signed out"}
+{"t": "2026-12-08T11:38:22+01:00", "kind": "decision", "text": "D-035 accepted: Sign-out deletes the visitor id too"}
