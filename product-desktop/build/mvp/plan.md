@@ -395,7 +395,7 @@ The findings go back to BUILD.
       - `device()` is that id, stable across reopenings. `name()` is `pc_name`. `is_tv()` is `true`.
       - `takes_pairing()` is `code().is_some()`. `pairing_code(_)` is `code()`. `pairing_ended` is `PairingCode::ended`. `show_code` does nothing, as a TV.
       - `secret_for`: the `k:` row, `None` unless it is 64 hex characters.
-      - `save_pairing`: upserts the `k:` and `n:` rows in one transaction, then sets `PairState::Paired`. A `DbError` or a poisoned lock gives `false` (`secret_for` gives `None`).
+      - `save_pairing`: upserts the `k:` and `n:` rows in one transaction, then sets `PairState::Paired`. A poisoned lock is recovered as in the rest of the file. A `DbError` gives `false`: the phone gets `reason::COULDNT_SAVE` ("Couldn't save the pairing. Try again."), the PC goes back to `Waiting` with a new code, and `request` returns `failed(COULDNT_SAVE)` (D-033).
       - `pair_event` sets `pair_state`. `sign_in` and `bring` keep the trait defaults until S1.3 and S1.4.
       - `open_pairing(&self) -> String` sets `Waiting`. `close_pairing(&self)` sets `Closed`. `code(&self) -> Option<String>`, `pair_state(&self) -> PairState`.
       - `paired_devices(&self) -> Result<Vec<(String, String)>, DbError>`: (device, name), sorted by lowercased name.

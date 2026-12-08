@@ -287,9 +287,12 @@ impl Peer {
             return Served::Ended;
         };
         let their_key = unhex32(&key);
-        let Some(their_key) =
-            their_key.filter(|_| version == VERSION && nonce.encode_utf16().count() == 32)
-        else {
+        let Some(their_key) = their_key.filter(|_| {
+            version == VERSION
+                    && nonce.encode_utf16().count() == 32
+                    // The id becomes a `prefs` key: a longer one is a malformed hello.
+                    && device.encode_utf16().count() <= 128
+        }) else {
             return deny(link, reason::LATEST.into(), false);
         };
         let them = display_name(&name, reason::ANOTHER_DEVICE);
@@ -979,6 +982,8 @@ impl Server {
     /// On [port]; `0` is any free port.
     pub fn start_at(peer: Arc<Peer>, port: u16) -> io::Result<Server> {
         let listener = listen(port)?;
+        // Polled, so the loop sees `stopping` within one pause whatever the network does.
+        listener.set_nonblocking(true)?;
         let port = listener.local_addr()?.port();
         let stopping = Arc::new(AtomicBool::new(false));
         let stop = stopping.clone();
@@ -1000,14 +1005,19 @@ impl Server {
                             if stop.load(Ordering::SeqCst) {
                                 break;
                             }
+                            if s.set_nonblocking(false).is_err() {
+                                continue;
+                            }
                             let ip = addr.ip().to_canonical();
-                            if !accepts(ip, &own_networks()) {
+                            // The adapters are enumerated only when the cheap check does not settle it.
+                            if !is_local(ip) && !same_network(ip, &own_networks()) {
                                 continue;
                             }
                             let _ = s.set_nodelay(true);
                             gate.take(s, ip);
                         }
-                        // Kotlin ends the loop here, which would silently stop the PC's server.
+                        // Nothing waiting, or an error: Kotlin ends the loop on an error, which would silently stop
+                        // the PC's server.
                         Err(_) => thread::sleep(Duration::from_millis(100)),
                     }
                 }
@@ -1033,17 +1043,8 @@ impl Server {
             return;
         };
         self.stopping.store(true, Ordering::SeqCst);
-        // Wakes the blocking accept, which then sees `stopping`.
-        let wake = [
-            SocketAddr::from((Ipv4Addr::LOCALHOST, self.port)),
-            SocketAddr::from((Ipv6Addr::LOCALHOST, self.port)),
-        ];
-        if wake
-            .iter()
-            .any(|a| TcpStream::connect_timeout(a, Duration::from_secs(1)).is_ok())
-        {
-            let _ = accept.join();
-        }
+        // The polling accept sees `stopping` within one pause.
+        let _ = accept.join();
     }
 }
 
@@ -1058,12 +1059,16 @@ fn listen(port: u16) -> io::Result<TcpListener> {
     use socket2::{Domain, Protocol, Socket, Type};
     let v6 = Socket::new(Domain::IPV6, Type::STREAM, Some(Protocol::TCP))
         .and_then(|s| s.set_only_v6(false).map(|()| s));
-    let Ok(s) = v6 else {
-        return TcpListener::bind((Ipv4Addr::UNSPECIFIED, port));
+    let (s, at) = match v6 {
+        Ok(s) => (s, SocketAddr::from((Ipv6Addr::UNSPECIFIED, port))),
+        Err(_) => (
+            Socket::new(Domain::IPV4, Type::STREAM, Some(Protocol::TCP))?,
+            SocketAddr::from((Ipv4Addr::UNSPECIFIED, port)),
+        ),
     };
     #[cfg(windows)]
     exclusive(&s)?;
-    s.bind(&SocketAddr::from((Ipv6Addr::UNSPECIFIED, port)).into())?;
+    s.bind(&at.into())?;
     s.listen(128)?;
     Ok(s.into())
 }
@@ -1224,15 +1229,13 @@ impl Local for PcLocal {
     }
 
     fn secret_for(&self, device: &str) -> Option<[u8; 32]> {
-        let db = self.db.lock().ok()?;
+        let db = self.db.lock().unwrap_or_else(PoisonError::into_inner);
         let value = read_pref(db.conn(), &format!("k:{device}")).ok()??;
         unhex32(value.strip_prefix("s:")?)
     }
 
     fn save_pairing(&self, device: &str, name: &str, key: &[u8; 32]) -> bool {
-        let Ok(mut db) = self.db.lock() else {
-            return false;
-        };
+        let mut db = self.db.lock().unwrap_or_else(PoisonError::into_inner);
         let now = (self.clock)();
         let saved = db
             .conn_mut()

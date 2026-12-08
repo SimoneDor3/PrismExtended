@@ -218,8 +218,16 @@ impl Link {
             state: Mutex::new(Deadline { at, dropped: false }),
             wake: Condvar::new(),
         });
-        self.watch = Some(w.clone());
-        std::thread::spawn(move || watch(&w, &stream));
+        let w2 = w.clone();
+        if std::thread::Builder::new()
+            .spawn(move || watch(&w2, &stream))
+            .is_err()
+        {
+            // No thread for the helper: end the connection now, as above.
+            let _ = self.writer.shutdown(Shutdown::Both);
+            return;
+        }
+        self.watch = Some(w);
     }
 
     /// From now on every line both ways is sealed, and lines may be up to [SEALED_MAX_LINE].
