@@ -367,7 +367,7 @@ The findings go back to BUILD.
       10. Send failures are ignored, as Kotlin's `send` result is; the next read ends the connection.
     - `pub fn new_code() -> String`: 6 digits, `100000..=999999`, uniform. It draws a `u32` from `getrandom`, redraws values `>= 4_294_800_000`, then takes `100_000 + x % 900_000`.
     - `pub struct PairingCode`, `Send + Sync`:
-      - `new()` uses `new_code`; `with_generator(gen: Box<dyn FnMut() -> String + Send>)` is the test hook.
+      - `new()` uses `new_code`; `with_generator(next: Box<dyn FnMut() -> String + Send>)` is the test hook.
       - `open(&self) -> String`, `close(&self)`, `value(&self) -> Option<String>`.
       - `ended(&self, code: &str, matched: bool) -> bool`: if `code` is in force, the value becomes `None` when matched, else a new code. It returns `matched && in_force`.
     - `pub struct Gate` (`LinkGate`):
