@@ -324,6 +324,14 @@ pub fn read_bring(bytes: &[u8]) -> Result<BringContent, BundleError> {
         let bad = BundleError::BadEntry { name };
         match name {
             MANIFEST => manifest = Some(serde_json::from_str(&text).map_err(|_| bad)?),
+            // An array would read as the struct too; the history is an object or it is bad.
+            HISTORY
+                if !text
+                    .trim_start_matches([' ', '\t', '\n', '\r'])
+                    .starts_with('{') =>
+            {
+                return Err(bad);
+            }
             HISTORY => history = Some(serde_json::from_str(&text).map_err(|_| bad)?),
             PREFS => prefs = Some(prefs_of(&text).ok_or(bad)?),
             LIBRARY => library = Some(text),

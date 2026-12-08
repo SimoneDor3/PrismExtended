@@ -28,6 +28,12 @@ pub const MAX_VALUE: usize = 200_000;
 pub const MAX_BROUGHT: usize = 5_000;
 /// The most songs of one playlist.
 pub const MAX_SONGS: usize = 20_000;
+/// The most history songs and plays one bundle brings: the rest is ignored, so one merge stays short.
+const MAX_HISTORY_SONGS: usize = 50_000;
+const MAX_PLAYS: usize = 200_000;
+/// The longest id kept, in UTF-16 units; playlist ids may be longer.
+const MAX_ID: usize = 80;
+const MAX_PLAYLIST_ID: usize = 120;
 
 const UNKNOWN_ARTIST: &str = "Unknown artist";
 const LOCAL_PREFIX: &str = "local:";
@@ -171,12 +177,14 @@ pub fn artists_of(row: &BringSong) -> Vec<ArtistRef> {
         .collect()
 }
 
-/// [t] when it is a picture on one of YouTube's own image hosts, over HTTPS.
+/// [t] when it is a picture on one of YouTube's own image hosts, over HTTPS. The host is read as a browser reads it;
+/// a backslash, which a browser reads as `/`, is refused.
 pub fn from_peer_thumbnail(t: &str) -> Option<String> {
-    let rest = t.strip_prefix("https://")?;
-    let authority = &rest[..rest.find(['/', '?', '#']).unwrap_or(rest.len())];
-    let host = authority.rsplit_once('@').map_or(authority, |(_, h)| h);
-    let host = host.split_once(':').map_or(host, |(h, _)| h).to_lowercase();
+    if !t.starts_with("https://") || t.contains('\\') {
+        return None;
+    }
+    let url = url::Url::parse(t).ok()?;
+    let host = url.host_str()?.to_lowercase();
     IMAGE_HOSTS
         .iter()
         .any(|s| host.ends_with(s))
@@ -201,7 +209,7 @@ fn peer_row(
         .take(10)
         .map(|a| ArtistRef {
             name: cut(&a.name, 200).into(),
-            id: a.id.clone(),
+            id: a.id.as_deref().map(|i| cut(i, MAX_ID).into()),
         })
         .collect();
     let names = artists
@@ -219,7 +227,7 @@ fn peer_row(
         },
         artist_id: artists.first().and_then(|a| a.id.clone()),
         album_title: album.map(|(t, _)| cut(t, 300).into()),
-        album_id: album.and_then(|(_, id)| id.map(str::to_owned)),
+        album_id: album.and_then(|(_, id)| id.map(|i| cut(i, MAX_ID).into())),
         duration_sec: duration_sec.max(0),
         thumbnail: thumbnail.and_then(from_peer_thumbnail),
         is_video,
@@ -320,7 +328,7 @@ fn join_lists(name: &str, key: &str, mine: Option<&str>, theirs: &str) -> Option
                 })
                 .map(|f| Favorite {
                     name: cut(&f.name, 200).into(),
-                    thumbnail: f.thumbnail.filter(|t| t.starts_with("https://")),
+                    thumbnail: f.thumbnail.as_deref().and_then(from_peer_thumbnail),
                     ..f
                 })
                 .collect();
@@ -405,7 +413,8 @@ pub fn merge_prefs(
         }
         if lists.contains(&k.as_str()) {
             if let Some(joined) = join_lists(name, k, mine.get(k.as_str()).copied(), v) {
-                out.push((k.clone(), joined));
+                // Cut after the join, so a list never grows past the limit.
+                out.push((k.clone(), cut(&joined, MAX_VALUE).into()));
             }
         } else if !mine.contains_key(k.as_str()) {
             out.push((k.clone(), v.clone()));
@@ -422,17 +431,15 @@ pub fn same_playlist(a: &str, b: &str) -> bool {
 /// [row] into `songs`: inserted when missing (true), else only its empty details filled.
 fn put_song(tx: &Transaction, row: &SongRow) -> Result<bool, DbError> {
     let mine: Option<(Option<String>, String, Option<String>)> = tx
-        .query_row(
-            "SELECT thumbnail, primary_artist, artists_json FROM songs WHERE id = ?1",
-            [&row.id],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
-        )
+        .prepare_cached("SELECT thumbnail, primary_artist, artists_json FROM songs WHERE id = ?1")?
+        .query_row([&row.id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
         .optional()?;
     let Some((thumbnail, primary, artists)) = mine else {
-        tx.execute(
+        tx.prepare_cached(
             "INSERT INTO songs (id, title, artist_name, artist_id, album_title, album_id, duration_sec, thumbnail, \
              is_video, primary_artist, artists_json) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
-            params![
+        )?
+        .execute(params![
                 row.id,
                 row.title,
                 row.artist_name,
@@ -443,9 +450,8 @@ fn put_song(tx: &Transaction, row: &SongRow) -> Result<bool, DbError> {
                 row.thumbnail,
                 row.is_video,
                 row.primary_artist,
-                row.artists_json
-            ],
-        )?;
+            row.artists_json
+        ])?;
         return Ok(true);
     };
     let new_thumbnail = thumbnail.clone().or_else(|| row.thumbnail.clone());
@@ -456,10 +462,10 @@ fn put_song(tx: &Transaction, row: &SongRow) -> Result<bool, DbError> {
     };
     let new_artists = artists.clone().or_else(|| row.artists_json.clone());
     if (&new_thumbnail, &new_primary, &new_artists) != (&thumbnail, &primary, &artists) {
-        tx.execute(
+        tx.prepare_cached(
             "UPDATE songs SET thumbnail = ?2, primary_artist = ?3, artists_json = ?4 WHERE id = ?1",
-            params![row.id, new_thumbnail, new_primary, new_artists],
-        )?;
+        )?
+        .execute(params![row.id, new_thumbnail, new_primary, new_artists])?;
     }
     Ok(false)
 }
@@ -473,7 +479,13 @@ pub fn merge(db: &mut Db, content: &BringContent, now_ms: i64) -> Result<BringMe
 
     // Songs and likes.
     let mut kept = HashSet::new();
-    for s in content.history.songs.iter().filter_map(clean_song) {
+    for s in content
+        .history
+        .songs
+        .iter()
+        .take(MAX_HISTORY_SONGS)
+        .filter_map(clean_song)
+    {
         if !kept.insert(s.row.id.clone()) {
             continue;
         }
@@ -483,56 +495,54 @@ pub fn merge(db: &mut Db, content: &BringContent, now_ms: i64) -> Result<BringMe
         if !s.liked {
             continue;
         }
-        let live: Option<i64> = tx
-            .query_row(
-                "SELECT liked_at FROM likes WHERE song_id = ?1 AND deleted = 0",
-                [&s.row.id],
-                |r| r.get(0),
-            )
+        let have: Option<(i64, bool)> = tx
+            .prepare_cached("SELECT liked_at, deleted FROM likes WHERE song_id = ?1")?
+            .query_row([&s.row.id], |r| Ok((r.get(0)?, r.get(1)?)))
             .optional()?;
-        match live {
+        match have {
+            // A like removed here stays removed (D-040).
+            Some((_, true)) => {}
             None => {
-                tx.execute(
-                    "INSERT INTO likes (song_id, liked_at, changed_at, deleted) VALUES (?1, ?2, ?3, 0) \
-                     ON CONFLICT (song_id) DO UPDATE SET liked_at = excluded.liked_at, \
-                     changed_at = excluded.changed_at, deleted = 0",
-                    params![s.row.id, s.liked_at, now_ms],
-                )?;
+                tx.prepare_cached(
+                    "INSERT INTO likes (song_id, liked_at, changed_at, deleted) VALUES (?1, ?2, ?3, 0)",
+                )?
+                .execute(params![s.row.id, s.liked_at, now_ms])?;
                 m.likes += 1;
             }
-            Some(at) => {
+            Some((at, false)) => {
                 let earliest = [at, s.liked_at]
                     .into_iter()
                     .filter(|t| *t > 0)
                     .min()
                     .unwrap_or(0);
                 if earliest != at {
-                    tx.execute(
+                    tx.prepare_cached(
                         "UPDATE likes SET liked_at = ?2, changed_at = ?3 WHERE song_id = ?1",
-                        params![s.row.id, earliest, now_ms],
-                    )?;
+                    )?
+                    .execute(params![s.row.id, earliest, now_ms])?;
                 }
             }
         }
     }
 
     // Plays: the same play twice is one play.
-    for p in &content.history.plays {
+    for p in content.history.plays.iter().take(MAX_PLAYS) {
         if !kept.contains(&p.song_id) || p.timestamp <= 0 {
             continue;
         }
-        m.plays += tx.execute(
-            "INSERT OR IGNORE INTO plays (song_id, played_at, played_ms, source, excluded, changed_at, deleted) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0)",
-            params![
+        m.plays += tx
+            .prepare_cached(
+                "INSERT OR IGNORE INTO plays (song_id, played_at, played_ms, source, excluded, changed_at, deleted) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0)",
+            )?
+            .execute(params![
                 p.song_id,
                 p.timestamp,
                 p.played_ms.clamp(0, 86_400_000),
                 p.source.as_deref().map(|t| cut(t, 80)),
                 p.excluded,
                 now_ms
-            ],
-        )?;
+            ])?;
     }
 
     // Genres are decoded, not stored (D-037).
@@ -547,7 +557,15 @@ pub fn merge(db: &mut Db, content: &BringContent, now_ms: i64) -> Result<BringMe
             .prepare("SELECT key, value FROM prefs WHERE store = ?1 AND deleted = 0")?
             .query_map([&store.name], |r| Ok((r.get(0)?, r.get(1)?)))?
             .collect::<Result<_, _>>()?;
+        // A key removed here stays removed (D-040).
+        let removed: HashSet<String> = tx
+            .prepare("SELECT key FROM prefs WHERE store = ?1 AND deleted != 0")?
+            .query_map([&store.name], |r| r.get(0))?
+            .collect::<Result<_, _>>()?;
         for (k, v) in merge_prefs(&store.name, &mine, &store.values) {
+            if removed.contains(&k) {
+                continue;
+            }
             put_pref(&tx, &store.name, &k, &v, now_ms)?;
             m.prefs += 1;
         }
@@ -593,10 +611,6 @@ fn put_pref(
     Ok(())
 }
 
-fn https_only(t: &Option<String>) -> Option<&str> {
-    t.as_deref().filter(|t| t.starts_with("https://"))
-}
-
 /// Playlists, saved albums and playlists, folders (`PrismLibrary.mergeFrom`): how many playlists and albums came.
 fn merge_library(
     tx: &Transaction,
@@ -605,28 +619,29 @@ fn merge_library(
 ) -> Result<(usize, usize), DbError> {
     let mut lists = 0;
     for l in lib.lists.iter().take(MAX_BROUGHT) {
-        if !l.id.starts_with(PRISM_PREFIX) || units(&l.id) > 80 {
+        if !l.id.starts_with(PRISM_PREFIX) || units(&l.id) > MAX_ID {
             continue;
         }
-        let have: Option<i64> = tx
+        let have: Option<(i64, bool)> = tx
             .query_row(
-                "SELECT updated_at FROM playlists WHERE id = ?1 AND deleted = 0",
+                "SELECT updated_at, deleted FROM playlists WHERE id = ?1",
                 [&l.id],
-                |r| r.get(0),
+                |r| Ok((r.get(0)?, r.get(1)?)),
             )
             .optional()?;
-        if have.is_some_and(|at| at >= l.updated_at) {
+        // A playlist removed here stays removed (D-040); a live one changed as late stays as it is.
+        if have.is_some_and(|(at, deleted)| deleted || at >= l.updated_at) {
             continue;
         }
         let smart = l
             .smart
             .as_ref()
-            .map(|s| serde_json::to_string(s).expect("JSON"));
+            .map(|s| cut(&serde_json::to_string(s).expect("JSON"), MAX_VALUE).to_string());
         tx.execute(
             "INSERT INTO playlists (id, title, description, smart_json, created_at, updated_at, changed_at, deleted) \
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 0) ON CONFLICT (id) DO UPDATE SET title = excluded.title, \
              description = excluded.description, smart_json = excluded.smart_json, created_at = excluded.created_at, \
-             updated_at = excluded.updated_at, changed_at = excluded.changed_at, deleted = 0",
+             updated_at = excluded.updated_at, changed_at = excluded.changed_at",
             params![
                 l.id,
                 cut(&l.title, 200),
@@ -660,28 +675,27 @@ fn merge_library(
 
     let mut albums = 0;
     for a in lib.albums.iter().take(MAX_BROUGHT) {
-        if units(&a.id) > 80 {
+        if units(&a.id) > MAX_ID {
             continue;
         }
-        let live: bool = tx.query_row(
-            "SELECT EXISTS (SELECT 1 FROM saved_albums WHERE id = ?1 AND deleted = 0)",
+        // One here, live or removed (D-040), stays as it is.
+        let have: bool = tx.query_row(
+            "SELECT EXISTS (SELECT 1 FROM saved_albums WHERE id = ?1)",
             [&a.id],
             |r| r.get(0),
         )?;
-        if live {
+        if have {
             continue;
         }
         tx.execute(
             "INSERT INTO saved_albums (id, title, subtitle, thumbnail, playlist_id, saved_at, changed_at, deleted) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 0) ON CONFLICT (id) DO UPDATE SET title = excluded.title, \
-             subtitle = excluded.subtitle, thumbnail = excluded.thumbnail, playlist_id = excluded.playlist_id, \
-             saved_at = excluded.saved_at, changed_at = excluded.changed_at, deleted = 0",
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 0)",
             params![
                 a.id,
                 cut(&a.title, 300),
                 cut(&a.subtitle, 300),
-                https_only(&a.thumbnail),
-                a.playlist_id,
+                a.thumbnail.as_deref().and_then(from_peer_thumbnail),
+                a.playlist_id.as_deref().map(|p| cut(p, MAX_PLAYLIST_ID)),
                 a.saved_at,
                 now_ms
             ],
@@ -689,24 +703,23 @@ fn merge_library(
         albums += 1;
     }
 
+    // One here, live or removed (D-040), stays as it is.
     let mut saved: Vec<String> = tx
-        .prepare("SELECT id FROM saved_playlists WHERE deleted = 0")?
+        .prepare("SELECT id FROM saved_playlists")?
         .query_map([], |r| r.get(0))?
         .collect::<Result<_, _>>()?;
     for p in lib.playlists.iter().take(MAX_BROUGHT) {
-        if units(&p.id) > 120 || saved.iter().any(|s| same_playlist(s, &p.id)) {
+        if units(&p.id) > MAX_PLAYLIST_ID || saved.iter().any(|s| same_playlist(s, &p.id)) {
             continue;
         }
         tx.execute(
             "INSERT INTO saved_playlists (id, title, subtitle, thumbnail, saved_at, changed_at, deleted) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0) ON CONFLICT (id) DO UPDATE SET title = excluded.title, \
-             subtitle = excluded.subtitle, thumbnail = excluded.thumbnail, saved_at = excluded.saved_at, \
-             changed_at = excluded.changed_at, deleted = 0",
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0)",
             params![
                 p.id,
                 cut(&p.title, 300),
                 cut(&p.subtitle, 300),
-                https_only(&p.thumbnail),
+                p.thumbnail.as_deref().and_then(from_peer_thumbnail),
                 p.saved_at,
                 now_ms
             ],
@@ -723,22 +736,27 @@ fn merge_library(
         .query_map([], |r| r.get(0))?
         .collect::<Result<_, _>>()?;
     for f in lib.folders.iter().take(MAX_BROUGHT) {
-        if units(&f.id) > 80 {
+        if units(&f.id) > MAX_ID {
             continue;
         }
-        let fresh: Vec<String> = f
-            .playlists
-            .iter()
-            .filter(|p| units(p) <= 120 && !placed.iter().any(|q| same_playlist(q, p)))
-            .cloned()
-            .collect();
-        placed.extend(fresh.iter().cloned());
-        let live: bool = tx.query_row(
-            "SELECT EXISTS (SELECT 1 FROM folders WHERE id = ?1 AND deleted = 0)",
-            [&f.id],
-            |r| r.get(0),
-        )?;
-        let start = if live {
+        let deleted: Option<bool> = tx
+            .query_row("SELECT deleted FROM folders WHERE id = ?1", [&f.id], |r| {
+                r.get(0)
+            })
+            .optional()?;
+        // A folder removed here stays removed, and empty of the bundle's playlists (D-040).
+        if deleted == Some(true) {
+            continue;
+        }
+        // A playlist listed twice is written once: `folder_playlists` has one row per list.
+        let mut fresh: Vec<String> = Vec::new();
+        for p in &f.playlists {
+            if units(p) <= MAX_PLAYLIST_ID && !placed.iter().any(|q| same_playlist(q, p)) {
+                placed.push(p.clone());
+                fresh.push(p.clone());
+            }
+        }
+        let start = if deleted == Some(false) {
             if fresh.is_empty() {
                 continue;
             }
@@ -753,9 +771,7 @@ fn merge_library(
             )?
         } else {
             tx.execute(
-                "INSERT INTO folders (id, name, created_at, changed_at, deleted) VALUES (?1, ?2, ?3, ?4, 0) \
-                 ON CONFLICT (id) DO UPDATE SET name = excluded.name, created_at = excluded.created_at, \
-                 changed_at = excluded.changed_at, deleted = 0",
+                "INSERT INTO folders (id, name, created_at, changed_at, deleted) VALUES (?1, ?2, ?3, ?4, 0)",
                 params![f.id, cut(&f.name, 100), f.created_at, now_ms],
             )?;
             tx.execute("DELETE FROM folder_playlists WHERE folder_id = ?1", [&f.id])?;

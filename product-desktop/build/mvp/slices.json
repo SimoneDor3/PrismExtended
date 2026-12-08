@@ -32,7 +32,7 @@
   "S1.4": {
     "base": "7a4fecfe939ace0bf1d137b0cf77fccd032ed15f",
     "started": "2026-12-08",
-    "tests_locked": "99d4dd338f6da1fb64858934a33bc3c9fdefb07d",
-    "guarded": "99d4dd338f6da1fb64858934a33bc3c9fdefb07d"
+    "tests_locked": "24e09a1b6cda7fa8d031c6213e2c868ef3337af0",
+    "guarded": null
   }
 }
