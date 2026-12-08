@@ -9,7 +9,9 @@ use crate::ytm::client::{InnerTube, Locale, ORIGIN, Session};
 use rusqlite::{OptionalExtension, params};
 use std::collections::BTreeMap;
 use std::fmt;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
 
 /// What a sign-in carries (`Handoff.kt:793`); any other key is dropped.
 pub const SIGN_IN_KEYS: &[&str] = &[
@@ -309,4 +311,112 @@ impl Accounts {
         s.visitor_data = visitor.to_owned();
         let _ = secrets::save_session(&*self.keys, &self.db(), s, (self.clock)() as i64);
     }
+}
+
+/// How the account picture is fetched.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AvatarLimits {
+    pub max_bytes: usize,
+    pub timeout: Duration,
+    pub https_only: bool,
+}
+
+impl Default for AvatarLimits {
+    fn default() -> AvatarLimits {
+        AvatarLimits {
+            max_bytes: 1024 * 1024,
+            timeout: Duration::from_secs(10),
+            https_only: true,
+        }
+    }
+}
+
+/// Why the picture did not come. Never holds the URL.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AvatarError {
+    NotAllowed,
+    Network,
+    Status(u16),
+    TooBig,
+}
+
+impl fmt::Display for AvatarError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            AvatarError::NotAllowed => write!(f, "the picture's address is not allowed"),
+            AvatarError::Network => write!(f, "the picture could not be fetched"),
+            AvatarError::Status(code) => write!(f, "the picture's server answered {code}"),
+            AvatarError::TooBig => write!(f, "the picture is too big"),
+        }
+    }
+}
+
+impl std::error::Error for AvatarError {}
+
+/// The account picture: over `https://` only, from Google's image hosts only (the bring's rule).
+pub fn fetch_avatar(url: &str) -> Result<Vec<u8>, AvatarError> {
+    fetch_avatar_with(
+        url,
+        crate::sync::merge::from_peer_thumbnail,
+        AvatarLimits::default(),
+    )
+}
+
+/// Blocking, on its own runtime. [allow] passes the URL and every redirect hop (at most 3); no cookie goes out.
+pub fn fetch_avatar_with(
+    url: &str,
+    allow: fn(&str) -> Option<String>,
+    limits: AvatarLimits,
+) -> Result<Vec<u8>, AvatarError> {
+    let url = allow(url).ok_or(AvatarError::NotAllowed)?;
+    let refused = Arc::new(AtomicBool::new(false));
+    let hop_refused = refused.clone();
+    let policy = reqwest::redirect::Policy::custom(move |attempt| {
+        if attempt.previous().len() > 3 {
+            attempt.error("too many redirects")
+        } else if allow(attempt.url().as_str()).is_none() {
+            hop_refused.store(true, Ordering::SeqCst);
+            attempt.stop()
+        } else {
+            attempt.follow()
+        }
+    });
+    let client = reqwest::Client::builder()
+        .https_only(limits.https_only)
+        .timeout(limits.timeout)
+        .redirect(policy)
+        .build()
+        .map_err(|_| AvatarError::Network)?;
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .map_err(|_| AvatarError::Network)?;
+    rt.block_on(async {
+        let sent = client
+            .get(url)
+            .header(reqwest::header::ACCEPT, "image/jpeg, image/png")
+            .send()
+            .await;
+        if refused.load(Ordering::SeqCst) {
+            return Err(AvatarError::NotAllowed);
+        }
+        let mut resp = sent.map_err(|_| AvatarError::Network)?;
+        if !resp.status().is_success() {
+            return Err(AvatarError::Status(resp.status().as_u16()));
+        }
+        if resp
+            .content_length()
+            .is_some_and(|n| n > limits.max_bytes as u64)
+        {
+            return Err(AvatarError::TooBig);
+        }
+        let mut buf = Vec::new();
+        while let Some(chunk) = resp.chunk().await.map_err(|_| AvatarError::Network)? {
+            if buf.len() + chunk.len() > limits.max_bytes {
+                return Err(AvatarError::TooBig);
+            }
+            buf.extend_from_slice(&chunk);
+        }
+        Ok(buf)
+    })
 }

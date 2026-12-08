@@ -1000,6 +1000,38 @@ pub fn own_ipv4s() -> Vec<Ipv4Addr> {
         .collect()
 }
 
+/// The address the QR link names (`Lan.ownAddress`): the first `192.168/16`, else `10/8`, else `172.16/12`, else the
+/// first. Windows has no Wi-Fi-first order; Hyper-V and WSL adapters sit in `172.16/12`.
+pub fn pairing_host(own: &[Ipv4Addr]) -> Option<Ipv4Addr> {
+    let first = |f: fn(&Ipv4Addr) -> bool| own.iter().copied().find(f);
+    first(|a| a.octets()[..2] == [192, 168])
+        .or_else(|| first(|a| a.octets()[0] == 10))
+        .or_else(|| first(|a| a.octets()[0] == 172 && a.octets()[1] & 0xF0 == 16))
+        .or_else(|| own.first().copied())
+}
+
+/// Android's `Uri.encode(s, null)`: UTF-8 bytes, all but `A-Z a-z 0-9 _ - ! . ~ ' ( ) *` as upper-case `%XX`.
+pub fn uri_encode(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for b in s.bytes() {
+        if b.is_ascii_alphanumeric() || b"_-!.~'()*".contains(&b) {
+            out.push(b as char);
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
+}
+
+/// `Handoff.pairingLink` with `signIn = true`, the only mode the PC uses.
+pub fn pairing_link(host: Ipv4Addr, port: u16, name: &str, code: &str) -> String {
+    format!(
+        "prism://pair?h={host}&p={port}&n={}&c={}&s=1",
+        uri_encode(name),
+        uri_encode(code)
+    )
+}
+
 /// The link's listener (`Handoff.startServer`): every LAN connection served through a [Gate].
 pub struct Server {
     port: u16,
@@ -1016,8 +1048,6 @@ impl Server {
     /// On [port]; `0` is any free port.
     pub fn start_at(peer: Arc<Peer>, port: u16) -> io::Result<Server> {
         let listener = listen(port)?;
-        // Polled, so the loop sees `stopping` within one pause whatever the network does.
-        listener.set_nonblocking(true)?;
         let port = listener.local_addr()?.port();
         let stopping = Arc::new(AtomicBool::new(false));
         let stop = stopping.clone();
@@ -1033,14 +1063,12 @@ impl Server {
         let accept = thread::Builder::new()
             .name("link-accept".into())
             .spawn(move || {
-                while !stop.load(Ordering::SeqCst) {
+                // Accept first, then look at `stopping`: the wake connection of `halt` always finds the listener open.
+                loop {
                     match listener.accept() {
                         Ok((s, addr)) => {
                             if stop.load(Ordering::SeqCst) {
                                 break;
-                            }
-                            if s.set_nonblocking(false).is_err() {
-                                continue;
                             }
                             let ip = addr.ip().to_canonical();
                             // The adapters are enumerated only when the cheap check does not settle it.
@@ -1050,9 +1078,13 @@ impl Server {
                             let _ = s.set_nodelay(true);
                             gate.take(s, ip);
                         }
-                        // Nothing waiting, or an error: Kotlin ends the loop on an error, which would silently stop
-                        // the PC's server.
-                        Err(_) => thread::sleep(Duration::from_millis(100)),
+                        // An error: Kotlin ends the loop on one, which would silently stop the PC's server.
+                        Err(_) => {
+                            if stop.load(Ordering::SeqCst) {
+                                break;
+                            }
+                            thread::sleep(Duration::from_millis(100));
+                        }
                     }
                 }
             })?;
@@ -1077,8 +1109,17 @@ impl Server {
             return;
         };
         self.stopping.store(true, Ordering::SeqCst);
-        // The polling accept sees `stopping` within one pause.
-        let _ = accept.join();
+        // Wake the blocking accept; it sees `stopping` and ends. If neither wake connects, the thread ends at the
+        // next accept and the port stays held until then.
+        let woke = [
+            SocketAddr::from((Ipv4Addr::LOCALHOST, self.port)),
+            SocketAddr::from((Ipv6Addr::LOCALHOST, self.port)),
+        ]
+        .iter()
+        .any(|a| TcpStream::connect_timeout(a, Duration::from_secs(1)).is_ok());
+        if woke {
+            let _ = accept.join();
+        }
     }
 }
 

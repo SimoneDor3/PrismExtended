@@ -347,3 +347,5 @@
 {"t": "2026-12-08T18:01:17+01:00", "kind": "build", "text": "plan and crew of mvp approved by the owner", "item": "mvp"}
 {"t": "2026-12-08T18:01:18+01:00", "kind": "build", "text": "Tester: S1.5", "item": "mvp", "phase": "TESTS", "slice": "S1.5", "agent": "tdd-guide", "role": "Tester", "model": "sonnet", "status": "working"}
 {"t": "2026-12-08T18:15:40+01:00", "kind": "build", "text": "S1.5 tests: shell, Pair, First sync, run end to end, theme parity; RED on the missing interface; theme.json written by the Kotlin test", "item": "mvp", "phase": "TESTS", "slice": "S1.5", "agent": "tdd-guide", "model": "sonnet", "status": "done", "tokens": 184749}
+{"t": "2026-12-08T18:15:41+01:00", "kind": "build", "text": "Builder: S1.5", "item": "mvp", "phase": "BUILD", "slice": "S1.5", "agent": "builder", "role": "Builder", "model": "sonnet", "status": "working"}
+{"t": "2026-12-08T21:06:18+01:00", "kind": "build", "text": "S1.5 builder: shell, Pair, First sync built; 642 pass, 3 renders wait for approval; waiting-note wording undecided (gap)", "item": "mvp", "phase": "BUILD", "slice": "S1.5", "tests": "642/645", "agent": "builder", "model": "opus", "status": "done"}

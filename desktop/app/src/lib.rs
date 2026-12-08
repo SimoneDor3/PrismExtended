@@ -1,22 +1,234 @@
-//! Prism Desktop's UI. The window lives in `main.rs`; the view is here so headless tests can drive it.
+//! Prism Desktop's UI. The window lives in `main.rs`; the view and the screens' rules are here so headless tests
+//! can drive them.
 
+pub mod avatar;
+#[doc(hidden)]
+pub mod fixtures;
+pub mod run;
+pub mod shell;
+pub mod text;
+pub mod theme;
 pub mod screens {
+    pub mod first_sync;
+    pub mod pair;
     pub mod welcome;
 }
 
-pub use screens::welcome::view;
+use prism_core::account::AccountInfo;
+use prism_core::link::bring::BringIn;
+use prism_core::link::peer::PairState;
+use prism_core::sync::merge::BringMerged;
+use rune::{Cx, El};
+use screens::first_sync::{HOME_AFTER, Phase, SyncView};
+use screens::pair::{PairStatus, PairView};
+use shell::Dest;
+use std::sync::{Arc, LazyLock};
 
 /// Prism's own typeface, the Android app's file.
 pub const OUTFIT: &[u8] = include_bytes!("../../../app/src/main/res/font/outfit.ttf");
 
-/// The way in the listener picked on Welcome. (Where it leads comes with Pair, S1.5.)
+/// The way in the listener picked on Welcome.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Choice {
     SignIn,
     WithoutAccount,
 }
 
-#[derive(Default)]
+/// What the UI asks of the core, synchronously.
+pub trait Port: Send + Sync {
+    fn open_pairing(&self) -> Opened;
+    fn close_pairing(&self);
+    fn mark_welcomed(&self);
+}
+
+/// A pairing just opened: its code, and the QR link when the PC has an address to put in it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Opened {
+    pub code: String,
+    pub link: Option<String>,
+}
+
+/// The account's picture, decoded ([avatar::decode]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Avatar {
+    pub side: u32,
+    pub rgba: Arc<[u8]>,
+}
+
+/// What the core holds, read every poll.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Snapshot {
+    pub pair: PairState,
+    pub code: Option<String>,
+    pub link: Option<String>,
+    pub bring: Option<BringIn>,
+    pub account: Option<AccountInfo>,
+    pub avatar: Option<Avatar>,
+}
+
+impl Default for Snapshot {
+    fn default() -> Snapshot {
+        Snapshot {
+            pair: PairState::Closed,
+            code: None,
+            link: None,
+            bring: None,
+            account: None,
+            avatar: None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Screen {
+    Welcome,
+    Pair(PairView),
+    FirstSync(SyncView),
+    Home(Dest),
+}
+
+/// Welcome on a first run (`tvWelcomeDue`), else Home.
+pub fn first_screen(welcomed: bool, signed_in: bool) -> Screen {
+    if !welcomed && !signed_in {
+        Screen::Welcome
+    } else {
+        Screen::Home(Dest::Home)
+    }
+}
+
 pub struct State {
+    pub screen: Screen,
+    pub pc_name: String,
+    pub now_ms: u64,
     pub choice: Option<Choice>,
+    port: Arc<dyn Port>,
+    /// The last snapshot seen: changes are read against it.
+    last: Snapshot,
+}
+
+impl State {
+    pub fn new(port: Arc<dyn Port>, pc_name: &str, screen: Screen) -> State {
+        State {
+            screen,
+            pc_name: pc_name.into(),
+            now_ms: 0,
+            choice: None,
+            port,
+            last: Snapshot::default(),
+        }
+    }
+
+    /// Welcome's buttons.
+    fn choose(&mut self, choice: Choice) {
+        self.choice = Some(choice);
+        match choice {
+            Choice::SignIn => {
+                let opened = self.port.open_pairing();
+                self.screen = Screen::Pair(PairView {
+                    code: opened.code,
+                    link: opened.link,
+                    status: PairStatus::Waiting,
+                    opened_ms: self.now_ms,
+                    asked: false,
+                });
+            }
+            Choice::WithoutAccount => {
+                self.port.mark_welcomed();
+                self.screen = Screen::Home(Dest::Home);
+            }
+        }
+    }
+
+    /// Applies [snap] at [now_ms]; whether anything shown changed.
+    pub fn observe(&mut self, snap: &Snapshot, now_ms: u64) -> bool {
+        let before = self.screen.clone();
+        let hint_before = self.hint();
+        self.now_ms = now_ms;
+        let pair_changed = snap.pair != self.last.pair;
+        let bring_changed = snap.bring != self.last.bring;
+
+        if let PairState::SignedIn { from, .. } = &snap.pair
+            && pair_changed
+            && matches!(self.screen, Screen::Welcome | Screen::Pair(_))
+        {
+            self.port.close_pairing();
+            self.port.mark_welcomed();
+            let (name, email) = snap
+                .account
+                .as_ref()
+                .map_or(("", ""), |a| (a.name.as_str(), a.email.as_str()));
+            self.screen = Screen::FirstSync(SyncView {
+                phone: text::phone_name(from),
+                account: text::person_name(name),
+                initial: text::initial(name, email),
+                avatar: snap.avatar.clone(),
+                phase: Phase::WaitingForPhone,
+            });
+        } else if let Screen::Pair(v) = &mut self.screen {
+            if let Some(code) = &snap.code {
+                v.code = code.clone();
+                v.link = snap.link.clone();
+            }
+            if pair_changed {
+                match &snap.pair {
+                    PairState::Waiting => v.status = PairStatus::Waiting,
+                    PairState::Asking { from } => {
+                        v.status = PairStatus::Asking {
+                            from: text::phone_name(from),
+                        };
+                        v.asked = true;
+                    }
+                    PairState::WrongCode => v.status = PairStatus::WrongCode,
+                    PairState::TooManyTries => v.status = PairStatus::TooManyTries,
+                    PairState::Paired { name, .. } => {
+                        v.status = PairStatus::Paired {
+                            name: text::phone_name(name),
+                        }
+                    }
+                    PairState::Closed | PairState::SignedIn { .. } => {}
+                }
+            }
+        } else if let Screen::FirstSync(v) = &mut self.screen {
+            if bring_changed && let Some(b) = &snap.bring {
+                v.phase = if b.failed {
+                    Phase::Dropped
+                } else if b.done && b.merged == Some(BringMerged::default()) {
+                    Phase::PhoneIsNew
+                } else if b.done {
+                    Phase::Done { since_ms: now_ms }
+                } else {
+                    Phase::Bringing
+                };
+            }
+            if snap.avatar.is_some() && snap.avatar != v.avatar {
+                v.avatar = snap.avatar.clone();
+            }
+            if let Phase::Done { since_ms } = v.phase
+                && now_ms.saturating_sub(since_ms) >= HOME_AFTER.as_millis() as u64
+            {
+                self.screen = Screen::Home(Dest::Home);
+            }
+        }
+        self.last = snap.clone();
+        self.screen != before || self.hint() != hint_before
+    }
+
+    fn hint(&self) -> bool {
+        matches!(&self.screen, Screen::Pair(v) if v.hint(self.now_ms))
+    }
+}
+
+/// Every first-run screen is drawn dark at the mockups' defaults.
+static SCHEME: LazyLock<theme::Scheme> = LazyLock::new(theme::first_run_scheme);
+
+pub fn view(s: &State, cx: &mut Cx<State>) -> El {
+    let scheme = &*SCHEME;
+    cx.focus_ring(2.0, 3.0, scheme.primary.to_rune());
+    let page = match &s.screen {
+        Screen::Welcome => screens::welcome::view(scheme),
+        Screen::Pair(v) => screens::pair::view(s, v, scheme, cx.window_size().0),
+        Screen::FirstSync(v) => screens::first_sync::view(v, scheme),
+        Screen::Home(dest) => shell::home_placeholder(scheme, *dest),
+    };
+    shell::window(scheme, page)
 }

@@ -6,11 +6,13 @@ license.workspace = true
 publish = false
 
 [dependencies]
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+mdns-sd = "0.22.1"
 png = "0.18"
+prism_core = { path = "../core" }
+qrcodegen = "1.8"
 rune.workspace = true
 
 [dev-dependencies]
 serde_json = "1"
 rqrr = "0.9"
-image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
-prism_core = { path = "../core" }
