@@ -280,3 +280,5 @@
 {"t": "2026-12-08T11:43:24+01:00", "kind": "build", "text": "Builder: S1.3", "item": "mvp", "phase": "BUILD", "slice": "S1.3", "agent": "builder", "role": "Builder", "model": "sonnet", "status": "working"}
 {"t": "2026-12-08T11:51:08+01:00", "kind": "build", "text": "S1.3 builder: built, 49/52; the 3 Credential Manager tests fail because this PC's store is full (263 Xbox tokens)", "item": "mvp", "phase": "BUILD", "slice": "S1.3", "tests": "49/52", "agent": "builder", "model": "opus", "status": "failed", "tokens": 124196}
 {"t": "2026-12-08T11:58:15+01:00", "kind": "decision", "text": "D-036 accepted: The sign-in key is a DPAPI-protected file, not a Credential Manager entry"}
+{"t": "2026-12-08T11:58:19+01:00", "kind": "build", "text": "Planner: S1.3, round 3", "item": "mvp", "phase": "PLAN", "slice": "S1.3", "round": 3, "agent": "planner", "role": "Planner", "model": "opus", "status": "working"}
+{"t": "2026-12-08T12:00:46+01:00", "kind": "build", "text": "S1.3 planner r3: plan switched to the DPAPI key file (D-036)", "item": "mvp", "phase": "PLAN", "slice": "S1.3", "agent": "planner", "model": "opus", "status": "done"}
