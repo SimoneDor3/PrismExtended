@@ -43,8 +43,9 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * I252 (#782): "Move to top" and "Move to bottom" in a song's ⋯ menu in the queue and in playlist edit mode, with Undo,
- * hidden where they would do nothing (first/last/playing) and absent in read-only lists (e.g. an album).
+ * I252 (#782): "Move to top" and "Move to bottom" in a song's ⋯ menu while rearranging a playlist, with Undo, hidden
+ * where they would do nothing (first/last) and absent in read-only lists (e.g. an album). The queue keeps its own
+ * "Move up next" and "Move to the end".
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -115,69 +116,14 @@ class MoveToTopBottomTest {
         compose.waitForIdle()
     }
 
-    @Test fun queueMoveToBottomOnSecondUpcomingAndUndo() {
+    /** The queue already had these moves as "Move up next" and "Move to the end" (#782's queue half): they stay as they are. */
+    @Test fun queueKeepsItsOwnMoves() {
         showQueue()
-        // Song 0 is playing, Song 1 is first upcoming, Song 2 is second upcoming.
-        openRowMenu("Song 2")
-        tap(tr(R.string.move_to_bottom))
-        assertEquals(listOf("s0", "s1", "s3", "s4", "s5", "s2"), ids())
-        tap(tr(R.string.undo))
-        assertEquals(all, ids())
-    }
-
-    @Test fun queueMoveToTopOnLastUpcomingAndUndo() {
-        showQueue()
-        openRowMenu("Song 5")
-        tap(tr(R.string.move_to_top))
-        assertEquals(listOf("s0", "s5", "s1", "s2", "s3", "s4"), ids())
-        tap(tr(R.string.undo))
-        assertEquals(all, ids())
-    }
-
-    @Test fun queueHidesNoOpMoveItems() {
-        showQueue()
-        // Playing song: neither appears.
-        openRowMenu("Song 0")
+        openRowMenu("Song 3")
+        compose.onNodeWithText(tr(R.string.move_up_next), useUnmergedTree = true).assertExists()
+        compose.onNodeWithText(tr(R.string.move_to_the_end), useUnmergedTree = true).assertExists()
         compose.onNodeWithText(tr(R.string.move_to_top), useUnmergedTree = true).assertDoesNotExist()
         compose.onNodeWithText(tr(R.string.move_to_bottom), useUnmergedTree = true).assertDoesNotExist()
-    }
-
-    @Test fun queueFirstUpcomingHasNoMoveToTop() {
-        showQueue()
-        openRowMenu("Song 1")
-        compose.onNodeWithText(tr(R.string.move_to_top), useUnmergedTree = true).assertDoesNotExist()
-        compose.onNodeWithText(tr(R.string.move_to_bottom), useUnmergedTree = true).assertExists()
-    }
-
-    @Test fun queueLastUpcomingHasNoMoveToBottom() {
-        showQueue()
-        openRowMenu("Song 5")
-        compose.onNodeWithText(tr(R.string.move_to_top), useUnmergedTree = true).assertExists()
-        compose.onNodeWithText(tr(R.string.move_to_bottom), useUnmergedTree = true).assertDoesNotExist()
-    }
-
-    @Test fun queueShuffledMoveToTopAndBottomWithUndo() {
-        val shuffled = intArrayOf(0, 3, 1, 5, 2, 4)
-        player.setShuffleOrder(HistoryShuffleOrder(shuffled) { player.currentMediaItemIndex })
-        player.shuffleModeEnabled = true
-        c.player.refreshForTest()
-        val before = playOrderIds()
-        assertEquals(listOf("s0", "s3", "s1", "s5", "s2", "s4"), before)
-        showQueue()
-
-        // Second upcoming in shuffled order is Song 1: move to bottom, then undo.
-        openRowMenu("Song 1")
-        tap(tr(R.string.move_to_bottom))
-        assertEquals(listOf("s0", "s3", "s5", "s2", "s4", "s1"), playOrderIds())
-        tap(tr(R.string.undo))
-        assertEquals(before, playOrderIds())
-
-        // Last upcoming in shuffled order is Song 4: move to top, then undo.
-        openRowMenu("Song 4")
-        tap(tr(R.string.move_to_top))
-        assertEquals(listOf("s0", "s4", "s3", "s1", "s5", "s2"), playOrderIds())
-        tap(tr(R.string.undo))
-        assertEquals(before, playOrderIds())
     }
 
     @Test fun playlistEditMoveToTopAndBottomSavesAndUndoes() {
@@ -202,6 +148,7 @@ class MoveToTopBottomTest {
         assertEquals(listOf("s1", "s2", "s3", "s0"), c.prismLibrary.list(id)!!.songs.map { it.id })
 
         // Undo puts it back and saves.
+        compose.onNodeWithText(tr(R.string.moved, "Song 0"), useUnmergedTree = true).assertExists()
         tap(tr(R.string.undo))
         assertEquals(listOf("s0", "s1", "s2", "s3"), live.songs.value.map { it.id })
         assertEquals(listOf("s0", "s1", "s2", "s3"), c.prismLibrary.list(id)!!.songs.map { it.id })

@@ -848,8 +848,7 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
         val song = before[from]
         val after = before.toMutableList().apply { add(to, removeAt(from)) }
         if (!reorderTo(after)) return
-        val label = tr(if (to == 0) R.string.move_to_top else R.string.move_to_bottom)
-        rearrangeUndo = "$label · ${song.title}" to { reorderTo(before) }
+        rearrangeUndo = tr(R.string.moved, song.title) to { reorderTo(before) }
     }
     rearrangeMenuFor?.let { s ->
         val current = reorder.order

@@ -2678,6 +2678,7 @@
     <string name="lock_the_order">Lock the order</string>
     <string name="use_mobile_data">Use mobile data</string>
     <string name="removed">Removed “%1$s”</string>
+    <string name="moved">Moved “%1$s”</string>
     <string name="similar_music_plays_next">Similar music plays next</string>
     <string name="similar_music_will_play_after_your">Similar music will play after your queue</string>
     <string name="opus">Opus</string>
