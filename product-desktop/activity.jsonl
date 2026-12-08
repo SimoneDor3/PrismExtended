@@ -277,3 +277,6 @@
 {"t": "2026-12-08T11:38:22+01:00", "kind": "decision", "text": "D-035 accepted: Sign-out deletes the visitor id too"}
 {"t": "2026-12-08T11:38:45+01:00", "kind": "build", "text": "Tester: S1.3", "item": "mvp", "phase": "TESTS", "slice": "S1.3", "agent": "tdd-guide", "role": "Tester", "model": "sonnet", "status": "working"}
 {"t": "2026-12-08T11:43:24+01:00", "kind": "build", "text": "S1.3 tests: sign-in, account and sign-out tests written, failing on the missing interface", "item": "mvp", "phase": "TESTS", "slice": "S1.3", "agent": "tdd-guide", "model": "sonnet", "status": "done"}
+{"t": "2026-12-08T11:43:24+01:00", "kind": "build", "text": "Builder: S1.3", "item": "mvp", "phase": "BUILD", "slice": "S1.3", "agent": "builder", "role": "Builder", "model": "sonnet", "status": "working"}
+{"t": "2026-12-08T11:51:08+01:00", "kind": "build", "text": "S1.3 builder: built, 49/52; the 3 Credential Manager tests fail because this PC's store is full (263 Xbox tokens)", "item": "mvp", "phase": "BUILD", "slice": "S1.3", "tests": "49/52", "agent": "builder", "model": "opus", "status": "failed", "tokens": 124196}
+{"t": "2026-12-08T11:58:15+01:00", "kind": "decision", "text": "D-036 accepted: The sign-in key is a DPAPI-protected file, not a Credential Manager entry"}

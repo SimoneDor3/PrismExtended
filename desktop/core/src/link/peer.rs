@@ -2,6 +2,7 @@
 //! sign-in), with `PairingCode`, `LinkGate`, `Lan` and the accept loop of `Handoff.startServer`. The PC is the receiver:
 //! it shows the code, says `tv=1`, and keeps its pairings in the `prefs` table ([PcLocal]).
 
+use crate::account::{Accounts, SignInError};
 use crate::db::{Db, DbError};
 use crate::link::crypto::{self, SealedChannel, Transcript, VERSION, passkey};
 use crate::link::wire::{Link, Msg};
@@ -36,6 +37,8 @@ pub mod reason {
     pub const COULDNT_REACH: &str = "Couldn't reach it";
     pub const COULDNT_SAVE: &str = "Couldn't save the pairing. Try again.";
     pub const NO_ANSWER: &str = "It didn't answer";
+    /// D-034.
+    pub const COULDNT_SAVE_SIGN_IN: &str = "Couldn't save the sign-in. Try again.";
 
     pub fn not_paired(them: &str, me: &str) -> String {
         format!("{them} isn't paired with {me} any more")
@@ -1107,10 +1110,20 @@ fn exclusive(s: &socket2::Socket) -> io::Result<()> {
 pub enum PairState {
     Closed,
     Waiting,
-    Asking { from: String },
+    Asking {
+        from: String,
+    },
     WrongCode,
     TooManyTries,
-    Paired { device: String, name: String },
+    Paired {
+        device: String,
+        name: String,
+    },
+    /// [from] signed the PC in to [account] (`Handoff.kt:484`).
+    SignedIn {
+        account: String,
+        from: String,
+    },
 }
 
 /// The PC's side of a link: its id and pairings in the `prefs` table (store [PREFS_STORE], Android's keys and typed
@@ -1122,6 +1135,7 @@ pub struct PcLocal {
     clock: Clock,
     codes: PairingCode,
     state: Mutex<PairState>,
+    accounts: Option<Arc<Accounts>>,
 }
 
 impl PcLocal {
@@ -1154,7 +1168,14 @@ impl PcLocal {
             clock,
             codes,
             state: Mutex::new(PairState::Closed),
+            accounts: None,
         })
+    }
+
+    /// Takes sign-ins into [accounts]; without them a sign-in is refused as before.
+    pub fn with_accounts(mut self, accounts: Arc<Accounts>) -> PcLocal {
+        self.accounts = Some(accounts);
+        self
     }
 
     fn set_state(&self, s: PairState) {
@@ -1280,6 +1301,28 @@ impl Local for PcLocal {
             PairEvent::TooManyTries { .. } => PairState::TooManyTries,
             PairEvent::WrongCode { .. } => PairState::WrongCode,
         });
+    }
+
+    fn sign_in(
+        &self,
+        values: &BTreeMap<String, String>,
+        account: &str,
+        from: &str,
+    ) -> Option<String> {
+        let Some(accounts) = &self.accounts else {
+            return Some(reason::LATEST.into());
+        };
+        match accounts.sign_in(values, from) {
+            Err(SignInError::NoCookie) => Some(reason::not_a_tv(&self.name())),
+            Err(SignInError::Secret(_)) => Some(reason::COULDNT_SAVE_SIGN_IN.into()),
+            Ok(_) => {
+                self.set_state(PairState::SignedIn {
+                    account: account.into(),
+                    from: from.into(),
+                });
+                None
+            }
+        }
     }
 }
 

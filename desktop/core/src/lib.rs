@@ -1,6 +1,7 @@
 //! Prism Desktop without its UI: the link, sync, library, player and data. Tests run without a GPU; the player's
 //! tests need libmpv from `scripts/fetch-deps.ps1`.
 
+pub mod account;
 pub mod db;
 pub mod link {
     pub mod crypto;
@@ -11,5 +12,6 @@ pub mod link {
 pub mod player {
     pub mod mpv;
 }
+pub mod secrets;
 pub mod stream;
 pub mod ytm;

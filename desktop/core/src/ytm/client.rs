@@ -9,8 +9,8 @@ use regex::Regex;
 use serde_json::{Map, Value};
 use sha1::{Digest, Sha1};
 use std::fmt;
-use std::sync::LazyLock;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, LazyLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tokio::sync::OnceCell;
 
@@ -29,7 +29,7 @@ static VISITOR_DATA: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r#""VISITOR_DATA":"([^"]+)""#).unwrap());
 
 /// A signed-in YouTube Music session. `Debug` prints no cookie.
-#[derive(Clone)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Session {
     pub cookie: String,
     pub visitor_data: String,
@@ -77,6 +77,37 @@ impl Locale {
                 "US".into()
             },
         }
+    }
+
+    /// From a BCP 47 tag or a locale name, subtags split on `-` or `_`: the language is the first subtag, the country
+    /// the first later subtag of exactly 2 ASCII letters. A singleton (such as the private-use `x`) ends the search.
+    pub fn from_tag(tag: &str) -> Locale {
+        let mut parts = tag.split(['-', '_']);
+        let hl = parts.next().unwrap_or("");
+        let gl = if hl.len() == 1 {
+            ""
+        } else {
+            parts
+                .take_while(|p| p.len() != 1)
+                .find(|p| p.len() == 2 && p.bytes().all(|b| b.is_ascii_alphabetic()))
+                .unwrap_or("")
+        };
+        Locale::new(hl, gl)
+    }
+
+    /// The Windows user locale; `en`/`US` if it cannot be read, and on other targets.
+    pub fn system() -> Locale {
+        #[cfg(windows)]
+        {
+            use windows_sys::Win32::Globalization::GetUserDefaultLocaleName;
+            let mut buf = [0u16; 85];
+            // SAFETY: a writable buffer and its length in UTF-16 units.
+            let n = unsafe { GetUserDefaultLocaleName(buf.as_mut_ptr(), buf.len() as i32) };
+            if n > 1 {
+                return Locale::from_tag(&String::from_utf16_lossy(&buf[..n as usize - 1]));
+            }
+        }
+        Locale::new("en", "US")
     }
 }
 
@@ -142,6 +173,9 @@ struct Fetched {
     visitor_data: String,
 }
 
+/// Gets the visitor id the one-time fetch took.
+type Saver = Arc<dyn Fn(&str) + Send + Sync>;
+
 /// The InnerTube client. One per session; requests may run at once.
 pub struct InnerTube {
     http: reqwest::Client,
@@ -155,6 +189,7 @@ pub struct InnerTube {
     /// running at once, as Android's `plainContext` (`InnerTube.kt:211`).
     plain: AtomicBool,
     fetched: OnceCell<Fetched>,
+    saver: Option<Saver>,
 }
 
 impl InnerTube {
@@ -177,7 +212,15 @@ impl InnerTube {
             locale,
             plain: AtomicBool::new(false),
             fetched: OnceCell::new(),
+            saver: None,
         }
+    }
+
+    /// Android's `saveVisitorData` (`InnerTube.kt:30`): [save] gets the visitor id the one-time fetch took, at most
+    /// once per client.
+    pub fn with_visitor_saver(mut self, save: Arc<dyn Fn(&str) + Send + Sync>) -> InnerTube {
+        self.saver = Some(save);
+        self
     }
 
     pub fn signed_in(&self) -> bool {
@@ -287,6 +330,9 @@ impl InnerTube {
                     .is_some_and(|s| !s.visitor_data.trim().is_empty());
                 if !has_visitor && let Some(c) = VISITOR_DATA.captures(&html) {
                     f.visitor_data = c[1].to_owned();
+                    if let Some(save) = &self.saver {
+                        save(&f.visitor_data);
+                    }
                 }
                 f
             })
