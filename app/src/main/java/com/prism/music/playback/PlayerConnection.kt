@@ -246,6 +246,19 @@ class PlayerConnection(private val context: Context, private val c: AppContainer
      */
     private fun castTime() = if (c.castingNow) c.cast.lyricPlace(_current.value?.id) else null
 
+    /**
+     * I250: a Prism TV playing on counts as playing while this muted player is loading (a seek, a song's start), so the
+     * lyrics (and the play button) don't stop then.
+     */
+    private fun castPlays(p: Player) = p.playWhenReady && castTime()?.moving == true
+
+    /** The Prism TV's clock started or stopped (I250): [isPlaying] again. Main thread. */
+    internal fun castClockMoved() {
+        val p = player ?: return
+        val (playing, _) = shownPlayState(p.playbackState, p.isPlaying, p.playWhenReady, c.mixState.carrying.value.let { it != null && it == p.currentMediaItem?.mediaId })
+        _isPlaying.value = playing || castPlays(p)
+    }
+
     fun seekToLyric(ms: Long) = seekTo((ms - _lyricShift.value).coerceAtLeast(0))
 
     private fun offsetKey(): String? {
@@ -1547,7 +1560,7 @@ class PlayerConnection(private val context: Context, private val c: AppContainer
         _current.value = song
         // #610: at a crossfade's hand-over the next song loads while Mix's second player plays the ending one: playing.
         val (playing, loading) = shownPlayState(p.playbackState, p.isPlaying, p.playWhenReady, c.mixState.carrying.value.let { it != null && it == item?.mediaId })
-        _isPlaying.value = playing
+        _isPlaying.value = playing || castPlays(p)
         _buffering.value = loading
         _index.value = p.currentMediaItemIndex
         _shuffle.value = p.shuffleModeEnabled

@@ -111,4 +111,17 @@ class CastClockTest {
         c.clear()
         assertNull(c.read("bbbbbbbbbbb", 11_000))
     }
+
+    @Test fun playOrPauseOnThePhoneDoesNotBringBackAClockTheTvWentQuietOn() {
+        val c = CastClock()
+        c.report(song, 1_000, moving = true, now = 0)
+        assertNull(c.read(song, CastClock.STALE_MS + 1))
+        c.setMoving(false, CastClock.STALE_MS + 1_000)
+        assertNull("still the phone's own playhead after a pause", c.read(song, CastClock.STALE_MS + 1_000))
+        c.setMoving(true, CastClock.STALE_MS + 2_000)
+        assertNull("and after play", c.read(song, CastClock.STALE_MS + 2_000))
+        // The TV heard from again: its place.
+        c.report(song, 9_000, moving = true, now = CastClock.STALE_MS + 3_000)
+        assertEquals(9_000L, c.read(song, CastClock.STALE_MS + 3_000)!!.ms)
+    }
 }

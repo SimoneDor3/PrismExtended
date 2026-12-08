@@ -85,6 +85,12 @@ object TvSync {
         return if (abs(phoneMs - tv) > DRIFT_MS) tv else null
     }
 
+    /**
+     * 1.8.9.5 I250: whether the TV ([w]) plays on: playing, not loading, and not at its song's end ([TvWhere.playing] is
+     * its play-when-ready, still on when its last song has ended).
+     */
+    fun moves(w: TvWhere): Boolean = w.playing && !w.buffering && !(w.durationMs > 0 && w.positionMs >= w.durationMs)
+
     /** 1.8.9.5 C4 (I171): the TV's song longer than the phone's by more than this (a music video's intro or outro) is waited for. */
     const val HOLD_MARGIN_MS = 1_000L
     /** How far before the end of its song the phone's muted player is held while the TV's video plays on. */

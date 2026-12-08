@@ -38,9 +38,12 @@ internal class CastClock {
         heardAt = now
     }
 
-    /** Play or pause on the phone: on from where it is, or held there. */
+    /** Whether it moves on now. */
+    val isMoving: Boolean @Synchronized get() = song != null && moving
+
+    /** Play or pause on the phone: on from where it is, or held there. A clock the TV went quiet on stays untrusted. */
     @Synchronized fun setMoving(moving: Boolean, now: Long) {
-        if (song == null || this.moving == moving) return
+        if (song == null || this.moving == moving || now - heardAt > STALE_MS) return
         base = at(now)
         baseAt = now
         this.moving = moving

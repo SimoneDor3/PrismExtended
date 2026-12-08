@@ -159,13 +159,16 @@ class TvCastLyricsTest {
         c.cast.playAlongForTest(cast)
         assertTrue("the phone's sound is off while casting", C.TRACK_TYPE_AUDIO in p.trackSelectionParameters.disabledTrackTypes)
         val tv = Tv()
-        fun takeSent() {
+        // What the phone sent the TV: the first state waited for (a loopback connection, a moment in real time), the rest
+        // taken as they come without waiting.
+        fun takeSent(waitMs: Long = 0) {
             var took = false
-            while (true) { tv.take(sent.poll(if (took) 0 else 20, TimeUnit.MILLISECONDS) ?: break); took = true }
+            if (waitMs > 0) { tv.take(sent.poll(waitMs, TimeUnit.MILLISECONDS) ?: error("the TV was never sent where to play from")); took = true }
+            while (true) { tv.take(sent.poll() ?: break); took = true }
             // The TV says where it is as it takes a state (as TvFollower does).
             if (took) { cast.onMessage(HMsg.Where(tv.where())); ShadowLooper.idleMainLooper() }
         }
-        takeSent()
+        takeSent(waitMs = 5_000)
 
         // The lyrics' time, read every 10 ms as the lyrics are drawn, for [ms]; the TV says where it is every 3 s, a little
         // off each time (its report's delay, the phone's), as [offsets] cycle.
