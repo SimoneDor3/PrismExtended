@@ -13,3 +13,4 @@ rules, outside services, the stack, failure cases, migration. One line each:
 
 ## Points
 - [ ] When the PC cannot save a pairing after the code matched, what does the phone read and what does the Pair screen show? (Q-006)
+- [ ] What does the note on the First sync waiting state say? (Q-007)
