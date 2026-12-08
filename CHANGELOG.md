@@ -20,6 +20,7 @@ What changed in each release. Older releases are described on the [Releases page
 - **Offline, Prism plays what's on your phone.** With no internet, play and shuffle pick only songs that can play offline, and a downloaded playlist starts at once (#681, #718).
 - **Apple Lossless (ALAC) files play** from your own music, through Prism's own decoder when the phone's can't (#657).
 - **Compatible equalizer.** For phones where the music goes silent while the equalizer is on (seen on some POCO phones): Settings, Sound & quality. Off until you turn it on.
+- **Tapping ahead skips the songs above it.** Settings, Playback, Queue and shuffle: while shuffled, tapping a song further down "Next from" plays it and carries on down the list from there. Off until you turn it on (#767).
 - Hi-res FLAC files show the visualizer, and skipping between them no longer remakes the sound output (#673).
 - A crossfade no longer jumps back a little at the start of the blend after you skipped ahead in the song, which was easy to hear on fast songs (#761).
 - Music videos try YouTube's other ways to play after a refusal (#558).
@@ -28,7 +29,6 @@ What changed in each release. Older releases are described on the [Releases page
 - While a Prism TV plays, the lyrics on your phone run smoothly again instead of stepping and freezing.
 - Android Auto brings back the last song after reconnecting (#741).
 - A Galaxy Fold6 no longer restarts again and again after a language change (#739, #740, #747).
-- **Tapping ahead skips the songs above it.** Settings, Playback, Queue and shuffle: while shuffled, tapping a song further down "Next from" plays it and carries on down the list from there. Off until you turn it on (#767).
 - "Not for me" from the queue also takes the song out of the queue, with Undo (#771).
 - Moving a song in the queue follows your finger (#734), and the Up Next button animates smoothly (#752).
 - "Just played" stays when a song radio starts (#731).
