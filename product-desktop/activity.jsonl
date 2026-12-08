@@ -344,3 +344,4 @@
 {"t": "2026-12-08T18:00:58+01:00", "kind": "decision", "text": "D-041 accepted: Pair steps match today's phone until M6"}
 {"t": "2026-12-08T18:00:58+01:00", "kind": "decision", "text": "D-042 accepted: First sync is the simple version until M6"}
 {"t": "2026-12-08T18:00:59+01:00", "kind": "decision", "text": "D-043 accepted: The link server starts when Pair opens"}
+{"t": "2026-12-08T18:01:17+01:00", "kind": "build", "text": "plan and crew of mvp approved by the owner", "item": "mvp"}
