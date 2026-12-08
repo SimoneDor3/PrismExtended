@@ -19,6 +19,8 @@
   },
   "S1.2": {
     "base": "e7ff59a021edfe7882bfbb58105a080d0f83aa9e",
-    "started": "2026-12-08"
+    "started": "2026-12-08",
+    "tests_locked": "3d2923b80a33d3d354fd583375490c5980cdc9ae",
+    "guarded": null
   }
 }

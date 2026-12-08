@@ -5,9 +5,13 @@ use crate::link::crypto::{SealedChannel, VERSION};
 use base64::Engine;
 use base64::engine::{DecodePaddingMode, GeneralPurpose, GeneralPurposeConfig};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::io::{self, BufRead, BufReader, Write};
-use std::net::TcpStream;
+use std::net::{IpAddr, Shutdown, TcpStream};
+use std::sync::{Arc, Condvar, Mutex, PoisonError};
+use std::time::{Duration, Instant};
 
 /// The handshake's lines (keys, numbers, names) are well under this.
 pub const PLAIN_MAX_LINE: usize = 16 * 1024;
@@ -96,6 +100,27 @@ pub enum Msg {
         n: i32,
     },
     BringEnd,
+    /// Receive-only from here on: the PC answers them `Denied`, so their payloads are not read.
+    Move {
+        snapshot: Value,
+    },
+    Pull,
+    Remote {
+        key: Value,
+        #[serde(default)]
+        value: i64,
+    },
+    Now,
+    Add {
+        songs: Value,
+        next: bool,
+    },
+    Look {
+        code: String,
+    },
+    FollowStart {
+        state: Value,
+    },
 }
 
 /// The message as JSON, except a sign-in's values (the YouTube cookie): only their keys show.
@@ -132,6 +157,21 @@ pub struct Link {
     reader: BufReader<TcpStream>,
     writer: TcpStream,
     channel: Option<SealedChannel>,
+    /// The read timeout asked for ([Link::set_timeout]), kept to cap it by the deadline.
+    timeout: Cell<Option<Duration>>,
+    watch: Option<Arc<Watch>>,
+}
+
+/// A link's deadline, watched by its one helper thread.
+struct Watch {
+    state: Mutex<Deadline>,
+    wake: Condvar,
+}
+
+struct Deadline {
+    at: Option<Instant>,
+    /// The link is gone: the helper thread ends.
+    dropped: bool,
 }
 
 impl Link {
@@ -140,7 +180,46 @@ impl Link {
             writer: stream.try_clone()?,
             reader: BufReader::new(stream),
             channel: None,
+            timeout: Cell::new(None),
+            watch: None,
         })
+    }
+
+    /// The other end's address, an IPv4-mapped IPv6 one as IPv4.
+    pub fn peer_ip(&self) -> Option<IpAddr> {
+        self.writer.peer_addr().ok().map(|a| a.ip().to_canonical())
+    }
+
+    /// Each read waits at most [d] (`HLink.timeout`).
+    pub fn set_timeout(&self, d: Duration) -> io::Result<()> {
+        self.reader.get_ref().set_read_timeout(Some(d))?;
+        self.timeout.set(Some(d));
+        Ok(())
+    }
+
+    /// Shuts the connection down [d] from now, whatever it is doing (a read trickled a byte at a time never times out
+    /// on its own). Replaces the last deadline; `None` cancels it (`HLink.deadline`).
+    pub fn deadline(&mut self, d: Option<Duration>) {
+        let at = d.map(|d| Instant::now() + d);
+        if let Some(w) = &self.watch {
+            w.state.lock().unwrap_or_else(PoisonError::into_inner).at = at;
+            w.wake.notify_one();
+            return;
+        }
+        if at.is_none() {
+            return;
+        }
+        let Ok(stream) = self.writer.try_clone() else {
+            // No handle for the helper: end the connection now rather than leave it without its deadline.
+            let _ = self.writer.shutdown(Shutdown::Both);
+            return;
+        };
+        let w = Arc::new(Watch {
+            state: Mutex::new(Deadline { at, dropped: false }),
+            wake: Condvar::new(),
+        });
+        self.watch = Some(w.clone());
+        std::thread::spawn(move || watch(&w, &stream));
     }
 
     /// From now on every line both ways is sealed, and lines may be up to [SEALED_MAX_LINE].
@@ -184,6 +263,7 @@ impl Link {
         };
         let mut buf = Vec::new();
         loop {
+            self.cap_timeout()?;
             let got = self.reader.fill_buf().ok()?;
             if got.is_empty() {
                 return (!buf.is_empty()).then(|| String::from_utf8_lossy(&buf).into_owned());
@@ -202,5 +282,62 @@ impl Link {
                 return Some(String::from_utf8_lossy(&buf).into_owned());
             }
         }
+    }
+}
+
+impl Link {
+    /// Caps the next read's wait by the deadline: on Windows, shutting a socket down does not wake a read already
+    /// waiting on it. `None` once the deadline has passed.
+    fn cap_timeout(&mut self) -> Option<()> {
+        let Some(w) = &self.watch else {
+            return Some(());
+        };
+        let at = w.state.lock().unwrap_or_else(PoisonError::into_inner).at;
+        let wait = match at {
+            Some(at) => {
+                let left = at
+                    .checked_duration_since(Instant::now())
+                    .filter(|d| !d.is_zero())?;
+                Some(self.timeout.get().map_or(left, |t| t.min(left)))
+            }
+            None => self.timeout.get(),
+        };
+        self.reader.get_ref().set_read_timeout(wait).ok()
+    }
+}
+
+impl Drop for Link {
+    fn drop(&mut self) {
+        if let Some(w) = &self.watch {
+            w.state
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .dropped = true;
+            w.wake.notify_one();
+        }
+    }
+}
+
+/// The helper thread: shuts [stream] down once the deadline passes; ends when the link is dropped.
+fn watch(w: &Watch, stream: &TcpStream) {
+    let mut s = w.state.lock().unwrap_or_else(PoisonError::into_inner);
+    loop {
+        if s.dropped {
+            return;
+        }
+        s = match s.at {
+            None => w.wake.wait(s).unwrap_or_else(PoisonError::into_inner),
+            Some(at) => {
+                let now = Instant::now();
+                if now >= at {
+                    let _ = stream.shutdown(Shutdown::Both);
+                    return;
+                }
+                w.wake
+                    .wait_timeout(s, at - now)
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .0
+            }
+        };
     }
 }

@@ -2995,6 +2995,7 @@ dependencies = [
  "base64 0.22.1",
  "getrandom 0.2.17",
  "hmac",
+ "if-addrs",
  "libloading",
  "mdns-sd",
  "regex",
@@ -3004,7 +3005,9 @@ dependencies = [
  "serde_json",
  "sha1",
  "sha2",
+ "socket2",
  "tokio",
+ "windows-sys 0.61.2",
  "x25519-dalek",
 ]
 

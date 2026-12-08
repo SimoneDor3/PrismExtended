@@ -5,6 +5,7 @@ pub mod db;
 pub mod link {
     pub mod crypto;
     pub mod mdns;
+    pub mod peer;
     pub mod wire;
 }
 pub mod player {
