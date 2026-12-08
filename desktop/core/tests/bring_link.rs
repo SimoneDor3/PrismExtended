@@ -428,6 +428,11 @@ fn phone(pc: &Pc, rx: &Rx, device: &str, name: &str) -> Phone {
     Phone::new(rx.addr, device, name, false, &key)
 }
 
+/// Pairs a phone's rows now, so a `before` snapshot taken after this holds the pairing the test needs.
+fn pre_pair(pc: &Pc, device: &str, name: &str) {
+    assert!(pc.local.save_pairing(device, name, &[0x33u8; 32]));
+}
+
 // ------------------------------------------------------------------------------------------------ constants and texts
 
 #[test]
@@ -785,6 +790,7 @@ fn f009_ac006_a_correctly_hashed_bundle_that_does_not_read_is_denied_and_changes
 fn f009_ac006_the_wrong_size_is_denied_and_changes_nothing() {
     let pc = pc();
     let rx = rx(pc.peer.clone());
+    pre_pair(&pc, "phone-1", "Pixel");
     let before = pc.snapshot();
     let two = CHUNK as i64 + 10;
 
@@ -837,6 +843,7 @@ fn f009_ac006_the_wrong_size_is_denied_and_changes_nothing() {
 fn f009_ac006_a_link_cut_mid_way_leaves_the_db_unchanged_and_the_state_failed() {
     let pc = pc();
     let rx = rx(pc.peer.clone());
+    pre_pair(&pc, "phone-1", "Pixel");
     let before = pc.snapshot();
     let size = 2 * CHUNK as i64 + 10;
     let all = blob(size as usize);
@@ -874,6 +881,7 @@ fn f009_ac006_a_link_cut_mid_way_leaves_the_db_unchanged_and_the_state_failed() 
 fn f009_ac006_a_chunk_out_of_turn_a_bad_base64_or_no_end_ends_the_link_and_changes_nothing() {
     let pc = pc();
     let rx = rx(pc.peer.clone());
+    pre_pair(&pc, "phone-1", "Pixel");
     let before = pc.snapshot();
     let ten = blob(10);
     let sha = bring::sha256_hex(&ten);
@@ -920,6 +928,7 @@ fn f009_ac006_a_chunk_out_of_turn_a_bad_base64_or_no_end_ends_the_link_and_chang
 fn f009_ac006_a_phone_that_trickles_a_chunk_is_cut_at_the_transfer_deadline() {
     let pc = pc_with(fast(), Some(Duration::from_millis(300)));
     let rx = rx(pc.peer.clone());
+    pre_pair(&pc, "phone-1", "Pixel");
     let before = pc.snapshot();
     let ten = blob(10);
     let mut p = phone(&pc, &rx, "phone-1", "Pixel");
@@ -1042,6 +1051,8 @@ fn f009_ac006_without_bring_the_pc_still_denies_it_as_before() {
 fn f009_ac006_a_second_phone_is_told_a_bring_is_under_way_until_the_first_is_cut() {
     let pc = pc();
     let rx = rx(pc.peer.clone());
+    pre_pair(&pc, "phone-1", "Pixel");
+    pre_pair(&pc, "phone-2", "Galaxy");
     let before = pc.snapshot();
     let size = CHUNK as i64 + 10;
     let all = blob(size as usize);
