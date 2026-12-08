@@ -458,10 +458,26 @@ class Cast(private val app: Application, private val c: AppContainer) : Player.L
     // ------------------------------------------------------------ A Prism TV (1.8.0)
 
     /** A TV with Prism on it playing along ([TvCast]), instead of a [session]. */
-    private var tv: TvCast? = null
+    @Volatile private var tv: TvCast? = null
 
     /** Whether it's a Prism TV that plays now (Stop then brings the music back here, playing). */
     val toPrismTv: Boolean get() = tv != null
+
+    /**
+     * 1.8.9.5 I250: while a Prism TV plays [songId], where it is, smooth between its reports ([TvCast.lyricPlace]): the
+     * lyrics' time. Null otherwise. Any thread.
+     */
+    internal fun lyricPlace(songId: String?): CastClock.Reading? = tv?.lyricPlace(songId)
+
+    /** Tests: plays along with [t] as [connectTv] does once connected (the phone's sound off, [t] told what plays). */
+    internal fun playAlongForTest(t: TvCast) {
+        casting = true
+        liveLocal = false
+        tv = t
+        applyLocalMode()
+        _state.value = CastState.Casting(t.renderer, null)
+        t.resync()
+    }
 
     /**
      * What's playing goes to the Prism TV [d] as to a speaker (the owner, 1.8.0: "the phone and TV were supposed to have

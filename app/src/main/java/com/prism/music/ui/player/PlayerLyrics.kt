@@ -458,7 +458,7 @@ fun rememberLyricClock(active: Boolean = true, everyMs: Long = 0): State<Long> {
             // Paused or buffering, the playhead stands still: so do the lyrics (they used to creep up to 250 ms ahead
             // of the audio and then jump back). It's then looked at a few times a second (a seek still moves them),
             // rather than on every frame of the screen.
-            if (pc.player?.isPlaying != true) {
+            if (!pc.lyricMoving) {
                 withFrameNanos { }
                 last = -1L
                 shown = pc.lyricPosition.toDouble()
@@ -471,17 +471,17 @@ fun rememberLyricClock(active: Boolean = true, everyMs: Long = 0): State<Long> {
             // progress bar kept the player at 87 frames a second and a full core for the whole song.
             if (everyMs > 0) {
                 delay(everyMs)
-                if (pc.player?.isPlaying != true) continue
+                if (!pc.lyricMoving) continue
                 val now = System.nanoTime()
-                shown = calmClock(shown, pc.lyricPosition, if (last < 0) -1.0 else (now - last) / 1_000_000.0, pc.player?.playbackParameters?.speed ?: 1f)
+                shown = calmClock(shown, pc.lyricPosition, if (last < 0) -1.0 else (now - last) / 1_000_000.0, pc.lyricSpeed)
                 last = now
                 clock.longValue = shown.toLong()
                 continue
             }
             withFrameNanos { now ->
             val actual = pc.lyricPosition
-            if (last < 0 || pc.player?.isPlaying != true) shown = actual.toDouble() else {
-                val speed = pc.player?.playbackParameters?.speed ?: 1f
+            if (last < 0 || !pc.lyricMoving) shown = actual.toDouble() else {
+                val speed = pc.lyricSpeed
                 shown += (now - last) / 1_000_000.0 * speed
                 val err = actual - shown
                 shown = if (abs(err) > 250) actual.toDouble() else shown + err * 0.06

@@ -232,7 +232,32 @@ class PlayerConnection(private val context: Context, private val c: AppContainer
     private var syncJob: kotlinx.coroutines.Job? = null
 
     /** The playhead in the song's (lyrics') timeline. */
-    val lyricPosition: Long get() = position + _lyricShift.value
+    val lyricPosition: Long get() = (castTime()?.ms ?: position) + _lyricShift.value
+
+    /** Whether the lyrics' time moves on now: the TV's while a Prism TV plays (I250), else this player's. Main thread. */
+    val lyricMoving: Boolean get() = castTime()?.moving ?: (player?.isPlaying == true)
+
+    /** How fast the lyrics' time moves on (the song's speed). Main thread. */
+    val lyricSpeed: Float get() = castTime()?.rate ?: (player?.playbackParameters?.speed ?: 1f)
+
+    /**
+     * 1.8.9.5 I250: while a Prism TV plays, the lyrics go by the TV's place, smooth between its reports. The phone's own
+     * player has its sound off then (I84), and Media3 moves its playhead in one-second steps: the lyrics stuttered.
+     */
+    private fun castTime() = if (c.castingNow) c.cast.lyricPlace(_current.value?.id) else null
+
+    /**
+     * I250: a Prism TV playing on counts as playing while this muted player is loading (a seek, a song's start), so the
+     * lyrics (and the play button) don't stop then.
+     */
+    private fun castPlays(p: Player) = p.playWhenReady && castTime()?.moving == true
+
+    /** The Prism TV's clock started or stopped (I250): [isPlaying] again. Main thread. */
+    internal fun castClockMoved() {
+        val p = player ?: return
+        val (playing, _) = shownPlayState(p.playbackState, p.isPlaying, p.playWhenReady, c.mixState.carrying.value.let { it != null && it == p.currentMediaItem?.mediaId })
+        _isPlaying.value = playing || castPlays(p)
+    }
 
     fun seekToLyric(ms: Long) = seekTo((ms - _lyricShift.value).coerceAtLeast(0))
 
@@ -1535,7 +1560,7 @@ class PlayerConnection(private val context: Context, private val c: AppContainer
         _current.value = song
         // #610: at a crossfade's hand-over the next song loads while Mix's second player plays the ending one: playing.
         val (playing, loading) = shownPlayState(p.playbackState, p.isPlaying, p.playWhenReady, c.mixState.carrying.value.let { it != null && it == item?.mediaId })
-        _isPlaying.value = playing
+        _isPlaying.value = playing || castPlays(p)
         _buffering.value = loading
         _index.value = p.currentMediaItemIndex
         _shuffle.value = p.shuffleModeEnabled
