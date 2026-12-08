@@ -27,6 +27,6 @@
     "base": "7029f2ebd6adc7e352be512b930ba8554e681c01",
     "started": "2026-12-08",
     "tests_locked": "e1564d993ce6c8e8938b58fba4b6e738e7df8cce",
-    "guarded": null
+    "guarded": "a32332b5db63736653198a1963eb318fa9c1b4f4"
   }
 }

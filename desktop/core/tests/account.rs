@@ -1926,3 +1926,98 @@ fn f003_ac001_values_of_the_wrong_type_or_outside_the_list_are_not_kept() {
     );
     assert!(keys.key().is_some());
 }
+
+/// A key store whose `get` fails (a read error that is not "no key"); the rest goes to the inner store.
+struct FlakyGet {
+    inner: Arc<MemoryKeys>,
+    fail: std::sync::atomic::AtomicBool,
+}
+
+impl KeyStore for FlakyGet {
+    fn get(&self) -> Result<Option<[u8; 32]>, SecretError> {
+        if self.fail.load(Ordering::SeqCst) {
+            Err(SecretError::Store { code: 5 })
+        } else {
+            self.inner.get()
+        }
+    }
+    fn set(&self, key: &[u8; 32]) -> Result<(), SecretError> {
+        self.inner.set(key)
+    }
+    fn delete(&self) -> Result<(), SecretError> {
+        self.inner.delete()
+    }
+}
+
+#[test]
+fn f003_ac006_a_key_read_error_at_start_keeps_the_sign_in_for_the_next_start() {
+    let (db, keys, accounts) = bare();
+    let (fix, account) = fixture();
+    accounts.sign_in(&fix, &account).unwrap();
+    let rows = account_rows(&db);
+    let flaky = Arc::new(FlakyGet {
+        inner: keys.clone(),
+        fail: std::sync::atomic::AtomicBool::new(true),
+    });
+    let again = Accounts::with(
+        db.clone(),
+        flaky.clone() as Arc<dyn KeyStore>,
+        clock(),
+        en(),
+    );
+    assert_eq!(again.session(), None, "no key read, no session");
+    assert!(!again.signed_in());
+    assert_eq!(account_rows(&db), rows, "the rows stay");
+    assert!(keys.key().is_some(), "the key stays");
+    // The store works again: the next start is signed in.
+    flaky.fail.store(false, Ordering::SeqCst);
+    let third = Accounts::with(db, flaky as Arc<dyn KeyStore>, clock(), en());
+    assert_eq!(third.session(), accounts.session());
+}
+
+#[test]
+fn f003_ac001_a_second_sign_in_leaves_no_trace_of_the_first_cookie_in_the_db_or_wal() {
+    let dir = Dir::new();
+    let db = Arc::new(Mutex::new(Db::open(&dir.file("prism.db")).expect("db")));
+    let keys = Arc::new(MemoryKeys::default());
+    let accounts = Accounts::with(db, keys as Arc<dyn KeyStore>, clock(), en());
+    let first = "SAPISID=FirstAccountSapisid0001";
+    accounts
+        .sign_in(
+            &values(&[
+                ("cookie", &format!("s:{first}")),
+                ("account_name", "s:FirstAccountName"),
+                ("visitor_data", "s:FirstAccountVisitor0001"),
+            ]),
+            PHONE,
+        )
+        .unwrap();
+    accounts
+        .sign_in(
+            &values(&[("cookie", "s:SAPISID=SecondAccountSapisid2")]),
+            PHONE,
+        )
+        .unwrap();
+    assert_eq!(
+        found_in(
+            &dir,
+            &[
+                first,
+                "FirstAccountSapisid0001",
+                "FirstAccountName",
+                "FirstAccountVisitor0001"
+            ]
+        ),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
+fn f003_ac006_the_seal_error_names_no_value() {
+    let e = SecretError::Seal;
+    let (d, g) = (format!("{e}"), format!("{e:?}"));
+    assert!(!d.is_empty() && !g.is_empty());
+    let wrapped = SignInError::Secret(SecretError::Seal);
+    assert!(!format!("{wrapped}").is_empty());
+    assert!(!format!("{wrapped:?}").contains("SAPISID"));
+}
