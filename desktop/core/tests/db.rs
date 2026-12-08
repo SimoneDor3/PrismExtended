@@ -1,7 +1,9 @@
 //! S1.1: the local database, ready for sync. Groundwork for F-003 AC-003 ("playlists and saved albums are kept locally
 //! and synced with the phone"): the schema, opening and migrating. Every test works in its own temp folder.
 
-use prism_core::db::{Db, DbError, MIGRATIONS, SCHEMA_VERSION, SYNCED_TABLES, TABLES, migrate, migrate_steps};
+use prism_core::db::{
+    Db, DbError, MIGRATIONS, SCHEMA_VERSION, SYNCED_TABLES, TABLES, migrate, migrate_steps,
+};
 use rusqlite::Connection;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -18,7 +20,12 @@ impl Dir {
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_nanos())
             .unwrap_or(0);
-        let p = std::env::temp_dir().join(format!("prism_db_test_{}_{}_{}", std::process::id(), n, nanos));
+        let p = std::env::temp_dir().join(format!(
+            "prism_db_test_{}_{}_{}",
+            std::process::id(),
+            n,
+            nanos
+        ));
         std::fs::create_dir_all(&p).expect("temp folder");
         Dir(p)
     }
@@ -46,7 +53,9 @@ fn table_names(conn: &Connection) -> Vec<String> {
 
 /// `(name, type, notnull, default)` of every column of `table`.
 fn columns(conn: &Connection, table: &str) -> Vec<(String, String, bool, Option<String>)> {
-    let mut st = conn.prepare(&format!("PRAGMA table_info({table})")).expect("prepare");
+    let mut st = conn
+        .prepare(&format!("PRAGMA table_info({table})"))
+        .expect("prepare");
     st.query_map([], |r| {
         Ok((
             r.get::<_, String>(1)?,
@@ -61,21 +70,25 @@ fn columns(conn: &Connection, table: &str) -> Vec<(String, String, bool, Option<
 }
 
 fn pragma_i64(conn: &Connection, name: &str) -> i64 {
-    conn.query_row(&format!("PRAGMA {name}"), [], |r| r.get(0)).expect("pragma")
+    conn.query_row(&format!("PRAGMA {name}"), [], |r| r.get(0))
+        .expect("pragma")
 }
 
 fn pragma_text(conn: &Connection, name: &str) -> String {
-    conn.query_row(&format!("PRAGMA {name}"), [], |r| r.get(0)).expect("pragma")
+    conn.query_row(&format!("PRAGMA {name}"), [], |r| r.get(0))
+        .expect("pragma")
 }
 
 fn schema_sql(conn: &Connection) -> Vec<(String, Option<String>)> {
     let mut st = conn
         .prepare("SELECT name, sql FROM sqlite_master ORDER BY name")
         .expect("prepare");
-    st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?)))
-        .expect("query")
-        .map(|r| r.expect("row"))
-        .collect()
+    st.query_map([], |r| {
+        Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?))
+    })
+    .expect("query")
+    .map(|r| r.expect("row"))
+    .collect()
 }
 
 fn open(path: &Path) -> Db {
@@ -207,10 +220,20 @@ fn f003_ac003_synced_tables_end_with_changed_at_then_deleted() {
 #[test]
 fn f003_ac003_playlists_and_saved_albums_have_the_columns_the_phone_sync_needs() {
     let db = Db::open_in_memory().expect("open");
-    let names = |t: &str| -> Vec<String> { columns(db.conn(), t).into_iter().map(|c| c.0).collect() };
+    let names =
+        |t: &str| -> Vec<String> { columns(db.conn(), t).into_iter().map(|c| c.0).collect() };
     assert_eq!(
         names("playlists"),
-        ["id", "title", "description", "smart_json", "created_at", "updated_at", "changed_at", "deleted"]
+        [
+            "id",
+            "title",
+            "description",
+            "smart_json",
+            "created_at",
+            "updated_at",
+            "changed_at",
+            "deleted"
+        ]
     );
     assert_eq!(
         names("playlist_songs"),
@@ -218,17 +241,50 @@ fn f003_ac003_playlists_and_saved_albums_have_the_columns_the_phone_sync_needs()
     );
     assert_eq!(
         names("saved_albums"),
-        ["id", "title", "subtitle", "thumbnail", "playlist_id", "saved_at", "changed_at", "deleted"]
+        [
+            "id",
+            "title",
+            "subtitle",
+            "thumbnail",
+            "playlist_id",
+            "saved_at",
+            "changed_at",
+            "deleted"
+        ]
     );
-    assert_eq!(names("likes"), ["song_id", "liked_at", "changed_at", "deleted"]);
+    assert_eq!(
+        names("likes"),
+        ["song_id", "liked_at", "changed_at", "deleted"]
+    );
     assert_eq!(
         names("plays"),
-        ["song_id", "played_at", "played_ms", "source", "excluded", "changed_at", "deleted"]
+        [
+            "song_id",
+            "played_at",
+            "played_ms",
+            "source",
+            "excluded",
+            "changed_at",
+            "deleted"
+        ]
     );
-    assert_eq!(names("prefs"), ["store", "key", "value", "changed_at", "deleted"]);
+    assert_eq!(
+        names("prefs"),
+        ["store", "key", "value", "changed_at", "deleted"]
+    );
     assert_eq!(
         names("podcast_shows"),
-        ["id", "kind", "feed_url", "title", "author", "thumbnail", "followed_at", "changed_at", "deleted"]
+        [
+            "id",
+            "kind",
+            "feed_url",
+            "title",
+            "author",
+            "thumbnail",
+            "followed_at",
+            "changed_at",
+            "deleted"
+        ]
     );
     assert_eq!(
         names("songs"),
@@ -266,16 +322,25 @@ fn f003_ac003_memory_db_pragmas() {
     assert_eq!(pragma_i64(db.conn(), "secure_delete"), 1);
     assert_eq!(pragma_i64(db.conn(), "foreign_keys"), 1);
     assert_eq!(pragma_i64(db.conn(), "user_version"), 1);
-    assert_eq!(pragma_text(db.conn(), "journal_mode").to_lowercase(), "memory");
+    assert_eq!(
+        pragma_text(db.conn(), "journal_mode").to_lowercase(),
+        "memory"
+    );
 }
 
 #[test]
 fn f003_ac003_conn_mut_gives_the_same_connection() {
     let mut db = Db::open_in_memory().expect("open");
     db.conn_mut()
-        .execute("INSERT INTO likes (song_id, liked_at, changed_at) VALUES ('s1', 1, 1)", [])
+        .execute(
+            "INSERT INTO likes (song_id, liked_at, changed_at) VALUES ('s1', 1, 1)",
+            [],
+        )
         .expect("insert");
-    let n: i64 = db.conn().query_row("SELECT COUNT(*) FROM likes", [], |r| r.get(0)).expect("count");
+    let n: i64 = db
+        .conn()
+        .query_row("SELECT COUNT(*) FROM likes", [], |r| r.get(0))
+        .expect("count");
     assert_eq!(n, 1);
 }
 
@@ -288,7 +353,10 @@ fn f003_ac003_reopen_keeps_version_rows_and_schema() {
     let (before, version) = {
         let db = open(&path);
         db.conn()
-            .execute("INSERT INTO likes (song_id, liked_at, changed_at) VALUES ('s1', 10, 20)", [])
+            .execute(
+                "INSERT INTO likes (song_id, liked_at, changed_at) VALUES ('s1', 10, 20)",
+                [],
+            )
             .expect("insert");
         (schema_sql(db.conn()), db.user_version().expect("version"))
     };
@@ -297,9 +365,11 @@ fn f003_ac003_reopen_keeps_version_rows_and_schema() {
     assert_eq!(schema_sql(db.conn()), before);
     let (liked_at, changed_at, deleted): (i64, i64, i64) = db
         .conn()
-        .query_row("SELECT liked_at, changed_at, deleted FROM likes WHERE song_id = 's1'", [], |r| {
-            Ok((r.get(0)?, r.get(1)?, r.get(2)?))
-        })
+        .query_row(
+            "SELECT liked_at, changed_at, deleted FROM likes WHERE song_id = 's1'",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
         .expect("row");
     assert_eq!((liked_at, changed_at, deleted), (10, 20, 0));
 }
@@ -340,7 +410,8 @@ fn f003_ac003_too_new_file_is_refused_and_left_alone() {
     let path = dir.file("future.db");
     {
         let c = Connection::open(&path).expect("plain open");
-        c.execute_batch("PRAGMA user_version = 99;").expect("set version");
+        c.execute_batch("PRAGMA user_version = 99;")
+            .expect("set version");
     }
     match Db::open(&path) {
         Err(DbError::TooNew { found, supported }) => {
@@ -357,7 +428,10 @@ fn f003_ac003_too_new_file_is_refused_and_left_alone() {
 
 #[test]
 fn f003_ac003_too_new_error_displays_both_numbers() {
-    let e = DbError::TooNew { found: 99, supported: 1 };
+    let e = DbError::TooNew {
+        found: 99,
+        supported: 1,
+    };
     let text = e.to_string();
     assert!(text.contains("99") && text.contains('1'), "{text}");
     let _: &dyn std::error::Error = &e;
@@ -368,12 +442,18 @@ fn f003_ac003_too_new_error_displays_both_numbers() {
 #[test]
 fn f003_ac003_failed_step_rolls_back_and_keeps_earlier_steps() {
     let mut conn = Connection::open_in_memory().expect("open");
-    let steps = [MIGRATIONS[0], "CREATE TABLE x(a); SELECT no_such_function();"];
+    let steps = [
+        MIGRATIONS[0],
+        "CREATE TABLE x(a); SELECT no_such_function();",
+    ];
     let r = migrate_steps(&mut conn, &steps);
     assert!(matches!(r, Err(DbError::Sqlite(_))), "got {r:?}");
     assert_eq!(pragma_i64(&conn, "user_version"), 1);
     assert!(!table_names(&conn).iter().any(|n| n == "x"));
-    assert!(table_names(&conn).iter().any(|n| n == "likes"), "step 1 must stay");
+    assert!(
+        table_names(&conn).iter().any(|n| n == "likes"),
+        "step 1 must stay"
+    );
 }
 
 #[test]
@@ -424,13 +504,18 @@ fn f003_ac003_removal_is_a_tombstone_the_row_stays() {
         )
         .expect("insert");
     db.conn()
-        .execute("UPDATE saved_albums SET deleted = 1, changed_at = 9 WHERE id = 'MPREb_1'", [])
+        .execute(
+            "UPDATE saved_albums SET deleted = 1, changed_at = 9 WHERE id = 'MPREb_1'",
+            [],
+        )
         .expect("tombstone");
     let (n, deleted, changed): (i64, i64, i64) = db
         .conn()
-        .query_row("SELECT COUNT(*), MAX(deleted), MAX(changed_at) FROM saved_albums", [], |r| {
-            Ok((r.get(0)?, r.get(1)?, r.get(2)?))
-        })
+        .query_row(
+            "SELECT COUNT(*), MAX(deleted), MAX(changed_at) FROM saved_albums",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
         .expect("row");
     assert_eq!((n, deleted, changed), (1, 1, 9));
 }
@@ -456,9 +541,12 @@ fn f003_ac003_playlist_delete_cascades_to_its_songs() {
         )
         .expect("playlist song");
     }
-    c.execute("DELETE FROM playlists WHERE id = 'p1'", []).expect("delete");
+    c.execute("DELETE FROM playlists WHERE id = 'p1'", [])
+        .expect("delete");
     let left: Vec<String> = {
-        let mut st = c.prepare("SELECT playlist_id FROM playlist_songs").expect("prepare");
+        let mut st = c
+            .prepare("SELECT playlist_id FROM playlist_songs")
+            .expect("prepare");
         st.query_map([], |r| r.get::<_, String>(0))
             .expect("query")
             .map(|r| r.expect("row"))
@@ -471,12 +559,21 @@ fn f003_ac003_playlist_delete_cascades_to_its_songs() {
 fn f003_ac003_folder_delete_cascades_to_its_playlists() {
     let db = Db::open_in_memory().expect("open");
     let c = db.conn();
-    c.execute("INSERT INTO folders (id, name, created_at, changed_at) VALUES ('f1', 'Gym', 1, 1)", [])
-        .expect("folder");
-    c.execute("INSERT INTO folder_playlists (folder_id, position, playlist_id) VALUES ('f1', 0, 'p1')", [])
-        .expect("folder playlist");
-    c.execute("DELETE FROM folders WHERE id = 'f1'", []).expect("delete");
-    let n: i64 = c.query_row("SELECT COUNT(*) FROM folder_playlists", [], |r| r.get(0)).expect("count");
+    c.execute(
+        "INSERT INTO folders (id, name, created_at, changed_at) VALUES ('f1', 'Gym', 1, 1)",
+        [],
+    )
+    .expect("folder");
+    c.execute(
+        "INSERT INTO folder_playlists (folder_id, position, playlist_id) VALUES ('f1', 0, 'p1')",
+        [],
+    )
+    .expect("folder playlist");
+    c.execute("DELETE FROM folders WHERE id = 'f1'", [])
+        .expect("delete");
+    let n: i64 = c
+        .query_row("SELECT COUNT(*) FROM folder_playlists", [], |r| r.get(0))
+        .expect("count");
     assert_eq!(n, 0);
 }
 
@@ -494,8 +591,11 @@ fn f003_ac003_child_rows_need_their_parent() {
 fn f003_ac003_likes_and_plays_may_arrive_before_their_song() {
     let db = Db::open_in_memory().expect("open");
     let c = db.conn();
-    c.execute("INSERT INTO likes (song_id, liked_at, changed_at) VALUES ('unknown', 1, 1)", [])
-        .expect("like without song");
+    c.execute(
+        "INSERT INTO likes (song_id, liked_at, changed_at) VALUES ('unknown', 1, 1)",
+        [],
+    )
+    .expect("like without song");
     c.execute(
         "INSERT INTO plays (song_id, played_at, played_ms, changed_at) VALUES ('unknown', 1, 1000, 1)",
         [],
@@ -527,7 +627,10 @@ fn f003_ac003_same_play_twice_is_refused() {
 #[test]
 fn f003_ac003_plays_has_an_index_on_played_at() {
     let db = Db::open_in_memory().expect("open");
-    let mut st = db.conn().prepare("PRAGMA index_list(plays)").expect("prepare");
+    let mut st = db
+        .conn()
+        .prepare("PRAGMA index_list(plays)")
+        .expect("prepare");
     let names: Vec<String> = st
         .query_map([], |r| r.get::<_, String>(1))
         .expect("query")
@@ -558,11 +661,20 @@ fn f003_ac003_podcast_kind_is_rss_or_ytm() {
 fn f003_ac003_prefs_key_is_store_and_key() {
     let db = Db::open_in_memory().expect("open");
     let c = db.conn();
-    c.execute("INSERT INTO prefs (store, key, value, changed_at) VALUES ('a', 'k', 'b:1', 1)", [])
-        .expect("first");
-    c.execute("INSERT INTO prefs (store, key, value, changed_at) VALUES ('b', 'k', 's:x', 1)", [])
-        .expect("same key, other store");
-    let dup = c.execute("INSERT INTO prefs (store, key, value, changed_at) VALUES ('a', 'k', 'b:0', 2)", []);
+    c.execute(
+        "INSERT INTO prefs (store, key, value, changed_at) VALUES ('a', 'k', 'b:1', 1)",
+        [],
+    )
+    .expect("first");
+    c.execute(
+        "INSERT INTO prefs (store, key, value, changed_at) VALUES ('b', 'k', 's:x', 1)",
+        [],
+    )
+    .expect("same key, other store");
+    let dup = c.execute(
+        "INSERT INTO prefs (store, key, value, changed_at) VALUES ('a', 'k', 'b:0', 2)",
+        [],
+    );
     assert!(dup.is_err());
 }
 
@@ -570,11 +682,18 @@ fn f003_ac003_prefs_key_is_store_and_key() {
 fn f003_ac003_home_layout_data_defaults_to_empty_object() {
     let db = Db::open_in_memory().expect("open");
     db.conn()
-        .execute("INSERT INTO home_layout (id, position, changed_at) VALUES ('pin:abc', 0, 1)", [])
+        .execute(
+            "INSERT INTO home_layout (id, position, changed_at) VALUES ('pin:abc', 0, 1)",
+            [],
+        )
         .expect("insert");
     let data: String = db
         .conn()
-        .query_row("SELECT data FROM home_layout WHERE id = 'pin:abc'", [], |r| r.get(0))
+        .query_row(
+            "SELECT data FROM home_layout WHERE id = 'pin:abc'",
+            [],
+            |r| r.get(0),
+        )
         .expect("row");
     assert_eq!(data, "{}");
 }
@@ -583,7 +702,8 @@ fn f003_ac003_home_layout_data_defaults_to_empty_object() {
 fn f003_ac003_songs_and_lyrics_are_not_tombstoned_and_lyrics_key_is_song_and_source() {
     let db = Db::open_in_memory().expect("open");
     let c = db.conn();
-    c.execute("INSERT INTO songs (id, title) VALUES ('s1', 'T')", []).expect("song");
+    c.execute("INSERT INTO songs (id, title) VALUES ('s1', 'T')", [])
+        .expect("song");
     let (artist, dur, video, primary): (String, i64, i64, String) = c
         .query_row(
             "SELECT artist_name, duration_sec, is_video, primary_artist FROM songs WHERE id = 's1'",
@@ -591,7 +711,10 @@ fn f003_ac003_songs_and_lyrics_are_not_tombstoned_and_lyrics_key_is_song_and_sou
             |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
         )
         .expect("defaults");
-    assert_eq!((artist.as_str(), dur, video, primary.as_str()), ("", 0, 0, ""));
+    assert_eq!(
+        (artist.as_str(), dur, video, primary.as_str()),
+        ("", 0, 0, "")
+    );
     c.execute(
         "INSERT INTO lyrics (song_id, source, format, body, fetched_at) VALUES ('s1', 'lrclib', 'lrc', 'x', 1)",
         [],
@@ -627,7 +750,8 @@ fn f003_ac003_primary_keys_refuse_duplicates_on_every_keyed_table() {
         "INSERT INTO songs (id, title) VALUES ('k', 't')",
     ];
     for sql in pairs {
-        c.execute(sql, []).unwrap_or_else(|e| panic!("first insert failed: {sql}: {e}"));
+        c.execute(sql, [])
+            .unwrap_or_else(|e| panic!("first insert failed: {sql}: {e}"));
         assert!(c.execute(sql, []).is_err(), "duplicate key accepted: {sql}");
     }
 }
@@ -648,7 +772,9 @@ fn f003_ac003_deleted_text_does_not_stay_in_the_file() {
             )
             .expect("insert");
         db.conn().execute("DELETE FROM lyrics", []).expect("delete");
-        db.conn().execute_batch("PRAGMA wal_checkpoint(TRUNCATE);").expect("checkpoint");
+        db.conn()
+            .execute_batch("PRAGMA wal_checkpoint(TRUNCATE);")
+            .expect("checkpoint");
     }
     let mut bytes = std::fs::read(&path).expect("read db");
     let wal = dir.file("prism.db-wal");
@@ -687,6 +813,8 @@ fn f003_ac003_db_can_move_to_another_thread() {
     fn is_send<T: Send>() {}
     is_send::<Db>();
     let db = Db::open_in_memory().expect("open");
-    let v = std::thread::spawn(move || db.user_version().expect("version")).join().expect("join");
+    let v = std::thread::spawn(move || db.user_version().expect("version"))
+        .join()
+        .expect("join");
     assert_eq!(v, SCHEMA_VERSION);
 }
