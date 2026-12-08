@@ -30,6 +30,7 @@ What changed in each release. Older releases are described on the [Releases page
 - Android Auto brings back the last song after reconnecting (#741).
 - A Galaxy Fold6 no longer restarts again and again after a language change (#739, #740, #747).
 - "Not for me" from the queue also takes the song out of the queue, with Undo (#771).
+- Smart Shuffle stays on, with its added songs, when Android closes Prism in the background (#787).
 - Moving a song in the queue follows your finger (#734), and the Up Next button animates smoothly (#752).
 - "Just played" stays when a song radio starts (#731).
 - A centered title sits truly in the center when the heart or ⋯ isn't beside it (#774).
