@@ -41,6 +41,7 @@ What changed in each release. Older releases are described on the [Releases page
 - **Play or shuffle a whole folder**, and add it to the queue (#713).
 - **Add songs from a playlist's page**, with the new button in its top bar (thanks to TedjaSatedji, PR #472).
 - Add to playlist: tap a ticked playlist to take the song out of it (#430).
+- While you rearrange a playlist, each song's ⋯ has Move to top and Move to bottom, with Undo (#782).
 - The Songs tab's "From" sheet has search, A to Z, and Select all or none (#736), and says what is chosen as you tick (#760).
 - Your edited song menu applies in lists too (#710).
 - Artists sort by name in the order you'd expect (#703).
@@ -61,6 +62,7 @@ What changed in each release. Older releases are described on the [Releases page
 - The Black theme turns playlist pages and the song menu truly black.
 - On a flip phone's cover screen the player stays one column (#719).
 - On TV, Settings' right panel keeps off the screen edge.
+- On TV, Ambient screen has a new choice, Keep the player on: the player stays on screen while music plays, instead of the TV's screensaver.
 
 ### History, Replay and accounts
 
