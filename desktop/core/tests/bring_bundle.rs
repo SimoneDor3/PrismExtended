@@ -744,7 +744,7 @@ fn f009_ac006_decode_reads_android_typed_values() {
 }
 
 #[test]
-fn f009_ac006_a_joined_list_pref_is_cut_to_the_value_limit_after_the_join() {
+fn f009_ac006_a_joined_list_pref_keeps_whole_entries_and_stays_a_valid_list() {
     let mine = format!(
         r#"s:[{{"id":"m","name":"{}","thumbnail":null}}]"#,
         "m".repeat(199_900)
@@ -753,13 +753,62 @@ fn f009_ac006_a_joined_list_pref_is_cut_to_the_value_limit_after_the_join() {
         r#"s:[{{"id":"n","name":"{}","thumbnail":null}}]"#,
         "n".repeat(200)
     );
+    let mine_rows = [("songs".to_string(), mine.clone())];
+    let theirs_rows = [("songs".to_string(), theirs)];
+    let out = merge_prefs("exclusions", &mine_rows, &theirs_rows);
+    // The brought entry does not fit whole, so it is skipped: no output, or the PC's own value.
+    assert!(out.len() <= 1);
+    let value = match out.first() {
+        Some((key, v)) => {
+            assert_eq!(key, "songs");
+            v.clone()
+        }
+        None => mine.clone(),
+    };
+    assert!(value.encode_utf16().count() <= 200_000, "within MAX_VALUE");
+    let list: Value = serde_json::from_str(value.strip_prefix("s:").expect("an s: value"))
+        .expect("the value is a valid JSON list");
+    let list = list.as_array().expect("a JSON list");
+    let own: Value = serde_json::from_str(mine.strip_prefix("s:").unwrap()).unwrap();
+    let own = own.as_array().unwrap();
+    assert!(list.len() <= own.len() + 1);
+    assert_eq!(
+        &list[..own.len()],
+        &own[..],
+        "the PC's entries first, in order"
+    );
+    assert!(
+        list.iter().all(|e| e["id"] != "n"),
+        "an entry that does not fit is skipped, never cut"
+    );
+    // A second bring of the same bundle leaves it unchanged.
+    let again = merge_prefs(
+        "exclusions",
+        &[("songs".to_string(), value.clone())],
+        &theirs_rows,
+    );
+    assert!(
+        again.is_empty() || again == vec![("songs".to_string(), value)],
+        "a second bring changes nothing"
+    );
+}
+
+#[test]
+fn f009_ac006_a_joined_list_pref_adds_the_brought_entry_that_fits() {
+    let mine = r#"s:[{"id":"m","name":"mine","thumbnail":null}]"#.to_string();
+    let theirs = r#"s:[{"id":"n","name":"new","thumbnail":null}]"#.to_string();
     let out = merge_prefs(
         "exclusions",
-        &[("songs".to_string(), mine.clone())],
+        &[("songs".to_string(), mine)],
         &[("songs".to_string(), theirs)],
     );
     assert_eq!(out.len(), 1);
-    assert_eq!(out[0].0, "songs");
-    assert_eq!(out[0].1.encode_utf16().count(), 200_000);
-    assert!(out[0].1.starts_with(&mine));
+    let v: Value = serde_json::from_str(out[0].1.strip_prefix("s:").unwrap()).unwrap();
+    let ids: Vec<&str> = v
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| e["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(ids, vec!["m", "n"], "own first, then the brought one");
 }

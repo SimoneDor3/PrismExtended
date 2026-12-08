@@ -1195,7 +1195,7 @@ fn f009_ac006_an_existing_folder_is_given_a_repeated_playlist_once() {
 }
 
 #[test]
-fn f009_ac006_a_joined_list_pref_in_the_db_is_cut_to_the_value_limit() {
+fn f009_ac006_a_joined_list_pref_in_the_db_keeps_whole_entries_and_stays_a_valid_list() {
     let mut db = db();
     let mine = format!(
         r#"s:[{{"id":"m","name":"{}","thumbnail":null}}]"#,
@@ -1220,16 +1220,36 @@ fn f009_ac006_a_joined_list_pref_in_the_db_is_cut_to_the_value_limit() {
         library: None,
         look: None,
     };
+    let read = |db: &_| {
+        q(
+            db,
+            "SELECT value FROM prefs WHERE store = 'exclusions' AND key = 'songs'",
+        )
+    };
     run(&mut db, &c, NOW);
-    let got = q(
-        &db,
-        "SELECT value FROM prefs WHERE store = 'exclusions' AND key = 'songs'",
-    );
+    let got = read(&db);
     assert_eq!(got.len(), 1);
+    let value = got[0][0].clone();
+    assert!(value.encode_utf16().count() <= 200_000, "within MAX_VALUE");
+    let list: serde_json::Value =
+        serde_json::from_str(value.strip_prefix("s:").expect("an s: value"))
+            .expect("the stored value is a valid JSON list");
+    let list = list.as_array().expect("a JSON list");
+    let own: serde_json::Value = serde_json::from_str(mine.strip_prefix("s:").unwrap()).unwrap();
+    let own = own.as_array().unwrap();
     assert_eq!(
-        got[0][0].encode_utf16().count(),
-        200_000,
-        "the join is cut to MAX_VALUE units"
+        &list[..own.len()],
+        &own[..],
+        "what was there stays first, in order"
     );
-    assert!(got[0][0].starts_with(&mine), "what was there stays first");
+    assert!(
+        list.iter().all(|e| e["id"] != "n"),
+        "an entry that does not fit is skipped"
+    );
+    run(&mut db, &c, NOW + 1);
+    assert_eq!(
+        read(&db)[0][0],
+        value,
+        "a second bring of the same bundle changes nothing"
+    );
 }
