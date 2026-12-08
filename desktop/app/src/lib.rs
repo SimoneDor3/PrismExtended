@@ -162,7 +162,12 @@ impl State {
                 account: text::person_name(name),
                 initial: text::initial(name, email),
                 avatar: snap.avatar.clone(),
-                phase: Phase::WaitingForPhone,
+                // A bring already running when the sign-in lands is shown at once; a finished one held on
+                // entry is stale and waits for the next change.
+                phase: match &snap.bring {
+                    Some(b) if bring_changed && !b.done && !b.failed => Phase::Bringing,
+                    _ => Phase::WaitingForPhone,
+                },
             });
         } else if let Screen::Pair(v) = &mut self.screen {
             if let Some(code) = &snap.code {
@@ -190,15 +195,7 @@ impl State {
             }
         } else if let Screen::FirstSync(v) = &mut self.screen {
             if bring_changed && let Some(b) = &snap.bring {
-                v.phase = if b.failed {
-                    Phase::Dropped
-                } else if b.done && b.merged == Some(BringMerged::default()) {
-                    Phase::PhoneIsNew
-                } else if b.done {
-                    Phase::Done { since_ms: now_ms }
-                } else {
-                    Phase::Bringing
-                };
+                v.phase = phase_of(b, now_ms);
             }
             if snap.avatar.is_some() && snap.avatar != v.avatar {
                 v.avatar = snap.avatar.clone();
@@ -215,6 +212,38 @@ impl State {
 
     fn hint(&self) -> bool {
         matches!(&self.screen, Screen::Pair(v) if v.hint(self.now_ms))
+    }
+}
+
+/// The First sync phase a changed [bring] gives at [now_ms].
+fn phase_of(b: &BringIn, now_ms: u64) -> Phase {
+    if b.failed {
+        Phase::Dropped
+    } else if b.done && b.merged == Some(BringMerged::default()) {
+        Phase::PhoneIsNew
+    } else if b.done {
+        Phase::Done { since_ms: now_ms }
+    } else {
+        Phase::Bringing
+    }
+}
+
+/// What a screen reader is told when the screen goes from [before] to [after] (WCAG 4.1.3): a new pairing code,
+/// read digit by digit; a new First sync heading; Home.
+pub fn announcement(before: &Screen, after: &Screen) -> Option<String> {
+    match (before, after) {
+        (Screen::Pair(b), Screen::Pair(a)) if a.code != b.code => Some(
+            a.code
+                .chars()
+                .filter(char::is_ascii_digit)
+                .map(String::from)
+                .collect::<Vec<_>>()
+                .join(" "),
+        ),
+        (Screen::FirstSync(b), Screen::FirstSync(a)) if a.phase == b.phase => None,
+        (_, Screen::FirstSync(a)) => Some(screens::first_sync::said(a.phase)),
+        (Screen::FirstSync(_), Screen::Home(d)) => Some(d.label().into()),
+        _ => None,
     }
 }
 

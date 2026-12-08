@@ -3,7 +3,7 @@
 
 use crate::State;
 use crate::theme::{Scheme, TypeRole, type_style, ui};
-use rune::{El, Icon, Pixels, col, el, icon, row, text};
+use rune::{Current, El, Icon, Pixels, col, el, icon, row, text};
 use std::sync::LazyLock;
 
 pub const TITLE_BAR: f32 = 32.0;
@@ -83,7 +83,7 @@ pub fn title_bar(scheme: &Scheme) -> El {
             text("Prism")
                 .key("title-name")
                 .font(rune::tok::TextStyle::new(12.0, 400.0))
-                .color(scheme.ink3(0).to_rune()),
+                .color(scheme.ink2(0).to_rune()),
         )
 }
 
@@ -99,7 +99,7 @@ static LIBRARY: Icon = Icon::svg("library", include_str!("../../../design/icons/
 static SEARCH: Icon = Icon::svg("search", include_str!("../../../design/icons/Search.svg"));
 
 impl Dest {
-    fn label(self) -> &'static str {
+    pub(crate) fn label(self) -> &'static str {
         match self {
             Dest::Home => "Home",
             Dest::Library => "Library",
@@ -112,7 +112,7 @@ impl Dest {
 pub fn rail(scheme: &Scheme, selected: Dest) -> El {
     let item = |key: &'static str, dest: Dest, glyph: &'static Icon| {
         let on = dest == selected;
-        col()
+        let item = col()
             .key(key)
             .role("button")
             .label(dest.label())
@@ -133,10 +133,16 @@ pub fn rail(scheme: &Scheme, selected: Dest) -> El {
                     .child(icon(glyph, 22.0)),
             )
             .child(text(dest.label()).font(type_style(TypeRole::LabelMedium)))
-            .on_press(move |s: &mut State| s.screen = crate::Screen::Home(dest))
+            .on_press(move |s: &mut State| s.screen = crate::Screen::Home(dest));
+        if on {
+            item.current(Current::Page)
+        } else {
+            item
+        }
     };
     col()
         .key("rail")
+        .role("navigation")
         .w(RAIL)
         .h_full()
         .items_center()
@@ -168,5 +174,8 @@ static SPIN: Icon = Icon::svg(
 
 /// The spinner, keyed so the screen's tests can find it.
 pub fn spinner(key: impl Into<String>, size: f32) -> El {
-    icon(&SPIN, size).key(key).role("progressbar")
+    icon(&SPIN, size)
+        .key(key)
+        .role("progressbar")
+        .label("In progress")
 }

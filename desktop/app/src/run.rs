@@ -15,8 +15,9 @@ use prism_core::ytm::client::Locale;
 use std::ffi::OsStr;
 use std::fmt;
 use std::io;
+use std::net::Ipv4Addr;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 /// How often the UI reads the core.
@@ -106,6 +107,8 @@ pub struct Services {
     pc_name: String,
     clock: Clock,
     link: Mutex<Option<Running>>,
+    /// The QR's address, read once when pairing opens (not on every poll).
+    host: Mutex<Option<Ipv4Addr>>,
     picture: Arc<Mutex<Picture>>,
 }
 
@@ -143,6 +146,7 @@ impl Services {
             pc_name: pc_name.into(),
             clock,
             link: Mutex::new(None),
+            host: Mutex::new(None),
             picture: Arc::default(),
         })
     }
@@ -205,7 +209,7 @@ impl Services {
     fn link_for(&self, code: &str) -> Option<String> {
         let port = self.link_port()?;
         Some(pairing_link(
-            pairing_host(&own_ipv4s())?,
+            (*self.host.lock().unwrap_or_else(PoisonError::into_inner))?,
             port,
             &self.pc_name,
             code,
@@ -256,6 +260,7 @@ impl Services {
 impl Port for Services {
     fn open_pairing(&self) -> Opened {
         let _ = self.start_link();
+        *self.host.lock().unwrap_or_else(PoisonError::into_inner) = pairing_host(&own_ipv4s());
         let code = self.pc.open_pairing();
         Opened {
             link: self.link_for(&code),
@@ -269,20 +274,19 @@ impl Port for Services {
 
     fn mark_welcomed(&self) {
         let db = self.db.lock().unwrap_or_else(PoisonError::into_inner);
-        let _ = db.conn().execute(
+        if let Err(e) = db.conn().execute(
             "INSERT INTO prefs (store, key, value, changed_at, deleted) VALUES (?1, ?2, 'b:true', ?3, 0)
              ON CONFLICT (store, key) DO UPDATE SET value = excluded.value, changed_at = excluded.changed_at, deleted = 0",
             (DEVICE_STORE, WELCOMED, (self.clock)() as i64),
-        );
+        ) {
+            // Welcome shows again next start; nothing else depends on the flag.
+            eprintln!("Prism: the first-run flag could not be saved: {e}");
+        }
     }
 }
 
-/// Set by `main.rs` before the window opens; read by [init_state].
-pub static SERVICES: OnceLock<Arc<Services>> = OnceLock::new();
-
-/// Rune's `AppSpec::init`: the first screen for this PC.
-pub fn init_state() -> State {
-    let services = SERVICES.get().expect("main sets SERVICES first").clone();
+/// The window's first state: the first screen for this PC.
+pub fn init_state(services: Arc<Services>) -> State {
     let screen = first_screen(services.is_welcomed(), services.signed_in());
     let name = services.pc_name.clone();
     State::new(services, &name, screen)

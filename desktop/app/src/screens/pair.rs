@@ -173,6 +173,7 @@ fn step(n: usize, line: &str, scheme: &Scheme, z: &Sizes) -> El {
                 .radius(z.circle / 2.0)
                 .center()
                 .fill(Srgb::from_argb(0xFFFFFFFF).alpha(0.08).to_rune())
+                .a11y_hidden()
                 .child(text(n.to_string()).font(TextStyle::new(z.circle * 0.36, 400.0))),
         )
         .child(
@@ -211,7 +212,7 @@ fn qr(link: &str, scheme: &Scheme, z: &Sizes) -> Option<El> {
                 text("Or scan this with your phone's camera")
                     .key("pair-qr-caption")
                     .font(z.caption)
-                    .color(scheme.ink3(0).to_rune()),
+                    .color(scheme.ink2(0).to_rune()),
             ),
     )
 }
@@ -237,7 +238,7 @@ pub fn view(s: &State, v: &PairView, scheme: &Scheme, width: f32) -> El {
     if matches!(v.status, PairStatus::Asking { .. }) {
         status_row = status_row.child(spinner("pair-spinner", 14.0));
     }
-    status_row = status_row.child(text(said).wrap().font(z.status));
+    status_row = status_row.child(text(said).wrap().font(z.status).a11y_hidden());
 
     let mut left = col().grow(1.0).child(
         text("Sign in with your phone")
@@ -266,7 +267,7 @@ pub fn view(s: &State, v: &PairView, scheme: &Scheme, width: f32) -> El {
                 .wrap()
                 .mt(6.0)
                 .font(z.hint)
-                .color(scheme.ink3(0).to_rune()),
+                .color(scheme.ink2(0).to_rune()),
         );
     }
     let qr = v.link.as_deref().and_then(|l| qr(l, scheme, &z));

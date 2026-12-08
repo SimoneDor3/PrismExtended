@@ -38,7 +38,7 @@
   "S1.5": {
     "base": "76910c2b89cd941cec4eda286a638263b610367d",
     "started": "2026-12-08",
-    "tests_locked": "fd2e86f00a1c6c661da129d6c55fef3ce1ddab74",
-    "guarded": "fac1c3f2fca1dc944d54b2ed72a6e8c3c594c760"
+    "tests_locked": "df83af410b39b9c280f3dacdf88ee0825c549d24",
+    "guarded": null
   }
 }

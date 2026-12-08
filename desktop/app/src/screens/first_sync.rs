@@ -113,7 +113,11 @@ fn avatar(v: &SyncView) -> El {
     let circle = el()
         .key("sync-avatar")
         .role("image")
-        .label(v.account.clone())
+        .label(if v.account.is_empty() {
+            Part::Account.label().into()
+        } else {
+            v.account.clone()
+        })
         .size(52.0, 52.0)
         .radius(26.0);
     match &v.avatar {
@@ -137,7 +141,7 @@ fn part_row(v: &SyncView, p: Part, scheme: &Scheme) -> El {
         Mark::Done => "done",
         Mark::Failed => "didn't arrive",
     };
-    let quiet = scheme.ink3(0).to_rune();
+    // The row's name says it all: the glyph and the label are drawn, not read.
     let glyph = match m {
         Mark::Bringing => spinner(format!("{}-spinner", p.key()), 14.0),
         _ => text(match m {
@@ -146,14 +150,14 @@ fn part_row(v: &SyncView, p: Part, scheme: &Scheme) -> El {
             _ => "!",
         })
         .color(if m == Mark::Waiting {
-            quiet
+            scheme.ink3(0).to_rune()
         } else {
             scheme.on_background.to_rune()
         }),
     };
-    let mut label = text(p.label());
+    let mut label = text(p.label()).a11y_hidden();
     if m == Mark::Waiting {
-        label = label.color(quiet);
+        label = label.color(scheme.ink2(0).to_rune());
     }
     row()
         .key(p.key())
@@ -166,7 +170,7 @@ fn part_row(v: &SyncView, p: Part, scheme: &Scheme) -> El {
             line_height: 22.0,
             ..TextStyle::new(16.0, 400.0)
         })
-        .child(row().w(24.0).justify_center().child(glyph))
+        .child(row().w(24.0).justify_center().a11y_hidden().child(glyph))
         .child(label)
 }
 
@@ -208,13 +212,27 @@ fn note(said: String, scheme: &Scheme) -> El {
 // ponytail: wording to be confirmed by the owner (builder's report, S1.5).
 const WAITING_NOTE: &str = "Say yes on your phone to bring your library and history.";
 
-pub fn view(v: &SyncView, scheme: &Scheme) -> El {
-    let title = match v.phase {
+fn title(phase: Phase) -> &'static str {
+    match phase {
         Phase::Done { .. } => "You're all set",
         Phase::Dropped => "The connection dropped",
         Phase::PhoneIsNew => "Your phone's Prism is new too",
         Phase::WaitingForPhone | Phase::Bringing => "Bringing your Prism",
-    };
+    }
+}
+
+const TAKING_YOU_HOME: &str = "Taking you to Home…";
+
+/// What a screen reader is told when [phase] shows: its heading, and on Done the hop to Home.
+pub fn said(phase: Phase) -> String {
+    match phase {
+        Phase::Done { .. } => format!("{} {TAKING_YOU_HOME}", title(phase)),
+        _ => title(phase).into(),
+    }
+}
+
+pub fn view(v: &SyncView, scheme: &Scheme) -> El {
+    let title = title(v.phase);
     let from = if v.account.is_empty() {
         format!("from {}", v.phone)
     } else {
@@ -228,6 +246,7 @@ pub fn view(v: &SyncView, scheme: &Scheme) -> El {
         .child(
             col()
                 .grow(1.0)
+                .min_w(0.0)
                 .child(
                     text(title)
                         .key("sync-title")
@@ -257,7 +276,7 @@ pub fn view(v: &SyncView, scheme: &Scheme) -> El {
     }
     let mut acts = row().items_center().gap(12.0).mt(28.0);
     match v.phase {
-        Phase::Done { .. } => acts = acts.child(note("Taking you to Home…".into(), scheme)),
+        Phase::Done { .. } => acts = acts.child(note(TAKING_YOU_HOME.into(), scheme)),
         Phase::Dropped => {
             body = body.child(
                 note(
@@ -283,7 +302,7 @@ pub fn view(v: &SyncView, scheme: &Scheme) -> El {
             acts = acts.child(
                 text("The rest keeps coming in the background.")
                     .font(type_style(TypeRole::BodyMedium))
-                    .color(scheme.ink3(0).to_rune()),
+                    .color(scheme.ink2(0).to_rune()),
             );
         }
     }

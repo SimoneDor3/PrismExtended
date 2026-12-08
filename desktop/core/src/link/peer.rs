@@ -15,7 +15,7 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, Shutdown, SocketAddr, TcpListener, Tc
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::{self, JoinHandle};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 pub const PORT: u16 = 47321;
 /// A stranger's whole handshake, up to the code (or the proof of a pairing).
@@ -1032,6 +1032,9 @@ pub fn pairing_link(host: Ipv4Addr, port: u16, name: &str, code: &str) -> String
     )
 }
 
+/// The longest [Server::stop] waits for the accept thread to end.
+const STOP_WAIT: Duration = Duration::from_secs(1);
+
 /// The link's listener (`Handoff.startServer`): every LAN connection served through a [Gate].
 pub struct Server {
     port: u16,
@@ -1099,7 +1102,9 @@ impl Server {
         self.port
     }
 
-    /// Returns once the accept thread has ended; connections in flight run to their end.
+    /// Returns once the accept thread has ended and the port is free, within [STOP_WAIT]; connections in flight
+    /// run to their end. Only when no wake connection gets through in that time does it return with the thread
+    /// still waiting, holding the port until its next connection: it never hangs.
     pub fn stop(mut self) {
         self.halt();
     }
@@ -1109,17 +1114,24 @@ impl Server {
             return;
         };
         self.stopping.store(true, Ordering::SeqCst);
-        // Wake the blocking accept; it sees `stopping` and ends. If neither wake connects, the thread ends at the
-        // next accept and the port stays held until then.
-        let woke = [
+        // Wake the blocking accept with a loopback connection, retried until the thread has ended or the wait is up.
+        let wakes = [
             SocketAddr::from((Ipv4Addr::LOCALHOST, self.port)),
             SocketAddr::from((Ipv6Addr::LOCALHOST, self.port)),
-        ]
-        .iter()
-        .any(|a| TcpStream::connect_timeout(a, Duration::from_secs(1)).is_ok());
-        if woke {
-            let _ = accept.join();
+        ];
+        let until = Instant::now() + STOP_WAIT;
+        while !accept.is_finished() {
+            let left = until.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                return;
+            }
+            let tried = Duration::from_millis(200).min(left);
+            let woke = wakes
+                .iter()
+                .any(|a| TcpStream::connect_timeout(a, tried).is_ok());
+            thread::sleep(Duration::from_millis(if woke { 5 } else { 20 }).min(left));
         }
+        let _ = accept.join();
     }
 }
 
