@@ -338,3 +338,9 @@
 {"t": "2026-12-08T17:46:56+01:00", "kind": "build", "text": "S1.4 round 3: joined list prefs keep whole entries and stay valid JSON; 533 pass", "item": "mvp", "phase": "BUILD", "slice": "S1.4", "round": 3, "tests": "533/533", "agent": "builder", "model": "opus", "status": "done", "tokens": 36521}
 {"t": "2026-12-08T17:46:56+01:00", "kind": "build", "text": "S1.4 done: Bring receive (phone to PC), merge respects PC removals (D-040)", "item": "mvp", "phase": "DONE", "slice": "S1.4", "tests": "533/533"}
 {"t": "2026-12-08T17:46:57+01:00", "kind": "note", "text": "lesson (product): A rule that limits a structured value (JSON list, set) must cut whole entries and keep it parseable; a byte cut cost S1.4 a round", "item": "mvp"}
+{"t": "2026-12-08T17:47:06+01:00", "kind": "build", "text": "S1.5 start: planner pins the full interface before the tester", "item": "mvp", "phase": "PLAN", "slice": "S1.5"}
+{"t": "2026-12-08T17:47:06+01:00", "kind": "build", "text": "Planner: S1.5, round 2", "item": "mvp", "phase": "PLAN", "slice": "S1.5", "round": 2, "agent": "planner", "role": "Planner", "model": "opus", "status": "working"}
+{"t": "2026-12-08T17:59:15+01:00", "kind": "build", "text": "S1.5 planner: interface pinned (shell, Pair, First sync, Services, avatar fetch); 3 points and a crew change wait for the owner", "item": "mvp", "phase": "PLAN", "slice": "S1.5", "agent": "planner", "model": "opus", "status": "waiting"}
+{"t": "2026-12-08T18:00:58+01:00", "kind": "decision", "text": "D-041 accepted: Pair steps match today's phone until M6"}
+{"t": "2026-12-08T18:00:58+01:00", "kind": "decision", "text": "D-042 accepted: First sync is the simple version until M6"}
+{"t": "2026-12-08T18:00:59+01:00", "kind": "decision", "text": "D-043 accepted: The link server starts when Pair opens"}
