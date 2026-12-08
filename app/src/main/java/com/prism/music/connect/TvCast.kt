@@ -41,8 +41,10 @@ internal class TvCast(
     @Volatile var volume: Int? = null
         private set
     /** The song playing can't go to the TV (a file on the phone): the phone plays it itself, the TV waits. */
-    var local = false
+    @Volatile var local = false
         private set
+    /** 1.8.9.5 I250: the TV's place, smooth between its reports: the lyrics' time while it plays ([lyricPlace]). */
+    internal val clock = CastClock()
 
     private var seq = 0L
     /** The last state that moved the TV (another song, a seek): its place isn't followed until the TV has it. */
@@ -61,7 +63,7 @@ internal class TvCast(
     private var actsTaken = 0L
     /** When the volume was last set here: the TV's word on it, sent before that reached it, is old for a moment. */
     private var volumeSetAt = 0L
-    private var closed = false
+    @Volatile private var closed = false
     /**
      * 1.8.9.5 C4 (I171): the phone's muted player held at the end of a song whose video plays on, longer, on the TV
      * (its speed all but stopped, so it still plays), till the TV is done with it and moves on by itself.
@@ -119,8 +121,18 @@ internal class TvCast(
      */
     fun resync() {
         val p = player() ?: return
+        // The lyrics wait for the TV to start it there.
+        clock.set(p.currentMediaItem?.mediaId, p.currentPosition, moving = false, now = SystemClock.elapsedRealtime())
         send(seekTo = p.currentPosition)
     }
+
+    /**
+     * 1.8.9.5 I250: where the music is on the TV in [songId] (the song playing here), for the lyrics: smooth between the
+     * TV's reports. Null when it isn't known (another song, a file playing here, not heard of lately): the phone's own
+     * playhead is used then.
+     */
+    fun lyricPlace(songId: String?): CastClock.Reading? =
+        if (closed || local) null else clock.read(songId, SystemClock.elapsedRealtime())
 
     /** Where the TV was last heard to be in the song playing here, as of now (null: not known lately). */
     fun tvPlace(): Long? {
@@ -145,11 +157,26 @@ internal class TvCast(
         letGo = null
         lastCommandAt = SystemClock.elapsedRealtime()
         val natural = reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO || reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT
+        // The lyrics (I250): a song played into goes on with the TV, which plays into it too (its own report, if it's there
+        // already); a song picked here waits for the TV to load it.
+        val now = SystemClock.elapsedRealtime()
+        val heard = if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) tvPlace() else null
+        val w = lastWhere
+        when {
+            heard != null && w != null -> clock.set(p.currentMediaItem?.mediaId, heard, w.playing && !w.buffering, now)
+            natural -> clock.set(p.currentMediaItem?.mediaId, if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) 0 else p.currentPosition, p.playWhenReady, now)
+            else -> clock.set(p.currentMediaItem?.mediaId, p.currentPosition, moving = false, now = now)
+        }
         // A song picked here starts where the phone starts it (a queue resumed mid-song); one played into, from the top.
         sendSoon(if (!natural && p.currentPosition > 1_500) p.currentPosition else if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) 0 else -1)
     }
 
-    fun onPlayWhenReadyChanged() { lastCommandAt = SystemClock.elapsedRealtime(); sendSoon(); checkHold() }
+    fun onPlayWhenReadyChanged() {
+        lastCommandAt = SystemClock.elapsedRealtime()
+        player()?.let { clock.setMoving(it.playWhenReady, lastCommandAt) }
+        sendSoon()
+        checkHold()
+    }
 
     fun onSeek(sameSong: Boolean, positionMs: Long) {
         if (!sameSong) return
@@ -161,6 +188,8 @@ internal class TvCast(
         if (target != null && kotlin.math.abs(positionMs - target) < 400) { checkHold(); return }
         letGo = null
         lastSeekAt = SystemClock.elapsedRealtime()
+        // The lyrics wait there for the TV to get there too (I250).
+        clock.set(player()?.currentMediaItem?.mediaId, positionMs, moving = false, now = lastSeekAt)
         send(seekTo = positionMs)
         checkHold()
     }
@@ -266,6 +295,10 @@ internal class TvCast(
         if (volume != w.volume && TvSync.takesVolume(now, volumeSetAt)) { volume = w.volume; changed() }
         val p = player() ?: return
         val id = p.currentMediaItem?.mediaId
+        // The lyrics go by what the TV says (I250), once it has the phone's last seek or song, and its play or pause (a
+        // report sent before the TV had that would start or stop them again for a moment).
+        val playedHere = now - lastCommandAt < 1_500 && w.playing != p.playWhenReady
+        if (!local && w.songId == id && w.seq >= syncSeq && !playedHere) clock.report(id, w.positionMs, w.playing && !w.buffering, now)
         val longer = TvSync.longerOnTv(id, p.duration, w)
         // A report from before the phone's last seek or pick says nothing about the TV being done (second read).
         if (holding && w.seq >= syncSeq) {
@@ -304,6 +337,8 @@ internal class TvCast(
                 val cap = if (id != letGo && TvSync.longerOnTv(id, p.duration, lastWhere)) TvSync.holdAt(p.duration) else Long.MAX_VALUE
                 val to = minOf(a.positionMs.coerceAtLeast(0), cap)
                 followTarget = to
+                // The lyrics there at once, waiting for the TV's word that it plays on (I250).
+                clock.set(id, a.positionMs.coerceAtLeast(0), moving = false, now = lastCommandAt)
                 p.seekTo(to)
             }
             TvAct.PICK -> TvSync.pickIndex(a, sent, sentIds, { i -> p.getMediaItemAt(i).mediaId }, p.mediaItemCount, p.currentMediaItemIndex)

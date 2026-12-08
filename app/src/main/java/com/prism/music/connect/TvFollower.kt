@@ -163,6 +163,14 @@ internal class TvFollower(private val c: AppContainer, private val link: HLink, 
         act(TvAct(if (playWhenReady) TvAct.PLAY else TvAct.PAUSE))
     }
 
+    /**
+     * Started or stopped (loaded after a seek or a new song, or loading again): said at once (1.8.9.5 I250), so the
+     * phone's lyrics, waiting for the TV, move on with its sound rather than up to a second later.
+     */
+    override fun onIsPlayingChanged(isPlaying: Boolean) {
+        if (!over) sayWhere()
+    }
+
     override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
         if (applying || over || reason != Player.DISCONTINUITY_REASON_SEEK || oldPosition.mediaItemIndex != newPosition.mediaItemIndex) return
         // The phone's own seek, done a moment later than asked.
