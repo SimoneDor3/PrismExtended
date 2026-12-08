@@ -90,8 +90,8 @@ impl Accounts {
         Accounts::with(db, keys, system_clock(), Locale::system())
     }
 
-    /// Loads the session. Without one it clears a half state (a crash mid sign-in or sign-out, or a wiped
-    /// Credential Manager): the key and the account's rows.
+    /// Loads the session. Without one it clears a half state (a crash mid sign-in or sign-out, or a key file
+    /// deleted or unreadable): the key and the account's rows.
     pub fn with(
         db: Arc<Mutex<Db>>,
         keys: Arc<dyn KeyStore>,

@@ -1,6 +1,6 @@
-//! D-016: the YouTube Music session is sealed with AES-256-GCM in the db; its random key lives in Windows Credential
-//! Manager. With the key gone, any sealed copy left on disk cannot be read. No error here holds a key or a session
-//! value.
+//! D-016, D-036: the YouTube Music session is sealed with AES-256-GCM in the db; its random key lives in a
+//! DPAPI-protected file in Prism's data folder. With the key gone, any sealed copy left on disk cannot be read. No
+//! error here holds a key or a session value.
 
 use crate::account::PREFS_STORE;
 use crate::db::{Db, DbError};
@@ -12,11 +12,13 @@ use base64::engine::general_purpose::STANDARD;
 use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use std::fmt;
+#[cfg(windows)]
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
 
-/// The one Credential Manager entry.
-pub const TARGET: &str = "Prism Desktop/YouTube Music session key";
+/// The key file's name, next to the db in Prism's data folder.
+pub const KEY_FILE: &str = "session.key";
 pub const AAD: &[u8] = b"prism.session.v1";
 /// The `prefs` key of the sealed session, in [PREFS_STORE].
 const SESSION_KEY: &str = "session";
@@ -25,7 +27,7 @@ const TAG_LEN: usize = 16;
 
 #[derive(Debug)]
 pub enum SecretError {
-    /// Credential Manager failed with this Win32 error.
+    /// The key file failed with this Win32 error (`0` when a file call gave none).
     Store {
         code: u32,
     },
@@ -68,35 +70,24 @@ pub trait KeyStore: Send + Sync {
     fn delete(&self) -> Result<(), SecretError>;
 }
 
-/// A generic credential, kept on this machine across logons and never roamed.
+/// The key file, protected with DPAPI for the current Windows user (D-036).
 #[cfg(windows)]
-pub struct CredentialManager {
-    target: Vec<u16>,
+pub struct DpapiFile {
+    path: PathBuf,
 }
 
 #[cfg(windows)]
-impl CredentialManager {
-    pub fn new() -> CredentialManager {
-        CredentialManager::with_target(TARGET)
+impl DpapiFile {
+    /// Touches no file.
+    pub fn new(path: impl Into<PathBuf>) -> DpapiFile {
+        DpapiFile { path: path.into() }
     }
 
-    pub fn with_target(target: &str) -> CredentialManager {
-        CredentialManager {
-            target: wide(target),
-        }
+    fn tmp(&self) -> PathBuf {
+        let mut p = self.path.as_os_str().to_owned();
+        p.push(".tmp");
+        PathBuf::from(p)
     }
-}
-
-#[cfg(windows)]
-impl Default for CredentialManager {
-    fn default() -> Self {
-        CredentialManager::new()
-    }
-}
-
-#[cfg(windows)]
-fn wide(s: &str) -> Vec<u16> {
-    s.encode_utf16().chain(std::iter::once(0)).collect()
 }
 
 #[cfg(windows)]
@@ -106,68 +97,105 @@ fn last_error() -> u32 {
 }
 
 #[cfg(windows)]
-impl KeyStore for CredentialManager {
+fn io_error(e: &std::io::Error) -> SecretError {
+    SecretError::Store {
+        code: e.raw_os_error().map_or(0, |c| c as u32),
+    }
+}
+
+/// Runs a DPAPI call over [data] and copies its output out, freeing it with `LocalFree`. `None` when the call fails.
+#[cfg(windows)]
+fn dpapi(
+    data: &[u8],
+    call: impl FnOnce(
+        *const windows_sys::Win32::Security::Cryptography::CRYPT_INTEGER_BLOB,
+        *mut windows_sys::Win32::Security::Cryptography::CRYPT_INTEGER_BLOB,
+    ) -> windows_sys::core::BOOL,
+) -> Option<Vec<u8>> {
+    use windows_sys::Win32::Foundation::LocalFree;
+    use windows_sys::Win32::Security::Cryptography::CRYPT_INTEGER_BLOB;
+    let input = CRYPT_INTEGER_BLOB {
+        cbData: data.len() as u32,
+        pbData: data.as_ptr() as *mut u8,
+    };
+    let mut out = CRYPT_INTEGER_BLOB {
+        cbData: 0,
+        pbData: std::ptr::null_mut(),
+    };
+    if call(&input, &mut out) == 0 {
+        return None;
+    }
+    // SAFETY: the call succeeded, so `out` holds `cbData` bytes allocated with LocalAlloc, freed once here.
+    unsafe {
+        let bytes = if out.pbData.is_null() {
+            Vec::new()
+        } else {
+            std::slice::from_raw_parts(out.pbData, out.cbData as usize).to_vec()
+        };
+        LocalFree(out.pbData.cast());
+        Some(bytes)
+    }
+}
+
+#[cfg(windows)]
+impl KeyStore for DpapiFile {
     fn get(&self) -> Result<Option<[u8; 32]>, SecretError> {
-        use windows_sys::Win32::Foundation::ERROR_NOT_FOUND;
-        use windows_sys::Win32::Security::Credentials::{
-            CRED_TYPE_GENERIC, CREDENTIALW, CredFree, CredReadW,
+        use windows_sys::Win32::Security::Cryptography::{
+            CRYPTPROTECT_UI_FORBIDDEN, CryptUnprotectData,
         };
-        let mut cred: *mut CREDENTIALW = std::ptr::null_mut();
-        // SAFETY: a nul-terminated target and an out pointer; on success the buffer is freed with CredFree below.
-        if unsafe { CredReadW(self.target.as_ptr(), CRED_TYPE_GENERIC, 0, &mut cred) } == 0 {
-            return match last_error() {
-                ERROR_NOT_FOUND => Ok(None),
-                code => Err(SecretError::Store { code }),
-            };
-        }
-        // SAFETY: CredReadW succeeded, so `cred` points to a credential whose blob has `CredentialBlobSize` bytes.
-        let key = unsafe {
-            let c = &*cred;
-            let key = (c.CredentialBlobSize == 32 && !c.CredentialBlob.is_null()).then(|| {
-                let mut k = [0u8; 32];
-                k.copy_from_slice(std::slice::from_raw_parts(c.CredentialBlob, 32));
-                k
-            });
-            CredFree(cred.cast());
-            key
+        let blob = match std::fs::read(&self.path) {
+            Ok(b) => b,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(e) => return Err(io_error(&e)),
         };
-        Ok(key)
+        // SAFETY: valid input and output blobs; no description, entropy or prompt.
+        let plain = dpapi(&blob, |i, o| unsafe {
+            CryptUnprotectData(
+                i,
+                std::ptr::null_mut(),
+                std::ptr::null(),
+                std::ptr::null(),
+                std::ptr::null(),
+                CRYPTPROTECT_UI_FORBIDDEN,
+                o,
+            )
+        });
+        Ok(plain.and_then(|p| <[u8; 32]>::try_from(p.as_slice()).ok()))
     }
 
     fn set(&self, key: &[u8; 32]) -> Result<(), SecretError> {
-        use windows_sys::Win32::Security::Credentials::{
-            CRED_PERSIST_LOCAL_MACHINE, CRED_TYPE_GENERIC, CREDENTIALW, CredWriteW,
+        use windows_sys::Win32::Security::Cryptography::{
+            CRYPTPROTECT_UI_FORBIDDEN, CryptProtectData,
         };
-        let mut target = self.target.clone();
-        let mut user = wide("Prism Desktop");
-        let mut blob = *key;
-        let cred = CREDENTIALW {
-            Type: CRED_TYPE_GENERIC,
-            TargetName: target.as_mut_ptr(),
-            CredentialBlobSize: 32,
-            CredentialBlob: blob.as_mut_ptr(),
-            Persist: CRED_PERSIST_LOCAL_MACHINE,
-            UserName: user.as_mut_ptr(),
-            ..Default::default()
-        };
-        // SAFETY: every pointer in `cred` points to a live buffer that outlives the call.
-        if unsafe { CredWriteW(&cred, 0) } == 0 {
-            return Err(SecretError::Store { code: last_error() });
-        }
-        Ok(())
+        // SAFETY: valid input and output blobs; no description, entropy or prompt.
+        let blob = dpapi(key, |i, o| unsafe {
+            CryptProtectData(
+                i,
+                std::ptr::null(),
+                std::ptr::null(),
+                std::ptr::null(),
+                std::ptr::null(),
+                CRYPTPROTECT_UI_FORBIDDEN,
+                o,
+            )
+        })
+        .ok_or_else(|| SecretError::Store { code: last_error() })?;
+        let tmp = self.tmp();
+        let written = std::fs::write(&tmp, &blob).and_then(|()| std::fs::rename(&tmp, &self.path));
+        written.map_err(|e| {
+            let _ = std::fs::remove_file(&tmp);
+            io_error(&e)
+        })
     }
 
     fn delete(&self) -> Result<(), SecretError> {
-        use windows_sys::Win32::Foundation::ERROR_NOT_FOUND;
-        use windows_sys::Win32::Security::Credentials::{CRED_TYPE_GENERIC, CredDeleteW};
-        // SAFETY: a nul-terminated target.
-        if unsafe { CredDeleteW(self.target.as_ptr(), CRED_TYPE_GENERIC, 0) } == 0 {
-            return match last_error() {
-                ERROR_NOT_FOUND => Ok(()),
-                code => Err(SecretError::Store { code }),
-            };
-        }
-        Ok(())
+        let remove = |p: &std::path::Path| match std::fs::remove_file(p) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(io_error(&e)),
+            _ => Ok(()),
+        };
+        let key = remove(&self.path);
+        let tmp = remove(&self.tmp());
+        key.and(tmp)
     }
 }
 
