@@ -365,8 +365,14 @@ fn edge_history_and_prefs_of_the_wrong_json_type_are_bad_entries() {
             wrong.push(format!("{name}: {body} read as {got:?}"));
         }
     }
-    assert!(wrong.is_empty(), "{}", wrong.join("
-"));
+    assert!(
+        wrong.is_empty(),
+        "{}",
+        wrong.join(
+            "
+"
+        )
+    );
 }
 
 #[test]
@@ -474,7 +480,10 @@ fn edge_empty_strings_blank_keys_and_special_characters_are_data_not_code() {
         "a blank key is skipped: {keys:?}"
     );
     assert!(keys.contains(&vec!["\u{1F3B5}".to_string(), "s:\u{1F3B6}".to_string()]));
-    assert!(keys.contains(&vec!["k'; DROP TABLE prefs; --".to_string(), "s:".to_string()]));
+    assert!(keys.contains(&vec![
+        "k'; DROP TABLE prefs; --".to_string(),
+        "s:".to_string()
+    ]));
     assert_eq!(
         q(&d, "PRAGMA integrity_check"),
         vec![vec!["ok".to_string()]]

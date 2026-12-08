@@ -559,6 +559,13 @@ fn f009_ac006_thumbnails_only_from_youtubes_image_hosts() {
         "https://example.com/a.jpg",
         "",
         "ftp://x.ytimg.com/a",
+        // WHATWG reads `\` as `/` in a special scheme: the host is evil.com.
+        r"https://evil.com\.ytimg.com/a.jpg",
+        r"https://evil.com\@i.ytimg.com/a.jpg",
+        r"https://evil.com\x@i.ytimg.com/a.jpg",
+        "https://i.ytimg.com@evil.com/a.jpg",
+        "https://evil.com%2f.ytimg.com/a.jpg",
+        "https://evil.com:80@evil.org/.ytimg.com",
     ] {
         assert_eq!(from_peer_thumbnail(no), None, "{no}");
     }
@@ -734,4 +741,25 @@ fn f009_ac006_decode_reads_android_typed_values() {
     assert!(matches!(decode("ss:[]"), Some(Typed::Set(v)) if v.is_empty()));
     // `ss:` is tried before `s:`.
     assert!(!matches!(decode(r#"ss:["a"]"#), Some(Typed::Str(_))));
+}
+
+#[test]
+fn f009_ac006_a_joined_list_pref_is_cut_to_the_value_limit_after_the_join() {
+    let mine = format!(
+        r#"s:[{{"id":"m","name":"{}","thumbnail":null}}]"#,
+        "m".repeat(199_900)
+    );
+    let theirs = format!(
+        r#"s:[{{"id":"n","name":"{}","thumbnail":null}}]"#,
+        "n".repeat(200)
+    );
+    let out = merge_prefs(
+        "exclusions",
+        &[("songs".to_string(), mine.clone())],
+        &[("songs".to_string(), theirs)],
+    );
+    assert_eq!(out.len(), 1);
+    assert_eq!(out[0].0, "songs");
+    assert_eq!(out[0].1.encode_utf16().count(), 200_000);
+    assert!(out[0].1.starts_with(&mine));
 }

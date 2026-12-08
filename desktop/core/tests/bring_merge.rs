@@ -447,7 +447,7 @@ fn f009_ac003_a_live_like_takes_the_bundles_earlier_time() {
 }
 
 #[test]
-fn f009_ac003_a_tombstoned_like_playlist_and_saved_album_are_revived() {
+fn f009_ac003_a_tombstoned_like_playlist_and_saved_album_stay_removed_and_unchanged() {
     let mut db = db();
     song_row(&db, A, "Mine");
     exec(
@@ -455,37 +455,106 @@ fn f009_ac003_a_tombstoned_like_playlist_and_saved_album_are_revived() {
         &format!(
             "INSERT INTO likes VALUES ('{A}', 1650000000000, 5, 1);\
              INSERT INTO playlists (id, title, description, created_at, updated_at, changed_at, deleted) \
-               VALUES ('prism:one', 'Old', '', 1, 1900000000000, 5, 1);\
+               VALUES ('prism:one', 'Old', '', 1, 1, 5, 1);\
              INSERT INTO saved_albums (id, title, subtitle, saved_at, changed_at, deleted) \
                VALUES ('MPREb_1', 'Old album', '', 1, 5, 1);"
         ),
     );
+    let likes = q(&db, "SELECT * FROM likes");
+    let one = q(&db, "SELECT * FROM playlists WHERE id = 'prism:one'");
+    let one_songs = q(
+        &db,
+        "SELECT * FROM playlist_songs WHERE playlist_id = 'prism:one'",
+    );
+    let album = q(&db, "SELECT * FROM saved_albums WHERE id = 'MPREb_1'");
     let merged = run(&mut db, &content(), NOW);
-    let n = NOW.to_string();
-    assert_eq!(merged.likes, 1, "a revived like counts as added");
-    assert_eq!(merged.playlists, 2);
-    assert_eq!(merged.albums, 2);
+    assert_eq!(merged.likes, 0, "a removed like is not added back");
+    assert_eq!(merged.playlists, 1, "only `prism:smart` is new");
+    assert_eq!(merged.albums, 1, "only `MPREb_2` is new");
     assert_eq!(
-        q(
-            &db,
-            "SELECT song_id, liked_at, changed_at, deleted FROM likes"
-        ),
-        vec![row(&[A, "1700000000000", &n, "0"])]
+        q(&db, "SELECT * FROM likes"),
+        likes,
+        "the like row, changed_at and deleted included"
+    );
+    assert_eq!(
+        q(&db, "SELECT * FROM playlists WHERE id = 'prism:one'"),
+        one,
+        "the removed playlist is not written over, even when the bundle's updated_at is later"
     );
     assert_eq!(
         q(
             &db,
-            "SELECT id, title, updated_at, changed_at, deleted FROM playlists WHERE id = 'prism:one'"
+            "SELECT * FROM playlist_songs WHERE playlist_id = 'prism:one'"
         ),
-        vec![row(&["prism:one", "Road trip", "1700000500000", &n, "0"])],
-        "a tombstone counts as absent, even with a later updated_at"
+        one_songs,
+        "and its songs are not brought back"
     );
+    assert_eq!(
+        q(&db, "SELECT * FROM saved_albums WHERE id = 'MPREb_1'"),
+        album
+    );
+}
+
+#[test]
+fn f009_ac003_a_tombstoned_saved_playlist_stays_removed_under_its_plain_or_vl_id() {
+    for (id, tag) in [("PLsaved1", "plain"), ("VLPLsaved1", "vl")] {
+        let mut db = db();
+        exec(
+            &db,
+            &format!(
+                "INSERT INTO saved_playlists (id, title, subtitle, saved_at, changed_at, deleted) \
+                   VALUES ('{id}', 'Old', '', 1, 5, 1)"
+            ),
+        );
+        let before = q(&db, "SELECT * FROM saved_playlists");
+        run(&mut db, &content(), NOW);
+        assert_eq!(
+            q(&db, "SELECT * FROM saved_playlists"),
+            before,
+            "{tag}: no revival and no second row"
+        );
+    }
+}
+
+#[test]
+fn f009_ac003_a_tombstoned_folder_stays_removed_and_unchanged_with_its_playlists() {
+    let mut db = db();
+    exec(
+        &db,
+        "INSERT INTO folders VALUES ('folder1', 'Old name', 1, 7, 1);\
+         INSERT INTO folder_playlists VALUES ('folder1', 0, 'PLother');",
+    );
+    let folders = q(&db, "SELECT * FROM folders");
+    let members = q(&db, "SELECT * FROM folder_playlists");
+    run(&mut db, &content(), NOW);
+    assert_eq!(q(&db, "SELECT * FROM folders"), folders);
+    assert_eq!(
+        q(&db, "SELECT * FROM folder_playlists"),
+        members,
+        "the bundle's playlists are not put into a removed folder"
+    );
+}
+
+#[test]
+fn f009_ac003_a_tombstoned_list_pref_stays_removed_and_unchanged() {
+    let mut db = db();
+    exec(
+        &db,
+        r#"INSERT INTO prefs VALUES ('artist_prefs', 'favorites',
+             's:[{"id":"UC1","name":"Old","thumbnail":null,"at":1}]', 5, 1);
+           INSERT INTO prefs VALUES ('dislikes', 'ids', 'ss:[]', 5, 1);"#,
+    );
+    let before = q(
+        &db,
+        "SELECT * FROM prefs WHERE (store, key) IN (('artist_prefs','favorites'), ('dislikes','ids'))",
+    );
+    run(&mut db, &content(), NOW);
     assert_eq!(
         q(
             &db,
-            "SELECT id, title, changed_at, deleted FROM saved_albums WHERE id = 'MPREb_1'"
+            "SELECT * FROM prefs WHERE (store, key) IN (('artist_prefs','favorites'), ('dislikes','ids'))"
         ),
-        vec![row(&["MPREb_1", "Album One", &n, "0"])]
+        before
     );
 }
 
@@ -551,7 +620,7 @@ fn f009_ac003_a_tombstoned_play_stays_as_it_is() {
 }
 
 #[test]
-fn f009_ac003_an_existing_pref_key_is_not_overwritten_and_a_tombstoned_one_is_revived() {
+fn f009_ac003_an_existing_pref_key_is_not_overwritten_and_a_tombstoned_one_stays_removed() {
     let mut db = db();
     exec(
         &db,
@@ -562,8 +631,8 @@ fn f009_ac003_an_existing_pref_key_is_not_overwritten_and_a_tombstoned_one_is_re
     );
     let merged = run(&mut db, &content(), NOW);
     assert_eq!(
-        merged.prefs, 6,
-        "the live key is not taken; the other six are"
+        merged.prefs, 5,
+        "neither the live key nor the removed one is taken; the other five are"
     );
     assert_eq!(
         q(
@@ -571,7 +640,7 @@ fn f009_ac003_an_existing_pref_key_is_not_overwritten_and_a_tombstoned_one_is_re
             "SELECT store, key, value, changed_at, deleted FROM prefs WHERE store IN ('lyric_offsets', 'best_part_mine') ORDER BY store"
         ),
         vec![
-            row(&["best_part_mine", A, "l:42000", &NOW.to_string(), "0"]),
+            row(&["best_part_mine", A, "l:1", "5", "1"]),
             row(&["lyric_offsets", A, "i:999", "5", "0"]),
         ]
     );
@@ -940,4 +1009,227 @@ fn f009_ac006_a_bundle_with_no_history_and_no_library_merges_to_nothing() {
     };
     assert_eq!(run(&mut db, &c, NOW), BringMerged::default());
     assert_eq!(snapshot(&db), before);
+}
+
+// ------------------------------------------------------------------------------------------------ the Look code (D-039, D-040)
+
+fn look_of(code: &str) -> BringContent {
+    BringContent {
+        history: BringHistory::default(),
+        prefs: vec![],
+        library: None,
+        look: Some(code.into()),
+    }
+}
+
+fn look_rows(db: &Db) -> Vec<Vec<String>> {
+    q(
+        db,
+        "SELECT store, key, value, changed_at, deleted FROM prefs WHERE store = 'looks'",
+    )
+}
+
+#[test]
+fn f009_ac003_a_look_brought_later_replaces_the_one_still_waiting() {
+    let mut db = db();
+    run(&mut db, &look_of("FIRST"), NOW);
+    run(&mut db, &look_of("SECOND"), LATER);
+    assert_eq!(
+        look_rows(&db),
+        vec![row(&[
+            "looks",
+            "brought",
+            "s:SECOND",
+            &LATER.to_string(),
+            "0"
+        ])]
+    );
+}
+
+#[test]
+fn f009_ac003_the_same_look_twice_changes_nothing() {
+    let mut db = db();
+    run(&mut db, &look_of("FIRST"), NOW);
+    let before = snapshot(&db);
+    let merged = run(&mut db, &look_of("FIRST"), LATER);
+    assert_eq!(merged, BringMerged::default());
+    assert_eq!(snapshot(&db), before, "changed_at included");
+    assert_eq!(
+        look_rows(&db),
+        vec![row(&["looks", "brought", "s:FIRST", &NOW.to_string(), "0"])]
+    );
+}
+
+// ------------------------------------------------------------------------------------------------ thumbnails, folders, joined lists
+
+const EVIL_A: &str = r"https://evil.com\.ytimg.com/a.jpg";
+const EVIL_B: &str = r"https://evil.com\@i.ytimg.com/a.jpg";
+
+#[test]
+fn f009_ac006_no_stored_thumbnail_is_an_off_list_host() {
+    let mut db = db();
+    let lib = serde_json::json!({
+        "lists": [{"id": "prism:t", "title": "T", "createdAt": 1, "updatedAt": 2, "songs": [
+            {"id": A, "title": "S", "artists": [{"name": "X"}], "thumbnail": EVIL_A},
+            {"id": B, "title": "S", "artists": [{"name": "X"}], "thumbnail": "https://example.com/a.jpg"},
+            {"id": C, "title": "S", "artists": [{"name": "X"}], "thumbnail": "https://i.ytimg.com/ok.jpg"},
+        ]}],
+        "albums": [
+            {"id": "al1", "title": "A", "subtitle": "", "thumbnail": EVIL_A, "savedAt": 1},
+            {"id": "al2", "title": "A", "subtitle": "", "thumbnail": EVIL_B, "savedAt": 1},
+            {"id": "al3", "title": "A", "subtitle": "", "thumbnail": "https://example.com/a.jpg", "savedAt": 1},
+            {"id": "al4", "title": "A", "subtitle": "", "thumbnail": "https://lh3.googleusercontent.com/ok", "savedAt": 1},
+        ],
+        "playlists": [
+            {"id": "PLs1", "title": "P", "subtitle": "", "thumbnail": EVIL_A, "savedAt": 1},
+            {"id": "PLs2", "title": "P", "subtitle": "", "thumbnail": EVIL_B, "savedAt": 1},
+            {"id": "PLs3", "title": "P", "subtitle": "", "thumbnail": "https://example.com/a.jpg", "savedAt": 1},
+            {"id": "PLs4", "title": "P", "subtitle": "", "thumbnail": "https://yt3.ggpht.com/ok", "savedAt": 1},
+        ],
+    })
+    .to_string();
+    let favorites = serde_json::json!([
+        {"id": "UC1", "name": "One", "thumbnail": EVIL_A, "at": 4},
+        {"id": "UC2", "name": "Two", "thumbnail": EVIL_B, "at": 3},
+        {"id": "UC3", "name": "Three", "thumbnail": "https://example.com/a.jpg", "at": 2},
+        {"id": "UC4", "name": "Four", "thumbnail": "https://i.ytimg.com/ok", "at": 1},
+    ]);
+    let history = serde_json::json!({"songs": [
+        {"id": D, "title": "H", "artistName": "X", "artistId": null, "albumTitle": null, "albumId": null,
+         "durationSec": 1, "thumbnail": EVIL_B, "isVideo": false, "liked": false, "likedAt": 0, "lastPlayed": 0,
+         "primaryArtist": "X", "artistsJson": null},
+        {"id": E, "title": "H", "artistName": "X", "artistId": null, "albumTitle": null, "albumId": null,
+         "durationSec": 1, "thumbnail": EVIL_A, "isVideo": false, "liked": false, "likedAt": 0, "lastPlayed": 0,
+         "primaryArtist": "X", "artistsJson": null},
+    ]});
+    let c = BringContent {
+        history: serde_json::from_value(history).unwrap(),
+        prefs: vec![prism_core::sync::bundle::PrefStore {
+            name: "artist_prefs".into(),
+            values: vec![("favorites".into(), format!("s:{favorites}"))],
+        }],
+        library: Some(lib),
+        look: None,
+    };
+    run(&mut db, &c, NOW);
+    assert_eq!(
+        q(&db, "SELECT id, thumbnail FROM songs ORDER BY id"),
+        vec![
+            row(&[A, "NULL"]),
+            row(&[B, "NULL"]),
+            row(&[C, "https://i.ytimg.com/ok.jpg"]),
+            row(&[D, "NULL"]),
+            row(&[E, "NULL"]),
+        ],
+        "songs, from the history and from a playlist"
+    );
+    assert_eq!(
+        q(&db, "SELECT id, thumbnail FROM saved_albums ORDER BY id"),
+        vec![
+            row(&["al1", "NULL"]),
+            row(&["al2", "NULL"]),
+            row(&["al3", "NULL"]),
+            row(&["al4", "https://lh3.googleusercontent.com/ok"]),
+        ]
+    );
+    assert_eq!(
+        q(&db, "SELECT id, thumbnail FROM saved_playlists ORDER BY id"),
+        vec![
+            row(&["PLs1", "NULL"]),
+            row(&["PLs2", "NULL"]),
+            row(&["PLs3", "NULL"]),
+            row(&["PLs4", "https://yt3.ggpht.com/ok"]),
+        ]
+    );
+    assert_eq!(
+        q(
+            &db,
+            "SELECT value FROM prefs WHERE store = 'artist_prefs' AND key = 'favorites'"
+        ),
+        vec![row(&[concat!(
+            r#"s:[{"id":"UC1","name":"One","thumbnail":null,"at":4},"#,
+            r#"{"id":"UC2","name":"Two","thumbnail":null,"at":3},"#,
+            r#"{"id":"UC3","name":"Three","thumbnail":null,"at":2},"#,
+            r#"{"id":"UC4","name":"Four","thumbnail":"https://i.ytimg.com/ok","at":1}]"#
+        )])]
+    );
+}
+
+#[test]
+fn f009_ac006_a_folder_that_lists_a_playlist_twice_gives_one_row() {
+    let mut db = db();
+    let text = serde_json::json!({"folders": [
+        {"id": "f1", "name": "F", "playlists": ["PLa", "PLa", "PLb"], "createdAt": 1},
+    ]})
+    .to_string();
+    run(&mut db, &library_only(text), NOW);
+    assert_eq!(
+        q(
+            &db,
+            "SELECT playlist_id FROM folder_playlists WHERE folder_id = 'f1' ORDER BY position"
+        ),
+        vec![row(&["PLa"]), row(&["PLb"])]
+    );
+}
+
+#[test]
+fn f009_ac006_an_existing_folder_is_given_a_repeated_playlist_once() {
+    let mut db = db();
+    exec(
+        &db,
+        "INSERT INTO folders VALUES ('f1', 'F', 1, 7, 0);\
+         INSERT INTO folder_playlists VALUES ('f1', 0, 'PLold');",
+    );
+    let text = serde_json::json!({"folders": [
+        {"id": "f1", "name": "F", "playlists": ["PLa", "PLa"], "createdAt": 1},
+    ]})
+    .to_string();
+    run(&mut db, &library_only(text), NOW);
+    assert_eq!(
+        q(
+            &db,
+            "SELECT playlist_id FROM folder_playlists WHERE folder_id = 'f1' ORDER BY position"
+        ),
+        vec![row(&["PLold"]), row(&["PLa"])]
+    );
+}
+
+#[test]
+fn f009_ac006_a_joined_list_pref_in_the_db_is_cut_to_the_value_limit() {
+    let mut db = db();
+    let mine = format!(
+        r#"s:[{{"id":"m","name":"{}","thumbnail":null}}]"#,
+        "m".repeat(199_900)
+    );
+    exec(
+        &db,
+        &format!("INSERT INTO prefs VALUES ('exclusions', 'songs', '{mine}', 5, 0)"),
+    );
+    let c = BringContent {
+        history: BringHistory::default(),
+        prefs: vec![prism_core::sync::bundle::PrefStore {
+            name: "exclusions".into(),
+            values: vec![(
+                "songs".into(),
+                format!(
+                    r#"s:[{{"id":"n","name":"{}","thumbnail":null}}]"#,
+                    "n".repeat(200)
+                ),
+            )],
+        }],
+        library: None,
+        look: None,
+    };
+    run(&mut db, &c, NOW);
+    let got = q(
+        &db,
+        "SELECT value FROM prefs WHERE store = 'exclusions' AND key = 'songs'",
+    );
+    assert_eq!(got.len(), 1);
+    assert_eq!(
+        got[0][0].encode_utf16().count(),
+        200_000,
+        "the join is cut to MAX_VALUE units"
+    );
+    assert!(got[0][0].starts_with(&mine), "what was there stays first");
 }
