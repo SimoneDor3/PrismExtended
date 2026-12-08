@@ -1,0 +1,15 @@
+{
+  "account": "listener@example.com",
+  "values": {
+    "cookie": "s:SAPISID=PrismTestSapisid0001; __Secure-3PAPISID=PrismTestSapisid0001; SID=PrismTestSid0000000001",
+    "visitor_data": "s:",
+    "data_sync_id": "s:BRAND123||USER456",
+    "auth_user": "i:1",
+    "account_name": "s:Prism Test Listener",
+    "account_email": "s:listener@example.com",
+    "account_avatar": "s:https://example.com/avatars/prism-test-listener.jpg",
+    "account_saved_at": "l:1700000000000",
+    "discord_token": "s:DiscordMustNotArrive01",
+    "lastfm_session": "s:LastfmMustNotArrive01"
+  }
+}
