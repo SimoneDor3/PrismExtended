@@ -855,7 +855,7 @@ enum class TabBarPosition(val label: String) { SIDE(tr(R.string.down_the_side)),
  * (not part of a Look). Nested (see [ShapeLook]).
  */
 data class TvPrefs(
-    /** On a TV, minutes with no remote while music plays before the ambient screen (0: never). */
+    /** On a TV, minutes with no remote while music plays before the ambient screen (0: never, -1: keep the player on). */
     val ambientMinutes: Int = 3,
     /** Phones: while music plays and the phone is charging, the ambient screen instead of the phone sleeping (#265). */
     val deskMode: Boolean = false,
@@ -3323,7 +3323,7 @@ class SettingsRepository(
                 tonearm = p.enum(K.vinylTonearmStyle, d.player.tonearm),
             ),
             tv = TvPrefs(
-                ambientMinutes = (p[K.tvAmbientMinutes] ?: d.tv.ambientMinutes).coerceIn(0, 60),
+                ambientMinutes = (p[K.tvAmbientMinutes] ?: d.tv.ambientMinutes).coerceIn(com.prism.music.ui.tv.AMBIENT_KEEP_PLAYER, 60),
                 deskMode = p[K.deskMode] ?: d.tv.deskMode,
                 lyricsScale = (p[K.tvLyricsScale] ?: d.tv.lyricsScale).coerceIn(0.75f, 1.5f),
             welcomed = p[K.tvWelcomed] ?: d.tv.welcomed,
@@ -4029,7 +4029,7 @@ class SettingsRepository(
     fun setGesturesEverywhere(v: Boolean) = edit { it[K.gesturesEverywhere] = v }
     fun setPageSlide(v: Boolean) = edit { it[K.pageSlide] = v }
     fun setTabBarPosition(v: TabBarPosition) = edit { it[K.tabBarPosition] = v.name }
-    fun setTvAmbientMinutes(v: Int) = edit { it[K.tvAmbientMinutes] = v.coerceIn(0, 60) }
+    fun setTvAmbientMinutes(v: Int) = edit { it[K.tvAmbientMinutes] = v.coerceIn(com.prism.music.ui.tv.AMBIENT_KEEP_PLAYER, 60) }
     fun setDeskMode(v: Boolean) = edit { it[K.deskMode] = v }
     fun setTvLyricsScale(v: Float) = edit { it[K.tvLyricsScale] = v.coerceIn(0.75f, 1.5f) }
     fun setTvBackdropDim(v: Int) = edit { it[K.tvBackdropDim] = v.coerceIn(TvPrefs.DIM_LIGHTER, TvPrefs.DIM_DARKEST) }
