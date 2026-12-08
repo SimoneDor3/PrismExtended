@@ -1,0 +1,2530 @@
+{
+    "color_math": {
+        "to_hsl": [
+            {
+                "in": "#FF7C5CFF",
+                "out": [
+                    251.77917,
+                    1.0,
+                    0.68039215
+                ]
+            },
+            {
+                "in": "#FFFF3B5C",
+                "out": [
+                    349.89795,
+                    1.0,
+                    0.6156863
+                ]
+            },
+            {
+                "in": "#FFFF6B35",
+                "out": [
+                    16.039612,
+                    1.0,
+                    0.6039216
+                ]
+            },
+            {
+                "in": "#FFFFB627",
+                "out": [
+                    39.72223,
+                    1.0,
+                    0.5764706
+                ]
+            },
+            {
+                "in": "#FF2EC27E",
+                "out": [
+                    152.43243,
+                    0.6166667,
+                    0.47058824
+                ]
+            },
+            {
+                "in": "#FF00B4D8",
+                "out": [
+                    190.0,
+                    1.0,
+                    0.42352942
+                ]
+            },
+            {
+                "in": "#FF3A86FF",
+                "out": [
+                    216.85278,
+                    1.0,
+                    0.6137255
+                ]
+            },
+            {
+                "in": "#FFE056FD",
+                "out": [
+                    289.5808,
+                    0.9766082,
+                    0.6647059
+                ]
+            },
+            {
+                "in": "#FFFF5D8F",
+                "out": [
+                    341.48145,
+                    1.0,
+                    0.68235296
+                ]
+            },
+            {
+                "in": "#FF9BE15D",
+                "out": [
+                    91.81818,
+                    0.6875,
+                    0.62352943
+                ]
+            },
+            {
+                "in": "#FFB08968",
+                "out": [
+                    27.5,
+                    0.3130435,
+                    0.54901963
+                ]
+            },
+            {
+                "in": "#FFFFFFFF",
+                "out": [
+                    0.0,
+                    0.0,
+                    1.0
+                ]
+            },
+            {
+                "in": "#FF000000",
+                "out": [
+                    0.0,
+                    0.0,
+                    0.0
+                ]
+            },
+            {
+                "in": "#FFFFFFFF",
+                "out": [
+                    0.0,
+                    0.0,
+                    1.0
+                ]
+            },
+            {
+                "in": "#FF808080",
+                "out": [
+                    0.0,
+                    0.0,
+                    0.5019608
+                ]
+            }
+        ],
+        "to_hsv": [
+            {
+                "in": "#FF7C5CFF",
+                "out": [
+                    251.77917,
+                    0.6392157,
+                    1.0
+                ]
+            },
+            {
+                "in": "#FFFF3B5C",
+                "out": [
+                    349.89795,
+                    0.76862746,
+                    1.0
+                ]
+            },
+            {
+                "in": "#FFFF6B35",
+                "out": [
+                    16.039612,
+                    0.7921569,
+                    1.0
+                ]
+            },
+            {
+                "in": "#FFFFB627",
+                "out": [
+                    39.72223,
+                    0.84705883,
+                    1.0
+                ]
+            },
+            {
+                "in": "#FF2EC27E",
+                "out": [
+                    152.43243,
+                    0.76288664,
+                    0.7607843
+                ]
+            },
+            {
+                "in": "#FF00B4D8",
+                "out": [
+                    190.0,
+                    1.0,
+                    0.84705883
+                ]
+            },
+            {
+                "in": "#FF3A86FF",
+                "out": [
+                    216.85278,
+                    0.77254903,
+                    1.0
+                ]
+            },
+            {
+                "in": "#FFE056FD",
+                "out": [
+                    289.5808,
+                    0.66007906,
+                    0.99215686
+                ]
+            },
+            {
+                "in": "#FFFF5D8F",
+                "out": [
+                    341.48145,
+                    0.6352941,
+                    1.0
+                ]
+            },
+            {
+                "in": "#FF9BE15D",
+                "out": [
+                    91.81818,
+                    0.58666664,
+                    0.88235295
+                ]
+            },
+            {
+                "in": "#FFB08968",
+                "out": [
+                    27.5,
+                    0.4090909,
+                    0.6901961
+                ]
+            },
+            {
+                "in": "#FFFFFFFF",
+                "out": [
+                    0.0,
+                    0.0,
+                    1.0
+                ]
+            },
+            {
+                "in": "#FF000000",
+                "out": [
+                    0.0,
+                    0.0,
+                    0.0
+                ]
+            },
+            {
+                "in": "#FFFFFFFF",
+                "out": [
+                    0.0,
+                    0.0,
+                    1.0
+                ]
+            },
+            {
+                "in": "#FF808080",
+                "out": [
+                    0.0,
+                    0.0,
+                    0.5019608
+                ]
+            }
+        ],
+        "to_hex": [
+            {
+                "in": "#FF7C5CFF",
+                "out": "#7C5CFF"
+            },
+            {
+                "in": "#FFFF3B5C",
+                "out": "#FF3B5C"
+            },
+            {
+                "in": "#FFFF6B35",
+                "out": "#FF6B35"
+            },
+            {
+                "in": "#FFFFB627",
+                "out": "#FFB627"
+            },
+            {
+                "in": "#FF2EC27E",
+                "out": "#2EC27E"
+            },
+            {
+                "in": "#FF00B4D8",
+                "out": "#00B4D8"
+            },
+            {
+                "in": "#FF3A86FF",
+                "out": "#3A86FF"
+            },
+            {
+                "in": "#FFE056FD",
+                "out": "#E056FD"
+            },
+            {
+                "in": "#FFFF5D8F",
+                "out": "#FF5D8F"
+            },
+            {
+                "in": "#FF9BE15D",
+                "out": "#9BE15D"
+            },
+            {
+                "in": "#FFB08968",
+                "out": "#B08968"
+            },
+            {
+                "in": "#FFFFFFFF",
+                "out": "#FFFFFF"
+            },
+            {
+                "in": "#FF000000",
+                "out": "#000000"
+            },
+            {
+                "in": "#FFFFFFFF",
+                "out": "#FFFFFF"
+            },
+            {
+                "in": "#FF808080",
+                "out": "#808080"
+            }
+        ],
+        "from_hsl": [
+            {
+                "in": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "alpha": 255,
+                "out": "#FF000000"
+            },
+            {
+                "in": [
+                    0.0,
+                    1.0,
+                    0.5
+                ],
+                "alpha": 255,
+                "out": "#FFFF0000"
+            },
+            {
+                "in": [
+                    120.0,
+                    1.0,
+                    0.5
+                ],
+                "alpha": 255,
+                "out": "#FF00FF00"
+            },
+            {
+                "in": [
+                    240.0,
+                    1.0,
+                    0.5
+                ],
+                "alpha": 128,
+                "out": "#800000FF"
+            },
+            {
+                "in": [
+                    255.0,
+                    0.14,
+                    0.055
+                ],
+                "alpha": 255,
+                "out": "#FF0D0C10"
+            },
+            {
+                "in": [
+                    255.0,
+                    0.92,
+                    0.76
+                ],
+                "alpha": 255,
+                "out": "#FFA689FA"
+            },
+            {
+                "in": [
+                    30.0,
+                    0.5,
+                    0.25
+                ],
+                "alpha": 255,
+                "out": "#FF604020"
+            },
+            {
+                "in": [
+                    300.0,
+                    0.3,
+                    0.9
+                ],
+                "alpha": 128,
+                "out": "#80EDDEED"
+            },
+            {
+                "in": [
+                    359.0,
+                    0.8,
+                    0.4
+                ],
+                "alpha": 255,
+                "out": "#FFB81417"
+            },
+            {
+                "in": [
+                    60.0,
+                    0.6,
+                    0.6
+                ],
+                "alpha": 255,
+                "out": "#FFD6D65C"
+            },
+            {
+                "in": [
+                    180.0,
+                    0.0,
+                    0.5
+                ],
+                "alpha": 255,
+                "out": "#FF808080"
+            },
+            {
+                "in": [
+                    90.0,
+                    0.25,
+                    0.75
+                ],
+                "alpha": 128,
+                "out": "#80BFCFAF"
+            },
+            {
+                "in": [
+                    210.0,
+                    0.75,
+                    0.2
+                ],
+                "alpha": 255,
+                "out": "#FF0D3359"
+            },
+            {
+                "in": [
+                    15.0,
+                    0.35,
+                    0.95
+                ],
+                "alpha": 255,
+                "out": "#FFF7F0EE"
+            },
+            {
+                "in": [
+                    270.0,
+                    0.9,
+                    0.1
+                ],
+                "alpha": 255,
+                "out": "#FF1A0330"
+            },
+            {
+                "in": [
+                    45.0,
+                    0.45,
+                    0.55
+                ],
+                "alpha": 128,
+                "out": "#80C0A659"
+            },
+            {
+                "in": [
+                    330.0,
+                    0.65,
+                    0.35
+                ],
+                "alpha": 255,
+                "out": "#FF931F59"
+            },
+            {
+                "in": [
+                    135.0,
+                    0.15,
+                    0.65
+                ],
+                "alpha": 255,
+                "out": "#FF98B39F"
+            },
+            {
+                "in": [
+                    225.0,
+                    0.55,
+                    0.85
+                ],
+                "alpha": 255,
+                "out": "#FFC4CEEE"
+            },
+            {
+                "in": [
+                    0.0,
+                    1.0,
+                    1.0
+                ],
+                "alpha": 128,
+                "out": "#80FFFFFF"
+            }
+        ],
+        "from_hsv": [
+            {
+                "in": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "alpha": 255,
+                "out": "#FF000000"
+            },
+            {
+                "in": [
+                    0.0,
+                    1.0,
+                    0.5
+                ],
+                "alpha": 255,
+                "out": "#FF800000"
+            },
+            {
+                "in": [
+                    120.0,
+                    1.0,
+                    0.5
+                ],
+                "alpha": 255,
+                "out": "#FF008000"
+            },
+            {
+                "in": [
+                    240.0,
+                    1.0,
+                    0.5
+                ],
+                "alpha": 128,
+                "out": "#80000080"
+            },
+            {
+                "in": [
+                    255.0,
+                    0.14,
+                    0.055
+                ],
+                "alpha": 255,
+                "out": "#FF0D0C0E"
+            },
+            {
+                "in": [
+                    255.0,
+                    0.92,
+                    0.76
+                ],
+                "alpha": 255,
+                "out": "#FF3C10C2"
+            },
+            {
+                "in": [
+                    30.0,
+                    0.5,
+                    0.25
+                ],
+                "alpha": 255,
+                "out": "#FF403020"
+            },
+            {
+                "in": [
+                    300.0,
+                    0.3,
+                    0.9
+                ],
+                "alpha": 128,
+                "out": "#80E6A1E6"
+            },
+            {
+                "in": [
+                    359.0,
+                    0.8,
+                    0.4
+                ],
+                "alpha": 255,
+                "out": "#FF661416"
+            },
+            {
+                "in": [
+                    60.0,
+                    0.6,
+                    0.6
+                ],
+                "alpha": 255,
+                "out": "#FF99993D"
+            },
+            {
+                "in": [
+                    180.0,
+                    0.0,
+                    0.5
+                ],
+                "alpha": 255,
+                "out": "#FF808080"
+            },
+            {
+                "in": [
+                    90.0,
+                    0.25,
+                    0.75
+                ],
+                "alpha": 128,
+                "out": "#80A7BF8F"
+            },
+            {
+                "in": [
+                    210.0,
+                    0.75,
+                    0.2
+                ],
+                "alpha": 255,
+                "out": "#FF0D2033"
+            },
+            {
+                "in": [
+                    15.0,
+                    0.35,
+                    0.95
+                ],
+                "alpha": 255,
+                "out": "#FFF2B39D"
+            },
+            {
+                "in": [
+                    270.0,
+                    0.9,
+                    0.1
+                ],
+                "alpha": 255,
+                "out": "#FF0E031A"
+            },
+            {
+                "in": [
+                    45.0,
+                    0.45,
+                    0.55
+                ],
+                "alpha": 128,
+                "out": "#808C7C4D"
+            },
+            {
+                "in": [
+                    330.0,
+                    0.65,
+                    0.35
+                ],
+                "alpha": 255,
+                "out": "#FF591F3C"
+            },
+            {
+                "in": [
+                    135.0,
+                    0.15,
+                    0.65
+                ],
+                "alpha": 255,
+                "out": "#FF8DA693"
+            },
+            {
+                "in": [
+                    225.0,
+                    0.55,
+                    0.85
+                ],
+                "alpha": 255,
+                "out": "#FF627FD9"
+            },
+            {
+                "in": [
+                    0.0,
+                    1.0,
+                    1.0
+                ],
+                "alpha": 128,
+                "out": "#80FF0000"
+            }
+        ],
+        "contrast": [
+            {
+                "a": "#FFFFFFFF",
+                "b": "#FF000000",
+                "out": 21.0
+            },
+            {
+                "a": "#FF7C5CFF",
+                "b": "#FF0E0D12",
+                "out": 4.453438163101609
+            },
+            {
+                "a": "#FF808080",
+                "b": "#FF808080",
+                "out": 1.0
+            },
+            {
+                "a": "#FFF2F2F2",
+                "b": "#FF0E0D12",
+                "out": 17.289280207065687
+            },
+            {
+                "a": "#FF38F0A0",
+                "b": "#FFFFFFFF",
+                "out": 1.4851696329243727
+            },
+            {
+                "a": "#FFFF8A9B",
+                "b": "#FF0E0D12",
+                "out": 8.62756319146859
+            },
+            {
+                "a": "#FF1E8E6E",
+                "b": "#FFFFFFFF",
+                "out": 4.078016677049735
+            },
+            {
+                "a": "#FF3A86FF",
+                "b": "#FF101010",
+                "out": 5.467362419846925
+            },
+            {
+                "a": "#FFFFE066",
+                "b": "#FFFAFAFA",
+                "out": 1.2491812106828695
+            },
+            {
+                "a": "#FF202020",
+                "b": "#FF303030",
+                "out": 1.2345141133486428
+            }
+        ],
+        "mix": [
+            {
+                "a": "#FFFFFFFF",
+                "b": "#FF000000",
+                "t": 0.0,
+                "out": "#FFFFFFFF"
+            },
+            {
+                "a": "#FF7C5CFF",
+                "b": "#FF0E0D12",
+                "t": 0.25,
+                "out": "#FF6148C4"
+            },
+            {
+                "a": "#FF808080",
+                "b": "#FF808080",
+                "t": 0.5,
+                "out": "#FF808080"
+            },
+            {
+                "a": "#FFF2F2F2",
+                "b": "#FF0E0D12",
+                "t": 0.75,
+                "out": "#FF47464A"
+            },
+            {
+                "a": "#FF38F0A0",
+                "b": "#FFFFFFFF",
+                "t": 1.0,
+                "out": "#FFFFFFFF"
+            },
+            {
+                "a": "#FFFF8A9B",
+                "b": "#FF0E0D12",
+                "t": 0.0,
+                "out": "#FFFF8A9B"
+            },
+            {
+                "a": "#FF1E8E6E",
+                "b": "#FFFFFFFF",
+                "t": 0.25,
+                "out": "#FF56AA92"
+            },
+            {
+                "a": "#FF3A86FF",
+                "b": "#FF101010",
+                "t": 0.5,
+                "out": "#FF254B88"
+            },
+            {
+                "a": "#FFFFE066",
+                "b": "#FFFAFAFA",
+                "t": 0.75,
+                "out": "#FFFBF4D5"
+            },
+            {
+                "a": "#FF202020",
+                "b": "#FF303030",
+                "t": 1.0,
+                "out": "#FF303030"
+            }
+        ],
+        "parse_hex": [
+            {
+                "in": "#38F",
+                "out": "#FF3388FF"
+            },
+            {
+                "in": "3a86ff",
+                "out": "#FF3A86FF"
+            },
+            {
+                "in": "#803A86FF",
+                "out": "#803A86FF"
+            },
+            {
+                "in": "#12",
+                "out": null
+            },
+            {
+                "in": "zz",
+                "out": null
+            }
+        ]
+    },
+    "schemes": [
+        {
+            "seed": "#FF7C5CFF",
+            "dark": true,
+            "pure_black": false,
+            "roles": {
+                "primary": "#FFA089FA",
+                "on_primary": "#FF100345",
+                "primary_container": "#FF2C1881",
+                "on_primary_container": "#FFDFD8FD",
+                "inverse_primary": "#FF2F09CE",
+                "secondary": "#FFB6AED6",
+                "on_secondary": "#FF211C36",
+                "secondary_container": "#FF373055",
+                "on_secondary_container": "#FFE7E4F1",
+                "tertiary": "#FFE3A8E6",
+                "on_tertiary": "#FF3D123F",
+                "tertiary_container": "#FF652768",
+                "on_tertiary_container": "#FFF5DFF6",
+                "background": "#FF0D0C10",
+                "on_background": "#FFECEBEF",
+                "surface": "#FF0D0C10",
+                "on_surface": "#FFECEBEF",
+                "surface_variant": "#FF2E2B3B",
+                "on_surface_variant": "#FFB8B5C5",
+                "surface_tint": "#FFA089FA",
+                "inverse_surface": "#FFE9E9ED",
+                "inverse_on_surface": "#FF1D1C22",
+                "outline": "#FF6C677E",
+                "outline_variant": "#FF3E3C49",
+                "surface_bright": "#FF2F2C3A",
+                "surface_dim": "#FF0D0C10",
+                "surface_container_lowest": "#FF09090C",
+                "surface_container_low": "#FF141319",
+                "surface_container": "#FF18171F",
+                "surface_container_high": "#FF1F1E27",
+                "surface_container_highest": "#FF262430"
+            }
+        },
+        {
+            "seed": "#FF7C5CFF",
+            "dark": false,
+            "pure_black": false,
+            "roles": {
+                "primary": "#FF2F09CE",
+                "on_primary": "#FFFFFFFF",
+                "primary_container": "#FFD7CEFD",
+                "on_primary_container": "#FF100345",
+                "inverse_primary": "#FFA893FB",
+                "secondary": "#FF554A82",
+                "on_secondary": "#FFFFFFFF",
+                "secondary_container": "#FFE0DCEF",
+                "on_secondary_container": "#FF1D182F",
+                "tertiary": "#FF982E9E",
+                "on_tertiary": "#FFFFFFFF",
+                "tertiary_container": "#FFF2D7F4",
+                "on_tertiary_container": "#FF351037",
+                "background": "#FFFAFAFC",
+                "on_background": "#FF18171C",
+                "surface": "#FFFAFAFC",
+                "on_surface": "#FF18171C",
+                "surface_variant": "#FFE6E4EC",
+                "on_surface_variant": "#FF514E5F",
+                "surface_tint": "#FF2F09CE",
+                "inverse_surface": "#FF2B2932",
+                "inverse_on_surface": "#FFF1F1F4",
+                "outline": "#FF7D7891",
+                "outline_variant": "#FFCECDD6",
+                "surface_bright": "#FFFAFAFC",
+                "surface_dim": "#FFDEDCE5",
+                "surface_container_lowest": "#FFFFFFFF",
+                "surface_container_low": "#FFF4F3F9",
+                "surface_container": "#FFF0EFF6",
+                "surface_container_high": "#FFEAE9F2",
+                "surface_container_highest": "#FFE4E1EC"
+            }
+        },
+        {
+            "seed": "#FFFF3B5C",
+            "dark": true,
+            "pure_black": false,
+            "roles": {
+                "primary": "#FFFA899C",
+                "on_primary": "#FF45030E",
+                "primary_container": "#FF811829",
+                "on_primary_container": "#FFFDD8DE",
+                "inverse_primary": "#FFCE092A",
+                "secondary": "#FFD6AEB5",
+                "on_secondary": "#FF361C20",
+                "secondary_container": "#FF553036",
+                "on_secondary_container": "#FFF1E4E6",
+                "tertiary": "#FFE6CCA8",
+                "on_tertiary": "#FF3F2C12",
+                "tertiary_container": "#FF684D27",
+                "on_tertiary_container": "#FFF6ECDF",
+                "background": "#FF100C0D",
+                "on_background": "#FFEFEBEC",
+                "surface": "#FF100C0D",
+                "on_surface": "#FFEFEBEC",
+                "surface_variant": "#FF3B2B2E",
+                "on_surface_variant": "#FFC5B5B7",
+                "surface_tint": "#FFFA899C",
+                "inverse_surface": "#FFEDE9E9",
+                "inverse_on_surface": "#FF221C1D",
+                "outline": "#FF7E676B",
+                "outline_variant": "#FF493C3E",
+                "surface_bright": "#FF3A2C2E",
+                "surface_dim": "#FF100C0D",
+                "surface_container_lowest": "#FF0C0909",
+                "surface_container_low": "#FF191314",
+                "surface_container": "#FF1F1718",
+                "surface_container_high": "#FF271E1F",
+                "surface_container_highest": "#FF302426"
+            }
+        },
+        {
+            "seed": "#FFFF3B5C",
+            "dark": false,
+            "pure_black": false,
+            "roles": {
+                "primary": "#FFCE092A",
+                "on_primary": "#FFFFFFFF",
+                "primary_container": "#FFFDCED6",
+                "on_primary_container": "#FF45030E",
+                "inverse_primary": "#FFFB93A5",
+                "secondary": "#FF824A53",
+                "on_secondary": "#FFFFFFFF",
+                "secondary_container": "#FFEFDCDF",
+                "on_secondary_container": "#FF2F181C",
+                "tertiary": "#FF986B2C",
+                "on_tertiary": "#FFFFFFFF",
+                "tertiary_container": "#FFF4E8D7",
+                "on_tertiary_container": "#FF372710",
+                "background": "#FFFCFAFA",
+                "on_background": "#FF1C1718",
+                "surface": "#FFFCFAFA",
+                "on_surface": "#FF1C1718",
+                "surface_variant": "#FFECE4E5",
+                "on_surface_variant": "#FF5F4E51",
+                "surface_tint": "#FFCE092A",
+                "inverse_surface": "#FF32292B",
+                "inverse_on_surface": "#FFF4F1F1",
+                "outline": "#FF91787C",
+                "outline_variant": "#FFD6CDCE",
+                "surface_bright": "#FFFCFAFA",
+                "surface_dim": "#FFE5DCDD",
+                "surface_container_lowest": "#FFFFFFFF",
+                "surface_container_low": "#FFF9F3F4",
+                "surface_container": "#FFF6EFF0",
+                "surface_container_high": "#FFF2E9EA",
+                "surface_container_highest": "#FFECE1E3"
+            }
+        },
+        {
+            "seed": "#FFFF6B35",
+            "dark": true,
+            "pure_black": false,
+            "roles": {
+                "primary": "#FFFAA889",
+                "on_primary": "#FF451403",
+                "primary_container": "#FF813418",
+                "on_primary_container": "#FFFDE2D8",
+                "inverse_primary": "#FFCE3D09",
+                "secondary": "#FFD6B9AE",
+                "on_secondary": "#FF36231C",
+                "secondary_container": "#FF553A30",
+                "on_secondary_container": "#FFF1E8E4",
+                "tertiary": "#FFE5E6A8",
+                "on_tertiary": "#FF3F3F12",
+                "tertiary_container": "#FF676827",
+                "on_tertiary_container": "#FFF5F6DF",
+                "background": "#FF100D0C",
+                "on_background": "#FFEFECEB",
+                "surface": "#FF100D0C",
+                "on_surface": "#FFEFECEB",
+                "surface_variant": "#FF3B2F2B",
+                "on_surface_variant": "#FFC5B9B5",
+                "surface_tint": "#FFFAA889",
+                "inverse_surface": "#FFEDEAE9",
+                "inverse_on_surface": "#FF221D1C",
+                "outline": "#FF7E6D67",
+                "outline_variant": "#FF493F3C",
+                "surface_bright": "#FF3A302C",
+                "surface_dim": "#FF100D0C",
+                "surface_container_lowest": "#FF0C0A09",
+                "surface_container_low": "#FF191413",
+                "surface_container": "#FF1F1917",
+                "surface_container_high": "#FF27201E",
+                "surface_container_highest": "#FF302724"
+            }
+        },
+        {
+            "seed": "#FFFF6B35",
+            "dark": false,
+            "pure_black": false,
+            "roles": {
+                "primary": "#FFCE3D09",
+                "on_primary": "#FFFFFFFF",
+                "primary_container": "#FFFDDBCE",
+                "on_primary_container": "#FF451403",
+                "inverse_primary": "#FFFBAF93",
+                "secondary": "#FF82594A",
+                "on_secondary": "#FFFFFFFF",
+                "secondary_container": "#FFEFE1DC",
+                "on_secondary_container": "#FF2F1E18",
+                "tertiary": "#FF777823",
+                "on_tertiary": "#FFFFFFFF",
+                "tertiary_container": "#FFF3F4D7",
+                "on_tertiary_container": "#FF373710",
+                "background": "#FFFCFBFA",
+                "on_background": "#FF1C1817",
+                "surface": "#FFFCFBFA",
+                "on_surface": "#FF1C1817",
+                "surface_variant": "#FFECE6E4",
+                "on_surface_variant": "#FF5F534E",
+                "surface_tint": "#FFCE3D09",
+                "inverse_surface": "#FF322C29",
+                "inverse_on_surface": "#FFF4F2F1",
+                "outline": "#FF917F78",
+                "outline_variant": "#FFD6CFCD",
+                "surface_bright": "#FFFCFBFA",
+                "surface_dim": "#FFE5DEDC",
+                "surface_container_lowest": "#FFFFFFFF",
+                "surface_container_low": "#FFF9F5F3",
+                "surface_container": "#FFF6F1EF",
+                "surface_container_high": "#FFF2EBE9",
+                "surface_container_highest": "#FFECE4E1"
+            }
+        },
+        {
+            "seed": "#FFFFB627",
+            "dark": true,
+            "pure_black": false,
+            "roles": {
+                "primary": "#FFFAD489",
+                "on_primary": "#FF452E03",
+                "primary_container": "#FF815E18",
+                "on_primary_container": "#FFFDF1D8",
+                "inverse_primary": "#FFCE8B09",
+                "secondary": "#FFD6C8AE",
+                "on_secondary": "#FF362D1C",
+                "secondary_container": "#FF554830",
+                "on_secondary_container": "#FFF1EDE4",
+                "tertiary": "#FFCCE6A8",
+                "on_tertiary": "#FF2D3F12",
+                "tertiary_container": "#FF4D6827",
+                "on_tertiary_container": "#FFEDF6DF",
+                "background": "#FF100F0C",
+                "on_background": "#FFEFEEEB",
+                "surface": "#FF100F0C",
+                "on_surface": "#FFEFEEEB",
+                "surface_variant": "#FF3B352B",
+                "on_surface_variant": "#FFC5BFB5",
+                "surface_tint": "#FFFAD489",
+                "inverse_surface": "#FFEDEBE9",
+                "inverse_on_surface": "#FF22201C",
+                "outline": "#FF7E7667",
+                "outline_variant": "#FF49443C",
+                "surface_bright": "#FF3A352C",
+                "surface_dim": "#FF100F0C",
+                "surface_container_lowest": "#FF0C0B09",
+                "surface_container_low": "#FF191713",
+                "surface_container": "#FF1F1C17",
+                "surface_container_high": "#FF27241E",
+                "surface_container_highest": "#FF302C24"
+            }
+        },
+        {
+            "seed": "#FFFFB627",
+            "dark": false,
+            "pure_black": false,
+            "roles": {
+                "primary": "#FF9E6A07",
+                "on_primary": "#FFFFFFFF",
+                "primary_container": "#FFFDEDCE",
+                "on_primary_container": "#FF452E03",
+                "inverse_primary": "#FFFBD893",
+                "secondary": "#FF826F4A",
+                "on_secondary": "#FFFFFFFF",
+                "secondary_container": "#FFEFE9DC",
+                "on_secondary_container": "#FF2F2718",
+                "tertiary": "#FF5A7F25",
+                "on_tertiary": "#FFFFFFFF",
+                "tertiary_container": "#FFE8F4D7",
+                "on_tertiary_container": "#FF273710",
+                "background": "#FFFCFCFA",
+                "on_background": "#FF1C1A17",
+                "surface": "#FFFCFCFA",
+                "on_surface": "#FF1C1A17",
+                "surface_variant": "#FFECE9E4",
+                "on_surface_variant": "#FF5F5A4E",
+                "surface_tint": "#FF9E6A07",
+                "inverse_surface": "#FF322F29",
+                "inverse_on_surface": "#FFF4F3F1",
+                "outline": "#FF918978",
+                "outline_variant": "#FFD6D3CD",
+                "surface_bright": "#FFFCFCFA",
+                "surface_dim": "#FFE5E2DC",
+                "surface_container_lowest": "#FFFFFFFF",
+                "surface_container_low": "#FFF9F7F3",
+                "surface_container": "#FFF6F3EF",
+                "surface_container_high": "#FFF2EFE9",
+                "surface_container_highest": "#FFECE9E1"
+            }
+        },
+        {
+            "seed": "#FF2EC27E",
+            "dark": true,
+            "pure_black": false,
+            "roles": {
+                "primary": "#FF9CE8C5",
+                "on_primary": "#FF0E3A25",
+                "primary_container": "#FF29704F",
+                "on_primary_container": "#FFDEF7EC",
+                "inverse_primary": "#FF29AD70",
+                "secondary": "#FFB5CFC3",
+                "on_secondary": "#FF20322A",
+                "secondary_container": "#FF364F43",
+                "on_secondary_container": "#FFE6EFEB",
+                "tertiary": "#FFB2D0DC",
+                "on_tertiary": "#FF1A2F38",
+                "tertiary_container": "#FF31515D",
+                "on_tertiary_container": "#FFE3EEF2",
+                "background": "#FF0C100E",
+                "on_background": "#FFEBEFED",
+                "surface": "#FF0C100E",
+                "on_surface": "#FFEBEFED",
+                "surface_variant": "#FF2B3B34",
+                "on_surface_variant": "#FFB5C5BD",
+                "surface_tint": "#FF9CE8C5",
+                "inverse_surface": "#FFE9EDEB",
+                "inverse_on_surface": "#FF1C221F",
+                "outline": "#FF677E74",
+                "outline_variant": "#FF3C4943",
+                "surface_bright": "#FF2C3A34",
+                "surface_dim": "#FF0C100E",
+                "surface_container_lowest": "#FF090C0A",
+                "surface_container_low": "#FF131916",
+                "surface_container": "#FF171F1B",
+                "surface_container_high": "#FF1E2723",
+                "surface_container_highest": "#FF24302B"
+            }
+        },
+        {
+            "seed": "#FF2EC27E",
+            "dark": false,
+            "pure_black": false,
+            "roles": {
+                "primary": "#FF1F8456",
+                "on_primary": "#FFFFFFFF",
+                "primary_container": "#FFD6F5E7",
+                "on_primary_container": "#FF0E3A25",
+                "inverse_primary": "#FFA4E9CA",
+                "secondary": "#FF537968",
+                "on_secondary": "#FFFFFFFF",
+                "secondary_container": "#FFDFECE6",
+                "on_secondary_container": "#FF1C2B24",
+                "tertiary": "#FF40768C",
+                "on_tertiary": "#FFFFFFFF",
+                "tertiary_container": "#FFDCE9EF",
+                "on_tertiary_container": "#FF162931",
+                "background": "#FFFAFCFB",
+                "on_background": "#FF171C1A",
+                "surface": "#FFFAFCFB",
+                "on_surface": "#FF171C1A",
+                "surface_variant": "#FFE4ECE8",
+                "on_surface_variant": "#FF4E5F57",
+                "surface_tint": "#FF1F8456",
+                "inverse_surface": "#FF29322E",
+                "inverse_on_surface": "#FFF1F4F2",
+                "outline": "#FF789186",
+                "outline_variant": "#FFCDD6D1",
+                "surface_bright": "#FFFAFCFB",
+                "surface_dim": "#FFDCE5E1",
+                "surface_container_lowest": "#FFFFFFFF",
+                "surface_container_low": "#FFF3F9F6",
+                "surface_container": "#FFEFF6F3",
+                "surface_container_high": "#FFE9F2EE",
+                "surface_container_highest": "#FFE1ECE7"
+            }
+        },
+        {
+            "seed": "#FF00B4D8",
+            "dark": true,
+            "pure_black": false,
+            "roles": {
+                "primary": "#FF89E7FA",
+                "on_primary": "#FF033A45",
+                "primary_container": "#FF187081",
+                "on_primary_container": "#FFD8F7FD",
+                "inverse_primary": "#FF09ADCE",
+                "secondary": "#FFAECFD6",
+                "on_secondary": "#FF1C3236",
+                "secondary_container": "#FF304E55",
+                "on_secondary_container": "#FFE4EFF1",
+                "tertiary": "#FFA8ADE6",
+                "on_tertiary": "#FF12163F",
+                "tertiary_container": "#FF272C68",
+                "on_tertiary_container": "#FFDFE1F6",
+                "background": "#FF0C0F10",
+                "on_background": "#FFEBEEEF",
+                "surface": "#FF0C0F10",
+                "on_surface": "#FFEBEEEF",
+                "surface_variant": "#FF2B383B",
+                "on_surface_variant": "#FFB5C2C5",
+                "surface_tint": "#FF89E7FA",
+                "inverse_surface": "#FFE9ECED",
+                "inverse_on_surface": "#FF1C2122",
+                "outline": "#FF677A7E",
+                "outline_variant": "#FF3C4749",
+                "surface_bright": "#FF2C383A",
+                "surface_dim": "#FF0C0F10",
+                "surface_container_lowest": "#FF090B0C",
+                "surface_container_low": "#FF131819",
+                "surface_container": "#FF171D1F",
+                "surface_container_high": "#FF1E2627",
+                "surface_container_highest": "#FF242E30"
+            }
+        },
+        {
+            "seed": "#FF00B4D8",
+            "dark": false,
+            "pure_black": false,
+            "roles": {
+                "primary": "#FF077F98",
+                "on_primary": "#FFFFFFFF",
+                "primary_container": "#FFCEF5FD",
+                "on_primary_container": "#FF033A45",
+                "inverse_primary": "#FF93E9FB",
+                "secondary": "#FF4A7982",
+                "on_secondary": "#FFFFFFFF",
+                "secondary_container": "#FFDCECEF",
+                "on_secondary_container": "#FF182B2F",
+                "tertiary": "#FF2E379E",
+                "on_tertiary": "#FFFFFFFF",
+                "tertiary_container": "#FFD7DAF4",
+                "on_tertiary_container": "#FF101337",
+                "background": "#FFFAFCFC",
+                "on_background": "#FF171B1C",
+                "surface": "#FFFAFCFC",
+                "on_surface": "#FF171B1C",
+                "surface_variant": "#FFE4EBEC",
+                "on_surface_variant": "#FF4E5C5F",
+                "surface_tint": "#FF077F98",
+                "inverse_surface": "#FF293132",
+                "inverse_on_surface": "#FFF1F3F4",
+                "outline": "#FF788D91",
+                "outline_variant": "#FFCDD4D6",
+                "surface_bright": "#FFFAFCFC",
+                "surface_dim": "#FFDCE3E5",
+                "surface_container_lowest": "#FFFFFFFF",
+                "surface_container_low": "#FFF3F8F9",
+                "surface_container": "#FFEFF5F6",
+                "surface_container_high": "#FFE9F0F2",
+                "surface_container_highest": "#FFE1EAEC"
+            }
+        },
+        {
+            "seed": "#FF3A86FF",
+            "dark": true,
+            "pure_black": false,
+            "roles": {
+                "primary": "#FF89B5FA",
+                "on_primary": "#FF031C45",
+                "primary_container": "#FF184081",
+                "on_primary_container": "#FFD8E6FD",
+                "inverse_primary": "#FF0955CE",
+                "secondary": "#FFAEBDD6",
+                "on_secondary": "#FF1C2636",
+                "secondary_container": "#FF303E55",
+                "on_secondary_container": "#FFE4E9F1",
+                "tertiary": "#FFBEA8E6",
+                "on_tertiary": "#FF23123F",
+                "tertiary_container": "#FF3E2768",
+                "on_tertiary_container": "#FFE8DFF6",
+                "background": "#FF0C0E10",
+                "on_background": "#FFEBEDEF",
+                "surface": "#FF0C0E10",
+                "on_surface": "#FFEBEDEF",
+                "surface_variant": "#FF2B313B",
+                "on_surface_variant": "#FFB5BBC5",
+                "surface_tint": "#FF89B5FA",
+                "inverse_surface": "#FFE9EAED",
+                "inverse_on_surface": "#FF1C1E22",
+                "outline": "#FF67707E",
+                "outline_variant": "#FF3C4149",
+                "surface_bright": "#FF2C313A",
+                "surface_dim": "#FF0C0E10",
+                "surface_container_lowest": "#FF090A0C",
+                "surface_container_low": "#FF131519",
+                "surface_container": "#FF171A1F",
+                "surface_container_high": "#FF1E2127",
+                "surface_container_highest": "#FF242930"
+            }
+        },
+        {
+            "seed": "#FF3A86FF",
+            "dark": false,
+            "pure_black": false,
+            "roles": {
+                "primary": "#FF0955CE",
+                "on_primary": "#FFFFFFFF",
+                "primary_container": "#FFCEE0FD",
+                "on_primary_container": "#FF031C45",
+                "inverse_primary": "#FF93BBFB",
+                "secondary": "#FF4A6082",
+                "on_secondary": "#FFFFFFFF",
+                "secondary_container": "#FFDCE3EF",
+                "on_secondary_container": "#FF18212F",
+                "tertiary": "#FF572E9E",
+                "on_tertiary": "#FFFFFFFF",
+                "tertiary_container": "#FFE2D7F4",
+                "on_tertiary_container": "#FF1E1037",
+                "background": "#FFFAFBFC",
+                "on_background": "#FF17191C",
+                "surface": "#FFFAFBFC",
+                "on_surface": "#FF17191C",
+                "surface_variant": "#FFE4E7EC",
+                "on_surface_variant": "#FF4E555F",
+                "surface_tint": "#FF0955CE",
+                "inverse_surface": "#FF292D32",
+                "inverse_on_surface": "#FFF1F2F4",
+                "outline": "#FF788291",
+                "outline_variant": "#FFCDD0D6",
+                "surface_bright": "#FFFAFBFC",
+                "surface_dim": "#FFDCDFE5",
+                "surface_container_lowest": "#FFFFFFFF",
+                "surface_container_low": "#FFF3F5F9",
+                "surface_container": "#FFEFF1F6",
+                "surface_container_high": "#FFE9ECF2",
+                "surface_container_highest": "#FFE1E6EC"
+            }
+        },
+        {
+            "seed": "#FFE056FD",
+            "dark": true,
+            "pure_black": false,
+            "roles": {
+                "primary": "#FFE789FA",
+                "on_primary": "#FF390345",
+                "primary_container": "#FF6F1881",
+                "on_primary_container": "#FFF7D8FD",
+                "inverse_primary": "#FFAB09CE",
+                "secondary": "#FFCFAED6",
+                "on_secondary": "#FF311C36",
+                "secondary_container": "#FF4E3055",
+                "on_secondary_container": "#FFEFE4F1",
+                "tertiary": "#FFE6A8C2",
+                "on_tertiary": "#FF3F1225",
+                "tertiary_container": "#FF682742",
+                "on_tertiary_container": "#FFF6DFE9",
+                "background": "#FF0F0C10",
+                "on_background": "#FFEEEBEF",
+                "surface": "#FF0F0C10",
+                "on_surface": "#FFEEEBEF",
+                "surface_variant": "#FF382B3B",
+                "on_surface_variant": "#FFC2B5C5",
+                "surface_tint": "#FFE789FA",
+                "inverse_surface": "#FFECE9ED",
+                "inverse_on_surface": "#FF211C22",
+                "outline": "#FF7A677E",
+                "outline_variant": "#FF473C49",
+                "surface_bright": "#FF382C3A",
+                "surface_dim": "#FF0F0C10",
+                "surface_container_lowest": "#FF0B090C",
+                "surface_container_low": "#FF181319",
+                "surface_container": "#FF1D171F",
+                "surface_container_high": "#FF261E27",
+                "surface_container_highest": "#FF2E2430"
+            }
+        },
+        {
+            "seed": "#FFE056FD",
+            "dark": false,
+            "pure_black": false,
+            "roles": {
+                "primary": "#FFAB09CE",
+                "on_primary": "#FFFFFFFF",
+                "primary_container": "#FFF5CEFD",
+                "on_primary_container": "#FF390345",
+                "inverse_primary": "#FFE993FB",
+                "secondary": "#FF784A82",
+                "on_secondary": "#FFFFFFFF",
+                "secondary_container": "#FFECDCEF",
+                "on_secondary_container": "#FF2B182F",
+                "tertiary": "#FF9E2E5D",
+                "on_tertiary": "#FFFFFFFF",
+                "tertiary_container": "#FFF4D7E3",
+                "on_tertiary_container": "#FF371021",
+                "background": "#FFFCFAFC",
+                "on_background": "#FF1B171C",
+                "surface": "#FFFCFAFC",
+                "on_surface": "#FF1B171C",
+                "surface_variant": "#FFEBE4EC",
+                "on_surface_variant": "#FF5C4E5F",
+                "surface_tint": "#FFAB09CE",
+                "inverse_surface": "#FF312932",
+                "inverse_on_surface": "#FFF3F1F4",
+                "outline": "#FF8D7891",
+                "outline_variant": "#FFD4CDD6",
+                "surface_bright": "#FFFCFAFC",
+                "surface_dim": "#FFE3DCE5",
+                "surface_container_lowest": "#FFFFFFFF",
+                "surface_container_low": "#FFF8F3F9",
+                "surface_container": "#FFF5EFF6",
+                "surface_container_high": "#FFF0E9F2",
+                "surface_container_highest": "#FFEAE1EC"
+            }
+        },
+        {
+            "seed": "#FFFF5D8F",
+            "dark": true,
+            "pure_black": false,
+            "roles": {
+                "primary": "#FFFA89AC",
+                "on_primary": "#FF450317",
+                "primary_container": "#FF811838",
+                "on_primary_container": "#FFFDD8E3",
+                "inverse_primary": "#FFCE0945",
+                "secondary": "#FFD6AEBA",
+                "on_secondary": "#FF361C24",
+                "secondary_container": "#FF55303B",
+                "on_secondary_container": "#FFF1E4E8",
+                "tertiary": "#FFE6C3A8",
+                "on_tertiary": "#FF3F2612",
+                "tertiary_container": "#FF684427",
+                "on_tertiary_container": "#FFF6E9DF",
+                "background": "#FF100C0D",
+                "on_background": "#FFEFEBEC",
+                "surface": "#FF100C0D",
+                "on_surface": "#FFEFEBEC",
+                "surface_variant": "#FF3B2B30",
+                "on_surface_variant": "#FFC5B5BA",
+                "surface_tint": "#FFFA89AC",
+                "inverse_surface": "#FFEDE9EA",
+                "inverse_on_surface": "#FF221C1D",
+                "outline": "#FF7E676E",
+                "outline_variant": "#FF493C40",
+                "surface_bright": "#FF3A2C30",
+                "surface_dim": "#FF100C0D",
+                "surface_container_lowest": "#FF0C090A",
+                "surface_container_low": "#FF191315",
+                "surface_container": "#FF1F1719",
+                "surface_container_high": "#FF271E21",
+                "surface_container_highest": "#FF302428"
+            }
+        },
+        {
+            "seed": "#FFFF5D8F",
+            "dark": false,
+            "pure_black": false,
+            "roles": {
+                "primary": "#FFCE0945",
+                "on_primary": "#FFFFFFFF",
+                "primary_container": "#FFFDCEDD",
+                "on_primary_container": "#FF450317",
+                "inverse_primary": "#FFFB93B3",
+                "secondary": "#FF824A5B",
+                "on_secondary": "#FFFFFFFF",
+                "secondary_container": "#FFEFDCE2",
+                "on_secondary_container": "#FF2F181F",
+                "tertiary": "#FF9E5F2E",
+                "on_tertiary": "#FFFFFFFF",
+                "tertiary_container": "#FFF4E4D7",
+                "on_tertiary_container": "#FF372110",
+                "background": "#FFFCFAFB",
+                "on_background": "#FF1C1719",
+                "surface": "#FFFCFAFB",
+                "on_surface": "#FF1C1719",
+                "surface_variant": "#FFECE4E6",
+                "on_surface_variant": "#FF5F4E53",
+                "surface_tint": "#FFCE0945",
+                "inverse_surface": "#FF32292C",
+                "inverse_on_surface": "#FFF4F1F2",
+                "outline": "#FF917880",
+                "outline_variant": "#FFD6CDCF",
+                "surface_bright": "#FFFCFAFB",
+                "surface_dim": "#FFE5DCDF",
+                "surface_container_lowest": "#FFFFFFFF",
+                "surface_container_low": "#FFF9F3F5",
+                "surface_container": "#FFF6EFF1",
+                "surface_container_high": "#FFF2E9EB",
+                "surface_container_highest": "#FFECE1E5"
+            }
+        },
+        {
+            "seed": "#FF9BE15D",
+            "dark": true,
+            "pure_black": false,
+            "roles": {
+                "primary": "#FFBFEC98",
+                "on_primary": "#FF223C0B",
+                "primary_container": "#FF4A7425",
+                "on_primary_container": "#FFEAF9DD",
+                "inverse_primary": "#FF67B521",
+                "secondary": "#FFC1D1B3",
+                "on_secondary": "#FF28331F",
+                "secondary_container": "#FF415035",
+                "on_secondary_container": "#FFEAF0E6",
+                "tertiary": "#FFB0DEBD",
+                "on_tertiary": "#FF183A21",
+                "tertiary_container": "#FF2F603D",
+                "on_tertiary_container": "#FFE2F3E7",
+                "background": "#FF0E100C",
+                "on_background": "#FFEDEFEB",
+                "surface": "#FF0E100C",
+                "on_surface": "#FFEDEFEB",
+                "surface_variant": "#FF333B2B",
+                "on_surface_variant": "#FFBCC5B5",
+                "surface_tint": "#FFBFEC98",
+                "inverse_surface": "#FFEAEDE9",
+                "inverse_on_surface": "#FF1E221C",
+                "outline": "#FF727E67",
+                "outline_variant": "#FF42493C",
+                "surface_bright": "#FF333A2C",
+                "surface_dim": "#FF0E100C",
+                "surface_container_lowest": "#FF0A0C09",
+                "surface_container_low": "#FF151913",
+                "surface_container": "#FF1B1F17",
+                "surface_container_high": "#FF22271E",
+                "surface_container_highest": "#FF2A3024"
+            }
+        },
+        {
+            "seed": "#FF9BE15D",
+            "dark": false,
+            "pure_black": false,
+            "roles": {
+                "primary": "#FF4A8218",
+                "on_primary": "#FFFFFFFF",
+                "primary_container": "#FFE4F7D4",
+                "on_primary_container": "#FF223C0B",
+                "inverse_primary": "#FFC5EDA0",
+                "secondary": "#FF657B51",
+                "on_secondary": "#FFFFFFFF",
+                "secondary_container": "#FFE5EDDE",
+                "on_secondary_container": "#FF232C1B",
+                "tertiary": "#FF37834D",
+                "on_tertiary": "#FFFFFFFF",
+                "tertiary_container": "#FFDBF0E1",
+                "on_tertiary_container": "#FF15321D",
+                "background": "#FFFBFCFA",
+                "on_background": "#FF191C17",
+                "surface": "#FFFBFCFA",
+                "on_surface": "#FF191C17",
+                "surface_variant": "#FFE8ECE4",
+                "on_surface_variant": "#FF565F4E",
+                "surface_tint": "#FF4A8218",
+                "inverse_surface": "#FF2E3229",
+                "inverse_on_surface": "#FFF2F4F1",
+                "outline": "#FF849178",
+                "outline_variant": "#FFD1D6CD",
+                "surface_bright": "#FFFBFCFA",
+                "surface_dim": "#FFE0E5DC",
+                "surface_container_lowest": "#FFFFFFFF",
+                "surface_container_low": "#FFF6F9F3",
+                "surface_container": "#FFF2F6EF",
+                "surface_container_high": "#FFEDF2E9",
+                "surface_container_highest": "#FFE6ECE1"
+            }
+        },
+        {
+            "seed": "#FFB08968",
+            "dark": true,
+            "pure_black": false,
+            "roles": {
+                "primary": "#FFD5C0AF",
+                "on_primary": "#FF2F2319",
+                "primary_container": "#FF5E4B3B",
+                "on_primary_container": "#FFF1EAE4",
+                "inverse_primary": "#FF8D684A",
+                "secondary": "#FFC9C1BB",
+                "on_secondary": "#FF2D2824",
+                "secondary_container": "#FF49423C",
+                "on_secondary_container": "#FFEDEAE8",
+                "tertiary": "#FFCDD1BC",
+                "on_tertiary": "#FF2D3021",
+                "tertiary_container": "#FF4E533C",
+                "on_tertiary_container": "#FFEDEEE7",
+                "background": "#FF100E0C",
+                "on_background": "#FFEFEDEB",
+                "surface": "#FF100E0C",
+                "on_surface": "#FFEFEDEB",
+                "surface_variant": "#FF3B322B",
+                "on_surface_variant": "#FFC5BCB5",
+                "surface_tint": "#FFD5C0AF",
+                "inverse_surface": "#FFEDEAE9",
+                "inverse_on_surface": "#FF221E1C",
+                "outline": "#FF7E7267",
+                "outline_variant": "#FF49423C",
+                "surface_bright": "#FF3A322C",
+                "surface_dim": "#FF100E0C",
+                "surface_container_lowest": "#FF0C0A09",
+                "surface_container_low": "#FF191513",
+                "surface_container": "#FF1F1A17",
+                "surface_container_high": "#FF27221E",
+                "surface_container_highest": "#FF302A24"
+            }
+        },
+        {
+            "seed": "#FFB08968",
+            "dark": false,
+            "pure_black": false,
+            "roles": {
+                "primary": "#FF8D684A",
+                "on_primary": "#FFFFFFFF",
+                "primary_container": "#FFEDE5DE",
+                "on_primary_container": "#FF2F2319",
+                "inverse_primary": "#FFD8C5B5",
+                "secondary": "#FF70655C",
+                "on_secondary": "#FFFFFFFF",
+                "secondary_container": "#FFE9E5E2",
+                "on_secondary_container": "#FF282320",
+                "tertiary": "#FF717853",
+                "on_tertiary": "#FFFFFFFF",
+                "tertiary_container": "#FFE8EAE1",
+                "on_tertiary_container": "#FF282A1D",
+                "background": "#FFFCFBFA",
+                "on_background": "#FF1C1917",
+                "surface": "#FFFCFBFA",
+                "on_surface": "#FF1C1917",
+                "surface_variant": "#FFECE8E4",
+                "on_surface_variant": "#FF5F564E",
+                "surface_tint": "#FF8D684A",
+                "inverse_surface": "#FF322E29",
+                "inverse_on_surface": "#FFF4F2F1",
+                "outline": "#FF918478",
+                "outline_variant": "#FFD6D1CD",
+                "surface_bright": "#FFFCFBFA",
+                "surface_dim": "#FFE5E0DC",
+                "surface_container_lowest": "#FFFFFFFF",
+                "surface_container_low": "#FFF9F6F3",
+                "surface_container": "#FFF6F2EF",
+                "surface_container_high": "#FFF2EDE9",
+                "surface_container_highest": "#FFECE6E1"
+            }
+        },
+        {
+            "seed": "#FFFFFFFF",
+            "dark": true,
+            "pure_black": false,
+            "roles": {
+                "primary": "#FFFFFFFF",
+                "on_primary": "#FF141414",
+                "primary_container": "#FF424242",
+                "on_primary_container": "#FFFFFFFF",
+                "inverse_primary": "#FF333333",
+                "secondary": "#FFD1D1D1",
+                "on_secondary": "#FF1A1A1A",
+                "secondary_container": "#FF383838",
+                "on_secondary_container": "#FFF2F2F2",
+                "tertiary": "#FFB3B3B3",
+                "on_tertiary": "#FF1A1A1A",
+                "tertiary_container": "#FF3D3D3D",
+                "on_tertiary_container": "#FFF2F2F2",
+                "background": "#FF0E0E0E",
+                "on_background": "#FFF2F2F2",
+                "surface": "#FF0E0E0E",
+                "on_surface": "#FFF2F2F2",
+                "surface_variant": "#FF333333",
+                "on_surface_variant": "#FFBDBDBD",
+                "surface_tint": "#FFFFFFFF",
+                "inverse_surface": "#FFEDEDED",
+                "inverse_on_surface": "#FF1F1F1F",
+                "outline": "#FF737373",
+                "outline_variant": "#FF424242",
+                "surface_bright": "#FF333333",
+                "surface_dim": "#FF0E0E0E",
+                "surface_container_lowest": "#FF0A0A0A",
+                "surface_container_low": "#FF161616",
+                "surface_container": "#FF1B1B1B",
+                "surface_container_high": "#FF222222",
+                "surface_container_highest": "#FF2A2A2A"
+            }
+        },
+        {
+            "seed": "#FFFFFFFF",
+            "dark": false,
+            "pure_black": false,
+            "roles": {
+                "primary": "#FF1F1F1F",
+                "on_primary": "#FFFFFFFF",
+                "primary_container": "#FFE0E0E0",
+                "on_primary_container": "#FF141414",
+                "inverse_primary": "#FFFFFFFF",
+                "secondary": "#FF575757",
+                "on_secondary": "#FFFFFFFF",
+                "secondary_container": "#FFE6E6E6",
+                "on_secondary_container": "#FF1A1A1A",
+                "tertiary": "#FF737373",
+                "on_tertiary": "#FFFFFFFF",
+                "tertiary_container": "#FFE6E6E6",
+                "on_tertiary_container": "#FF1A1A1A",
+                "background": "#FFFBFBFB",
+                "on_background": "#FF141414",
+                "surface": "#FFFBFBFB",
+                "on_surface": "#FF141414",
+                "surface_variant": "#FFE8E8E8",
+                "on_surface_variant": "#FF575757",
+                "surface_tint": "#FF1F1F1F",
+                "inverse_surface": "#FF292929",
+                "inverse_on_surface": "#FFF2F2F2",
+                "outline": "#FF858585",
+                "outline_variant": "#FFD1D1D1",
+                "surface_bright": "#FFFBFBFB",
+                "surface_dim": "#FFE0E0E0",
+                "surface_container_lowest": "#FFFFFFFF",
+                "surface_container_low": "#FFF6F6F6",
+                "surface_container": "#FFF2F2F2",
+                "surface_container_high": "#FFEDEDED",
+                "surface_container_highest": "#FFE7E7E7"
+            }
+        },
+        {
+            "seed": "#FF000000",
+            "dark": true,
+            "pure_black": false,
+            "roles": {
+                "primary": "#FFFFFFFF",
+                "on_primary": "#FF141414",
+                "primary_container": "#FF424242",
+                "on_primary_container": "#FFFFFFFF",
+                "inverse_primary": "#FF333333",
+                "secondary": "#FFD1D1D1",
+                "on_secondary": "#FF1A1A1A",
+                "secondary_container": "#FF383838",
+                "on_secondary_container": "#FFF2F2F2",
+                "tertiary": "#FFB3B3B3",
+                "on_tertiary": "#FF1A1A1A",
+                "tertiary_container": "#FF3D3D3D",
+                "on_tertiary_container": "#FFF2F2F2",
+                "background": "#FF0E0E0E",
+                "on_background": "#FFF2F2F2",
+                "surface": "#FF0E0E0E",
+                "on_surface": "#FFF2F2F2",
+                "surface_variant": "#FF333333",
+                "on_surface_variant": "#FFBDBDBD",
+                "surface_tint": "#FFFFFFFF",
+                "inverse_surface": "#FFEDEDED",
+                "inverse_on_surface": "#FF1F1F1F",
+                "outline": "#FF737373",
+                "outline_variant": "#FF424242",
+                "surface_bright": "#FF333333",
+                "surface_dim": "#FF0E0E0E",
+                "surface_container_lowest": "#FF0A0A0A",
+                "surface_container_low": "#FF161616",
+                "surface_container": "#FF1B1B1B",
+                "surface_container_high": "#FF222222",
+                "surface_container_highest": "#FF2A2A2A"
+            }
+        },
+        {
+            "seed": "#FF000000",
+            "dark": false,
+            "pure_black": false,
+            "roles": {
+                "primary": "#FF1F1F1F",
+                "on_primary": "#FFFFFFFF",
+                "primary_container": "#FFE0E0E0",
+                "on_primary_container": "#FF141414",
+                "inverse_primary": "#FFFFFFFF",
+                "secondary": "#FF575757",
+                "on_secondary": "#FFFFFFFF",
+                "secondary_container": "#FFE6E6E6",
+                "on_secondary_container": "#FF1A1A1A",
+                "tertiary": "#FF737373",
+                "on_tertiary": "#FFFFFFFF",
+                "tertiary_container": "#FFE6E6E6",
+                "on_tertiary_container": "#FF1A1A1A",
+                "background": "#FFFBFBFB",
+                "on_background": "#FF141414",
+                "surface": "#FFFBFBFB",
+                "on_surface": "#FF141414",
+                "surface_variant": "#FFE8E8E8",
+                "on_surface_variant": "#FF575757",
+                "surface_tint": "#FF1F1F1F",
+                "inverse_surface": "#FF292929",
+                "inverse_on_surface": "#FFF2F2F2",
+                "outline": "#FF858585",
+                "outline_variant": "#FFD1D1D1",
+                "surface_bright": "#FFFBFBFB",
+                "surface_dim": "#FFE0E0E0",
+                "surface_container_lowest": "#FFFFFFFF",
+                "surface_container_low": "#FFF6F6F6",
+                "surface_container": "#FFF2F2F2",
+                "surface_container_high": "#FFEDEDED",
+                "surface_container_highest": "#FFE7E7E7"
+            }
+        },
+        {
+            "seed": "#FF808080",
+            "dark": true,
+            "pure_black": false,
+            "roles": {
+                "primary": "#FFFFFFFF",
+                "on_primary": "#FF141414",
+                "primary_container": "#FF424242",
+                "on_primary_container": "#FFFFFFFF",
+                "inverse_primary": "#FF333333",
+                "secondary": "#FFD1D1D1",
+                "on_secondary": "#FF1A1A1A",
+                "secondary_container": "#FF383838",
+                "on_secondary_container": "#FFF2F2F2",
+                "tertiary": "#FFB3B3B3",
+                "on_tertiary": "#FF1A1A1A",
+                "tertiary_container": "#FF3D3D3D",
+                "on_tertiary_container": "#FFF2F2F2",
+                "background": "#FF0E0E0E",
+                "on_background": "#FFF2F2F2",
+                "surface": "#FF0E0E0E",
+                "on_surface": "#FFF2F2F2",
+                "surface_variant": "#FF333333",
+                "on_surface_variant": "#FFBDBDBD",
+                "surface_tint": "#FFFFFFFF",
+                "inverse_surface": "#FFEDEDED",
+                "inverse_on_surface": "#FF1F1F1F",
+                "outline": "#FF737373",
+                "outline_variant": "#FF424242",
+                "surface_bright": "#FF333333",
+                "surface_dim": "#FF0E0E0E",
+                "surface_container_lowest": "#FF0A0A0A",
+                "surface_container_low": "#FF161616",
+                "surface_container": "#FF1B1B1B",
+                "surface_container_high": "#FF222222",
+                "surface_container_highest": "#FF2A2A2A"
+            }
+        },
+        {
+            "seed": "#FF808080",
+            "dark": false,
+            "pure_black": false,
+            "roles": {
+                "primary": "#FF1F1F1F",
+                "on_primary": "#FFFFFFFF",
+                "primary_container": "#FFE0E0E0",
+                "on_primary_container": "#FF141414",
+                "inverse_primary": "#FFFFFFFF",
+                "secondary": "#FF575757",
+                "on_secondary": "#FFFFFFFF",
+                "secondary_container": "#FFE6E6E6",
+                "on_secondary_container": "#FF1A1A1A",
+                "tertiary": "#FF737373",
+                "on_tertiary": "#FFFFFFFF",
+                "tertiary_container": "#FFE6E6E6",
+                "on_tertiary_container": "#FF1A1A1A",
+                "background": "#FFFBFBFB",
+                "on_background": "#FF141414",
+                "surface": "#FFFBFBFB",
+                "on_surface": "#FF141414",
+                "surface_variant": "#FFE8E8E8",
+                "on_surface_variant": "#FF575757",
+                "surface_tint": "#FF1F1F1F",
+                "inverse_surface": "#FF292929",
+                "inverse_on_surface": "#FFF2F2F2",
+                "outline": "#FF858585",
+                "outline_variant": "#FFD1D1D1",
+                "surface_bright": "#FFFBFBFB",
+                "surface_dim": "#FFE0E0E0",
+                "surface_container_lowest": "#FFFFFFFF",
+                "surface_container_low": "#FFF6F6F6",
+                "surface_container": "#FFF2F2F2",
+                "surface_container_high": "#FFEDEDED",
+                "surface_container_highest": "#FFE7E7E7"
+            }
+        },
+        {
+            "seed": "#FF7C5CFF",
+            "dark": true,
+            "pure_black": true,
+            "roles": {
+                "primary": "#FFA089FA",
+                "on_primary": "#FF100345",
+                "primary_container": "#FF2C1881",
+                "on_primary_container": "#FFDFD8FD",
+                "inverse_primary": "#FF2F09CE",
+                "secondary": "#FFB6AED6",
+                "on_secondary": "#FF211C36",
+                "secondary_container": "#FF373055",
+                "on_secondary_container": "#FFE7E4F1",
+                "tertiary": "#FFE3A8E6",
+                "on_tertiary": "#FF3D123F",
+                "tertiary_container": "#FF652768",
+                "on_tertiary_container": "#FFF5DFF6",
+                "background": "#FF000000",
+                "on_background": "#FFECEBEF",
+                "surface": "#FF000000",
+                "on_surface": "#FFECEBEF",
+                "surface_variant": "#FF2E2B3B",
+                "on_surface_variant": "#FFB8B5C5",
+                "surface_tint": "#FFA089FA",
+                "inverse_surface": "#FFE9E9ED",
+                "inverse_on_surface": "#FF1D1C22",
+                "outline": "#FF6C677E",
+                "outline_variant": "#FF3E3C49",
+                "surface_bright": "#FF25232F",
+                "surface_dim": "#FF000000",
+                "surface_container_lowest": "#FF000000",
+                "surface_container_low": "#FF0C0B0F",
+                "surface_container": "#FF100F14",
+                "surface_container_high": "#FF17161D",
+                "surface_container_highest": "#FF1E1D26"
+            }
+        },
+        {
+            "seed": "#FFFF3B5C",
+            "dark": true,
+            "pure_black": true,
+            "roles": {
+                "primary": "#FFFA899C",
+                "on_primary": "#FF45030E",
+                "primary_container": "#FF811829",
+                "on_primary_container": "#FFFDD8DE",
+                "inverse_primary": "#FFCE092A",
+                "secondary": "#FFD6AEB5",
+                "on_secondary": "#FF361C20",
+                "secondary_container": "#FF553036",
+                "on_secondary_container": "#FFF1E4E6",
+                "tertiary": "#FFE6CCA8",
+                "on_tertiary": "#FF3F2C12",
+                "tertiary_container": "#FF684D27",
+                "on_tertiary_container": "#FFF6ECDF",
+                "background": "#FF000000",
+                "on_background": "#FFEFEBEC",
+                "surface": "#FF000000",
+                "on_surface": "#FFEFEBEC",
+                "surface_variant": "#FF3B2B2E",
+                "on_surface_variant": "#FFC5B5B7",
+                "surface_tint": "#FFFA899C",
+                "inverse_surface": "#FFEDE9E9",
+                "inverse_on_surface": "#FF221C1D",
+                "outline": "#FF7E676B",
+                "outline_variant": "#FF493C3E",
+                "surface_bright": "#FF2F2325",
+                "surface_dim": "#FF000000",
+                "surface_container_lowest": "#FF000000",
+                "surface_container_low": "#FF0F0B0C",
+                "surface_container": "#FF140F10",
+                "surface_container_high": "#FF1D1617",
+                "surface_container_highest": "#FF261D1E"
+            }
+        },
+        {
+            "seed": "#FFFF6B35",
+            "dark": true,
+            "pure_black": true,
+            "roles": {
+                "primary": "#FFFAA889",
+                "on_primary": "#FF451403",
+                "primary_container": "#FF813418",
+                "on_primary_container": "#FFFDE2D8",
+                "inverse_primary": "#FFCE3D09",
+                "secondary": "#FFD6B9AE",
+                "on_secondary": "#FF36231C",
+                "secondary_container": "#FF553A30",
+                "on_secondary_container": "#FFF1E8E4",
+                "tertiary": "#FFE5E6A8",
+                "on_tertiary": "#FF3F3F12",
+                "tertiary_container": "#FF676827",
+                "on_tertiary_container": "#FFF5F6DF",
+                "background": "#FF000000",
+                "on_background": "#FFEFECEB",
+                "surface": "#FF000000",
+                "on_surface": "#FFEFECEB",
+                "surface_variant": "#FF3B2F2B",
+                "on_surface_variant": "#FFC5B9B5",
+                "surface_tint": "#FFFAA889",
+                "inverse_surface": "#FFEDEAE9",
+                "inverse_on_surface": "#FF221D1C",
+                "outline": "#FF7E6D67",
+                "outline_variant": "#FF493F3C",
+                "surface_bright": "#FF2F2623",
+                "surface_dim": "#FF000000",
+                "surface_container_lowest": "#FF000000",
+                "surface_container_low": "#FF0F0C0B",
+                "surface_container": "#FF14110F",
+                "surface_container_high": "#FF1D1816",
+                "surface_container_highest": "#FF261F1D"
+            }
+        },
+        {
+            "seed": "#FFFFB627",
+            "dark": true,
+            "pure_black": true,
+            "roles": {
+                "primary": "#FFFAD489",
+                "on_primary": "#FF452E03",
+                "primary_container": "#FF815E18",
+                "on_primary_container": "#FFFDF1D8",
+                "inverse_primary": "#FFCE8B09",
+                "secondary": "#FFD6C8AE",
+                "on_secondary": "#FF362D1C",
+                "secondary_container": "#FF554830",
+                "on_secondary_container": "#FFF1EDE4",
+                "tertiary": "#FFCCE6A8",
+                "on_tertiary": "#FF2D3F12",
+                "tertiary_container": "#FF4D6827",
+                "on_tertiary_container": "#FFEDF6DF",
+                "background": "#FF000000",
+                "on_background": "#FFEFEEEB",
+                "surface": "#FF000000",
+                "on_surface": "#FFEFEEEB",
+                "surface_variant": "#FF3B352B",
+                "on_surface_variant": "#FFC5BFB5",
+                "surface_tint": "#FFFAD489",
+                "inverse_surface": "#FFEDEBE9",
+                "inverse_on_surface": "#FF22201C",
+                "outline": "#FF7E7667",
+                "outline_variant": "#FF49443C",
+                "surface_bright": "#FF2F2B23",
+                "surface_dim": "#FF000000",
+                "surface_container_lowest": "#FF000000",
+                "surface_container_low": "#FF0F0D0B",
+                "surface_container": "#FF14130F",
+                "surface_container_high": "#FF1D1B16",
+                "surface_container_highest": "#FF26231D"
+            }
+        },
+        {
+            "seed": "#FF2EC27E",
+            "dark": true,
+            "pure_black": true,
+            "roles": {
+                "primary": "#FF9CE8C5",
+                "on_primary": "#FF0E3A25",
+                "primary_container": "#FF29704F",
+                "on_primary_container": "#FFDEF7EC",
+                "inverse_primary": "#FF29AD70",
+                "secondary": "#FFB5CFC3",
+                "on_secondary": "#FF20322A",
+                "secondary_container": "#FF364F43",
+                "on_secondary_container": "#FFE6EFEB",
+                "tertiary": "#FFB2D0DC",
+                "on_tertiary": "#FF1A2F38",
+                "tertiary_container": "#FF31515D",
+                "on_tertiary_container": "#FFE3EEF2",
+                "background": "#FF000000",
+                "on_background": "#FFEBEFED",
+                "surface": "#FF000000",
+                "on_surface": "#FFEBEFED",
+                "surface_variant": "#FF2B3B34",
+                "on_surface_variant": "#FFB5C5BD",
+                "surface_tint": "#FF9CE8C5",
+                "inverse_surface": "#FFE9EDEB",
+                "inverse_on_surface": "#FF1C221F",
+                "outline": "#FF677E74",
+                "outline_variant": "#FF3C4943",
+                "surface_bright": "#FF232F29",
+                "surface_dim": "#FF000000",
+                "surface_container_lowest": "#FF000000",
+                "surface_container_low": "#FF0B0F0D",
+                "surface_container": "#FF0F1412",
+                "surface_container_high": "#FF161D1A",
+                "surface_container_highest": "#FF1D2622"
+            }
+        },
+        {
+            "seed": "#FF00B4D8",
+            "dark": true,
+            "pure_black": true,
+            "roles": {
+                "primary": "#FF89E7FA",
+                "on_primary": "#FF033A45",
+                "primary_container": "#FF187081",
+                "on_primary_container": "#FFD8F7FD",
+                "inverse_primary": "#FF09ADCE",
+                "secondary": "#FFAECFD6",
+                "on_secondary": "#FF1C3236",
+                "secondary_container": "#FF304E55",
+                "on_secondary_container": "#FFE4EFF1",
+                "tertiary": "#FFA8ADE6",
+                "on_tertiary": "#FF12163F",
+                "tertiary_container": "#FF272C68",
+                "on_tertiary_container": "#FFDFE1F6",
+                "background": "#FF000000",
+                "on_background": "#FFEBEEEF",
+                "surface": "#FF000000",
+                "on_surface": "#FFEBEEEF",
+                "surface_variant": "#FF2B383B",
+                "on_surface_variant": "#FFB5C2C5",
+                "surface_tint": "#FF89E7FA",
+                "inverse_surface": "#FFE9ECED",
+                "inverse_on_surface": "#FF1C2122",
+                "outline": "#FF677A7E",
+                "outline_variant": "#FF3C4749",
+                "surface_bright": "#FF232D2F",
+                "surface_dim": "#FF000000",
+                "surface_container_lowest": "#FF000000",
+                "surface_container_low": "#FF0B0E0F",
+                "surface_container": "#FF0F1414",
+                "surface_container_high": "#FF161C1D",
+                "surface_container_highest": "#FF1D2426"
+            }
+        },
+        {
+            "seed": "#FF3A86FF",
+            "dark": true,
+            "pure_black": true,
+            "roles": {
+                "primary": "#FF89B5FA",
+                "on_primary": "#FF031C45",
+                "primary_container": "#FF184081",
+                "on_primary_container": "#FFD8E6FD",
+                "inverse_primary": "#FF0955CE",
+                "secondary": "#FFAEBDD6",
+                "on_secondary": "#FF1C2636",
+                "secondary_container": "#FF303E55",
+                "on_secondary_container": "#FFE4E9F1",
+                "tertiary": "#FFBEA8E6",
+                "on_tertiary": "#FF23123F",
+                "tertiary_container": "#FF3E2768",
+                "on_tertiary_container": "#FFE8DFF6",
+                "background": "#FF000000",
+                "on_background": "#FFEBEDEF",
+                "surface": "#FF000000",
+                "on_surface": "#FFEBEDEF",
+                "surface_variant": "#FF2B313B",
+                "on_surface_variant": "#FFB5BBC5",
+                "surface_tint": "#FF89B5FA",
+                "inverse_surface": "#FFE9EAED",
+                "inverse_on_surface": "#FF1C1E22",
+                "outline": "#FF67707E",
+                "outline_variant": "#FF3C4149",
+                "surface_bright": "#FF23272F",
+                "surface_dim": "#FF000000",
+                "surface_container_lowest": "#FF000000",
+                "surface_container_low": "#FF0B0C0F",
+                "surface_container": "#FF0F1114",
+                "surface_container_high": "#FF16191D",
+                "surface_container_highest": "#FF1D2026"
+            }
+        },
+        {
+            "seed": "#FFE056FD",
+            "dark": true,
+            "pure_black": true,
+            "roles": {
+                "primary": "#FFE789FA",
+                "on_primary": "#FF390345",
+                "primary_container": "#FF6F1881",
+                "on_primary_container": "#FFF7D8FD",
+                "inverse_primary": "#FFAB09CE",
+                "secondary": "#FFCFAED6",
+                "on_secondary": "#FF311C36",
+                "secondary_container": "#FF4E3055",
+                "on_secondary_container": "#FFEFE4F1",
+                "tertiary": "#FFE6A8C2",
+                "on_tertiary": "#FF3F1225",
+                "tertiary_container": "#FF682742",
+                "on_tertiary_container": "#FFF6DFE9",
+                "background": "#FF000000",
+                "on_background": "#FFEEEBEF",
+                "surface": "#FF000000",
+                "on_surface": "#FFEEEBEF",
+                "surface_variant": "#FF382B3B",
+                "on_surface_variant": "#FFC2B5C5",
+                "surface_tint": "#FFE789FA",
+                "inverse_surface": "#FFECE9ED",
+                "inverse_on_surface": "#FF211C22",
+                "outline": "#FF7A677E",
+                "outline_variant": "#FF473C49",
+                "surface_bright": "#FF2D232F",
+                "surface_dim": "#FF000000",
+                "surface_container_lowest": "#FF000000",
+                "surface_container_low": "#FF0E0B0F",
+                "surface_container": "#FF130F14",
+                "surface_container_high": "#FF1C161D",
+                "surface_container_highest": "#FF241D26"
+            }
+        },
+        {
+            "seed": "#FFFF5D8F",
+            "dark": true,
+            "pure_black": true,
+            "roles": {
+                "primary": "#FFFA89AC",
+                "on_primary": "#FF450317",
+                "primary_container": "#FF811838",
+                "on_primary_container": "#FFFDD8E3",
+                "inverse_primary": "#FFCE0945",
+                "secondary": "#FFD6AEBA",
+                "on_secondary": "#FF361C24",
+                "secondary_container": "#FF55303B",
+                "on_secondary_container": "#FFF1E4E8",
+                "tertiary": "#FFE6C3A8",
+                "on_tertiary": "#FF3F2612",
+                "tertiary_container": "#FF684427",
+                "on_tertiary_container": "#FFF6E9DF",
+                "background": "#FF000000",
+                "on_background": "#FFEFEBEC",
+                "surface": "#FF000000",
+                "on_surface": "#FFEFEBEC",
+                "surface_variant": "#FF3B2B30",
+                "on_surface_variant": "#FFC5B5BA",
+                "surface_tint": "#FFFA89AC",
+                "inverse_surface": "#FFEDE9EA",
+                "inverse_on_surface": "#FF221C1D",
+                "outline": "#FF7E676E",
+                "outline_variant": "#FF493C40",
+                "surface_bright": "#FF2F2327",
+                "surface_dim": "#FF000000",
+                "surface_container_lowest": "#FF000000",
+                "surface_container_low": "#FF0F0B0C",
+                "surface_container": "#FF140F11",
+                "surface_container_high": "#FF1D1618",
+                "surface_container_highest": "#FF261D1F"
+            }
+        },
+        {
+            "seed": "#FF9BE15D",
+            "dark": true,
+            "pure_black": true,
+            "roles": {
+                "primary": "#FFBFEC98",
+                "on_primary": "#FF223C0B",
+                "primary_container": "#FF4A7425",
+                "on_primary_container": "#FFEAF9DD",
+                "inverse_primary": "#FF67B521",
+                "secondary": "#FFC1D1B3",
+                "on_secondary": "#FF28331F",
+                "secondary_container": "#FF415035",
+                "on_secondary_container": "#FFEAF0E6",
+                "tertiary": "#FFB0DEBD",
+                "on_tertiary": "#FF183A21",
+                "tertiary_container": "#FF2F603D",
+                "on_tertiary_container": "#FFE2F3E7",
+                "background": "#FF000000",
+                "on_background": "#FFEDEFEB",
+                "surface": "#FF000000",
+                "on_surface": "#FFEDEFEB",
+                "surface_variant": "#FF333B2B",
+                "on_surface_variant": "#FFBCC5B5",
+                "surface_tint": "#FFBFEC98",
+                "inverse_surface": "#FFEAEDE9",
+                "inverse_on_surface": "#FF1E221C",
+                "outline": "#FF727E67",
+                "outline_variant": "#FF42493C",
+                "surface_bright": "#FF282F23",
+                "surface_dim": "#FF000000",
+                "surface_container_lowest": "#FF000000",
+                "surface_container_low": "#FF0D0F0B",
+                "surface_container": "#FF12140F",
+                "surface_container_high": "#FF191D16",
+                "surface_container_highest": "#FF21261D"
+            }
+        },
+        {
+            "seed": "#FFB08968",
+            "dark": true,
+            "pure_black": true,
+            "roles": {
+                "primary": "#FFD5C0AF",
+                "on_primary": "#FF2F2319",
+                "primary_container": "#FF5E4B3B",
+                "on_primary_container": "#FFF1EAE4",
+                "inverse_primary": "#FF8D684A",
+                "secondary": "#FFC9C1BB",
+                "on_secondary": "#FF2D2824",
+                "secondary_container": "#FF49423C",
+                "on_secondary_container": "#FFEDEAE8",
+                "tertiary": "#FFCDD1BC",
+                "on_tertiary": "#FF2D3021",
+                "tertiary_container": "#FF4E533C",
+                "on_tertiary_container": "#FFEDEEE7",
+                "background": "#FF000000",
+                "on_background": "#FFEFEDEB",
+                "surface": "#FF000000",
+                "on_surface": "#FFEFEDEB",
+                "surface_variant": "#FF3B322B",
+                "on_surface_variant": "#FFC5BCB5",
+                "surface_tint": "#FFD5C0AF",
+                "inverse_surface": "#FFEDEAE9",
+                "inverse_on_surface": "#FF221E1C",
+                "outline": "#FF7E7267",
+                "outline_variant": "#FF49423C",
+                "surface_bright": "#FF2F2823",
+                "surface_dim": "#FF000000",
+                "surface_container_lowest": "#FF000000",
+                "surface_container_low": "#FF0F0D0B",
+                "surface_container": "#FF14120F",
+                "surface_container_high": "#FF1D1916",
+                "surface_container_highest": "#FF26211D"
+            }
+        },
+        {
+            "seed": "#FFFFFFFF",
+            "dark": true,
+            "pure_black": true,
+            "roles": {
+                "primary": "#FFFFFFFF",
+                "on_primary": "#FF141414",
+                "primary_container": "#FF424242",
+                "on_primary_container": "#FFFFFFFF",
+                "inverse_primary": "#FF333333",
+                "secondary": "#FFD1D1D1",
+                "on_secondary": "#FF1A1A1A",
+                "secondary_container": "#FF383838",
+                "on_secondary_container": "#FFF2F2F2",
+                "tertiary": "#FFB3B3B3",
+                "on_tertiary": "#FF1A1A1A",
+                "tertiary_container": "#FF3D3D3D",
+                "on_tertiary_container": "#FFF2F2F2",
+                "background": "#FF000000",
+                "on_background": "#FFF2F2F2",
+                "surface": "#FF000000",
+                "on_surface": "#FFF2F2F2",
+                "surface_variant": "#FF333333",
+                "on_surface_variant": "#FFBDBDBD",
+                "surface_tint": "#FFFFFFFF",
+                "inverse_surface": "#FFEDEDED",
+                "inverse_on_surface": "#FF1F1F1F",
+                "outline": "#FF737373",
+                "outline_variant": "#FF424242",
+                "surface_bright": "#FF292929",
+                "surface_dim": "#FF000000",
+                "surface_container_lowest": "#FF000000",
+                "surface_container_low": "#FF0D0D0D",
+                "surface_container": "#FF121212",
+                "surface_container_high": "#FF1A1A1A",
+                "surface_container_highest": "#FF212121"
+            }
+        },
+        {
+            "seed": "#FF000000",
+            "dark": true,
+            "pure_black": true,
+            "roles": {
+                "primary": "#FFFFFFFF",
+                "on_primary": "#FF141414",
+                "primary_container": "#FF424242",
+                "on_primary_container": "#FFFFFFFF",
+                "inverse_primary": "#FF333333",
+                "secondary": "#FFD1D1D1",
+                "on_secondary": "#FF1A1A1A",
+                "secondary_container": "#FF383838",
+                "on_secondary_container": "#FFF2F2F2",
+                "tertiary": "#FFB3B3B3",
+                "on_tertiary": "#FF1A1A1A",
+                "tertiary_container": "#FF3D3D3D",
+                "on_tertiary_container": "#FFF2F2F2",
+                "background": "#FF000000",
+                "on_background": "#FFF2F2F2",
+                "surface": "#FF000000",
+                "on_surface": "#FFF2F2F2",
+                "surface_variant": "#FF333333",
+                "on_surface_variant": "#FFBDBDBD",
+                "surface_tint": "#FFFFFFFF",
+                "inverse_surface": "#FFEDEDED",
+                "inverse_on_surface": "#FF1F1F1F",
+                "outline": "#FF737373",
+                "outline_variant": "#FF424242",
+                "surface_bright": "#FF292929",
+                "surface_dim": "#FF000000",
+                "surface_container_lowest": "#FF000000",
+                "surface_container_low": "#FF0D0D0D",
+                "surface_container": "#FF121212",
+                "surface_container_high": "#FF1A1A1A",
+                "surface_container_highest": "#FF212121"
+            }
+        },
+        {
+            "seed": "#FF808080",
+            "dark": true,
+            "pure_black": true,
+            "roles": {
+                "primary": "#FFFFFFFF",
+                "on_primary": "#FF141414",
+                "primary_container": "#FF424242",
+                "on_primary_container": "#FFFFFFFF",
+                "inverse_primary": "#FF333333",
+                "secondary": "#FFD1D1D1",
+                "on_secondary": "#FF1A1A1A",
+                "secondary_container": "#FF383838",
+                "on_secondary_container": "#FFF2F2F2",
+                "tertiary": "#FFB3B3B3",
+                "on_tertiary": "#FF1A1A1A",
+                "tertiary_container": "#FF3D3D3D",
+                "on_tertiary_container": "#FFF2F2F2",
+                "background": "#FF000000",
+                "on_background": "#FFF2F2F2",
+                "surface": "#FF000000",
+                "on_surface": "#FFF2F2F2",
+                "surface_variant": "#FF333333",
+                "on_surface_variant": "#FFBDBDBD",
+                "surface_tint": "#FFFFFFFF",
+                "inverse_surface": "#FFEDEDED",
+                "inverse_on_surface": "#FF1F1F1F",
+                "outline": "#FF737373",
+                "outline_variant": "#FF424242",
+                "surface_bright": "#FF292929",
+                "surface_dim": "#FF000000",
+                "surface_container_lowest": "#FF000000",
+                "surface_container_low": "#FF0D0D0D",
+                "surface_container": "#FF121212",
+                "surface_container_high": "#FF1A1A1A",
+                "surface_container_highest": "#FF212121"
+            }
+        }
+    ],
+    "readable_on": [
+        {
+            "color": "#FFFFFFFF",
+            "background": "#FF000000",
+            "min_ratio": 4.5,
+            "out": "#FFFFFFFF"
+        },
+        {
+            "color": "#FFFFFFFF",
+            "background": "#FF000000",
+            "min_ratio": 3.0,
+            "out": "#FFFFFFFF"
+        },
+        {
+            "color": "#FF7C5CFF",
+            "background": "#FF0E0D12",
+            "min_ratio": 4.5,
+            "out": "#FF7D5EFF"
+        },
+        {
+            "color": "#FF7C5CFF",
+            "background": "#FF0E0D12",
+            "min_ratio": 3.0,
+            "out": "#FF7C5CFF"
+        },
+        {
+            "color": "#FF808080",
+            "background": "#FF808080",
+            "min_ratio": 4.5,
+            "out": "#FF171717"
+        },
+        {
+            "color": "#FF808080",
+            "background": "#FF808080",
+            "min_ratio": 3.0,
+            "out": "#FF373737"
+        },
+        {
+            "color": "#FFF2F2F2",
+            "background": "#FF0E0D12",
+            "min_ratio": 4.5,
+            "out": "#FFF2F2F2"
+        },
+        {
+            "color": "#FFF2F2F2",
+            "background": "#FF0E0D12",
+            "min_ratio": 3.0,
+            "out": "#FFF2F2F2"
+        },
+        {
+            "color": "#FF38F0A0",
+            "background": "#FFFFFFFF",
+            "min_ratio": 4.5,
+            "out": "#FF0A8852"
+        },
+        {
+            "color": "#FF38F0A0",
+            "background": "#FFFFFFFF",
+            "min_ratio": 3.0,
+            "out": "#FF0DAA66"
+        },
+        {
+            "color": "#FFFF8A9B",
+            "background": "#FF0E0D12",
+            "min_ratio": 4.5,
+            "out": "#FFFF8A9B"
+        },
+        {
+            "color": "#FFFF8A9B",
+            "background": "#FF0E0D12",
+            "min_ratio": 3.0,
+            "out": "#FFFF8A9B"
+        },
+        {
+            "color": "#FF1E8E6E",
+            "background": "#FFFFFFFF",
+            "min_ratio": 4.5,
+            "out": "#FF1C8668"
+        },
+        {
+            "color": "#FF1E8E6E",
+            "background": "#FFFFFFFF",
+            "min_ratio": 3.0,
+            "out": "#FF1E8E6E"
+        },
+        {
+            "color": "#FF3A86FF",
+            "background": "#FF101010",
+            "min_ratio": 4.5,
+            "out": "#FF3A86FF"
+        },
+        {
+            "color": "#FF3A86FF",
+            "background": "#FF101010",
+            "min_ratio": 3.0,
+            "out": "#FF3A86FF"
+        },
+        {
+            "color": "#FFFFE066",
+            "background": "#FFFAFAFA",
+            "min_ratio": 4.5,
+            "out": "#FF8D7000"
+        },
+        {
+            "color": "#FFFFE066",
+            "background": "#FFFAFAFA",
+            "min_ratio": 3.0,
+            "out": "#FFB18D00"
+        },
+        {
+            "color": "#FF202020",
+            "background": "#FF303030",
+            "min_ratio": 4.5,
+            "out": "#FF979797"
+        },
+        {
+            "color": "#FF202020",
+            "background": "#FF303030",
+            "min_ratio": 3.0,
+            "out": "#FF797979"
+        }
+    ]
+}
