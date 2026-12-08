@@ -104,17 +104,23 @@ fun InlineQueue(onRevealPlayer: () -> Unit, onHidePlayer: () -> Unit, modifier: 
     val controlsOnScroll = remember { ControlsOnScroll(onHide = onHidePlayer, onReveal = onRevealPlayer) }
     controlsOnScroll.reveals = scrollReveals(settings)
 
-    // A song taken out (swiped away or its ×, #149) can be put back for a few seconds.
+    // A song taken out (swiped away or its ×, #149) or moved to top/bottom (I252, #782) can be put back for a few seconds.
     var undo by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
     LaunchedEffect(undo) { if (undo != null) { kotlinx.coroutines.delay(8_000); undo = null } }
-    val remove: (QueueEntry) -> Unit = { entry -> pc.removeForUndo(entry.index)?.let { undo = entry.song.title to it } }
+    val remove: (QueueEntry) -> Unit = { entry -> pc.removeForUndo(entry.index)?.let { undo = tr(R.string.removed, entry.song.title) to it } }
+    val moveTo: (QueueEntry, Boolean) -> Unit = { entry, toTop ->
+        pc.moveForUndo(entry.index, toTop)?.let { putBack ->
+            val label = tr(if (toTop) R.string.move_to_top else R.string.move_to_bottom)
+            undo = "$label · ${entry.song.title}" to putBack
+        }
+    }
     // I242 (#771): "Not for me" from a song's ⋯ here takes it out too (the playing one: on to the next). Undo puts it back,
     // takes the mark off, and likes it again if marking it is what unliked it.
     val notForMe: (QueueEntry) -> Unit = { entry ->
         val liked = c.library.isLiked(entry.song.id)
         c.library.setDisliked(entry.song, true)
         pc.removeForUndo(entry.index)?.let { putBack ->
-            undo = entry.song.title to {
+            undo = tr(R.string.removed, entry.song.title) to {
                 putBack()
                 c.library.setDisliked(entry.song, false)
                 if (liked) c.library.setLiked(entry.song, true)
@@ -136,16 +142,18 @@ fun InlineQueue(onRevealPlayer: () -> Unit, onHidePlayer: () -> Unit, modifier: 
     // The current song can be picked too (to add to a playlist), but it never moves or goes.
     menuFor?.let { e ->
         val isNow = e.index == index
+        val canMoveToTop = !isNow && order.firstOrNull()?.uid != e.uid
+        val canMoveToBottom = !isNow && order.lastOrNull()?.uid != e.uid
         com.prism.music.ui.components.SongActionsSheet(
             e.song,
             extra = if (isNow) listOf(
                 com.prism.music.ui.components.SheetItem(PrismIcons.Delete, tr(R.string.clear_everything_after_this), danger = true) { pc.clearAfter(e.index) },
-            ) else listOf(
-                com.prism.music.ui.components.SheetItem(PrismIcons.PlaylistPlay, tr(R.string.move_up_next)) { pc.moveNext(listOf(e.index)) },
-                com.prism.music.ui.components.SheetItem(PrismIcons.QueueMusic, tr(R.string.move_to_the_end)) { pc.moveToEnd(listOf(e.index)) },
-                com.prism.music.ui.components.SheetItem(PrismIcons.Close, tr(R.string.remove_from_the_queue)) { remove(e) },
-                com.prism.music.ui.components.SheetItem(PrismIcons.Delete, tr(R.string.clear_everything_after_this), danger = true) { pc.clearAfter(e.index) },
-            ),
+            ) else buildList {
+                if (canMoveToTop) add(com.prism.music.ui.components.SheetItem(PrismIcons.ChevronUp, tr(R.string.move_to_top)) { moveTo(e, true) })
+                if (canMoveToBottom) add(com.prism.music.ui.components.SheetItem(PrismIcons.ChevronDown, tr(R.string.move_to_bottom)) { moveTo(e, false) })
+                add(com.prism.music.ui.components.SheetItem(PrismIcons.Close, tr(R.string.remove_from_the_queue)) { remove(e) })
+                add(com.prism.music.ui.components.SheetItem(PrismIcons.Delete, tr(R.string.clear_everything_after_this), danger = true) { pc.clearAfter(e.index) })
+            },
             onNotForMe = { notForMe(e) },
         ) { menuFor = null }
     }
@@ -252,13 +260,13 @@ fun InlineQueue(onRevealPlayer: () -> Unit, onHidePlayer: () -> Unit, modifier: 
                 }
             }
         }
-        undo?.let { (title, putBack) ->
+        undo?.let { (message, putBack) ->
             Row(
                 Modifier.padding(top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.12f))
                     .padding(start = 14.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(tr(R.string.removed, title), style = MaterialTheme.typography.bodyMedium, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Text(message, style = MaterialTheme.typography.bodyMedium, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 Text(
                     tr(R.string.undo), style = MaterialTheme.typography.labelLarge, color = Color.White,
                     modifier = Modifier.clip(RoundedCornerShape(50)).clickable { putBack(); undo = null }.padding(horizontal = 12.dp, vertical = 8.dp),

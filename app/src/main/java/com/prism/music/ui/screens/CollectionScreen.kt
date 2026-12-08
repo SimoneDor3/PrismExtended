@@ -783,6 +783,9 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
     // Rearranging an owned playlist's songs (#140): each drop goes to YouTube Music at once (one move each, in order) or
     // straight into a Prism playlist; the page shows it moved, and puts it back if YouTube refuses.
     var rearranging by remember(page.id) { mutableStateOf(false) }
+    var rearrangeMenuFor by remember(page.id) { mutableStateOf<Song?>(null) }
+    var rearrangeUndo by remember(page.id) { mutableStateOf<Pair<String, () -> Unit>?>(null) }
+    LaunchedEffect(rearrangeUndo) { if (rearrangeUndo != null) { kotlinx.coroutines.delay(8_000); rearrangeUndo = null } }
     val selection = com.prism.music.ui.components.LocalSongSelection.current
     val canRearrange = (canEditPlaylistItems || type == CollectionType.PRISM && smartRules == null) && songs.size > 1
     val moves = remember(page.id) { kotlinx.coroutines.sync.Mutex() }
@@ -802,11 +805,11 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
             }
         }
     }
-    fun reorderTo(order: List<Song>) {
+    fun reorderTo(order: List<Song>): Boolean {
         val before = live.songs.value
-        val moved = movedSong(before, order) ?: return
+        val moved = movedSong(before, order) ?: return false
         live.songs.value = order
-        if (type == CollectionType.PRISM) { c.prismLibrary.reorder(page.id, order); return }
+        if (type == CollectionType.PRISM) { c.prismLibrary.reorder(page.id, order); return true }
         val at = order.indexOfFirst { it.id == moved.id }
         val successor = order.getOrNull(at + 1)
         val slot = slots[moved.id]
@@ -816,7 +819,7 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
         if (slot == null || successor != null && next == null) {
             live.songs.value = before
             Toast.makeText(context, tr(R.string.couldn_t_move_it_here_open), Toast.LENGTH_SHORT).show()
-            return
+            return false
         }
         c.scope.launch {
             moves.withLock {
@@ -836,6 +839,26 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
                 }
             }
         }
+        return true
+    }
+    // I252 (#782): Move to top / Move to bottom from a song's ⋯ while rearranging, saved like a drag, with Undo.
+    fun movePlaylistSong(from: Int, to: Int) {
+        val before = live.songs.value
+        if (from !in before.indices || to !in before.indices || from == to) return
+        val song = before[from]
+        val after = before.toMutableList().apply { add(to, removeAt(from)) }
+        if (!reorderTo(after)) return
+        val label = tr(if (to == 0) R.string.move_to_top else R.string.move_to_bottom)
+        rearrangeUndo = "$label · ${song.title}" to { reorderTo(before) }
+    }
+    rearrangeMenuFor?.let { s ->
+        val current = reorder.order
+        val at = current.indexOfFirst { it.id == s.id }
+        val extra = buildList {
+            if (at > 0) add(SheetItem(PrismIcons.ChevronUp, tr(R.string.move_to_top)) { movePlaylistSong(at, 0) })
+            if (at in 0 until current.lastIndex) add(SheetItem(PrismIcons.ChevronDown, tr(R.string.move_to_bottom)) { movePlaylistSong(at, current.lastIndex) })
+        }
+        com.prism.music.ui.components.SongActionsSheet(s, extra = extra) { rearrangeMenuFor = null }
     }
     var sharing by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf(false) }
@@ -992,7 +1015,14 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
                 }
                 // Rearranging (#140): the songs in the playlist's own order, to hold and move; nothing else in the way.
                 if (rearranging) {
-                    rearrangeSongs(reorder, onDone = { rearranging = false }, onReorder = ::reorderTo)
+                    rearrangeSongs(
+                        reorder,
+                        onDone = { rearranging = false; rearrangeUndo = null; rearrangeMenuFor = null },
+                        onReorder = { reorderTo(it) },
+                        onMore = { rearrangeMenuFor = it },
+                        undoMessage = rearrangeUndo?.first,
+                        onUndo = { rearrangeUndo?.second?.invoke(); rearrangeUndo = null },
+                    )
                     return@LazyColumn
                 }
                 if (!sideBySide) item("about") { about() }
@@ -1996,8 +2026,15 @@ private fun rememberLazyReorder(listState: androidx.compose.foundation.lazy.Lazy
     return r
 }
 
-/** The rows of [rearrangeSongs]: light (no pictures), a number, the title and artist, and the grip. */
-private fun androidx.compose.foundation.lazy.LazyListScope.rearrangeSongs(r: LazyReorder, onDone: () -> Unit, onReorder: (List<Song>) -> Unit) {
+/** The rows of [rearrangeSongs]: light (no pictures), a number, the title and artist, ⋯ menu, and the grip. */
+private fun androidx.compose.foundation.lazy.LazyListScope.rearrangeSongs(
+    r: LazyReorder,
+    onDone: () -> Unit,
+    onReorder: (List<Song>) -> Unit,
+    onMore: (Song) -> Unit,
+    undoMessage: String? = null,
+    onUndo: () -> Unit = {},
+) {
     item("rearrange-head") {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -2005,6 +2042,20 @@ private fun androidx.compose.foundation.lazy.LazyListScope.rearrangeSongs(r: Laz
                 style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             com.prism.music.ui.components.PrismChip(true, onDone, tr(R.string.done), icon = PrismIcons.Check)
+        }
+    }
+    if (undoMessage != null) item("rearrange-undo") {
+        Row(
+            Modifier.padding(horizontal = 20.dp, vertical = 4.dp).fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                .padding(start = 14.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(undoMessage, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Text(
+                tr(R.string.undo), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onUndo).padding(horizontal = 12.dp, vertical = 8.dp),
+            )
         }
     }
     itemsIndexed(r.order, key = { _, s -> LazyReorder.rowKey(s.id) }) { i, s ->
@@ -2041,7 +2092,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.rearrangeSongs(r: Laz
                 Text(s.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(s.artistText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            com.prism.music.ui.components.DragGrip(Modifier.dragging(afterHold = false).padding(start = 8.dp), tr(R.string.drag, s.title))
+            IconButton(onClick = { onMore(s) }) {
+                Icon(PrismIcons.More, tr(R.string.more_for, s.title), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            com.prism.music.ui.components.DragGrip(Modifier.dragging(afterHold = false).padding(start = 4.dp), tr(R.string.drag, s.title))
         }
     }
 }

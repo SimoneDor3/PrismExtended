@@ -1325,6 +1325,86 @@ class PlayerConnection(private val context: Context, private val c: AppContainer
         }
     }
 
+    /**
+     * I252 (#782): moves the song at [index] to the first place after the playing song ([toTop] true) or to the last
+     * place in the queue (false), and returns how to put it back where it was, or null when it can't move (the playing
+     * song, out of range, or already there). Follows the queue's shuffle-order rules when shuffle is on.
+     */
+    fun moveForUndo(index: Int, toTop: Boolean): (() -> Unit)? {
+        val p = player ?: return null
+        val cur = p.currentMediaItemIndex
+        if (index !in 0 until p.mediaItemCount || index == cur) return null
+        val order = playOrder(p)
+        val curPos = order.indexOf(cur)
+        val pos = order.indexOf(index)
+        if (pos < 0 || curPos < 0) return null
+        val ahead = pos > curPos
+        val shuffled = p.shuffleModeEnabled
+        val wasAutoStart = c.queue.autoplayStart.value
+        val wasUserQueued = c.queue.userQueued.value
+        val item = p.getMediaItemAt(index)
+        val id = item.mediaId
+        val wasMarked = item.queuedMark
+        val playedAfter = order.getOrNull(pos - 1)?.takeIf { pos > 0 }?.let { p.getMediaItemAt(it).mediaId }
+        val playedBefore = order.getOrNull(pos + 1)?.takeIf { pos >= 0 }?.let { p.getMediaItemAt(it).mediaId }
+
+        if (toTop) {
+            if (pos == curPos + 1) return null
+            moveNext(listOf(index))
+        } else {
+            if (pos == order.lastIndex) return null
+            if (shuffled) {
+                val last = order.lastOrNull { it != index } ?: return null
+                moveInPlayOrder(index, last, after = true)
+            } else {
+                val last = p.mediaItemCount - 1
+                if (index == last) return null
+                shift(p, listOf(index)) { list, _ -> list.size }
+            }
+        }
+
+        val afterOrder = playOrder(p)
+        val movedPos = if (toTop) (afterOrder.indexOf(p.currentMediaItemIndex) + 1) else afterOrder.lastIndex
+        val movedIndex = afterOrder.getOrNull(movedPos) ?: return null
+
+        return {
+            withPlayer { q ->
+                val now = playOrder(q)
+                val currentIdx = when {
+                    movedIndex in 0 until q.mediaItemCount && q.getMediaItemAt(movedIndex).mediaId == id -> movedIndex
+                    else -> now.firstOrNull { q.getMediaItemAt(it).mediaId == id } ?: return@withPlayer
+                }
+                val nowPos = now.indexOf(currentIdx)
+                if (nowPos < 0) return@withPlayer
+                val without = now.filterIndexed { i, _ -> i != nowPos }
+                val nowCurPos = without.indexOf(q.currentMediaItemIndex)
+                val spot = QueueEdit.undoSpot(
+                    without.map { q.getMediaItemAt(it).mediaId },
+                    nowCurPos,
+                    playedAfter,
+                    playedBefore,
+                    ahead,
+                    near = pos.coerceAtLeast(0),
+                )
+                val restoredIdx = if (q.shuffleModeEnabled) {
+                    val placed = without.toMutableList().apply { add(spot.coerceIn(0, size), currentIdx) }
+                    q.setShuffleOrder(HistoryShuffleOrder(placed.toIntArray()) { q.currentMediaItemIndex })
+                    currentIdx
+                } else {
+                    val target = spot.coerceIn(0, q.mediaItemCount - 1)
+                    if (currentIdx != target) q.moveMediaItem(currentIdx, target)
+                    target
+                }
+                if (restoredIdx in 0 until q.mediaItemCount) {
+                    val curItem = q.getMediaItemAt(restoredIdx)
+                    if (curItem.queuedMark != wasMarked) q.replaceKeepingOrder(restoredIdx, curItem.withQueuedMark(wasMarked))
+                }
+                c.queue.userQueued.value = wasUserQueued
+                c.queue.autoplayStart.value = wasAutoStart
+            }
+        }
+    }
+
     /** Takes the songs at [indices] out (never the current one). */
     fun removeMany(indices: Collection<Int>) = withPlayer { p ->
         val cur = p.currentMediaItemIndex
