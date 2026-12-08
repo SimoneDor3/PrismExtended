@@ -225,7 +225,8 @@ pub fn view(s: &State, v: &PairView, scheme: &Scheme, width: f32) -> El {
         Srgb::from_argb(ERROR)
     } else {
         scheme.primary
-    };
+    }
+    .to_rune();
     let mut status_row = row()
         .key("pair-status")
         .role("status")
@@ -233,12 +234,11 @@ pub fn view(s: &State, v: &PairView, scheme: &Scheme, width: f32) -> El {
         .items_center()
         .gap(8.0)
         .mt(z.step_gap / 1.8)
-        .min_h(z.status.line_height)
-        .color(colour.to_rune());
+        .min_h(z.status.line_height);
     if matches!(v.status, PairStatus::Asking { .. }) {
-        status_row = status_row.child(spinner("pair-spinner", 14.0));
+        status_row = status_row.child(spinner("pair-spinner", 14.0).color(colour));
     }
-    status_row = status_row.child(text(said).wrap().font(z.status).a11y_hidden());
+    status_row = status_row.child(text(said).wrap().font(z.status).color(colour).a11y_hidden());
 
     let mut left = col().grow(1.0).child(
         text("Sign in with your phone")
