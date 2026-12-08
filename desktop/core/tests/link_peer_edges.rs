@@ -1236,3 +1236,427 @@ fn edge_unsupported_hello_versions_and_types_never_reach_pairing() {
     }
     assert_eq!(pc.local.pair_state(), PairState::Waiting);
 }
+
+// ------------------------------------------------------------------------------------------------ round 2
+// The fix rounds' rules: a pairing that can't be saved (D-033, plan.md PcLocal `save_pairing`), a poisoned db lock
+// recovered, a hello device id of at most 128 characters, `Server::stop` bounded, the listener held exclusively.
+
+/// Makes every write of a `k:` row in the pairing store fail, as a full or locked disk would.
+fn break_saves(db: &Arc<Mutex<Db>>) {
+    db.lock()
+        .unwrap()
+        .conn()
+        .execute_batch(
+            "CREATE TRIGGER no_key_insert BEFORE INSERT ON prefs
+                 WHEN NEW.store = 'connect_handoff' AND NEW.key LIKE 'k:%'
+                 BEGIN SELECT RAISE(ABORT, 'disk full'); END;
+             CREATE TRIGGER no_key_update BEFORE UPDATE ON prefs
+                 WHEN NEW.store = 'connect_handoff' AND NEW.key LIKE 'k:%'
+                 BEGIN SELECT RAISE(ABORT, 'disk full'); END;",
+        )
+        .unwrap();
+}
+
+fn mend_saves(db: &Arc<Mutex<Db>>) {
+    db.lock()
+        .unwrap()
+        .conn()
+        .execute_batch("DROP TRIGGER no_key_insert; DROP TRIGGER no_key_update;")
+        .unwrap();
+}
+
+/// Rows of the pairing store other than `me`.
+fn pairing_rows(db: &Arc<Mutex<Db>>) -> Vec<String> {
+    let db = db.lock().unwrap();
+    let mut q = db
+        .conn()
+        .prepare(
+            "SELECT key FROM prefs WHERE store = 'connect_handoff' AND key <> 'me' ORDER BY key",
+        )
+        .unwrap();
+    q.query_map([], |r| r.get::<_, String>(0))
+        .unwrap()
+        .map(|r| r.unwrap())
+        .collect()
+}
+
+#[test]
+fn edge_r2_a_pairing_that_cannot_be_saved_fails_cleanly_with_a_new_code() {
+    let pc = pc();
+    let rx = rx(pc.peer.clone(), None);
+    let shown = pc.local.open_pairing();
+    break_saves(&pc.db);
+    let phone = MemLocal::new("Pixel", "phone-1");
+    let got = pair(&caller_peer(&phone), rx.addr, Some(shown.clone()));
+    assert_eq!(
+        got,
+        CallResult::Failed {
+            reason: reason::COULDNT_SAVE.into()
+        }
+    );
+    assert_eq!(
+        reason::COULDNT_SAVE,
+        "Couldn't save the pairing. Try again."
+    );
+    assert_eq!(
+        rx.next(),
+        Served::Denied {
+            reason: reason::COULDNT_SAVE.into(),
+            unpaired: false
+        }
+    );
+    assert_eq!(
+        phone.key_for(&pc.local.device()),
+        None,
+        "the phone stores nothing"
+    );
+    assert_eq!(pc.local.secret_for("phone-1"), None);
+    assert!(pc.local.paired_devices().unwrap().is_empty());
+    assert!(
+        pairing_rows(&pc.db).is_empty(),
+        "no half-written n: row: {:?}",
+        pairing_rows(&pc.db)
+    );
+    assert_eq!(pc.local.pair_state(), PairState::Waiting, "back to Waiting");
+    let now = pc.local.code().expect("pairing stays open");
+    assert_ne!(now, shown, "a new code is shown");
+
+    // The used code is spent; the new one pairs once the disk is fine.
+    mend_saves(&pc.db);
+    let stale = pair(&caller_peer(&phone), rx.addr, Some(shown));
+    assert_eq!(
+        stale,
+        CallResult::Failed {
+            reason: reason::NO_MATCH.into()
+        }
+    );
+    rx.next();
+    let fresh = pc.local.code().unwrap();
+    assert!(matches!(
+        pair(&caller_peer(&phone), rx.addr, Some(fresh)),
+        CallResult::Done { .. }
+    ));
+    assert!(matches!(
+        rx.next(),
+        Served::Done {
+            paired_now: true,
+            ..
+        }
+    ));
+    assert_eq!(
+        pc.local.secret_for("phone-1"),
+        phone.key_for(&pc.local.device())
+    );
+}
+
+#[test]
+fn edge_r2_a_failed_save_twice_shows_a_new_code_each_time_and_is_not_wrong_code() {
+    let pc = pc();
+    let rx = rx(pc.peer.clone(), None);
+    pc.local.open_pairing();
+    break_saves(&pc.db);
+    let phone = MemLocal::new("Pixel", "phone-1");
+    let mut seen = vec![pc.local.code().unwrap()];
+    for i in 0..2 {
+        let code = pc.local.code().unwrap();
+        let got = pair(&caller_peer(&phone), rx.addr, Some(code));
+        assert_eq!(
+            got,
+            CallResult::Failed {
+                reason: reason::COULDNT_SAVE.into()
+            },
+            "try {i}"
+        );
+        rx.next();
+        assert_eq!(pc.local.pair_state(), PairState::Waiting, "try {i}");
+        let now = pc.local.code().unwrap();
+        assert!(!seen.contains(&now), "try {i}: code {now} reused");
+        seen.push(now);
+    }
+    assert!(pairing_rows(&pc.db).is_empty());
+}
+
+#[test]
+fn edge_r2_a_failed_save_for_a_known_phone_keeps_its_old_key() {
+    let pc = pc();
+    let rx = rx(pc.peer.clone(), None);
+    let old = MemLocal::new("Pixel", "phone-1");
+    assert!(matches!(
+        pair(&caller_peer(&old), rx.addr, Some(pc.local.open_pairing())),
+        CallResult::Done { .. }
+    ));
+    rx.next();
+    let old_key = pc.local.secret_for("phone-1").unwrap();
+
+    // Re-pairing the same id (lost key) while the disk refuses: the stored key and name stay as they were.
+    break_saves(&pc.db);
+    let new = MemLocal::new("Pixel 9", "phone-1");
+    let got = pair(&caller_peer(&new), rx.addr, Some(pc.local.open_pairing()));
+    assert_eq!(
+        got,
+        CallResult::Failed {
+            reason: reason::COULDNT_SAVE.into()
+        }
+    );
+    rx.next();
+    assert_eq!(pc.local.secret_for("phone-1"), Some(old_key));
+    assert_eq!(
+        pc.local.paired_devices().unwrap(),
+        vec![("phone-1".to_string(), "Pixel".to_string())],
+        "the name row is not changed alone"
+    );
+    assert_eq!(new.key_for(&pc.local.device()), None);
+}
+
+/// Panics on another thread while holding the db lock, leaving it poisoned.
+fn poison(db: &Arc<Mutex<Db>>) {
+    let held = db.clone();
+    let _ = thread::spawn(move || {
+        let _g = held.lock().unwrap();
+        panic!("poison the db lock on purpose");
+    })
+    .join();
+    assert!(db.is_poisoned());
+}
+
+#[test]
+fn edge_r2_a_poisoned_db_lock_still_saves_and_reads_pairings() {
+    let pc = pc();
+    poison(&pc.db);
+    assert!(pc.local.save_pairing("phone-1", "Pixel", &[7; 32]));
+    assert_eq!(pc.local.secret_for("phone-1"), Some([7; 32]));
+    assert!(matches!(pc.local.pair_state(), PairState::Paired { .. }));
+}
+
+#[test]
+fn edge_r2_a_poisoned_db_lock_still_pairs_and_proves_over_the_link() {
+    let pc = pc();
+    let rx = rx(pc.peer.clone(), None);
+    poison(&pc.db);
+    let phone = MemLocal::new("Pixel", "phone-1");
+    let got = pair(&caller_peer(&phone), rx.addr, Some(pc.local.open_pairing()));
+    assert!(matches!(got, CallResult::Done { .. }), "{got:?}");
+    rx.next();
+    assert_eq!(
+        pc.local.secret_for("phone-1"),
+        phone.key_for(&pc.local.device())
+    );
+    // Later connection proves the stored key.
+    assert!(matches!(
+        caller_peer(&phone).request(
+            &mut connect(rx.addr),
+            Request::Pair,
+            &Expect::default(),
+            &mut no_code
+        ),
+        CallResult::Done { .. }
+    ));
+    assert!(matches!(
+        rx.next(),
+        Served::Done {
+            paired_now: false,
+            ..
+        }
+    ));
+}
+
+fn hello_with_device(addr: SocketAddr, device: &str) -> Option<Msg> {
+    let mut link = connect(addr);
+    link.send(&Msg::Hello {
+        name: "Pixel".into(),
+        device: device.into(),
+        version: 2,
+        key: hex(&crypto::public_key(&crypto::new_private_key())),
+        nonce: fresh_nonce(),
+        tv: false,
+    })
+    .unwrap();
+    link.read()
+}
+
+#[test]
+fn edge_r2_a_hello_device_id_past_128_characters_is_malformed() {
+    let pc = pc();
+    let rx = rx(pc.peer.clone(), None);
+    pc.local.open_pairing();
+    for len in [129usize, 1_000, 10_000] {
+        let got = hello_with_device(rx.addr, &"d".repeat(len));
+        assert_eq!(
+            got,
+            Some(denied_msg(reason::LATEST, false)),
+            "device of {len}"
+        );
+        assert_eq!(
+            rx.next(),
+            Served::Denied {
+                reason: reason::LATEST.into(),
+                unpaired: false
+            },
+            "device of {len}"
+        );
+    }
+    assert_eq!(pc.local.pair_state(), PairState::Waiting);
+    assert!(pairing_rows(&pc.db).is_empty());
+}
+
+#[test]
+fn edge_r2_a_hello_device_id_of_exactly_128_characters_pairs() {
+    let pc = pc();
+    let rx = rx(pc.peer.clone(), None);
+    let id = "d".repeat(128);
+    let phone = MemLocal::new("Pixel", &id);
+    let got = pair(&caller_peer(&phone), rx.addr, Some(pc.local.open_pairing()));
+    assert!(matches!(got, CallResult::Done { .. }), "{got:?}");
+    assert!(matches!(rx.next(), Served::Done { .. }));
+    assert_eq!(pc.local.secret_for(&id), phone.key_for(&pc.local.device()));
+    assert_eq!(
+        pairing_rows(&pc.db),
+        vec![format!("k:{id}"), format!("n:{id}")]
+    );
+}
+
+#[test]
+fn edge_r2_a_long_device_id_cannot_use_a_pairing_try() {
+    let pc = pc();
+    let rx = rx(pc.peer.clone(), Some("10.1.1.1".parse().unwrap()));
+    let shown = pc.local.open_pairing();
+    for _ in 0..10 {
+        let mut link = connect(rx.addr);
+        link.send(&Msg::Hello {
+            name: "Pixel".into(),
+            device: "x".repeat(200),
+            version: 2,
+            key: hex(&crypto::public_key(&crypto::new_private_key())),
+            nonce: fresh_nonce(),
+            tv: false,
+        })
+        .unwrap();
+        let _ = link.read();
+        let _ = link.send(&Msg::PairRequest);
+        assert_ne!(link.read(), Some(Msg::EnterCode));
+        rx.next();
+    }
+    assert_eq!(pc.local.code(), Some(shown), "the code is not burned");
+    assert!(
+        pc.peer.pair_allowed("10.1.1.1".parse().unwrap()),
+        "no try was counted"
+    );
+}
+
+#[test]
+fn edge_r2_stop_with_connections_in_flight_returns_at_once() {
+    let pc = pc();
+    let server = Server::start_at(pc.peer.clone(), 0).unwrap();
+    let to = SocketAddr::from((Ipv4Addr::LOCALHOST, server.port()));
+    let held: Vec<_> = (0..3).map(|_| TcpStream::connect(to).unwrap()).collect();
+    thread::sleep(Duration::from_millis(100));
+    let start = Instant::now();
+    server.stop();
+    assert!(
+        start.elapsed() < Duration::from_secs(2),
+        "stop took {:?}",
+        start.elapsed()
+    );
+    drop(held);
+}
+
+#[test]
+fn edge_r2_a_pairing_in_flight_completes_after_stop() {
+    let pc = pc();
+    let server = Server::start_at(pc.peer.clone(), 0).unwrap();
+    let to = SocketAddr::from((Ipv4Addr::LOCALHOST, server.port()));
+    let shown = pc.local.open_pairing();
+    let mut phone = Scripted::hello(to, "phone-1", "Pixel", false);
+    phone.ask_to_pair();
+    server.stop();
+    assert!(phone.rounds(&shown), "rounds cut by stop");
+    let got = phone.link.read();
+    assert_eq!(got, Some(Msg::Paired), "after stop: {got:?}");
+}
+
+/// True when nothing takes a new connection on [port] within 3 s (refused, or closed with no answer to a hello).
+fn not_served(port: u16) -> bool {
+    let Ok(mut s) = TcpStream::connect_timeout(
+        &SocketAddr::from((Ipv4Addr::LOCALHOST, port)),
+        Duration::from_secs(1),
+    ) else {
+        return true;
+    };
+    raw_line(
+        &mut s,
+        &hello_line(
+            "P",
+            "d",
+            &hex(&crypto::public_key(&crypto::new_private_key())),
+            &fresh_nonce(),
+            false,
+        ),
+    );
+    !String::from_utf8_lossy(&read_all(&mut s)).contains("challenge")
+}
+
+#[test]
+fn edge_r2_after_stop_or_drop_nothing_is_served() {
+    let pc = pc();
+    let a = Server::start_at(pc.peer.clone(), 0).unwrap();
+    let pa = a.port();
+    a.stop();
+    assert!(not_served(pa), "served after stop");
+
+    let b = Server::start_at(pc.peer.clone(), 0).unwrap();
+    let pb = b.port();
+    drop(b);
+    assert!(not_served(pb), "served after drop");
+}
+
+#[test]
+fn edge_r2_stop_many_servers_from_many_threads_at_once() {
+    let servers: Vec<_> = (0..8)
+        .map(|_| Server::start_at(pc().peer.clone(), 0).unwrap())
+        .collect();
+    let start = Instant::now();
+    let joins: Vec<_> = servers
+        .into_iter()
+        .map(|s| thread::spawn(move || s.stop()))
+        .collect();
+    for j in joins {
+        j.join().expect("stop panicked");
+    }
+    assert!(
+        start.elapsed() < Duration::from_secs(3),
+        "{:?}",
+        start.elapsed()
+    );
+}
+
+#[test]
+fn edge_r2_a_port_held_by_the_server_cannot_be_taken_by_another_listener() {
+    let pc = pc();
+    let server = Server::start_at(pc.peer.clone(), 0).unwrap();
+    let port = server.port();
+    assert!(
+        Server::start_at(pc.peer.clone(), port).is_err(),
+        "a second server bound the same port"
+    );
+    assert!(
+        TcpListener::bind((Ipv4Addr::LOCALHOST, port)).is_err(),
+        "127.0.0.1:{port} was taken over while the server holds it"
+    );
+    assert!(
+        TcpListener::bind((Ipv4Addr::UNSPECIFIED, port)).is_err(),
+        "0.0.0.0:{port} was taken over while the server holds it"
+    );
+    server.stop();
+}
+
+#[test]
+fn edge_r2_start_at_a_port_another_listener_holds_fails() {
+    let squatter = TcpListener::bind((Ipv4Addr::UNSPECIFIED, 0)).unwrap();
+    let port = squatter.local_addr().unwrap().port();
+    let pc = pc();
+    let got = Server::start_at(pc.peer.clone(), port);
+    assert!(
+        got.is_err(),
+        "start_at shared port {port} with another listener"
+    );
+}
