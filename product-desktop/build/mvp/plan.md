@@ -310,6 +310,139 @@ The findings go back to BUILD.
     - Constraints: inserting `deleted = 2` fails. Deleting a `playlists` row removes its `playlist_songs` rows. Inserting `plays` with the same `(song_id, played_at)` twice fails.
     - Missing folder: `Db::open` on `<temp>/no_such_dir/prism.db` gives `Err(DbError::Sqlite(_))`.
 - **S1.2: Link server and pairing (the PC shows the code).** Port of `HandoffPeer.serve` (handshake, pair, auth), `PairingCode` (a new code after every try), limits of 5 tries a minute per address and 20 for all (`PAIR_ASKS_PER_MINUTE*`), `LinkGate` caps (6 / 3), LAN-only accept, deadlines (15 s handshake, 180 s pairing). ACs: **F-009 AC-001**. Tests: CT Rust caller against Rust receiver in-process; wrong code refused and a new code issued; the 6th try in a minute refused; transcript matches the Kotlin vectors. Owner end to end in CP1. Depends on S0.5, S1.1.
+  - **Ported:** `HandoffPeer.kt:124-424` (`serve`; `request` for `Pair` and `SignIn` only; `confirmCode`; `pairAllowed`; constants `:426-436`), `HandoffLocal` (`HandoffPeer.kt:10-72`, the members `serve` and `request` call), `LinkPeer`, `HandoffResult`, `HandoffExpect`, `HLink.deadline`/`timeout`/`remote` (`HandoffProtocol.kt:286-299`), `HandoffKeys.newCode` and `PairingCode` (`:334-361`), `LinkGate` (`:367-391`), `Lan.isLocal`/`sameNetwork`/`ownNetworks`/`ownAddresses` (`HttpServer.kt:19-66`), the accept loop and caps of `Handoff.startServer` (`Handoff.kt:507-524`, `PORT` `:787`, `MAX_LINKS*` `:797-798`), and the TV's pairing rules (`Handoff.kt:213-230`, `:427`) and storage (`:101-117`). Built on S0.5's `link::crypto` and `link::wire`; nothing there is reimplemented.
+  - **Scope:** the PC is the receiver and says `tv=1`. A paired caller's one command after `auth_ok` is dispatched: `ok` ends (pairing only); `sign_in` and `bring_begin` go to `Local` hooks whose defaults answer `Denied` (S1.3 and S1.4 fill them in on `PcLocal`); `move`, `pull`, `remote`, `now`, `add`, `look`, `follow_start` get `Denied { reason: reason::LATEST }` (Risks, Q2). Starting the server and publishing `mdns::Advert::new(pc_name, local.device(), server.port(), &own_ipv4s())` is S1.5's; so are the QR link and every screen state.
+  - **Interface:**
+    - `core/Cargo.toml`: add `if-addrs = "0.15"` and `socket2 = "0.6"` (both already in `Cargo.lock` through mdns-sd and reqwest). No new dev-dependency.
+    - `lib.rs`: `pub mod peer;` inside `pub mod link { … }`. Everything below without a module is `link::peer`.
+    - `link::wire`, additions only (S0.5's tests stay as they are):
+      - Receive-only `Msg` variants, tags and required fields as Kotlin's `HMsg` (`HandoffProtocol.kt:179-241`), payloads not interpreted: `Move { snapshot: serde_json::Value }`, `Pull`, `Remote { key: Value, #[serde(default)] value: i64 }`, `Now`, `Add { songs: Value, next: bool }`, `Look { code: String }`, `FollowStart { state: Value }`. `{"t":"nope"}` still decodes to `None`.
+      - `Link::peer_ip(&self) -> Option<IpAddr>`: the remote address, IPv4-mapped IPv6 turned into IPv4 (`IpAddr::to_canonical`).
+      - `Link::set_timeout(&self, d: Duration) -> io::Result<()>`: each read waits at most `d` (`HLink.timeout`).
+      - `Link::deadline(&mut self, d: Option<Duration>)`: `d` from the call, the socket is shut down both ways, whatever the link is doing (a reader trickling one byte at a time included). A new call replaces the last one; `None` cancels it; dropping the `Link` cancels it. At most one helper thread per `Link` (`HLink.deadline`).
+    - Constants: `PORT: u16 = 47321`, `HANDSHAKE: Duration = 15 s`, `PAIR_WAIT: Duration = 180 s`, `PAIR_ASKS_PER_MINUTE: usize = 5`, `PAIR_ASKS_PER_MINUTE_ALL: usize = 20`, `MAX_LINKS: usize = 6`, `MAX_LINKS_PER_ADDRESS: usize = 3`, `PREFS_STORE: &str = "connect_handoff"`.
+    - `pub mod reason`, the English text of the Kotlin strings, sent as `Denied.reason` or returned as `CallResult::Failed.reason`. Every one is a fixed text or a `format!` of display names only, never a key, nonce, code or cookie:
+      - `LATEST = "Both devices need the latest Prism"`, `ANOTHER_DEVICE = "Another device"`, `THE_OTHER_DEVICE = "the other device"`, `TOO_MANY_TRIES = "Too many pairing tries. Wait a minute."`, `NO_MATCH = "That code didn't match. Try again for a new one."`, `COULDNT_REACH = "Couldn't reach it"`, `NO_ANSWER = "It didn't answer"`.
+      - `not_paired(them, me) -> String` = `"{them} isn't paired with {me} any more"`; `didnt_answer(them)` = `"{them} didn't answer"`; `not_a_tv(them)` = `"{them} isn't a TV: only a TV takes this"`; `pair_first(them)` = `"Pair with {them} first, then sign it in"`.
+      - `pairing_closed(me)` = `"{me} isn't pairing now: on the PC, open Settings → Devices and pick Pair with your phone"`. This is the PC's text in place of the TV's `tv_pairing_closed`, whose steps are TV-only.
+    - `#[derive(Debug, Clone, Copy, PartialEq, Eq)] pub struct Timing`, all `Duration`, `Default` = Kotlin's values. It is the test hook for every deadline and pause:
+      - `handshake` 15 s (`HANDSHAKE_MS`), `first_read` 8 s, `pair_wait` 180 s (`PAIR_WAIT_MS`), `after_code` 10 s (the receiver's wait for `auth` after `paired`; the caller's read timeout once the code is typed), `command` 20 s, `request` 60 s (`REQUEST_MS`), `refused_auth_pause` 400 ms, `wrong_code_pause` 700 ms.
+    - `pub type Clock = Arc<dyn Fn() -> u64 + Send + Sync>`: milliseconds since the Unix epoch. `pub fn system_clock() -> Clock`.
+    - `pub trait Local: Send + Sync`, this device's side (`HandoffLocal`). Methods take `&self`; an implementation keeps its own locks:
+      - `name(&self) -> String`, `device(&self) -> String`, `is_tv(&self) -> bool { false }`.
+      - `secret_for(&self, device: &str) -> Option<[u8; 32]>`.
+      - `save_pairing(&self, device: &str, name: &str, key: &[u8; 32]) -> bool`: `false` when it could not be stored.
+      - `takes_pairing(&self) -> bool { true }`, `pairing_code(&self, from: &str) -> Option<String>`, `pairing_ended(&self, code: &str, matched: bool) -> bool { matched }`, `show_code(&self, code: Option<&str>, from: &str) {}`.
+      - `pair_event(&self, e: PairEvent) {}`: a PC addition for `pair.md`'s states; Kotlin has no equivalent.
+      - `sign_in(&self, values: &BTreeMap<String, String>, account: &str, from: &str) -> Option<String> { Some(reason::LATEST.into()) }`: `None` when signed in, else why not.
+      - `bring(&self, link: &mut Link, size: i64, sha256: &str, chunks: i32, from: &str, from_tv: bool)`: the default sends `Denied { reason: LATEST, unpaired: false }`.
+    - `#[derive(Debug, Clone, PartialEq, Eq)] pub enum PairEvent { Asking { from: String }, TooManyTries { from: String }, WrongCode { from: String } }`:
+      - `Asking` is raised once `enter_code` is sent.
+      - `TooManyTries` is raised when `pair_allowed` refuses.
+      - `WrongCode` is raised when `pairing_ended` returns `false`.
+    - `#[derive(Debug, Clone, PartialEq, Eq)] pub struct LinkPeer { pub device: String, pub name: String, pub tv: bool }`.
+    - `#[derive(Debug, Clone, PartialEq, Eq)] pub enum Served`, what one `serve` did:
+      - `Ended`: the connection ended or misbehaved; nothing was answered.
+      - `Denied { reason: String, unpaired: bool }`: exactly what was sent.
+      - `Done { device: String, name: String, paired_now: bool }`: the caller proved its key; its one command, whatever it was, was handled.
+    - `#[derive(Debug, Clone, PartialEq, Eq)] pub enum CallResult { Done { peer: Option<LinkPeer> }, Failed { reason: String }, Unpaired, Cancelled }` (`HandoffResult`). `peer` is `Some` for `Request::Pair` only.
+    - `pub enum Request { Pair, SignIn { values: BTreeMap<String, String>, account: String } }`. S1.4 adds `Bring`. `#[derive(Default)] pub struct Expect { pub device: Option<String>, pub repair: bool }`.
+    - `pub struct Peer`, `Send + Sync`, shared as `Arc<Peer>` by the server's threads:
+      - `Peer::new(local: Arc<dyn Local>) -> Peer` is `Peer::with(local, Timing::default(), system_clock())`.
+      - `Peer::with(local: Arc<dyn Local>, timing: Timing, clock: Clock) -> Peer`.
+      - `serve(&self, link: &mut Link) -> Served` is `serve_from(link, link.peer_ip().unwrap_or(Ipv4Addr::UNSPECIFIED.into()))`.
+      - `serve_from(&self, link: &mut Link, from: IpAddr) -> Served`. This is the address hook: the pairing limits count `from`.
+      - `pair_allowed(&self, from: IpAddr) -> bool`: `pairAllowed`, public for tests, and counts the try. Under one lock, with `now = clock()`, it first drops every stored time `< now - 60_000`. It refuses when `from` holds 5 or all addresses together hold 20. Otherwise it records `now` for `from`. A time exactly 60 000 ms old still counts.
+      - `request(&self, link: &mut Link, request: Request, expect: &Expect, ask_code: &mut dyn FnMut(&str) -> Option<String>) -> CallResult`: `HandoffPeer.request` for `Pair` and `SignIn` (`:270-338`, `:372`, `answer` `:386-393`). The typed code keeps ASCII digits only and must be 6 long, else `Cancelled`.
+    - `serve_from`, step by step (`:159-259`), with `them` = the hello's name trimmed, cut to 60 UTF-16 units without splitting a pair, or `ANOTHER_DEVICE` if blank:
+      1. `deadline(handshake)`, `set_timeout(first_read)`. The first message must be `hello`, else `Ended`.
+      2. `version != 2`, a `key` that is not 64 hex characters, or a `nonce` that is not 32 characters gives `Denied(LATEST)`. Hex is strict: `+`/`-` signs, which Kotlin's `toInt(16)` takes, are refused.
+      3. Send `challenge` with `local.name()`, `local.device()`, a fresh 16-byte nonce in lowercase hex, a fresh X25519 public key and `local.is_tv()`. An all-zero shared secret then gives `Ended`.
+      4. Build the transcript with `crypto::Transcript`, the hello's side as caller.
+      5. `auth`: compare against `crypto::proof(secret, "c", t)` in constant time. No secret or a mismatch: sleep `refused_auth_pause`, send `Denied { not_paired(them, local.name()), unpaired: true }`.
+      6. `pair_request`: `!takes_pairing()` gives `Denied(pairing_closed)`, not counted. Then `!pair_allowed(from)` gives `Denied(TOO_MANY_TRIES)` and `TooManyTries`. `pairing_code(them) == None` gives `Denied(pairing_closed)`. Otherwise send `enter_code` and raise `Asking`. Then `deadline(pair_wait + handshake)`, `set_timeout(pair_wait)`, and the 20 rounds (`confirmCode`: the caller commits and reveals first; the receiver checks each reveal before revealing).
+      7. Rounds over: `pairing_ended(code, matched) == false` gives `WrongCode`, a sleep of `wrong_code_pause`, then `Denied(NO_MATCH)`. Otherwise `key = crypto::pairing_key(shared, t)`. `save_pairing` false gives `Ended`. Else send `paired`, `deadline(handshake)`, `set_timeout(after_code)`, and read `auth` proving `key`. Anything else gives `Ended`, with no answer, as Kotlin.
+      8. On every exit from step 6 on, a drop guard calls `pairing_ended(code, false)` if the rounds never finished (a panic), then `show_code(None, them)`.
+      9. Proved: `deadline(None)`. Send `auth_ok` with `proof(key, "s", t)`. `set_channel(SealedChannel::new(to_caller, to_receiver))` from `crypto::session_keys`. `set_timeout(command)`. Read one command and dispatch it (Scope). `account` is cut to 200 UTF-16 units before `sign_in`. `bring` gets `from_tv = hello.tv`.
+      10. Send failures are ignored, as Kotlin's `send` result is; the next read ends the connection.
+    - `pub fn new_code() -> String`: 6 digits, `100000..=999999`, uniform. It draws a `u32` from `getrandom`, redraws values `>= 4_294_800_000`, then takes `100_000 + x % 900_000`.
+    - `pub struct PairingCode`, `Send + Sync`:
+      - `new()` uses `new_code`; `with_generator(gen: Box<dyn FnMut() -> String + Send>)` is the test hook.
+      - `open(&self) -> String`, `close(&self)`, `value(&self) -> Option<String>`.
+      - `ended(&self, code: &str, matched: bool) -> bool`: if `code` is in force, the value becomes `None` when matched, else a new code. It returns `matched && in_force`.
+    - `pub struct Gate` (`LinkGate`):
+      - `Gate::new(max: usize, per_address: usize, serve: Arc<dyn Fn(TcpStream, IpAddr) + Send + Sync>) -> Gate`.
+      - `take(&self, s: TcpStream, from: IpAddr) -> bool`: refused when `from` already has `per_address` running or all together have `max`. A refused stream is closed at once. An accepted one is served on a thread of its own; after `serve` returns or panics, the stream is shut down and the slot freed.
+      - `active(&self) -> usize`, `active_from(&self, ip: IpAddr) -> usize`.
+    - LAN (`Lan`). Every function first turns an IPv4-mapped address into IPv4:
+      - `is_local(ip: IpAddr) -> bool`: loopback; IPv4 10/8, 172.16/12, 192.168/16, 169.254/16; IPv6 fe80::/10, fec0::/10 (Java's site-local), fc00::/7.
+      - `same_network(ip: IpAddr, own: &[(IpAddr, u8)]) -> bool`: the first `prefix` bits are equal. Different families or `prefix == 0` give `false`.
+      - `accepts(ip: IpAddr, own: &[(IpAddr, u8)]) -> bool` = `is_local(ip) || same_network(ip, own)`.
+      - `own_networks() -> Vec<(IpAddr, u8)>`: `if_addrs::get_if_addrs()`, not loopback, prefix counted from the netmask; empty on error.
+      - `own_ipv4s() -> Vec<Ipv4Addr>`: the private IPv4s of `own_networks`, for the advert and the QR link.
+    - `pub struct Server` (`Handoff.startServer`):
+      - `Server::start(peer: Arc<Peer>) -> io::Result<Server>`: `PORT`, else a free port.
+      - `Server::start_at(peer: Arc<Peer>, port: u16) -> io::Result<Server>`: `0` = any free port (tests).
+      - Binding: one `socket2` listener on `[::]:port` with `only_v6(false)`, so IPv4 phones reach it too (Windows defaults to IPv6 only). If IPv6 is unavailable, `0.0.0.0:port`.
+      - Each accept: canonical address; `accepts(ip, &own_networks())` or close; `set_nodelay(true)`; then `Gate::new(MAX_LINKS, MAX_LINKS_PER_ADDRESS, …).take(s, ip)`. The gate's `serve` is `Link::new` then `peer.serve_from(&mut link, ip)`.
+      - An accept error while running is retried after 100 ms. Kotlin ends the loop there, which would silently stop the PC's server.
+      - `port(&self) -> u16`. `stop(self)` returns once the accept thread has ended; connections in flight run to their end. `Drop` stops too.
+    - `pub enum PairState { Closed, Waiting, Asking { from: String }, WrongCode, TooManyTries, Paired { device: String, name: String } }`, for S1.5's `pair.md` states.
+    - `pub struct PcLocal`, `impl Local`, the PC's side:
+      - Storage: `Arc<Mutex<Db>>` and S1.1's `prefs` table, store `PREFS_STORE`, Android's keys and typed text. `me` holds `s:<uuid>`; `k:<device>` holds `s:<64 lowercase hex>`; `n:<device>` holds `s:<name>`. Rows have `changed_at = clock()` and `deleted = 0`.
+      - `PcLocal::open(db: Arc<Mutex<Db>>, pc_name: &str) -> Result<PcLocal, DbError>` is `with(db, pc_name, system_clock(), PairingCode::new())`.
+      - `PcLocal::with(db, pc_name: &str, clock: Clock, codes: PairingCode) -> Result<PcLocal, DbError>`: reads `me`, else writes a new UUID v4 (16 `getrandom` bytes, version and variant bits set, lowercase 8-4-4-4-12).
+      - `device()` is that id, stable across reopenings. `name()` is `pc_name`. `is_tv()` is `true`.
+      - `takes_pairing()` is `code().is_some()`. `pairing_code(_)` is `code()`. `pairing_ended` is `PairingCode::ended`. `show_code` does nothing, as a TV.
+      - `secret_for`: the `k:` row, `None` unless it is 64 hex characters.
+      - `save_pairing`: upserts the `k:` and `n:` rows in one transaction, then sets `PairState::Paired`. A `DbError` or a poisoned lock gives `false` (`secret_for` gives `None`).
+      - `pair_event` sets `pair_state`. `sign_in` and `bring` keep the trait defaults until S1.3 and S1.4.
+      - `open_pairing(&self) -> String` sets `Waiting`. `close_pairing(&self)` sets `Closed`. `code(&self) -> Option<String>`, `pair_state(&self) -> PairState`.
+      - `paired_devices(&self) -> Result<Vec<(String, String)>, DbError>`: (device, name), sorted by lowercased name.
+      - `forget(&self, device: &str) -> Result<(), DbError>`: `DELETE`s both rows. There is no tombstone: the store never syncs.
+  - **Tests** (CT, `core/tests/link_peer.rs`; loopback only; a test `MemLocal` implementing `Local` for callers; `Timing` with pauses of 0 to 50 ms except where a test times them; receivers are `PcLocal` on `Db::open_in_memory()` unless stated):
+    - Pair: over `Server::start_at(peer, 0)`, with `open_pairing()` done, `request(Pair)` with the shown code gives `Done { peer: Some(LinkPeer { device: pc.device(), name, tv: true }) }`. Both sides store the same 32-byte key. `pair_state()` is `Paired`. `code()` is `None` afterwards, and a second `pair_request` gets `Denied(pairing_closed)`.
+    - Later connection: the same caller's `request(Pair)` gives `Done` without calling `ask_code`, and `Served::Done { paired_now: false }`.
+    - Wrong code: the caller gets `Failed { NO_MATCH }`; nothing is stored on either side; `code()` is a new value (fixed `with_generator`); `pair_state()` is `WrongCode`. The old code then fails, and the new code pairs.
+    - Limits:
+      - With a fake `Clock`, 5 wrong tries from loopback, then the 6th gives `Failed { TOO_MANY_TRIES }`; `ask_code` is not called, the code is unchanged and the state is `TooManyTries`.
+      - At +60 000 ms the 6th is still refused; at +60 001 ms it reaches the code.
+      - `pair_allowed` on 4 addresses × 5, then a 5th address is refused (the 20 cap).
+      - Asks while pairing is closed are never counted.
+    - Proof refused: a caller holding a wrong key for the PC gets `Unpaired`, and keeps its key. The receiver's answer is `Denied { not_paired(..), unpaired: true }`.
+    - Bad hello: version 1, a 31-byte key, non-hex key, a 31-character nonce: each gives `Denied(LATEST)`. A first line that is not `hello` gives `Served::Ended` with nothing sent. An all-zero (low-order) key gives a `challenge`, then `Ended`.
+    - Transcript, from a scripted phone built only on `crypto` and `wire::Link`, with the private key of `vectors.json` `x25519.keys[0]`:
+      - It pairs and proves; the stored secret equals `crypto::pairing_key(shared, Transcript { caller = phone … }.text())`.
+      - `auth_ok.mac` equals `crypto::proof(key, "s", t.text())`. The `challenge` carries `tv: true`, `pc.device()`, a 32-character lowercase nonce and a 64-character key.
+      - The same proof made with the `tv` bits swapped is refused (`unpaired: true`).
+      - After `auth_ok` the scripted phone's `SealedChannel::new(to_receiver, to_caller)` sends a sealed `ok`, and `serve` returns `Done`.
+    - Commands after auth: `sign_in`, `bring_begin`, `follow_start`, `move` and `look` each get `Denied(LATEST)` on the sealed channel.
+    - Caller rules: `SignIn` to a receiver with `is_tv() == false` gives `Failed { not_a_tv }`; to an unpaired TV, `Failed { pair_first }` with no `pair_request` sent. `Expect { device: Some("other") }` gives `Failed { didnt_answer(them) }`.
+    - Deadlines (`handshake` 300 ms, `pair_wait` 500 ms):
+      - A caller that sends `hello` then nothing, or trickles a long `hello` one byte per 50 ms, is cut within handshake + 1 s.
+      - A caller stalled at the code is cut after `pair_wait`, not after `handshake`; that try counts as wrong and a new code shows.
+      - A proved caller idle for 1 s (more than `handshake`, less than `command`) is still served.
+    - Gate:
+      - `Gate::new(6, 3, blocking serve)`: 3 from one address are taken; the 4th is refused and its peer reads EOF.
+      - Takes from other addresses stop at 6 in total. Ending one frees a slot.
+      - A `serve` that panics frees its slot.
+    - LAN:
+      - `is_local` is true for 127.0.0.1, ::1, 10.1.2.3, 172.16.0.1, 172.31.255.255, 192.168.1.2, 169.254.1.1, fe80::1, fc00::1, fd12::1, fec0::1 and ::ffff:192.168.1.2.
+      - It is false for 8.8.8.8, 172.32.0.1, 100.64.0.1, 2001:db8::1 and ::ffff:8.8.8.8.
+      - `same_network(100.64.0.5, [(100.64.0.2, 24)])` is true; prefix 0 and mixed families are false.
+    - Server: `start` while `PORT` is held by the test gives another port. After `stop`, the port refuses connections.
+    - Concurrency: two callers typing the same code at once: at most one `Done`.
+    - `PairingCode` and `new_code`:
+      - `PairingCode` with a fixed generator: open, a stale `ended`, a wrong `ended` (new code), a right `ended` (`None`), `close`.
+      - `new_code` over 10 000 draws: 6 ASCII digits within range.
+    - `PcLocal`:
+      - `device()` is the same after reopening a file db, and is a v4 UUID.
+      - The `prefs` rows are as listed. `forget` leaves 0 rows. A malformed `k:` value gives `None`.
+      - A hello name of 100 characters is stored as 60.
+  - **Risks of this slice:**
+    - The pairing keys live in plain SQLite, as Android keeps them in private SharedPreferences. They sit in `prefs`, a synced table: S6.2's allowlist must never include `connect_handoff`; Android's backup drops it too (`Backup.kt:360`).
+    - The receive-only `Msg` variants accept any JSON payload where Kotlin would refuse a malformed one; the PC only answers them `Denied`.
+    - `LATEST` for unsupported commands and `pairing_closed` are copy the phone shows; M6 (Q2) may change them.
 - **S1.3: Sign-in, account and sign-out.** Handle `sign_in` (filter to `SIGN_IN_KEYS`, cookie required); `core/src/secrets.rs` (Credential Manager); build `ytm::Session` from `cookie`, `visitor_data`, `data_sync_id` and `auth_user` (`Handoff.kt:793`); account name and picture from `account_name` and `account_avatar`, with no request; `Locale` from the Windows user locale; a visitor id the client fetches goes back into the stored session; sign-out deletes the secret and account-scoped rows. Interface: `secrets::{save_session(&Session), load_session() -> Option<Session>, delete_session()}`, one Credential Manager entry. ACs: **F-003 AC-001, AC-006**. Tests: CT with a fixture sign-in sent over the link; after sign-out, a scan of the data directory and the db/WAL bytes for the cookie value finds nothing. Depends on S0.4, S1.2.
 - **S1.4: Bring receive (phone to PC, today's format).** Bring begin/chunk/got/end; size and SHA-256 checks; port of `Backup.readBring` (manifest, `bring/history.json`, `bring/prefs.json`, `files/library/prism.json`, `bring/look.txt`) with zip limits; merge in one transaction. ACs: **F-009 AC-006** (receive side); part of AC-003. Tests: CT on a fixture bundle produced by a Kotlin test with `Backup.writeBring`; link cut mid-way leaves the db unchanged; a corrupted hash is denied with the db unchanged. Depends on S1.1, S1.2.
 - **S1.5: UI shell plus the Pair and First sync screens [UI].** `app/src/theme.rs` (port of `ui/theme/Tokens.kt`, `Theme.kt`, `ColorMath.kt` basics, `WindowLayout.kt` breakpoints), rail, title bar, `screens/pair.rs` (code + QR `prism://pair?h&p&n&c&s=1` per `Handoff.pairingLink`; all pair.md states), `screens/first_sync.rs` (first-sync.md states, with the parts today's bundle carries). ACs: F-009 AC-001 (UI). Tests: HR of each state against `mockups/pair-*.png` and `first-sync-*.png`. UI review: `pair.md`, `first-sync.md`, `welcome.md`. Depends on S0.2, S1.2 to S1.4.
