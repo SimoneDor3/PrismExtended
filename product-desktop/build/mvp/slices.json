@@ -28,5 +28,9 @@
     "started": "2026-12-08",
     "tests_locked": "e1564d993ce6c8e8938b58fba4b6e738e7df8cce",
     "guarded": "a32332b5db63736653198a1963eb318fa9c1b4f4"
+  },
+  "S1.4": {
+    "base": "7a4fecfe939ace0bf1d137b0cf77fccd032ed15f",
+    "started": "2026-12-08"
   }
 }

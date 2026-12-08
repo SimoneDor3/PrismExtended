@@ -1,0 +1,185 @@
+{
+    "history": {
+        "songs": [
+            {
+                "id": "aaaaaaaaaaa",
+                "title": "First title",
+                "artistName": "Tyler, The Creator, Frank",
+                "artistId": "UC1",
+                "albumTitle": "Album One",
+                "albumId": "MPREb_1",
+                "durationSec": 200,
+                "thumbnail": "https://lh3.googleusercontent.com/abc",
+                "isVideo": false,
+                "liked": true,
+                "likedAt": 1700000000000,
+                "lastPlayed": 0,
+                "primaryArtist": "Tyler, The Creator",
+                "artistsJson": "[{\"name\":\"Tyler, The Creator\",\"id\":\"UC1\"},{\"name\":\"Frank\"}]"
+            },
+            {
+                "id": "bbbbbbbbbbb",
+                "title": "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+                "artistName": "A, B",
+                "artistId": "UC2",
+                "albumTitle": null,
+                "albumId": null,
+                "durationSec": 120,
+                "thumbnail": "http://i.ytimg.com/x.jpg",
+                "isVideo": false,
+                "liked": false,
+                "likedAt": 0,
+                "lastPlayed": 0,
+                "primaryArtist": "",
+                "artistsJson": null
+            },
+            {
+                "id": "ccccccccccc",
+                "title": "Twelve voices",
+                "artistName": "Artist 1",
+                "artistId": "UCa1",
+                "albumTitle": null,
+                "albumId": null,
+                "durationSec": 90,
+                "thumbnail": "https://example.com/x.jpg",
+                "isVideo": false,
+                "liked": false,
+                "likedAt": 0,
+                "lastPlayed": 0,
+                "primaryArtist": "Artist 1",
+                "artistsJson": "[{\"name\":\"Artist 1\",\"id\":\"UCa1\"},{\"name\":\"Artist 2\",\"id\":\"UCa2\"},{\"name\":\"Artist 3\",\"id\":\"UCa3\"},{\"name\":\"Artist 4\",\"id\":\"UCa4\"},{\"name\":\"Artist 5\",\"id\":\"UCa5\"},{\"name\":\"Artist 6\",\"id\":\"UCa6\"},{\"name\":\"Artist 7\",\"id\":\"UCa7\"},{\"name\":\"Artist 8\",\"id\":\"UCa8\"},{\"name\":\"Artist 9\",\"id\":\"UCa9\"},{\"name\":\"Artist 10\",\"id\":\"UCa10\"},{\"name\":\"Artist 11\",\"id\":\"UCa11\"},{\"name\":\"Artist 12\",\"id\":\"UCa12\"}]"
+            },
+            {
+                "id": "local:song1",
+                "title": "My Demo Tape",
+                "artistName": "Me",
+                "artistId": null,
+                "albumTitle": null,
+                "albumId": null,
+                "durationSec": 60,
+                "thumbnail": null,
+                "isVideo": false,
+                "liked": true,
+                "likedAt": 1700000000500,
+                "lastPlayed": 0,
+                "primaryArtist": "",
+                "artistsJson": null
+            },
+            {
+                "id": "short10chr",
+                "title": "Ten",
+                "artistName": "Ten Artist",
+                "artistId": null,
+                "albumTitle": null,
+                "albumId": null,
+                "durationSec": 0,
+                "thumbnail": null,
+                "isVideo": false,
+                "liked": false,
+                "likedAt": 0,
+                "lastPlayed": 0,
+                "primaryArtist": "",
+                "artistsJson": null
+            },
+            {
+                "id": "aaaaaaaaaaa",
+                "title": "Second title",
+                "artistName": "Someone Else",
+                "artistId": "UC3",
+                "albumTitle": null,
+                "albumId": null,
+                "durationSec": 0,
+                "thumbnail": null,
+                "isVideo": false,
+                "liked": false,
+                "likedAt": 0,
+                "lastPlayed": 0,
+                "primaryArtist": "",
+                "artistsJson": null
+            }
+        ],
+        "plays": [
+            {
+                "songId": "aaaaaaaaaaa",
+                "timestamp": 1700000100000,
+                "playedMs": 180000,
+                "source": "radio",
+                "excluded": false
+            },
+            {
+                "songId": "aaaaaaaaaaa",
+                "timestamp": 1700000100000,
+                "playedMs": 180000,
+                "source": "radio",
+                "excluded": false
+            },
+            {
+                "songId": "bbbbbbbbbbb",
+                "timestamp": 1700000200000,
+                "playedMs": 100000000,
+                "source": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+                "excluded": true
+            },
+            {
+                "songId": "local:song1",
+                "timestamp": 1700000300000,
+                "playedMs": 1000,
+                "source": null,
+                "excluded": false
+            },
+            {
+                "songId": "zzzzzzzzzzz",
+                "timestamp": 1700000400000,
+                "playedMs": 1000,
+                "source": null,
+                "excluded": false
+            },
+            {
+                "songId": "aaaaaaaaaaa",
+                "timestamp": 0,
+                "playedMs": 1000,
+                "source": null,
+                "excluded": false
+            }
+        ],
+        "genres": [
+            {
+                "key": "aaaaaaaaaaa",
+                "genre": "Hip-hop",
+                "fetchedAt": 1700000000000
+            }
+        ]
+    },
+    "prefs": {
+        "artist_prefs": {
+            "favorites": "s:[{\"id\":\"UC1\",\"name\":\"Tyler, The Creator\",\"thumbnail\":\"https://lh3.googleusercontent.com/t\",\"at\":1700000000000},{\"id\":\"UC9\",\"name\":\"Nine\",\"thumbnail\":\"http://bad/x\",\"at\":1700000005000}]",
+            "starred_first": "b:true"
+        },
+        "song_versions": {
+            "aaaaaaaaaaa": "s:bbbbbbbbbbb",
+            "weird": "x:1"
+        },
+        "lyric_offsets": {
+            "aaaaaaaaaaa": "i:250",
+            "local:song1": "i:100",
+            "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk": "i:1"
+        },
+        "best_part_mine": {
+            "aaaaaaaaaaa": "l:42000"
+        },
+        "exclusions": {
+            "artists": "s:[{\"id\":\"UCx\",\"name\":\"Some Artist\",\"thumbnail\":null}]"
+        },
+        "dislikes": {
+            "ids": "ss:[\"ddddddddddd\",\"bad\"]"
+        },
+        "account": {
+            "cookie": "s:NEVER-LANDS"
+        },
+        "connect_handoff": {
+            "k:phone-9": "s:abababababababababababababababababababababababababababababababab"
+        }
+    },
+    "library": "{\"lists\":[  {\"id\":\"prism:one\",\"title\":\"Road trip\",\"description\":\"Long drive\",\"songs\":[    {\"id\":\"local:x\",\"title\":\"A file\",\"artists\":[{\"name\":\"Me\"}]},    {\"id\":\"aaaaaaaaaaa\",\"title\":\"First title\",\"artists\":[{\"name\":\"Tyler, The Creator\",\"id\":\"UC1\"},{\"name\":\"Frank\"}],\"album\":{\"title\":\"Album One\",\"id\":\"MPREb_1\"},\"durationSec\":200,\"thumbnail\":\"https://lh3.googleusercontent.com/abc\"},    {\"id\":\"aaaaaaaaaaa\",\"title\":\"First title again\",\"artists\":[{\"name\":\"Tyler, The Creator\",\"id\":\"UC1\"}]},    {\"id\":\"bbbbbbbbbbb\",\"title\":\"Second\",\"artists\":[{\"name\":\"A\",\"id\":\"UC2\"},{\"name\":\"B\"}],\"durationSec\":120}  ],\"createdAt\":1700000000000,\"updatedAt\":1700000500000},  {\"id\":\"prism:smart\",\"title\":\"Most played\",\"description\":\"\",\"songs\":[    {\"id\":\"eeeeeeeeeee\",\"title\":\"Smart one\",\"artists\":[{\"name\":\"Smart artist\",\"id\":\"UC5\"}],\"durationSec\":30}  ],\"createdAt\":1700000001000,\"updatedAt\":1700000600000,\"smart\":{\"rules\":[],\"match\":\"ALL\",\"sort\":\"MOST_PLAYED\",\"limit\":50}},  {\"id\":\"notprism:x\",\"title\":\"Not ours\",\"songs\":[],\"createdAt\":1,\"updatedAt\":2}],\"albums\":[  {\"id\":\"MPREb_1\",\"title\":\"Album One\",\"subtitle\":\"Album - Someone\",\"thumbnail\":\"https://lh3.googleusercontent.com/al\",\"playlistId\":\"OLAK5uy_1\",\"savedAt\":1700000700000},  {\"id\":\"MPREb_2\",\"title\":\"Album Two\",\"subtitle\":\"Album - Other\",\"thumbnail\":\"http://bad/al\",\"savedAt\":1700000800000}],\"playlists\":[{\"id\":\"VLPLsaved1\",\"title\":\"Saved one\",\"subtitle\":\"Playlist\",\"thumbnail\":\"https://i.ytimg.com/p\",\"savedAt\":1700000900000}],\"folders\":[{\"id\":\"folder1\",\"name\":\"Mixes\",\"playlists\":[\"prism:one\",\"PLsaved1\"],\"createdAt\":1700001000000}]}",
+    "look": "LOOK-CODE-1"
+}
