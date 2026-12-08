@@ -85,13 +85,28 @@ fn clear(db: &mut Db) -> Result<(), SecretError> {
     Ok(())
 }
 
+/// Truncates the WAL, so no frame keeps a deleted row. `WalBusy` when a reader held it.
+fn checkpoint(db: &Db) -> Result<(), SecretError> {
+    let busy = db
+        .conn()
+        .query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |r| {
+            r.get::<_, i64>(0)
+        })?;
+    if busy != 0 {
+        Err(SecretError::WalBusy)
+    } else {
+        Ok(())
+    }
+}
+
 impl Accounts {
     pub fn open(db: Arc<Mutex<Db>>, keys: Arc<dyn KeyStore>) -> Accounts {
         Accounts::with(db, keys, system_clock(), Locale::system())
     }
 
     /// Loads the session. Without one it clears a half state (a crash mid sign-in or sign-out, or a key file
-    /// deleted or unreadable): the key and the account's rows.
+    /// deleted or unreadable): the key and the account's rows. On a read error it starts signed out for this run
+    /// only and touches nothing: the next start tries again.
     pub fn with(
         db: Arc<Mutex<Db>>,
         keys: Arc<dyn KeyStore>,
@@ -100,12 +115,15 @@ impl Accounts {
     ) -> Accounts {
         let session = {
             let mut g = db.lock().unwrap_or_else(PoisonError::into_inner);
-            let s = secrets::load_session(&*keys, &g);
-            if s.is_none() {
-                let _ = keys.delete();
-                let _ = clear(&mut g);
+            match secrets::read_session(&*keys, &g) {
+                Ok(Some(s)) => Some(s),
+                Ok(None) => {
+                    let _ = keys.delete();
+                    let _ = clear(&mut g);
+                    None
+                }
+                Err(_) => None,
             }
-            s
         };
         Accounts {
             db,
@@ -205,14 +223,14 @@ impl Accounts {
         };
         let now = (self.clock)() as i64;
         let saved = (|| -> Result<(), SecretError> {
-            let key = secrets::new_key();
+            let key = secrets::new_key()?;
             self.keys.set(&key)?;
             let mut db = self.db();
             let tx = db.conn_mut().transaction()?;
             for q in ACCOUNT_SCOPED {
                 tx.execute_batch(q)?;
             }
-            secrets::put_row(&tx, "session", &secrets::session_text(&key, &session), now)?;
+            secrets::put_row(&tx, "session", &secrets::session_text(&key, &session)?, now)?;
             for (k, v) in [
                 ("account_name", &info.name),
                 ("account_email", &info.email),
@@ -227,9 +245,13 @@ impl Accounts {
         if let Err(e) = saved {
             st.session = None;
             let _ = self.keys.delete();
-            let _ = clear(&mut self.db());
+            let mut db = self.db();
+            let _ = clear(&mut db);
+            let _ = checkpoint(&db);
             return Err(SignInError::Secret(e));
         }
+        // The last account's rows were replaced: no WAL frame keeps them. A busy WAL is not the caller's error.
+        let _ = checkpoint(&self.db());
         st.session = Some(session);
         st.epoch += 1;
         Ok(info)
@@ -244,19 +266,7 @@ impl Accounts {
         let key = self.keys.delete();
         let mut db = self.db();
         let rows = clear(&mut db);
-        let wal = db
-            .conn()
-            .query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |r| {
-                r.get::<_, i64>(0)
-            })
-            .map_err(SecretError::from)
-            .and_then(|busy| {
-                if busy != 0 {
-                    Err(SecretError::WalBusy)
-                } else {
-                    Ok(())
-                }
-            });
+        let wal = checkpoint(&db);
         key?;
         rows?;
         wal

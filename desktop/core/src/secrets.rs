@@ -34,6 +34,8 @@ pub enum SecretError {
     Db(DbError),
     /// The WAL could not be truncated: a reader held it.
     WalBusy,
+    /// The random source or the cipher failed.
+    Seal,
 }
 
 impl fmt::Display for SecretError {
@@ -42,6 +44,7 @@ impl fmt::Display for SecretError {
             SecretError::Store { code } => write!(f, "the key store failed (error {code})"),
             SecretError::Db(_) => write!(f, "the database failed"),
             SecretError::WalBusy => write!(f, "the database log could not be cleared"),
+            SecretError::Seal => write!(f, "the session could not be sealed"),
         }
     }
 }
@@ -181,7 +184,14 @@ impl KeyStore for DpapiFile {
         })
         .ok_or_else(|| SecretError::Store { code: last_error() })?;
         let tmp = self.tmp();
-        let written = std::fs::write(&tmp, &blob).and_then(|()| std::fs::rename(&tmp, &self.path));
+        let written = (|| {
+            use std::io::Write;
+            let mut f = std::fs::File::create(&tmp)?;
+            f.write_all(&blob)?;
+            f.sync_all()?;
+            drop(f);
+            std::fs::rename(&tmp, &self.path)
+        })();
         written.map_err(|e| {
             let _ = std::fs::remove_file(&tmp);
             io_error(&e)
@@ -250,23 +260,23 @@ struct Sealed {
 }
 
 /// 32 random bytes, a new session key.
-pub(crate) fn new_key() -> [u8; 32] {
+pub(crate) fn new_key() -> Result<[u8; 32], SecretError> {
     let mut k = [0u8; 32];
-    getrandom::getrandom(&mut k).expect("the system's random source works");
-    k
+    getrandom::getrandom(&mut k).map_err(|_| SecretError::Seal)?;
+    Ok(k)
 }
 
 /// The nonce, then the ciphertext and tag.
-pub fn seal_session(key: &[u8; 32], s: &Session) -> Vec<u8> {
+fn seal(key: &[u8; 32], s: &Session) -> Result<Vec<u8>, SecretError> {
     let plain = serde_json::to_vec(&Sealed {
         cookie: s.cookie.clone(),
         visitor_data: s.visitor_data.clone(),
         data_sync_id: s.data_sync_id.clone(),
         auth_user: s.auth_user,
     })
-    .expect("the session serializes");
+    .map_err(|_| SecretError::Seal)?;
     let mut nonce = [0u8; NONCE_LEN];
-    getrandom::getrandom(&mut nonce).expect("the system's random source works");
+    getrandom::getrandom(&mut nonce).map_err(|_| SecretError::Seal)?;
     let sealed = Aes256Gcm::new(key.into())
         .encrypt(
             Nonce::from_slice(&nonce),
@@ -275,10 +285,15 @@ pub fn seal_session(key: &[u8; 32], s: &Session) -> Vec<u8> {
                 aad: AAD,
             },
         )
-        .expect("AES-GCM seals");
+        .map_err(|_| SecretError::Seal)?;
     let mut out = nonce.to_vec();
     out.extend(sealed);
-    out
+    Ok(out)
+}
+
+/// The nonce, then the ciphertext and tag. For tests and tools: Prism's own paths use the fallible form.
+pub fn seal_session(key: &[u8; 32], s: &Session) -> Vec<u8> {
+    seal(key, s).expect("the random source and AES-GCM work")
 }
 
 /// `None` when too short, on a failed tag, on JSON that is not the session's shape, or on a blank cookie.
@@ -323,8 +338,8 @@ pub(crate) fn put_row(
 }
 
 /// The `session` row's value: `s:` and the Base64 of the sealed session.
-pub(crate) fn session_text(key: &[u8; 32], s: &Session) -> String {
-    format!("s:{}", STANDARD.encode(seal_session(key, s)))
+pub(crate) fn session_text(key: &[u8; 32], s: &Session) -> Result<String, SecretError> {
+    Ok(format!("s:{}", STANDARD.encode(seal(key, s)?)))
 }
 
 /// Seals [s] with the stored key (made and stored first if there is none) into the `session` row.
@@ -337,29 +352,39 @@ pub fn save_session(
     let key = match keys.get()? {
         Some(k) => k,
         None => {
-            let k = new_key();
+            let k = new_key()?;
             keys.set(&k)?;
             k
         }
     };
-    put_row(db.conn(), SESSION_KEY, &session_text(&key, s), now_ms)?;
+    put_row(db.conn(), SESSION_KEY, &session_text(&key, s)?, now_ms)?;
     Ok(())
 }
 
 /// `None` when there is no key, no row or a row it cannot open, and on any store or db error.
 pub fn load_session(keys: &dyn KeyStore, db: &Db) -> Option<Session> {
-    let key = keys.get().ok()??;
-    let value: String = db
+    read_session(keys, db).ok().flatten()
+}
+
+/// `Ok(None)` when the sign-in is gone or unusable: no key (missing, refused by DPAPI, wrong length), no row, or a
+/// row it cannot open. `Err` on a store or db read error, which may pass.
+pub(crate) fn read_session(keys: &dyn KeyStore, db: &Db) -> Result<Option<Session>, SecretError> {
+    let Some(key) = keys.get()? else {
+        return Ok(None);
+    };
+    let value: Option<String> = db
         .conn()
         .query_row(
             "SELECT value FROM prefs WHERE store = ?1 AND key = ?2",
             params![PREFS_STORE, SESSION_KEY],
             |r| r.get(0),
         )
-        .optional()
-        .ok()??;
-    let sealed = STANDARD.decode(value.strip_prefix("s:")?).ok()?;
-    open_session(&key, &sealed)
+        .optional()?;
+    Ok(value
+        .as_deref()
+        .and_then(|v| v.strip_prefix("s:"))
+        .and_then(|v| STANDARD.decode(v).ok())
+        .and_then(|sealed| open_session(&key, &sealed)))
 }
 
 /// Deletes the key and the `session` row (no tombstone: the store never syncs). Tries both; the first error.
