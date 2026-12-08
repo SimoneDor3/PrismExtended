@@ -99,7 +99,7 @@ impl Db {
         let mut conn = Connection::open(path)?;
         conn.pragma_update(None, "busy_timeout", 5000)?;
         check_version(&conn, MIGRATIONS.len())?;
-        conn.pragma_update(None, "journal_mode", "WAL")?;
+        retry_busy(|| conn.pragma_update(None, "journal_mode", "WAL"))?;
         // Truncate the WAL when it is reset, so deleted rows do not linger in it.
         conn.pragma_update(None, "journal_size_limit", 0)?;
         conn.pragma_update(None, "foreign_keys", "ON")?;
@@ -128,6 +128,23 @@ impl Db {
         Ok(self
             .conn
             .query_row("PRAGMA user_version", [], |r| r.get(0))?)
+    }
+}
+
+/// SQLite returns BUSY without calling the busy handler for some statements (switching to WAL while
+/// another opener holds a lock). Retry those for up to the 5 s busy budget.
+fn retry_busy<T>(mut f: impl FnMut() -> rusqlite::Result<T>) -> rusqlite::Result<T> {
+    let start = std::time::Instant::now();
+    loop {
+        match f() {
+            Err(rusqlite::Error::SqliteFailure(e, _))
+                if e.code == rusqlite::ErrorCode::DatabaseBusy
+                    && start.elapsed() < std::time::Duration::from_secs(5) =>
+            {
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            r => return r,
+        }
     }
 }
 

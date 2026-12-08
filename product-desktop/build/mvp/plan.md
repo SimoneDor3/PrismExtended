@@ -422,6 +422,8 @@ The findings go back to BUILD.
 
 ### Other risks
 
+- **Left over from S1.1's reviews (2026-12-08):** S1.3 adds an explicit `wal_checkpoint(TRUNCATE)` on sign-out and its test drops the manual checkpoint (`secure_delete` does not clear WAL frames; `journal_size_limit=0` is set). S6.2 adds `changed_at` indexes, reverse-lookup indexes (`playlist_songs.song_id`, `folder_playlists.playlist_id`, `episode_progress.show_id`) and weighs STRICT tables. Writers of `playlist_songs`/`folder_playlists` delete and reinsert (the position key rejects `position = position + 1`). The bundled SQLite (3.46, rusqlite 0.32) predates CVE-2025-6965 and CVE-2025-29087/29088 fixes; no path reaches them while all SQL is fixed text, so bump when a slice touches the dependency. Only `journal_mode=WAL` retries on BUSY in `Db::open`.
+
 - **The PC says it is a TV (`tv=1`).** The phone only sends sign-in and Bring to `tv` peers: `HandoffPeer.request` lines 291 to 299 and `Handoff.answerLinkPair` line 292. The `tv` bit is also part of the key transcript (`HandoffPeer.transcript`). The catch: the phone may then offer "play on TV" (Follow) to the PC. The PC answers `Denied` (F-013 is later). See Q2.
 - **Bring today only adds** (`data/BringOver.kt`: "a like on either side is a like"). It has no change times and no removals. D-006 needs both, so M6 adds per-item change times on Android: a Room migration plus hooks in every writer. This is the largest Android change and is reviewed by the database reviewer.
 - **Settings have no change times.** They are a single DataStore (`data/prefs/Settings.kt` `forBackup`/`fromBackup`). Settings sync uses an **allowlist** (looks, listening, Home), never the sign-in keys. Device-only options stay out.
