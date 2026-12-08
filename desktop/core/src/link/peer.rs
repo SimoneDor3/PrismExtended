@@ -4,8 +4,10 @@
 
 use crate::account::{Accounts, SignInError};
 use crate::db::{Db, DbError};
+use crate::link::bring::{self, Begin, BringIn, BringLocal};
 use crate::link::crypto::{self, SealedChannel, Transcript, VERSION, passkey};
 use crate::link::wire::{Link, Msg};
+use crate::sync::{bundle, merge};
 use rusqlite::{OptionalExtension, params};
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::io;
@@ -39,6 +41,10 @@ pub mod reason {
     pub const NO_ANSWER: &str = "It didn't answer";
     /// D-034.
     pub const COULDNT_SAVE_SIGN_IN: &str = "Couldn't save the sign-in. Try again.";
+    pub const BRING_FAILED: &str = "Couldn't finish, try again";
+    pub const BRING_FROM_A_PHONE: &str = "Only a phone can bring its Prism here";
+    pub const BRING_TOO_BIG: &str = "That's too much to bring at once (over 64 MB)";
+    pub const BRING_DIDNT_CHECK_OUT: &str = "What came didn't check out, so nothing was changed";
 
     pub fn not_paired(them: &str, me: &str) -> String {
         format!("{them} isn't paired with {me} any more")
@@ -54,6 +60,14 @@ pub mod reason {
 
     pub fn pair_first(them: &str) -> String {
         format!("Pair with {them} first, then sign it in")
+    }
+
+    pub fn bring_busy(from: &str) -> String {
+        format!("Already bringing in Prism from {from}")
+    }
+
+    pub fn bring_pair_first(them: &str) -> String {
+        format!("Pair with {them} first, then bring your Prism")
     }
 
     /// The PC's text in place of the TV's `tv_pairing_closed`, whose steps are TV-only.
@@ -213,6 +227,8 @@ pub enum Request {
         values: BTreeMap<String, String>,
         account: String,
     },
+    /// "Bring your Prism": [bundle], whose SHA-256 is [sha256] ([bring::sha256_hex]).
+    Bring { bundle: Vec<u8>, sha256: String },
 }
 
 /// What a caller expects of the device it reaches.
@@ -539,6 +555,15 @@ impl Peer {
                 return failed(&reason::pair_first(&them));
             }
         }
+        // So does the listening.
+        if let Request::Bring { .. } = request {
+            if !their_tv {
+                return failed(&reason::not_a_tv(&them));
+            }
+            if kept.is_none() {
+                return failed(&reason::bring_pair_first(&them));
+            }
+        }
         let pairing_key = match kept {
             Some(k) => k,
             None => {
@@ -613,6 +638,9 @@ impl Peer {
                     Some(Msg::Denied { reason, .. }) => CallResult::Failed { reason },
                     _ => failed(&reason::didnt_answer(&them)),
                 }
+            }
+            Request::Bring { bundle, sha256 } => {
+                bring::send(link, &bundle, &sha256, &them, bring::TRANSFER)
             }
         }
     }
@@ -711,7 +739,7 @@ fn display_name(name: &str, blank: &str) -> String {
 }
 
 /// The longest start of [text] within [units] UTF-16 units, on a character boundary.
-fn cut(text: &str, units: usize) -> &str {
+pub(crate) fn cut(text: &str, units: usize) -> &str {
     let mut n = 0;
     for (i, c) in text.char_indices() {
         n += c.len_utf16();
@@ -723,7 +751,7 @@ fn cut(text: &str, units: usize) -> &str {
 }
 
 /// Compares in constant time.
-fn same(a: &[u8], b: &[u8]) -> bool {
+pub(crate) fn same(a: &[u8], b: &[u8]) -> bool {
     a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
 
@@ -1136,6 +1164,9 @@ pub struct PcLocal {
     codes: PairingCode,
     state: Mutex<PairState>,
     accounts: Option<Arc<Accounts>>,
+    /// The whole transfer's deadline when Bring is taken; `None`: refused as before.
+    bring: Option<Duration>,
+    bring_in: Mutex<Option<BringIn>>,
 }
 
 impl PcLocal {
@@ -1169,6 +1200,8 @@ impl PcLocal {
             codes,
             state: Mutex::new(PairState::Closed),
             accounts: None,
+            bring: None,
+            bring_in: Mutex::new(None),
         })
     }
 
@@ -1176,6 +1209,21 @@ impl PcLocal {
     pub fn with_accounts(mut self, accounts: Arc<Accounts>) -> PcLocal {
         self.accounts = Some(accounts);
         self
+    }
+
+    /// Takes "Bring your Prism", each transfer cut after [transfer] ([bring::TRANSFER] in the app).
+    pub fn with_bring(mut self, transfer: Duration) -> PcLocal {
+        self.bring = Some(transfer);
+        self
+    }
+
+    /// The bring coming in, or the last one.
+    pub fn bring_state(&self) -> Option<BringIn> {
+        self.bring_in().clone()
+    }
+
+    fn bring_in(&self) -> std::sync::MutexGuard<'_, Option<BringIn>> {
+        self.bring_in.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     fn set_state(&self, s: PairState) {
@@ -1323,6 +1371,91 @@ impl Local for PcLocal {
                 None
             }
         }
+    }
+
+    fn bring(
+        &self,
+        link: &mut Link,
+        size: i64,
+        sha256: &str,
+        chunks: i32,
+        from: &str,
+        from_tv: bool,
+    ) {
+        let Some(transfer) = self.bring else {
+            let _ = link.send(&Msg::Denied {
+                reason: reason::LATEST.into(),
+                unpaired: false,
+            });
+            return;
+        };
+        let begin = Begin {
+            size,
+            sha256: sha256.into(),
+            chunks,
+        };
+        bring::receive(link, begin, self, from, from_tv, transfer);
+    }
+}
+
+impl BringLocal for PcLocal {
+    fn starting(&self, from: &str, size: i64) -> Option<String> {
+        let mut state = self.bring_in();
+        if let Some(now) = state.as_ref().filter(|s| !s.done && !s.failed) {
+            return Some(reason::bring_busy(&now.from));
+        }
+        *state = Some(BringIn {
+            from: from.into(),
+            got: 0,
+            total: size,
+            done: false,
+            failed: false,
+            merged: None,
+        });
+        None
+    }
+
+    fn progress(&self, from: &str, got: i64, total: i64) {
+        *self.bring_in() = Some(BringIn {
+            from: from.into(),
+            got,
+            total,
+            done: false,
+            failed: false,
+            merged: None,
+        });
+    }
+
+    fn arrived(&self, bundle: &[u8], _from: &str) -> Option<String> {
+        let Ok(content) = bundle::read_bring(bundle) else {
+            return Some(reason::BRING_FAILED.into());
+        };
+        let merged = {
+            let mut db = self.db.lock().unwrap_or_else(PoisonError::into_inner);
+            merge::merge(&mut db, &content, (self.clock)() as i64)
+        };
+        let Ok(m) = merged else {
+            return Some(reason::BRING_FAILED.into());
+        };
+        if let Some(s) = self.bring_in().as_mut() {
+            s.merged = Some(m);
+        }
+        None
+    }
+
+    fn ended(&self, from: &str, ok: bool) {
+        let mut state = self.bring_in();
+        let (got, total, merged) = state
+            .as_ref()
+            .map_or((0, 0, None), |s| (s.got, s.total, s.merged));
+        *state = Some(BringIn {
+            from: from.into(),
+            got,
+            total,
+            done: ok,
+            failed: !ok,
+            merged,
+        });
     }
 }
 

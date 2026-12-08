@@ -307,3 +307,5 @@
 {"t": "2026-12-08T16:19:35+01:00", "kind": "decision", "text": "D-039 accepted: Bring: the Look code waits for the Looks slice"}
 {"t": "2026-12-08T16:19:47+01:00", "kind": "build", "text": "Tester: S1.4", "item": "mvp", "phase": "TESTS", "slice": "S1.4", "agent": "tdd-guide", "role": "Tester", "model": "sonnet", "status": "working"}
 {"t": "2026-12-08T16:35:32+01:00", "kind": "build", "text": "S1.4 tests: 77 failing tests for Bring receive, plus the Kotlin fixture writer (fixtures green)", "item": "mvp", "phase": "TESTS", "slice": "S1.4", "tests": "0/77", "agent": "tdd-guide", "model": "sonnet", "status": "done"}
+{"t": "2026-12-08T16:35:37+01:00", "kind": "build", "text": "Builder: S1.4", "item": "mvp", "phase": "BUILD", "slice": "S1.4", "agent": "builder", "role": "Builder", "model": "sonnet", "status": "working"}
+{"t": "2026-12-08T16:52:59+01:00", "kind": "build", "text": "S1.4 builder: built; 72/77 pass; 5 link tests snapshot the db before pairing (test bug, back to the tester)", "item": "mvp", "phase": "BUILD", "slice": "S1.4", "tests": "72/77", "agent": "builder", "model": "opus", "status": "failed", "tokens": 216512}

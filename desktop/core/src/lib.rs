@@ -4,6 +4,7 @@
 pub mod account;
 pub mod db;
 pub mod link {
+    pub mod bring;
     pub mod crypto;
     pub mod mdns;
     pub mod peer;
@@ -14,4 +15,8 @@ pub mod player {
 }
 pub mod secrets;
 pub mod stream;
+pub mod sync {
+    pub mod bundle;
+    pub mod merge;
+}
 pub mod ytm;

@@ -19,7 +19,7 @@ pub const PLAIN_MAX_LINE: usize = 16 * 1024;
 pub const SEALED_MAX_LINE: usize = 4 * 1024 * 1024;
 
 /// Kotlin's `java.util.Base64`: standard alphabet, written with padding, read with or without.
-const BASE64: GeneralPurpose = GeneralPurpose::new(
+pub const BASE64: GeneralPurpose = GeneralPurpose::new(
     &base64::alphabet::STANDARD,
     GeneralPurposeConfig::new().with_decode_padding_mode(DecodePaddingMode::Indifferent),
 );
