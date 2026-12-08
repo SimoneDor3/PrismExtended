@@ -4773,6 +4773,8 @@
     <string name="tv_ambient_screen">Ambient screen</string>
     <string name="tv_ambient_after">After %1$d min without the remote</string>
     <string name="tv_ambient_info">While music plays and the remote is put down, the screen dims to the song and its lyrics, slowly drifting, instead of the TV\'s screensaver.</string>
+    <string name="tv_ambient_keep_player">Keep the player on</string>
+    <string name="tv_ambient_keep_info">Keep the player on: the player stays on screen while music plays, instead of the ambient screen or the TV\'s screensaver.</string>
     <string name="tv_ambient_style">Resting screen</string>
     <string name="tv_ambient_cover">Cover and lyrics</string>
     <string name="tv_ambient_black">Black</string>
