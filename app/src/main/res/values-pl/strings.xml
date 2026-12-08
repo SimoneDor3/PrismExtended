@@ -6299,4 +6299,6 @@
     <string name="tour_1895_also_offline">Bez internetu odtwarzanie i losowanie wybierają tylko utwory dostępne offline</string>
     <string name="tour_1895_also_duck">%1$s: muzyka się zatrzymuje, zamiast cichnąć</string>
     <string name="tour_1895_also_cover">Wybierz, co robi stuknięcie w okładkę w odtwarzaczu</string>
+    <string name="tv_ambient_keep_player">Zostaw odtwarzacz na ekranie</string>
+    <string name="tv_ambient_keep_info">Zostaw odtwarzacz na ekranie: gdy gra muzyka, odtwarzacz pozostaje na ekranie, zamiast ekranu wyciszenia lub wygaszacza telewizora.</string>
 </resources>

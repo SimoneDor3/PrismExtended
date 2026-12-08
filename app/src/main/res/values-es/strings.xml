@@ -6208,4 +6208,6 @@
     <string name="tour_1895_also_offline">Sin internet, reproducir y aleatorio eligen solo canciones que suenan sin conexión</string>
     <string name="tour_1895_also_duck">%1$s: la música se pausa en vez de bajar el volumen</string>
     <string name="tour_1895_also_cover">Elige qué hace un toque en la portada del reproductor</string>
+    <string name="tv_ambient_keep_player">Mantener el reproductor</string>
+    <string name="tv_ambient_keep_info">Mantener el reproductor: el reproductor sigue en pantalla mientras suena música, en lugar de la pantalla ambiente o el salvapantallas de la TV.</string>
 </resources>

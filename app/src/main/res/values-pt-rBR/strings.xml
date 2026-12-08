@@ -6208,4 +6208,6 @@
     <string name="tour_1895_also_offline">Sem internet, tocar e o modo aleatório escolhem só músicas que tocam offline</string>
     <string name="tour_1895_also_duck">%1$s: a música pausa em vez de ficar mais baixa</string>
     <string name="tour_1895_also_cover">Escolha o que um toque na capa do player faz</string>
+    <string name="tv_ambient_keep_player">Manter o player na tela</string>
+    <string name="tv_ambient_keep_info">Manter o player na tela: o player continua na tela enquanto a música toca, no lugar da tela ambiente ou do protetor de tela da TV.</string>
 </resources>

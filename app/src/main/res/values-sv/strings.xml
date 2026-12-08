@@ -6117,4 +6117,6 @@
     <string name="tour_1895_also_offline">Utan internet väljer uppspelning och blandning bara låtar som går att spela offline</string>
     <string name="tour_1895_also_duck">%1$s: musiken pausas i stället för att sänkas</string>
     <string name="tour_1895_also_cover">Välj vad ett tryck på omslaget i spelaren gör</string>
+    <string name="tv_ambient_keep_player">Behåll spelaren på skärmen</string>
+    <string name="tv_ambient_keep_info">Behåll spelaren på skärmen: spelaren ligger kvar medan musik spelas, i stället för vilskärmen eller tv:ns skärmsläckare.</string>
 </resources>

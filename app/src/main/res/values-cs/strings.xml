@@ -6299,4 +6299,6 @@
     <string name="tour_1895_also_offline">Bez internetu vybírají přehrávání a míchání jen skladby, které hrají offline</string>
     <string name="tour_1895_also_duck">%1$s: hudba se místo ztlumení pozastaví</string>
     <string name="tour_1895_also_cover">Vyber, co udělá klepnutí na obal v přehrávači</string>
+    <string name="tv_ambient_keep_player">Nechat přehrávač zobrazený</string>
+    <string name="tv_ambient_keep_info">Nechat přehrávač zobrazený: když hraje hudba, na obrazovce zůstává přehrávač místo klidné obrazovky nebo spořiče obrazovky televize.</string>
 </resources>

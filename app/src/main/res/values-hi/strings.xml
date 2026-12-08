@@ -6117,4 +6117,6 @@
     <string name="tour_1895_also_offline">इंटरनेट न होने पर, चलाने और शफ़ल में सिर्फ़ ऑफ़लाइन चलने वाले गाने चुने जाते हैं</string>
     <string name="tour_1895_also_duck">%1$s: संगीत धीमा होने के बजाय रुक जाता है</string>
     <string name="tour_1895_also_cover">चुनें कि प्लेयर के कवर पर टैप करने से क्या हो</string>
+    <string name="tv_ambient_keep_player">प्लेयर चालू रखें</string>
+    <string name="tv_ambient_keep_info">प्लेयर चालू रखें: संगीत चलते समय एम्बिएंट स्क्रीन या टीवी के स्क्रीनसेवर की जगह प्लेयर ही स्क्रीन पर रहता है।</string>
 </resources>

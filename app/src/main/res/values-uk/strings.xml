@@ -6299,4 +6299,6 @@
     <string name="tour_1895_also_offline">Без інтернету відтворення й перемішування беруть лише пісні, що грають офлайн</string>
     <string name="tour_1895_also_duck">«%1$s»: музика стає на паузу, а не тихішає</string>
     <string name="tour_1895_also_cover">Вибери, що робить дотик до обкладинки в плеєрі</string>
+    <string name="tv_ambient_keep_player">Залишати плеєр на екрані</string>
+    <string name="tv_ambient_keep_info">Залишати плеєр на екрані: поки грає музика, плеєр залишається на екрані замість фонового екрана або заставки телевізора.</string>
 </resources>

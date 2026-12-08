@@ -6117,4 +6117,6 @@
     <string name="tour_1895_also_offline">ইন্টারনেট না থাকলে, চালানো আর শাফেলে শুধু অফলাইনে চলে এমন গান বাছা হয়</string>
     <string name="tour_1895_also_duck">%1$s: গানের আওয়াজ কমার বদলে গান থেমে যায়</string>
     <string name="tour_1895_also_cover">প্লেয়ারের কভারে ট্যাপ করলে কী হবে বাছুন</string>
+    <string name="tv_ambient_keep_player">প্লেয়ার চালু রাখুন</string>
+    <string name="tv_ambient_keep_info">প্লেয়ার চালু রাখুন: গান চলার সময় অ্যাম্বিয়েন্ট স্ক্রিন বা টিভির স্ক্রিনসেভারের বদলে প্লেয়ারই স্ক্রিনে থাকে।</string>
 </resources>

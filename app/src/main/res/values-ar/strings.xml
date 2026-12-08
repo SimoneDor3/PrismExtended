@@ -6481,4 +6481,6 @@
     <string name="tour_1895_also_offline">بلا إنترنت، يختار التشغيل والترتيب العشوائي الأغاني التي تعمل دون اتصال فقط</string>
     <string name="tour_1895_also_duck">%1$s: تتوقف الموسيقى مؤقتًا بدل أن ينخفض صوتها</string>
     <string name="tour_1895_also_cover">اختر ما تفعله النقرة على غلاف المشغّل</string>
+    <string name="tv_ambient_keep_player">إبقاء المشغّل ظاهرًا</string>
+    <string name="tv_ambient_keep_info">إبقاء المشغّل ظاهرًا: يبقى المشغّل على الشاشة أثناء تشغيل الموسيقى، بدلًا من الشاشة الهادئة أو شاشة توقف التلفزيون.</string>
 </resources>

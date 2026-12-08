@@ -6026,4 +6026,6 @@
     <string name="tour_1895_also_offline">没有网络时，播放和随机播放只挑选可离线播放的歌曲</string>
     <string name="tour_1895_also_duck">%1$s：音乐会暂停，而不是调低音量</string>
     <string name="tour_1895_also_cover">选择点按播放器封面时执行的操作</string>
+    <string name="tv_ambient_keep_player">保持显示播放器</string>
+    <string name="tv_ambient_keep_info">保持显示播放器：音乐播放时，屏幕上一直显示播放器，而不是氛围屏幕或电视的屏保。</string>
 </resources>

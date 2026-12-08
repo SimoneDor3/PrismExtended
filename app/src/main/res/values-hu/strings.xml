@@ -6117,4 +6117,6 @@
     <string name="tour_1895_also_offline">Internet nélkül a lejátszás és a keverés csak offline is szóló dalokat választ</string>
     <string name="tour_1895_also_duck">„%1$s”: a zene halkulás helyett szünetel</string>
     <string name="tour_1895_also_cover">Válaszd ki, mit tegyen a lejátszó borítójára koppintás</string>
+    <string name="tv_ambient_keep_player">Lejátszó megtartása</string>
+    <string name="tv_ambient_keep_info">Lejátszó megtartása: amíg szól a zene, a lejátszó marad a képernyőn a nyugalmi képernyő vagy a tévé képernyővédője helyett.</string>
 </resources>

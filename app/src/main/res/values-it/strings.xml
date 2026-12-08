@@ -6208,4 +6208,6 @@
     <string name="tour_1895_also_offline">Senza internet, riproduzione e casuale scelgono solo brani che funzionano offline</string>
     <string name="tour_1895_also_duck">%1$s: la musica va in pausa invece di abbassarsi</string>
     <string name="tour_1895_also_cover">Scegli cosa fa un tocco sulla copertina del player</string>
+    <string name="tv_ambient_keep_player">Tieni il player a schermo</string>
+    <string name="tv_ambient_keep_info">Tieni il player a schermo: il player resta visibile mentre suona la musica, al posto dello schermo ambiente o del salvaschermo della TV.</string>
 </resources>

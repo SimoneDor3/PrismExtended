@@ -6117,4 +6117,6 @@
     <string name="tour_1895_also_offline">Kapag walang internet, mga kantang tumutugtog offline lang ang pinipili ng play at shuffle</string>
     <string name="tour_1895_also_duck">%1$s: nagpa-pause ang music sa halip na humina</string>
     <string name="tour_1895_also_cover">Piliin ang gagawin ng tap sa cover ng player</string>
+    <string name="tv_ambient_keep_player">Panatilihin ang player</string>
+    <string name="tv_ambient_keep_info">Panatilihin ang player: nananatili sa screen ang player habang may tumutugtog, sa halip na ambient screen o screensaver ng TV.</string>
 </resources>

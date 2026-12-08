@@ -6208,4 +6208,6 @@
     <string name="tour_1895_also_offline">בלי אינטרנט, הפעלה וערבוב בוחרים רק שירים שמתנגנים במצב לא מקוון</string>
     <string name="tour_1895_also_duck">%1$s: המוזיקה מושהית במקום להיחלש</string>
     <string name="tour_1895_also_cover">בחרו מה עושה הקשה על העטיפה בנגן</string>
+    <string name="tv_ambient_keep_player">להשאיר את הנגן מוצג</string>
+    <string name="tv_ambient_keep_info">להשאיר את הנגן מוצג: בזמן שמוזיקה מתנגנת, הנגן נשאר על המסך, במקום המסך הרגוע או שומר המסך של הטלוויזיה.</string>
 </resources>

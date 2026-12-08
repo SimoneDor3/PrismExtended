@@ -6117,4 +6117,6 @@
     <string name="tour_1895_also_offline">انٹرنیٹ نہ ہو تو چلانے اور شفل میں صرف وہی گانے آتے ہیں جو آف لائن چلتے ہیں</string>
     <string name="tour_1895_also_duck">%1$s: آواز دھیمی ہونے کے بجائے موسیقی رک جاتی ہے</string>
     <string name="tour_1895_also_cover">چنیں کہ پلیئر کے کور پر ٹیپ کرنے سے کیا ہو</string>
+    <string name="tv_ambient_keep_player">پلیئر اسکرین پر رکھیں</string>
+    <string name="tv_ambient_keep_info">پلیئر اسکرین پر رکھیں: موسیقی چلتے ہوئے پرسکون اسکرین یا ٹی وی کے اسکرین سیور کی جگہ پلیئر ہی اسکرین پر رہتا ہے۔</string>
 </resources>

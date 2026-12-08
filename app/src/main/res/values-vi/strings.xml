@@ -6026,4 +6026,6 @@
     <string name="tour_1895_also_offline">Khi không có mạng, phát và phát ngẫu nhiên chỉ chọn bài phát được ngoại tuyến</string>
     <string name="tour_1895_also_duck">%1$s: nhạc tạm dừng thay vì nhỏ đi</string>
     <string name="tour_1895_also_cover">Chọn việc xảy ra khi nhấn vào ảnh bìa trên trình phát</string>
+    <string name="tv_ambient_keep_player">Giữ trình phát trên màn hình</string>
+    <string name="tv_ambient_keep_info">Giữ trình phát trên màn hình: trình phát vẫn hiển thị khi nhạc đang phát, thay cho màn hình thư giãn hoặc trình bảo vệ màn hình của TV.</string>
 </resources>
