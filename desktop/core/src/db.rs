@@ -1,7 +1,7 @@
 //! The local database: one SQLite file, versioned by `PRAGMA user_version`. Opening creates and migrates it.
 //! Typed reads and writes come with the slices that need them.
 
-use rusqlite::Connection;
+use rusqlite::{Connection, TransactionBehavior};
 use std::fmt;
 use std::path::Path;
 
@@ -55,6 +55,8 @@ pub enum DbError {
         found: i32,
         supported: i32,
     },
+    /// The file's `user_version` is negative.
+    BadVersion(i32),
 }
 
 impl fmt::Display for DbError {
@@ -67,6 +69,7 @@ impl fmt::Display for DbError {
                     "database version {found} is newer than this Prism supports ({supported})"
                 )
             }
+            DbError::BadVersion(found) => write!(f, "database version {found} is not valid"),
         }
     }
 }
@@ -75,7 +78,7 @@ impl std::error::Error for DbError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             DbError::Sqlite(e) => Some(e),
-            DbError::TooNew { .. } => None,
+            DbError::TooNew { .. } | DbError::BadVersion(_) => None,
         }
     }
 }
@@ -93,19 +96,22 @@ pub struct Db {
 impl Db {
     /// Creates the file if missing, not its parent folders.
     pub fn open(path: &Path) -> Result<Db, DbError> {
-        let conn = Connection::open(path)?;
+        let mut conn = Connection::open(path)?;
+        conn.pragma_update(None, "busy_timeout", 5000)?;
+        check_version(&conn, MIGRATIONS.len())?;
         conn.pragma_update(None, "journal_mode", "WAL")?;
-        Db::init(conn)
+        // Truncate the WAL when it is reset, so deleted rows do not linger in it.
+        conn.pragma_update(None, "journal_size_limit", 0)?;
+        conn.pragma_update(None, "foreign_keys", "ON")?;
+        conn.pragma_update(None, "secure_delete", "ON")?;
+        migrate(&mut conn)?;
+        Ok(Db { conn })
     }
 
     pub fn open_in_memory() -> Result<Db, DbError> {
-        Db::init(Connection::open_in_memory()?)
-    }
-
-    fn init(mut conn: Connection) -> Result<Db, DbError> {
+        let mut conn = Connection::open_in_memory()?;
         conn.pragma_update(None, "foreign_keys", "ON")?;
         conn.pragma_update(None, "secure_delete", "ON")?;
-        conn.pragma_update(None, "busy_timeout", 5000)?;
         migrate(&mut conn)?;
         Ok(Db { conn })
     }
@@ -129,15 +135,28 @@ pub fn migrate(conn: &mut Connection) -> Result<(), DbError> {
     migrate_steps(conn, MIGRATIONS)
 }
 
-/// Runs the steps after the file's version, each in its own transaction that also sets `user_version`.
-pub fn migrate_steps(conn: &mut Connection, steps: &[&str]) -> Result<(), DbError> {
+/// Reads `user_version`; refuses a negative one or one past the last step.
+fn check_version(conn: &Connection, steps: usize) -> Result<i32, DbError> {
     let found: i32 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-    let supported = steps.len() as i32;
+    let supported = i32::try_from(steps).unwrap_or(i32::MAX);
+    if found < 0 {
+        return Err(DbError::BadVersion(found));
+    }
     if found > supported {
         return Err(DbError::TooNew { found, supported });
     }
-    for (i, step) in steps.iter().enumerate().skip(found as usize) {
-        let tx = conn.transaction()?;
+    Ok(found)
+}
+
+/// Runs the steps after the file's version, each in its own write-locked transaction that also sets `user_version`.
+/// The version is read inside the transaction, so a step another opener already applied is skipped.
+pub fn migrate_steps(conn: &mut Connection, steps: &[&str]) -> Result<(), DbError> {
+    check_version(conn, steps.len())?;
+    for (i, step) in steps.iter().enumerate() {
+        let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        if check_version(&tx, steps.len())? as usize > i {
+            continue;
+        }
         tx.execute_batch(step)?;
         tx.pragma_update(None, "user_version", i as i32 + 1)?;
         tx.commit()?;

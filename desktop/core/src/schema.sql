@@ -10,7 +10,7 @@ CREATE TABLE songs (
     album_id TEXT,
     duration_sec INTEGER NOT NULL DEFAULT 0,
     thumbnail TEXT,
-    is_video INTEGER NOT NULL DEFAULT 0,
+    is_video INTEGER NOT NULL DEFAULT 0 CHECK (is_video IN (0, 1)),
     primary_artist TEXT NOT NULL DEFAULT '',
     artists_json TEXT
 );
@@ -27,7 +27,7 @@ CREATE TABLE plays (
     played_at INTEGER NOT NULL,
     played_ms INTEGER NOT NULL,
     source TEXT,
-    excluded INTEGER NOT NULL DEFAULT 0,
+    excluded INTEGER NOT NULL DEFAULT 0 CHECK (excluded IN (0, 1)),
     changed_at INTEGER NOT NULL,
     deleted INTEGER NOT NULL DEFAULT 0 CHECK (deleted IN (0, 1)),
     PRIMARY KEY (song_id, played_at)
@@ -140,7 +140,7 @@ CREATE TABLE episode_progress (
     show_id TEXT,
     position_ms INTEGER NOT NULL,
     duration_ms INTEGER NOT NULL DEFAULT 0,
-    played INTEGER NOT NULL DEFAULT 0,
+    played INTEGER NOT NULL DEFAULT 0 CHECK (played IN (0, 1)),
     changed_at INTEGER NOT NULL,
     deleted INTEGER NOT NULL DEFAULT 0 CHECK (deleted IN (0, 1))
 );

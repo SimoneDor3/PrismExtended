@@ -14,7 +14,7 @@
   "S1.1": {
     "base": "555fdeb8c2005b922d149a5338219d84593df57c",
     "started": "2026-12-07",
-    "tests_locked": "51cad8d7a1f811ca5aaa86f037a6051084c83274",
-    "guarded": "51cad8d7a1f811ca5aaa86f037a6051084c83274"
+    "tests_locked": "8ca01363415a508f17206a1e83cc7e9e3ef30dcd",
+    "guarded": null
   }
 }
