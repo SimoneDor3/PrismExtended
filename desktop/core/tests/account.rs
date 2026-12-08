@@ -961,7 +961,7 @@ async fn f003_ac001_a_cookie_without_sapisid_builds_a_client_that_is_not_signed_
     let c = accounts.client_at(&server.base());
     assert!(!c.signed_in());
     c.post(&home()).await.expect("post");
-    assert!(server.posts()[0].headers.get("cookie").is_none());
+    assert!(!server.posts()[0].headers.contains_key("cookie"));
 }
 
 #[tokio::test]
@@ -971,7 +971,7 @@ async fn f003_ac001_with_no_account_the_client_is_anonymous() {
     let c = accounts.client_at(&server.base());
     assert!(!c.signed_in());
     c.post(&home()).await.expect("post");
-    assert!(server.posts()[0].headers.get("cookie").is_none());
+    assert!(!server.posts()[0].headers.contains_key("cookie"));
 }
 
 // ------------------------------------------------------------------------------------------------ the visitor id
@@ -1850,4 +1850,79 @@ mod dpapi_file {
         assert!(!path.exists());
         assert!(!dir.file("missing").exists(), "no folder is made");
     }
+}
+
+// ------------------------------------------------------------------------------------------------ edges: too much, special characters
+
+#[test]
+fn f003_ac006_a_huge_cookie_and_unicode_text_sign_in_restart_and_leave_nothing_after_sign_out() {
+    let dir = Dir::new();
+    let db = Arc::new(Mutex::new(Db::open(&dir.file("prism.db")).expect("db")));
+    #[cfg(windows)]
+    let store: Arc<dyn KeyStore> =
+        Arc::new(prism_core::secrets::DpapiFile::new(dir.file(KEY_FILE)));
+    #[cfg(not(windows))]
+    let store: Arc<dyn KeyStore> = Arc::new(MemoryKeys::default());
+    let accounts = Accounts::with(db.clone(), store.clone(), clock(), en());
+
+    // 600 KB of cookie, with a Unicode value and SQL characters.
+    let marker = "PrismHugeMarker9f3a_\u{1F3B5}_\u{65E5}\u{672C}_'\";--";
+    let cookie = format!("SAPISID=abc; BIG={}; U={marker}", "x".repeat(600_000));
+    let v = values(&[
+        ("cookie", &format!("s:{cookie}")),
+        (
+            "account_name",
+            "s:Zo\u{eb} \u{1F3B5} O'Brien \"; DROP TABLE prefs;--",
+        ),
+        ("account_email", "s:zo\u{eb}@example.com"),
+        ("data_sync_id", "s:BRAND\u{1F3B5}||USER"),
+    ]);
+    let info = accounts.sign_in(&v, "Pixel \u{1F4F1}").expect("sign in");
+    assert_eq!(
+        info.name,
+        "Zo\u{eb} \u{1F3B5} O'Brien \"; DROP TABLE prefs;--"
+    );
+
+    // A restart on the same folder and key file loads it back, bit for bit.
+    let again = Accounts::open(db.clone(), store.clone());
+    assert_eq!(again.session().expect("session").cookie, cookie);
+    assert_eq!(again.account().unwrap().expect("account").name, info.name);
+
+    accounts.sign_out().expect("sign out");
+    assert_eq!(account_rows(&db), vec![]);
+    assert_eq!(
+        found_in(&dir, &[marker, "PrismHugeMarker9f3a", "BRAND", "O'Brien"]),
+        Vec::<String>::new()
+    );
+    assert!(!accounts.signed_in());
+}
+
+#[test]
+fn f003_ac001_values_of_the_wrong_type_or_outside_the_list_are_not_kept() {
+    let (db, keys, accounts) = bare();
+    let v = values(&[
+        ("cookie", "s:SAPISID=abc"),
+        ("auth_user", "s:3"),
+        ("account_name", "i:7"),
+        ("visitor_data", "b:true"),
+        ("device_secret", "s:leak-me-0001"),
+        ("theme", "s:dark"),
+    ]);
+    let info = accounts.sign_in(&v, "Pixel").expect("sign in");
+    assert_eq!(info.name, "");
+    let s = accounts.session().expect("session");
+    assert_eq!(s.auth_user, 0, "a text auth_user is not a number");
+    assert_eq!(s.visitor_data, "");
+    for (k, val, _, _) in account_rows(&db) {
+        assert!(!val.contains("leak-me-0001"), "{k}");
+        assert!(!val.contains("dark"), "{k}");
+    }
+    assert_eq!(
+        count(
+            &db,
+            "SELECT COUNT(*) FROM prefs WHERE key IN ('device_secret','theme')"
+        ),
+        0
+    );
+    assert!(keys.key().is_some());
 }
