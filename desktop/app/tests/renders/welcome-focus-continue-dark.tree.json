@@ -1,4 +1,5 @@
 {
+  "role": "window",
   "bounds": [
     0.0,
     0.0,
@@ -7,48 +8,74 @@
   ],
   "children": [
     {
+      "role": "group",
+      "key": "title-bar",
       "bounds": [
-        36.0,
-        8.5,
-        30.2,
-        15.0
+        0.0,
+        0.0,
+        1280.0,
+        32.0
       ],
-      "name": "Prism",
-      "role": "label"
+      "children": [
+        {
+          "role": "image",
+          "key": "title-mark",
+          "bounds": [
+            12.0,
+            8.0,
+            16.0,
+            16.0
+          ]
+        },
+        {
+          "role": "label",
+          "key": "title-name",
+          "name": "Prism",
+          "bounds": [
+            36.0,
+            8.5,
+            30.2,
+            15.0
+          ]
+        }
+      ]
     },
     {
+      "role": "image",
+      "key": "mark",
+      "name": "Prism",
       "bounds": [
         588.0,
         230.0,
         104.0,
         104.0
-      ],
-      "key": "mark",
-      "name": "Prism",
-      "role": "image"
+      ]
     },
     {
+      "role": "heading",
+      "name": "Prism on your computer",
+      "level": 1,
       "bounds": [
         421.4,
         366.0,
         437.3,
         50.0
-      ],
-      "level": 1,
-      "name": "Prism on your computer",
-      "role": "heading"
+      ]
     },
     {
+      "role": "label",
+      "name": "Your phone's Prism: your music, your lyrics, your Home.",
       "bounds": [
         423.0,
         430.0,
         434.1,
         26.0
-      ],
-      "name": "Your phone's Prism: your music, your lyrics, your Home.",
-      "role": "label"
+      ]
     },
     {
+      "role": "default-button",
+      "key": "sign-in",
+      "name": "Sign in with your phone",
       "actions": [
         "click",
         "focus"
@@ -58,12 +85,15 @@
         492.0,
         212.3,
         48.0
-      ],
-      "key": "sign-in",
-      "name": "Sign in with your phone",
-      "role": "default-button"
+      ]
     },
     {
+      "role": "button",
+      "key": "continue",
+      "name": "Continue without an account",
+      "states": [
+        "focused"
+      ],
       "actions": [
         "click",
         "focus"
@@ -76,35 +106,28 @@
       ],
       "children": [
         {
+          "role": "label",
+          "name": "Continue without an account",
           "bounds": [
             543.3,
             568.0,
             193.5,
             20.0
-          ],
-          "name": "Continue without an account",
-          "role": "label"
+          ]
         }
-      ],
-      "key": "continue",
-      "name": "Continue without an account",
-      "role": "button",
-      "states": [
-        "focused"
       ]
     },
     {
+      "role": "status",
+      "states": [
+        "live-polite"
+      ],
       "bounds": [
         0.0,
         0.0,
         1.0,
         1.0
-      ],
-      "role": "status",
-      "states": [
-        "live-polite"
       ]
     }
-  ],
-  "role": "window"
+  ]
 }

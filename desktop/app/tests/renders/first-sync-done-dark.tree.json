@@ -1,0 +1,194 @@
+{
+  "role": "window",
+  "bounds": [
+    0.0,
+    0.0,
+    1280.0,
+    800.0
+  ],
+  "children": [
+    {
+      "role": "group",
+      "key": "title-bar",
+      "bounds": [
+        0.0,
+        0.0,
+        1280.0,
+        32.0
+      ],
+      "children": [
+        {
+          "role": "image",
+          "key": "title-mark",
+          "bounds": [
+            12.0,
+            8.0,
+            16.0,
+            16.0
+          ]
+        },
+        {
+          "role": "label",
+          "key": "title-name",
+          "name": "Prism",
+          "bounds": [
+            36.0,
+            8.5,
+            30.2,
+            15.0
+          ]
+        }
+      ]
+    },
+    {
+      "role": "scroll-view",
+      "states": [
+        "clips"
+      ],
+      "actions": [
+        "scroll-up",
+        "scroll-down",
+        "set-scroll-offset"
+      ],
+      "bounds": [
+        0.0,
+        32.0,
+        1280.0,
+        768.0
+      ],
+      "scroll": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "children": [
+        {
+          "role": "image",
+          "key": "sync-avatar",
+          "name": "Alex",
+          "actions": [
+            "scroll-into-view"
+          ],
+          "bounds": [
+            330.0,
+            113.4,
+            52.0,
+            52.0
+          ],
+          "children": [
+            {
+              "role": "label",
+              "name": "A",
+              "actions": [
+                "scroll-into-view"
+              ],
+              "bounds": [
+                348.3,
+                125.6,
+                15.5,
+                27.5
+              ]
+            }
+          ]
+        },
+        {
+          "role": "heading",
+          "key": "sync-title",
+          "name": "You're all set",
+          "level": 1,
+          "actions": [
+            "scroll-into-view"
+          ],
+          "bounds": [
+            396.0,
+            112.0,
+            554.0,
+            36.0
+          ]
+        },
+        {
+          "role": "label",
+          "key": "sync-from",
+          "name": "from Pixel 9 · Alex",
+          "actions": [
+            "scroll-into-view"
+          ],
+          "bounds": [
+            396.0,
+            148.0,
+            554.0,
+            18.8
+          ]
+        },
+        {
+          "role": "group",
+          "key": "part-account",
+          "name": "Your account: done",
+          "actions": [
+            "scroll-into-view"
+          ],
+          "bounds": [
+            330.0,
+            194.8,
+            620.0,
+            40.3
+          ]
+        },
+        {
+          "role": "group",
+          "key": "part-library",
+          "name": "Library and playlists: done",
+          "actions": [
+            "scroll-into-view"
+          ],
+          "bounds": [
+            330.0,
+            235.0,
+            620.0,
+            40.3
+          ]
+        },
+        {
+          "role": "group",
+          "key": "part-history",
+          "name": "Listening history: done",
+          "actions": [
+            "scroll-into-view"
+          ],
+          "bounds": [
+            330.0,
+            275.3,
+            620.0,
+            40.3
+          ]
+        },
+        {
+          "role": "label",
+          "key": "sync-note",
+          "name": "Taking you to Home…",
+          "actions": [
+            "scroll-into-view"
+          ],
+          "bounds": [
+            330.0,
+            343.5,
+            141.5,
+            22.0
+          ]
+        }
+      ]
+    },
+    {
+      "role": "status",
+      "states": [
+        "live-polite"
+      ],
+      "bounds": [
+        0.0,
+        0.0,
+        1.0,
+        1.0
+      ]
+    }
+  ]
+}
