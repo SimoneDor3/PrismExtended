@@ -1,8 +1,12 @@
 package com.prism.music.playback
 
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Bundle
 import android.os.Looper
 import androidx.media3.common.C
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
 import androidx.test.core.app.ApplicationProvider
@@ -11,6 +15,8 @@ import com.prism.music.data.innertube.InnerTube
 import com.prism.music.data.model.Song
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -19,6 +25,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ServiceController
+import org.robolectric.shadows.ShadowNetworkCapabilities
 import java.io.File
 
 /**
@@ -128,5 +135,111 @@ class AndroidAutoResumeTest {
         val after = InnerTube.json.decodeFromString(SavedQueue.serializer(), queueFile.readText())
         assertEquals(songs.map { it.id }, after.songs.map { it.id })
         assertEquals(1, after.index)
+    }
+
+    // ------------------------------------------------------------ #741: a car connecting to a restored, idle queue
+
+    private val gearhead get() = MediaSession.ControllerInfo.createTestOnlyControllerInfo(
+        "com.google.android.projection.gearhead", 1, 1, 0, 0, false, Bundle.EMPTY, true,
+    )
+
+    /** The phone online (a network with internet) or offline (no network), as [com.prism.music.data.NetworkState] reads it. */
+    private fun online(on: Boolean) {
+        val cm = app.getSystemService(ConnectivityManager::class.java)
+        val shadow = shadowOf(cm)
+        if (!on) { shadow.setDefaultNetworkActive(false); shadow.setActiveNetworkInfo(null); return }
+        val caps = ShadowNetworkCapabilities.newInstance()
+        shadowOf(caps).addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        shadowOf(caps).addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+        shadow.setNetworkCapabilities(cm.activeNetwork, caps)
+    }
+
+    /** The restart's state, as in felipeleon73's log: the saved queue on the player at its place, never got ready. */
+    private fun restarted(): PlaybackService {
+        queueFile.writeText(saved())
+        val s = startService()
+        assertEquals(Player.STATE_IDLE, s.player.playbackState)
+        assertEquals("car2", s.player.currentMediaItem?.mediaId)
+        return s
+    }
+
+    private fun connect(s: PlaybackService, controller: MediaSession.ControllerInfo) {
+        val session = s.onGetSession(controller)!!
+        callback(s).onConnect(session, controller)
+    }
+
+    /**
+     * #741: after a restart the car connected and showed nothing to resume (an idle player is the legacy STATE_NONE). Now
+     * the restored song is got ready for it, paused, at its place.
+     */
+    @Test fun aRestoredQueueIsReadyForTheCarWhenItConnects() {
+        online(true)
+        val s = restarted()
+        connect(s, gearhead)
+        // Straight away, before the car reads the session: no longer idle, and nothing plays.
+        assertNotEquals(Player.STATE_IDLE, s.player.playbackState)
+        assertFalse(s.player.playWhenReady)
+        assertEquals("car2", s.player.currentMediaItem?.mediaId)
+        assertEquals(2, s.player.currentMediaItemIndex)
+        assertEquals(61_000L, s.player.currentPosition)
+        // However its loading goes here (no real stream for "car2"), nothing starts or moves on by itself.
+        idle()
+        assertFalse(s.player.playWhenReady)
+        assertFalse(s.player.isPlaying)
+        assertEquals("car2", s.player.currentMediaItem?.mediaId)
+    }
+
+    /** Offline when the car connects: the restored song isn't got ready (its stream couldn't be had), and stays put. */
+    @Test fun offlineTheCarConnectingLeavesTheRestoredQueueAsItWas() {
+        online(false)
+        val s = restarted()
+        connect(s, gearhead)
+        idle()
+        assertEquals(Player.STATE_IDLE, s.player.playbackState)
+        assertFalse(s.player.playWhenReady)
+        assertEquals("car2", s.player.currentMediaItem?.mediaId)
+        assertEquals(61_000L, s.player.currentPosition)
+    }
+
+    /**
+     * The car's getting-ready fails (here: the next song couldn't be had, the error that otherwise moves on and plays at
+     * once): the restored song stays current, paused.
+     */
+    @Test fun anErrorWhileGettingReadyForTheCarDoesntPlayOrSkip() {
+        online(true)
+        val s = restarted()
+        connect(s, gearhead)
+        assertNotEquals(Player.STATE_IDLE, s.player.playbackState)
+        val failed = PlaybackException(
+            "Source error", com.prism.music.data.stream.SongStreamException("car3", "no stream"),
+            PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+        )
+        s.onPlayerError(failed)
+        assertFalse(s.player.playWhenReady)
+        assertEquals("car2", s.player.currentMediaItem?.mediaId)
+        assertEquals(2, s.player.currentMediaItemIndex)
+    }
+
+    /** Prism's own screens (and other apps) connecting don't get a restored queue ready: no loading on a plain restart. */
+    @Test fun aPhoneControllerConnectingLeavesTheRestoredQueueIdle() {
+        online(true)
+        val s = restarted()
+        for (pkg in listOf(app.packageName, "com.android.systemui")) {
+            connect(s, MediaSession.ControllerInfo.createTestOnlyControllerInfo(pkg, 1, 1, 0, 0, false, Bundle.EMPTY, pkg == app.packageName))
+        }
+        idle()
+        assertEquals(Player.STATE_IDLE, s.player.playbackState)
+        assertFalse(s.player.playWhenReady)
+        assertEquals("car2", s.player.currentMediaItem?.mediaId)
+    }
+
+    /** A car connecting to a service with nothing restored stays idle, and nothing breaks. */
+    @Test fun aCarConnectingWithNoQueueStaysIdle() {
+        online(true)
+        val s = startService()
+        connect(s, gearhead)
+        idle()
+        assertEquals(Player.STATE_IDLE, s.player.playbackState)
+        assertEquals(0, s.player.mediaItemCount)
     }
 }
