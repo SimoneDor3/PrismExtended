@@ -195,6 +195,11 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
     private lateinit var carLyrics: CarLyrics
     /** Android Auto's connections to Prism. */
     private val carControllers = HashSet<MediaSession.ControllerInfo>()
+    /**
+     * #741: the restored queue was got ready for a car that connected ([prepareForCar]) and hasn't been ready or played
+     * since. An error now leaves it where it is, paused ([onPlayerError]): nothing skips or starts by itself.
+     */
+    private var carQuietPrepare = false
     private var playStartedAt = 0L
     private var accumulatedMs = 0L
     private var trackedSong: Song? = null
@@ -1257,6 +1262,7 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
     }
 
     override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+        if (playWhenReady) carQuietPrepare = false
         // #216: the explicit song left current when none that may play came after it stays paused, whatever presses Play.
         if (!playWhenReady || c.queue.followingHost) return
         val song = player.currentMediaItem?.toSong() ?: return
@@ -1317,7 +1323,7 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
             android.util.Log.i("PrismStream", "${player.currentMediaItem?.mediaId} stalled ${now - stalledAt} ms at ${player.currentPosition} ms")
             stalledAt = 0
         }
-        if (playbackState == Player.STATE_READY) checkLength()
+        if (playbackState == Player.STATE_READY) { carQuietPrepare = false; checkLength() }
     }
 
     /** The song whose length was last checked against what's playing ([checkLength]). */
@@ -1389,6 +1395,13 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
             generateSequence(error as Throwable) { it.cause }.filterIsInstance<HttpDataSource.InvalidResponseCodeException>().firstOrNull()?.responseCode,
         )
         val id = player.currentMediaItem?.mediaId ?: return
+        // #741: the song got ready for a car failed before anything played (offline, a stream refused): it stays where it
+        // is, paused, as the car found it. Play gets it ready again (Media3 prepares an idle player on play).
+        if (carQuietPrepare && !player.playWhenReady) {
+            carQuietPrepare = false
+            AudioDiagnostics.log("song", "$id couldn't be got ready for the car (${error.errorCodeName}): left paused where it was")
+            return
+        }
         // The next song couldn't be had, found as the playing one's last sound is read: the player reports that as the
         // playing song's failure, which would then have its music video looked up and be retried for what isn't its fault.
         // On to the song it's about, whose failure this then is.
@@ -3200,6 +3213,21 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
         prefetchNext()
     }
 
+    /**
+     * #741: a queue restored after a restart sits idle ([restoreQueue] doesn't prepare it), and Android Auto reads an idle
+     * session as "nothing playing" (Media3 maps STATE_IDLE to the legacy STATE_NONE): the car showed nothing to resume.
+     * When a car connects, the restored song is got ready at its place, paused, as on every good reconnect: the car shows
+     * it and one tap resumes it. Offline it stays as it was (its stream couldn't be had); an error while getting it
+     * ready leaves it paused on the same song ([carQuietPrepare]).
+     */
+    private fun prepareForCar() {
+        if (player.playbackState != Player.STATE_IDLE || player.mediaItemCount == 0 || player.playerError != null) return
+        if (player.playWhenReady || !c.network.isOnline()) return
+        carQuietPrepare = true
+        AudioDiagnostics.log("control", "a car connected to the restored queue: getting ${player.currentMediaItem?.mediaId} ready at ${player.currentPosition / 1000} s, paused")
+        player.prepare()
+    }
+
     // ------------------------------------------------------------ Session
 
     private inner class LibraryCallback : MediaLibrarySession.Callback {
@@ -3207,6 +3235,7 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
             if (isCar(session, controller)) {
                 carControllers += controller
                 carLyrics.carConnected = true
+                prepareForCar()
             }
             if (controller.packageName != packageName) {
                 AudioDiagnostics.log("control", "connected: ${controller.packageName} (${if (controller.isTrusted) "trusted" else "not trusted"})")
