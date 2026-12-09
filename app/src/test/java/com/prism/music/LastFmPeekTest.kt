@@ -106,6 +106,24 @@ class LastFmPeekTest {
         assertEquals("the scrobble brought last time isn't counted again", 599, p.total)
     }
 
+    /** Release check D2: a peek cancelled while the last page is out ends cancelled, not with a half answer (`oldest = null`). */
+    @Test fun cancelledWhileTheLastPageIsOutEndsCancelled() {
+        val newest = 1_700_000_000L
+        val firstPage = """{"recenttracks":{"track":[
+            {"name":"Song 1","artist":{"#text":"Artist"},"album":{"#text":"Album"},"date":{"uts":"$newest"}},
+            {"name":"Song 2","artist":{"#text":"Artist"},"album":{"#text":"Album"},"date":{"uts":"${newest - 60}"}}
+        ],"@attr":{"page":"1","perPage":"2","totalPages":"300","total":"600"}}}"""
+        val errors = mutableListOf<String>()
+        try {
+            runBlocking {
+                LastFmPeek.peek({ page, _ -> if (page == 1) firstPage else throw kotlinx.coroutines.CancellationException("closed") }, null) { errors += it }
+            }
+            fail("expected the cancellation to come through")
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            assertTrue("a cancel isn't reported as a failed page: $errors", errors.isEmpty())
+        }
+    }
+
     @Test fun firstPageErrorJsonReportsPlainWords() {
         val privateError = """{"error":17,"message":"Login: User required to be logged in"}"""
         try {
