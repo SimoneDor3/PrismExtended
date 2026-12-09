@@ -32,6 +32,13 @@ object PlaylistMembership {
         removed.getOrPut(key(playlistId)) { ConcurrentHashMap.newKeySet() }.addAll(ids)
     }
 
+    /**
+     * The kept copy of [playlistId] was just read afresh from YouTube Music: it says what the playlist holds now, so what was
+     * taken out from this phone no longer needs subtracting from it (a song put back from the site or another device
+     * would otherwise show unticked until restart).
+     */
+    fun refreshed(playlistId: String) { removed.remove(key(playlistId)) }
+
     /** Forgets this session's additions (signing out, switching accounts; tests). */
     fun forget() { added.clear(); removed.clear() }
 
