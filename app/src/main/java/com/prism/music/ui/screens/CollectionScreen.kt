@@ -842,20 +842,25 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
         return true
     }
     // I252 (#782): Move to top / Move to bottom from a song's ⋯ while rearranging, saved like a drag, with Undo.
-    fun movePlaylistSong(from: Int, to: Int) {
+    // The song is found by id in the current list each time (never by an index kept from the menu), and Undo moves only
+    // that song back to where it was, from whatever the list is by then, so a drag in between stays.
+    fun movePlaylistSong(songId: String, toTop: Boolean) {
         val before = live.songs.value
-        if (from !in before.indices || to !in before.indices || from == to) return
-        val song = before[from]
-        val after = before.toMutableList().apply { add(to, removeAt(from)) }
+        val from = before.indexOfFirst { it.id == songId }
+        if (from < 0) return
+        val to = if (toTop) 0 else before.lastIndex
+        val after = moveSongTo(before, songId, to) ?: return
         if (!reorderTo(after)) return
-        rearrangeUndo = tr(R.string.moved, song.title) to { reorderTo(before) }
+        rearrangeUndo = tr(R.string.moved, before[from].title) to {
+            moveSongTo(live.songs.value, songId, from)?.let { reorderTo(it) }
+        }
     }
     rearrangeMenuFor?.let { s ->
-        val current = reorder.order
+        val current = live.songs.value
         val at = current.indexOfFirst { it.id == s.id }
         val extra = buildList {
-            if (at > 0) add(SheetItem(PrismIcons.ChevronUp, tr(R.string.move_to_top)) { movePlaylistSong(at, 0) })
-            if (at in 0 until current.lastIndex) add(SheetItem(PrismIcons.ChevronDown, tr(R.string.move_to_bottom)) { movePlaylistSong(at, current.lastIndex) })
+            if (at > 0) add(SheetItem(PrismIcons.ChevronUp, tr(R.string.move_to_top)) { movePlaylistSong(s.id, true) })
+            if (at in 0 until current.lastIndex) add(SheetItem(PrismIcons.ChevronDown, tr(R.string.move_to_bottom)) { movePlaylistSong(s.id, false) })
         }
         com.prism.music.ui.components.SongActionsSheet(s, extra = extra) { rearrangeMenuFor = null }
     }
@@ -1933,6 +1938,12 @@ private fun CoverSheet(key: String, title: String, songs: List<Song>, onDismiss:
  * The one song a drop moved, [before] → [after] (a [com.prism.music.ui.components.ReorderList] drop moves one row):
  * the lists first differ at i and last at j, and either the song at i went down to j or the one at j came up to i.
  */
+internal fun moveSongTo(list: List<Song>, id: String, to: Int): List<Song>? {
+    val from = list.indexOfFirst { it.id == id }
+    if (from < 0 || to !in list.indices || from == to) return null
+    return list.toMutableList().apply { add(to, removeAt(from)) }
+}
+
 internal fun movedSong(before: List<Song>, after: List<Song>): Song? {
     if (before.size != after.size) return null
     val i = before.indices.firstOrNull { before[it].id != after[it].id } ?: return null
