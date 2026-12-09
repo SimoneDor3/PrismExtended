@@ -808,13 +808,15 @@ class PlayerConnection(private val context: Context, private val c: AppContainer
      */
     fun playRadio(song: Song, announce: Boolean = false) {
         val source = QueueSource(QueueKind.RADIO, tr(R.string.radio, song.title), seedId = song.id)
-        if (announce) radioNotice.asked(source)
+        // Said only for a radio that gets going: not when the explicit filter leaves its first song out ([playable]).
+        fun asked() { if (announce) radioNotice.asked(source) }
         val p = player
-        if (p == null || p.mediaItemCount == 0 || heldForQueue != null) { playQueue(listOf(song), 0, source); return }
+        if (p == null || p.mediaItemCount == 0 || heldForQueue != null) { asked(); playQueue(listOf(song), 0, source); return }
         val other = p.currentMediaItem?.mediaId != song.id
         // A video goes through playQueue, which finds its song version first (and so starts the queue afresh).
-        if (other && song.isVideo && !song.isLive && !song.isEpisode) { playQueue(listOf(song), 0, source); return }
+        if (other && song.isVideo && !song.isLive && !song.isEpisode) { asked(); playQueue(listOf(song), 0, source); return }
         val start = if (other) c.localMusic.relinked(listOf(song)).let { playable(it) ?: return }.first() else null
+        asked()
         ++playToken
         stopFill()
         // I197 (#731): "Just played" is what was heard before, in the order heard: shuffled, that's the play order up to

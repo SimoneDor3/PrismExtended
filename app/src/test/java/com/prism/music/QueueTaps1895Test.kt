@@ -74,6 +74,24 @@ class QueueTaps1895Test {
         assertEquals("still listed as played", listOf(0, 1, 2), c.player.played.value)
     }
 
+    /** Release check P4: a song radio the explicit filter stops from starting doesn't leave "Radio started" waiting. */
+    @Test fun aSongRadioThatCantStartAnnouncesNothing() {
+        c.player.playQueue(list, 2, playlist)
+        c.settings.setExplicitContent(com.prism.music.data.prefs.ExplicitContent.HIDE)
+        settled { it.behavior.explicitContent == com.prism.music.data.prefs.ExplicitContent.HIDE }
+        c.player.playRadio(Song("x1", "Explicit seed", explicit = true), announce = true)
+        c.player.refreshForTest()
+        assertFalse("nothing waits to be announced", c.player.radioNotice.isWaiting)
+        assertEquals("the queue is as it was", listOf("s0", "s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8", "s9"), ids())
+    }
+
+    @Test fun aSongRadioThatStartsStillAnnounces() {
+        c.player.playQueue(list, 2, playlist)
+        c.player.playRadio(Song("r1", "Radio seed"), announce = true)
+        c.player.refreshForTest()
+        assertEquals(true, c.player.radioNotice.isWaiting)
+    }
+
     private fun shuffledAtTheFirst(): List<String> {
         c.player.playQueue(list, 0, playlist)
         c.player.toggleShuffle()
