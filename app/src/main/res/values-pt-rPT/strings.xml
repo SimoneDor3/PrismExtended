@@ -4867,7 +4867,7 @@
     <string name="lock_screen_allow_detail">Abre a lista do Android: encontra o Prism e ativa</string>
     <string name="lock_screen_allow_info">O Android só deixa um ecrã iniciar em segundo plano com esta autorização. Sem ela, alguns telemóveis ainda podem mostrar o leitor um instante depois de acordarem, e outros não o mostrarão de todo.</string>
     <string name="lock_screen_app_info">1. Abre Informações da app</string>
-    <string name="lock_screen_app_info_detail">⋮ no canto superior direito → Permitir definições restritas. Não aparece? Passa ao 2</string>
+    <string name="lock_screen_app_info_detail">Os três pontos no canto superior direito → Permitir definições restritas. Não aparece? Passa ao 2</string>
     <string name="lock_screen_app_info_info">O Android retém esta permissão em apps que não foram instaladas a partir de uma loja e avisa que o acesso da app foi negado. Permitir definições restritas em Informações da app levanta essa restrição, depois de confirmares que és tu.</string>
     <string name="lock_screen_layout_label">Disposição</string>
     <string name="lock_screen_layout_cover">Capa</string>

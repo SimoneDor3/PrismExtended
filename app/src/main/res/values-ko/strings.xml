@@ -4733,7 +4733,7 @@
     <string name="lock_screen_allow_detail">Android 목록이 열려요. Prism을 찾아 켜세요</string>
     <string name="lock_screen_allow_info">Android는 이 권한이 있어야 백그라운드에서 화면을 시작할 수 있게 해요. 권한이 없어도 일부 휴대전화는 켜지고 잠시 뒤 플레이어를 띄울 수 있지만, 아예 표시하지 못하는 휴대전화도 있어요.</string>
     <string name="lock_screen_app_info">1. 앱 정보 열기</string>
-    <string name="lock_screen_app_info_detail">오른쪽 위 ⋮ → 제한된 설정 허용. 안 보이면 2로 넘어가세요</string>
+    <string name="lock_screen_app_info_detail">오른쪽 위 점 세 개 → 제한된 설정 허용. 안 보이면 2로 넘어가세요</string>
     <string name="lock_screen_app_info_info">Android는 스토어에서 설치하지 않은 앱에는 이 권한을 막아 두고, 앱의 접근이 거부되었다고 알려줘요. 앱 정보에서 제한된 설정을 허용하면, 본인 확인 후에 이 제한이 풀려요.</string>
     <string name="lock_screen_layout_label">레이아웃</string>
     <string name="lock_screen_layout_cover">커버</string>

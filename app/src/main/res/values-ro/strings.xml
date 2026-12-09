@@ -4867,7 +4867,7 @@
     <string name="lock_screen_allow_detail">Deschide lista Android: găsește Prism și pornește-l</string>
     <string name="lock_screen_allow_info">Android lasă un ecran să pornească în fundal doar cu această permisiune. Fără ea, unele telefoane pot afișa totuși playerul la scurt timp după trezire, iar altele nu îl vor afișa deloc.</string>
     <string name="lock_screen_app_info">1. Deschide Informații despre aplicație</string>
-    <string name="lock_screen_app_info_detail">⋮ sus în dreapta → Permite setările restricționate. Nu apare? Treci la 2</string>
+    <string name="lock_screen_app_info_detail">Cele trei puncte sus în dreapta → Permite setările restricționate. Nu apare? Treci la 2</string>
     <string name="lock_screen_app_info_info">Android ține în rezervă această permisiune pentru aplicațiile care nu au fost instalate dintr-un magazin și spune că aplicației i s-a refuzat accesul. Dacă permiți setările restricționate în Informații despre aplicație, restricția se ridică, după ce confirmi că ești tu.</string>
     <string name="lock_screen_layout_label">Aspect</string>
     <string name="lock_screen_layout_cover">Copertă</string>

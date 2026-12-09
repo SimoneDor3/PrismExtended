@@ -4733,7 +4733,7 @@
     <string name="lock_screen_allow_detail">開啟 Android 的清單：找到 Prism 並將其開啟</string>
     <string name="lock_screen_allow_info">Android 只允許擁有此權限的應用程式在背景啟動畫面。沒有它，部分手機仍可在喚醒片刻之後顯示播放器，另一些手機則完全不會顯示。</string>
     <string name="lock_screen_app_info">1. 開啟應用程式資訊</string>
-    <string name="lock_screen_app_info_detail">右上角的 ⋮ → 允許受限制的設定。沒有這一項？繼續看第 2 步</string>
+    <string name="lock_screen_app_info_detail">右上角的三個點→ 允許受限制的設定。沒有這一項？繼續看第 2 步</string>
     <string name="lock_screen_app_info_info">Android 會對不是從商店安裝的應用程式限制此權限，並提示應用程式被拒絕存取。在應用程式資訊中允許受限制的設定即可解除，需要先確認是你本人操作。</string>
     <string name="lock_screen_layout_label">版面配置</string>
     <string name="lock_screen_layout_cover">封面</string>

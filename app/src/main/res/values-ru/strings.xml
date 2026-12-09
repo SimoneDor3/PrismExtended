@@ -4934,7 +4934,7 @@
     <string name="lock_screen_allow_detail">Откроется список Android: найди Prism и включи</string>
     <string name="lock_screen_allow_info">Android разрешает запускать экран в фоне только с этим разрешением. Без него некоторые телефоны всё равно могут показать плеер через мгновение после пробуждения, а другие не покажут его совсем.</string>
     <string name="lock_screen_app_info">1. Открой «О приложении»</string>
-    <string name="lock_screen_app_info_detail">⋮ в правом верхнем углу → Разрешить ограниченные настройки. Нет такого пункта? Переходи к 2</string>
+    <string name="lock_screen_app_info_detail">Три точки в правом верхнем углу → Разрешить ограниченные настройки. Нет такого пункта? Переходи к 2</string>
     <string name="lock_screen_app_info_info">Android блокирует это разрешение для приложений, установленных не из магазина, и сообщает, что приложению отказано в доступе. Если разрешить ограниченные настройки в разделе «О приложении», блокировка снимется после того, как ты подтвердишь, что это ты.</string>
     <string name="lock_screen_layout_label">Макет</string>
     <string name="lock_screen_layout_cover">Обложка</string>

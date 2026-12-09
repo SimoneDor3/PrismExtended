@@ -4800,7 +4800,7 @@
     <string name="lock_screen_allow_detail">Öppnar Androids lista: hitta Prism och slå på det</string>
     <string name="lock_screen_allow_info">Android låter bara en skärm starta i bakgrunden med den här behörigheten. Utan den kan vissa telefoner ändå visa spelaren en stund efter att de vaknat, och andra visar den inte alls.</string>
     <string name="lock_screen_app_info">1. Öppna Appinfo</string>
-    <string name="lock_screen_app_info_detail">⋮ uppe till höger → Tillåt begränsade inställningar. Finns det inte? Gå vidare till 2</string>
+    <string name="lock_screen_app_info_detail">De tre prickarna uppe till höger → Tillåt begränsade inställningar. Finns det inte? Gå vidare till 2</string>
     <string name="lock_screen_app_info_info">Android håller tillbaka den här behörigheten för appar som inte installerats från en butik, och säger att appen nekats åtkomst. Om du tillåter begränsade inställningar i Appinfo hävs det, efter att du bekräftat att det är du.</string>
     <string name="lock_screen_layout_label">Layout</string>
     <string name="lock_screen_layout_cover">Omslag</string>

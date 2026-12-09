@@ -4800,7 +4800,7 @@
     <string name="lock_screen_allow_detail">Android-এর তালিকা খোলে: Prism খুঁজে চালু করুন</string>
     <string name="lock_screen_allow_info">Android ব্যাকগ্রাউন্ডে কোনো স্ক্রিন চালু হতে দেয় শুধু এই অনুমতি থাকলে। এটা ছাড়াও কিছু ফোন জাগার কিছুক্ষণ পর প্লেয়ার আনতে পারে, আর কিছু ফোন একেবারেই দেখাবে না।</string>
     <string name="lock_screen_app_info">1. অ্যাপের তথ্য খুলুন</string>
-    <string name="lock_screen_app_info_detail">⋮ উপরে ডানদিকে → সীমাবদ্ধ সেটিংসের অনুমতি দিন। কিছু নেই? 2-এ যান</string>
+    <string name="lock_screen_app_info_detail">উপরে ডানদিকের তিনটি ডট → সীমাবদ্ধ সেটিংসের অনুমতি দিন। কিছু নেই? 2-এ যান</string>
     <string name="lock_screen_app_info_info">যেসব অ্যাপ কোনো স্টোর থেকে ইনস্টল করা হয়নি, Android সেগুলোর জন্য এই অনুমতি আটকে রাখে এবং বলে যে অ্যাপের অ্যাক্সেস প্রত্যাখ্যান করা হয়েছে। অ্যাপের তথ্যে সীমাবদ্ধ সেটিংসের অনুমতি দিলে এটি উঠে যায়, আপনি যে আপনিই তা নিশ্চিত করার পর।</string>
     <string name="lock_screen_layout_label">লেআউট</string>
     <string name="lock_screen_layout_cover">কভার</string>

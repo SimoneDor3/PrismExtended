@@ -4934,7 +4934,7 @@
     <string name="lock_screen_allow_detail">Відкриється список Android: знайди Prism і ввімкни</string>
     <string name="lock_screen_allow_info">Android дозволяє запускати екран у фоні лише з цим дозволом. Без нього деякі телефони все одно можуть показати плеєр за мить після пробудження, а інші не покажуть його взагалі.</string>
     <string name="lock_screen_app_info">1. Відкрий «Про додаток»</string>
-    <string name="lock_screen_app_info_detail">⋮ угорі праворуч → Дозволити обмежені налаштування. Немає такого пункту? Переходь до 2</string>
+    <string name="lock_screen_app_info_detail">Три крапки угорі праворуч → Дозволити обмежені налаштування. Немає такого пункту? Переходь до 2</string>
     <string name="lock_screen_app_info_info">Android блокує цей дозвіл для додатків, установлених не з магазину, і повідомляє, що додатку відмовлено в доступі. Якщо дозволити обмежені налаштування в розділі «Про додаток», блокування зніметься після того, як ти підтвердиш, що це ти.</string>
     <string name="lock_screen_layout_label">Розташування</string>
     <string name="lock_screen_layout_cover">Обкладинка</string>

@@ -4733,7 +4733,7 @@
     <string name="lock_screen_allow_detail">Android のリストが開きます。Prism を探してオンにしてください</string>
     <string name="lock_screen_allow_info">バックグラウンドから画面を開始できるのは、この権限があるアプリだけです。許可しなくても、スマホが起きた少しあとにプレーヤーを表示できる機種もありますが、まったく表示されない機種もあります。</string>
     <string name="lock_screen_app_info">1. アプリ情報を開く</string>
-    <string name="lock_screen_app_info_detail">右上の ⋮ →「制限付き設定を許可」。表示されない場合は 2 へ</string>
+    <string name="lock_screen_app_info_detail">右上の3つの点 →「制限付き設定を許可」。表示されない場合は 2 へ</string>
     <string name="lock_screen_app_info_info">Android は、ストア以外からインストールしたアプリに対してこの権限を制限し、アプリのアクセスが拒否されたと表示します。アプリ情報で「制限付き設定を許可」を選ぶと、本人確認のあとで制限が解除されます。</string>
     <string name="lock_screen_layout_label">レイアウト</string>
     <string name="lock_screen_layout_cover">カバー</string>

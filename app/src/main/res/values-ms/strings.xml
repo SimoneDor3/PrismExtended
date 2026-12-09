@@ -4733,7 +4733,7 @@
     <string name="lock_screen_allow_detail">Membuka senarai Android: cari Prism dan hidupkan</string>
     <string name="lock_screen_allow_info">Android hanya membenarkan skrin bermula di latar belakang dengan kebenaran ini. Tanpanya, sesetengah telefon masih boleh memaparkan pemain sesaat selepas bangun, dan yang lain tidak akan memaparkannya langsung.</string>
     <string name="lock_screen_app_info">1. Buka Maklumat apl</string>
-    <string name="lock_screen_app_info_detail">⋮ di bahagian kanan atas → Benarkan tetapan terhad. Tiada di situ? Teruskan ke 2</string>
+    <string name="lock_screen_app_info_detail">Tiga titik di bahagian kanan atas → Benarkan tetapan terhad. Tiada di situ? Teruskan ke 2</string>
     <string name="lock_screen_app_info_info">Android menahan kebenaran ini untuk apl yang tidak dipasang daripada kedai, dan menyatakan apl itu dinafikan akses. Membenarkan tetapan terhad dalam Maklumat apl akan melepaskan sekatan itu, selepas anda mengesahkan itu memang anda.</string>
     <string name="lock_screen_layout_label">Reka letak</string>
     <string name="lock_screen_layout_cover">Muka depan</string>

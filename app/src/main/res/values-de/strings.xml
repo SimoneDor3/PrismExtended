@@ -4800,7 +4800,7 @@
     <string name="lock_screen_allow_detail">Öffnet die Liste von Android: Such Prism und schalte es ein</string>
     <string name="lock_screen_allow_info">Android lässt einen Bildschirm nur mit dieser Berechtigung im Hintergrund starten. Ohne sie können manche Handys den Player trotzdem einen Moment nach dem Aufwachen anzeigen, andere zeigen ihn gar nicht.</string>
     <string name="lock_screen_app_info">1. Öffne die App-Info</string>
-    <string name="lock_screen_app_info_detail">⋮ oben rechts → Eingeschränkte Einstellungen zulassen. Nichts zu finden? Weiter mit 2</string>
+    <string name="lock_screen_app_info_detail">Drei Punkte oben rechts → Eingeschränkte Einstellungen zulassen. Nichts zu finden? Weiter mit 2</string>
     <string name="lock_screen_app_info_info">Android hält diese Berechtigung für Apps zurück, die nicht aus einem Store installiert wurden, und meldet, dass der App der Zugriff verweigert wurde. Mit „Eingeschränkte Einstellungen zulassen“ in der App-Info hebst du das auf, nachdem du bestätigt hast, dass du es bist.</string>
     <string name="lock_screen_layout_label">Layout</string>
     <string name="lock_screen_layout_cover">Cover</string>

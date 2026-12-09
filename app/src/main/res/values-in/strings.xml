@@ -4733,7 +4733,7 @@
     <string name="lock_screen_allow_detail">Membuka daftar Android: cari Prism dan aktifkan</string>
     <string name="lock_screen_allow_info">Android hanya mengizinkan layar dimulai di latar belakang dengan izin ini. Tanpanya, beberapa ponsel tetap bisa memunculkan pemutar sesaat setelah menyala, dan ponsel lain tidak akan menampilkannya sama sekali.</string>
     <string name="lock_screen_app_info">1. Buka Info aplikasi</string>
-    <string name="lock_screen_app_info_detail">⋮ di kanan atas → Izinkan pengaturan terbatas. Tidak ada? Lanjut ke 2</string>
+    <string name="lock_screen_app_info_detail">Tiga titik di kanan atas → Izinkan pengaturan terbatas. Tidak ada? Lanjut ke 2</string>
     <string name="lock_screen_app_info_info">Android menahan izin ini untuk aplikasi yang tidak dipasang dari toko aplikasi, dan menyatakan aplikasi ditolak aksesnya. Mengizinkan pengaturan terbatas di Info aplikasi akan melepas batasan itu, setelah kamu memastikan itu memang kamu.</string>
     <string name="lock_screen_layout_label">Tata letak</string>
     <string name="lock_screen_layout_cover">Sampul</string>

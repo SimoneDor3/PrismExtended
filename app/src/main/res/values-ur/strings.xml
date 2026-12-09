@@ -4800,7 +4800,7 @@
     <string name="lock_screen_allow_detail">Android کی فہرست کھلتی ہے: Prism کو ڈھونڈیں اور آن کریں</string>
     <string name="lock_screen_allow_info">Android پس منظر میں اسکرین شروع ہونے کی اجازت صرف اسی اجازت کے ساتھ دیتا ہے۔ اس کے بغیر بھی کچھ فون جاگنے کے ذرا بعد پلیئر لا سکتے ہیں، اور کچھ اسے بالکل نہیں دکھائیں گے۔</string>
     <string name="lock_screen_app_info">1. ایپ کی معلومات کھولیں</string>
-    <string name="lock_screen_app_info_detail">⋮ اوپر کونے میں ← محدود ترتیبات کی اجازت دیں۔ وہاں کچھ نہیں ہے؟ 2 پر جائیں</string>
+    <string name="lock_screen_app_info_detail">اوپر کونے میں تین نقطے ← محدود ترتیبات کی اجازت دیں۔ وہاں کچھ نہیں ہے؟ 2 پر جائیں</string>
     <string name="lock_screen_app_info_info">Android اس اجازت کو ان ایپس کے لیے روک کر رکھتا ہے جو اسٹور سے انسٹال نہیں کی گئیں، اور بتاتا ہے کہ ایپ کو رسائی دینے سے انکار کیا گیا۔ ایپ کی معلومات میں محدود ترتیبات کی اجازت دینے سے یہ رکاوٹ ہٹ جاتی ہے، آپ کے یہ تصدیق کرنے کے بعد کہ یہ آپ ہی ہیں۔</string>
     <string name="lock_screen_layout_label">لے آؤٹ</string>
     <string name="lock_screen_layout_cover">کور</string>

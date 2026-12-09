@@ -4867,7 +4867,7 @@
     <string name="lock_screen_allow_detail">Abre la lista de Android: busca Prism y actívalo</string>
     <string name="lock_screen_allow_info">Android solo deja que una pantalla se inicie en segundo plano con este permiso. Sin él, algunos teléfonos aún pueden mostrar el reproductor un momento después de activarse, y otros no lo mostrarán en absoluto.</string>
     <string name="lock_screen_app_info">1. Abre Información de la app</string>
-    <string name="lock_screen_app_info_detail">⋮ arriba a la derecha → Permitir ajustes restringidos. ¿No aparece? Pasa al 2</string>
+    <string name="lock_screen_app_info_detail">Los tres puntos arriba a la derecha → Permitir ajustes restringidos. ¿No aparece? Pasa al 2</string>
     <string name="lock_screen_app_info_info">Android retiene este permiso en las apps que no se instalaron desde una tienda y avisa de que se denegó el acceso a la app. Permitir los ajustes restringidos en Información de la app lo quita, después de que confirmes que eres tú.</string>
     <string name="lock_screen_layout_label">Diseño</string>
     <string name="lock_screen_layout_cover">Portada</string>

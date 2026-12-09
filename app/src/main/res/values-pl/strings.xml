@@ -4934,7 +4934,7 @@
     <string name="lock_screen_allow_detail">Otwiera listę Androida: znajdź Prism i włącz</string>
     <string name="lock_screen_allow_info">Android pozwala uruchomić ekran w tle tylko z tym uprawnieniem. Bez niego niektóre telefony nadal mogą pokazać odtwarzacz chwilę po wybudzeniu, a inne nie pokażą go wcale.</string>
     <string name="lock_screen_app_info">1. Otwórz Informacje o aplikacji</string>
-    <string name="lock_screen_app_info_detail">⋮ w prawym górnym rogu → Zezwól na ustawienia z ograniczeniami. Nie ma tego? Przejdź do 2</string>
+    <string name="lock_screen_app_info_detail">Trzy kropki w prawym górnym rogu → Zezwól na ustawienia z ograniczeniami. Nie ma tego? Przejdź do 2</string>
     <string name="lock_screen_app_info_info">Android blokuje to uprawnienie w aplikacjach, które nie zostały zainstalowane ze sklepu, i pokazuje, że aplikacji odmówiono dostępu. Zezwolenie na ustawienia z ograniczeniami w Informacjach o aplikacji znosi tę blokadę, gdy potwierdzisz, że to ty.</string>
     <string name="lock_screen_layout_label">Układ</string>
     <string name="lock_screen_layout_cover">Okładka</string>

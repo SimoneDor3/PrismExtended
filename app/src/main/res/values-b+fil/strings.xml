@@ -4800,7 +4800,7 @@
     <string name="lock_screen_allow_detail">Bubuksan ang listahan ng Android: hanapin ang Prism at i-on</string>
     <string name="lock_screen_allow_info">Pinapayagan lang ng Android na magsimula ang screen sa background gamit ang permission na ito. Kung wala ito, may ilang phone na puwede pa ring maglabas ng player ilang sandali pagkagising, at may iba namang hindi ito ipapakita kahit kailan.</string>
     <string name="lock_screen_app_info">1. Buksan ang App info</string>
-    <string name="lock_screen_app_info_detail">⋮ sa kanang itaas → Allow restricted settings. Walang lumabas? Dumiretso sa 2</string>
+    <string name="lock_screen_app_info_detail">Ang tatlong tuldok sa kanang itaas → Allow restricted settings. Walang lumabas? Dumiretso sa 2</string>
     <string name="lock_screen_app_info_info">Pinipigilan ng Android ang permission na ito para sa mga app na hindi na-install mula sa store, at sinasabi nitong tinanggihan ang app na ma-access ito. Inaalis ito ng pagpayag sa restricted settings sa App info, pagkatapos mong kumpirmahin na ikaw iyon.</string>
     <string name="lock_screen_layout_label">Layout</string>
     <string name="lock_screen_layout_cover">Cover</string>
