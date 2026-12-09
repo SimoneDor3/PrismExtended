@@ -1934,16 +1934,17 @@ private fun CoverSheet(key: String, title: String, songs: List<Song>, onDismiss:
     }
 }
 
-/**
- * The one song a drop moved, [before] → [after] (a [com.prism.music.ui.components.ReorderList] drop moves one row):
- * the lists first differ at i and last at j, and either the song at i went down to j or the one at j came up to i.
- */
+/** [list] with the song [id] moved to index [to] (null if it isn't there, [to] is out of range, or it's already there). */
 internal fun moveSongTo(list: List<Song>, id: String, to: Int): List<Song>? {
     val from = list.indexOfFirst { it.id == id }
     if (from < 0 || to !in list.indices || from == to) return null
     return list.toMutableList().apply { add(to, removeAt(from)) }
 }
 
+/**
+ * The one song a drop moved, [before] → [after] (a [com.prism.music.ui.components.ReorderList] drop moves one row):
+ * the lists first differ at i and last at j, and either the song at i went down to j or the one at j came up to i.
+ */
 internal fun movedSong(before: List<Song>, after: List<Song>): Song? {
     if (before.size != after.size) return null
     val i = before.indices.firstOrNull { before[it].id != after[it].id } ?: return null
