@@ -55,6 +55,9 @@ class PauseOnDuckFocus(
     /** Counts requests (and abandons): a focus change for an older one is stale and ignored. */
     private var requestGen = 0
 
+    /** The music is paused for a voice (or a delayed focus) and plays on when focus returns. */
+    val waitingToResume: Boolean get() = resumeOnGain
+
     /** Synchronizes focus with the player's current state (call right after attaching). */
     fun sync() {
         if (released) return
@@ -268,8 +271,13 @@ class FocusRoute(private val port: Port, pauseOnDuck: Boolean, local: Boolean = 
         fun afterPlayer(block: () -> Unit)
         /** Makes and attaches a [PauseOnDuckFocus], synced with the player (it requests focus when playing). */
         fun startOurs()
-        /** Releases and detaches it (abandoning focus); a no-op when there is none. */
-        fun stopOurs()
+        /**
+         * Releases and detaches it (abandoning focus); a no-op when there is none. True when it was holding the music
+         * paused for a voice (it would have played on when the voice ended).
+         */
+        fun stopOurs(): Boolean
+        /** `player.play()`. */
+        fun resume()
     }
 
     private var local = local
@@ -296,10 +304,12 @@ class FocusRoute(private val port: Port, pauseOnDuck: Boolean, local: Boolean = 
         holder = want
         val g = ++gen
         // Let go first.
-        if (from == FocusHolder.PAUSE_ON_DUCK) port.stopOurs()
+        // Switched off while a navigation voice has the music paused: ours takes the pending resume with it, so the music
+        // plays on once the player has focus again (it would otherwise stay paused for good).
+        val resume = from == FocusHolder.PAUSE_ON_DUCK && port.stopOurs()
         if (from == FocusHolder.PLAYER) port.setPlayerHandlesFocus(false)
         when (want) {
-            FocusHolder.PLAYER -> port.setPlayerHandlesFocus(true)
+            FocusHolder.PLAYER -> { port.setPlayerHandlesFocus(true); if (resume) port.resume() }
             // Even from NONE: an earlier "let go" may still be on its way to the player.
             FocusHolder.PAUSE_ON_DUCK -> port.afterPlayer { if (g == gen && !released) port.startOurs() }
             FocusHolder.NONE -> Unit

@@ -2875,10 +2875,14 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
             focus.sync()
         }
 
-        override fun stopOurs() {
+        override fun stopOurs(): Boolean {
+            val waiting = pauseOnDuck?.waitingToResume == true
             pauseOnDuck?.let { player.removeListener(it); it.release() }
             pauseOnDuck = null
+            return waiting
         }
+
+        override fun resume() = player.play()
     }
 
     private val audioManager by lazy { getSystemService(android.media.AudioManager::class.java) }

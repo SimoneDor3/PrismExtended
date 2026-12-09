@@ -323,9 +323,19 @@ class PauseOnDuckFocusTest {
             oursOn = true
         }
 
-        override fun stopOurs() {
+        /** Ours is holding the music paused for a voice. */
+        var oursWaiting = false
+
+        override fun stopOurs(): Boolean {
             if (oursOn) log += "ours:stop"
+            val waiting = oursOn && oursWaiting
             oursOn = false
+            oursWaiting = false
+            return waiting
+        }
+
+        override fun resume() {
+            log += "play"
         }
 
         fun drain() {
@@ -333,6 +343,44 @@ class PauseOnDuckFocusTest {
             pending.clear()
             now.forEach { it() }
         }
+    }
+
+    // Release check P3: the setting switched off while a navigation voice has the music paused.
+
+    @Test fun switchedOffWhileAVoiceHasTheMusicPausedItPlaysOnWithThePlayer() {
+        val port = FakeRoutePort()
+        val route = FocusRoute(port, pauseOnDuck = true)
+        port.oursWaiting = true
+        route.update(pauseOnDuck = false)
+        assertEquals(listOf("ours:start", "ours:stop", "player:true", "play"), port.log)
+    }
+
+    @Test fun switchedOffWithNothingPausedDoesNotStartTheMusic() {
+        val port = FakeRoutePort()
+        val route = FocusRoute(port, pauseOnDuck = true)
+        route.update(pauseOnDuck = false)
+        assertEquals(listOf("ours:start", "ours:stop", "player:true"), port.log)
+    }
+
+    @Test fun castingStartingWhileAVoiceHasTheMusicPausedDoesNotPlayOnTheMutedPhone() {
+        val port = FakeRoutePort()
+        val route = FocusRoute(port, pauseOnDuck = true)
+        port.oursWaiting = true
+        route.update(local = false)
+        assertEquals(listOf("ours:start", "ours:stop"), port.log)
+    }
+
+    @Test fun focusKnowsWhenItIsWaitingToResume() {
+        val (focus, controls, port) = make()
+        assertFalse(focus.waitingToResume)
+        port.onChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK)
+        assertTrue(focus.waitingToResume)
+        port.onChange(AudioManager.AUDIOFOCUS_GAIN)
+        assertFalse(focus.waitingToResume)
+        port.onChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK)
+        focus.listenerPaused()
+        assertFalse("the listener's own pause cancels the resume", focus.waitingToResume)
+        assertFalse(controls.playWhenReady)
     }
 
     @Test fun coldStartWithSettingOnAttachesAtOnce() {
