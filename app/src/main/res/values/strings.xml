@@ -5189,7 +5189,7 @@
     <string name="lock_screen_maker_info">Your phone\'s maker adds these permissions to Android\'s own, and Android can\'t tell Prism whether they\'re on. Without them the player may not come up on the lock screen.</string>
     <string name="lock_screen_refused">Last time, your phone didn\'t let the player come up. Check the permissions above.</string>
     <string name="lock_screen_app_info">1. Open App info</string>
-    <string name="lock_screen_app_info_detail">⋮ at the top right → Allow restricted settings. Nothing there? Go on to 2</string>
+    <string name="lock_screen_app_info_detail">The three dots at the top right → Allow restricted settings. Nothing there? Go on to 2</string>
     <string name="lock_screen_app_info_info">Android holds this permission back for apps that weren\'t installed from a store, and says the app was denied access. Allowing restricted settings in App info lifts that, after you confirm it\'s you.</string>
     <string name="floating_lyrics">Floating lyrics</string>
     <string name="floating_lyrics_detail">The line being sung, in a small bubble over other apps while Prism plays.</string>

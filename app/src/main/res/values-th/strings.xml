@@ -4733,7 +4733,7 @@
     <string name="lock_screen_allow_detail">เปิดรายการของ Android: หา Prism แล้วเปิดใช้</string>
     <string name="lock_screen_allow_info">Android ให้หน้าจอเริ่มทำงานในเบื้องหลังได้ก็ต่อเมื่อมีสิทธิ์นี้ หากไม่มี โทรศัพท์บางรุ่นยังแสดงเครื่องเล่นได้หลังจากตื่นแล้วครู่หนึ่ง แต่บางรุ่นจะไม่แสดงเลย</string>
     <string name="lock_screen_app_info">1. เปิดข้อมูลแอป</string>
-    <string name="lock_screen_app_info_detail">⋮ มุมขวาบน → อนุญาตการตั้งค่าที่จำกัด ไม่มีตัวเลือกนี้? ไปข้อ 2</string>
+    <string name="lock_screen_app_info_detail">จุดสามจุดมุมขวาบน → อนุญาตการตั้งค่าที่จำกัด ไม่มีตัวเลือกนี้? ไปข้อ 2</string>
     <string name="lock_screen_app_info_info">Android กันสิทธิ์นี้สำหรับแอปที่ไม่ได้ติดตั้งจากสโตร์ และแจ้งว่าแอปถูกปฏิเสธการเข้าถึง การอนุญาตการตั้งค่าที่จำกัดในข้อมูลแอปจะปลดข้อจำกัดนี้ หลังจากคุณยืนยันว่าเป็นคุณ</string>
     <string name="lock_screen_layout_label">เลย์เอาต์</string>
     <string name="lock_screen_layout_cover">ปก</string>

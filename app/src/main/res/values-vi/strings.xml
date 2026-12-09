@@ -4733,7 +4733,7 @@
     <string name="lock_screen_allow_detail">Mở danh sách của Android: tìm Prism và bật lên</string>
     <string name="lock_screen_allow_info">Android chỉ cho một màn hình khởi chạy trong nền khi có quyền này. Nếu không có, một số điện thoại vẫn có thể hiện trình phát một lúc sau khi thức dậy, còn một số khác sẽ không hiện nó.</string>
     <string name="lock_screen_app_info">1. Mở Thông tin ứng dụng</string>
-    <string name="lock_screen_app_info_detail">⋮ ở góc trên bên phải → Cho phép cài đặt bị hạn chế. Không thấy? Chuyển sang bước 2</string>
+    <string name="lock_screen_app_info_detail">Ba chấm ở góc trên bên phải → Cho phép cài đặt bị hạn chế. Không thấy? Chuyển sang bước 2</string>
     <string name="lock_screen_app_info_info">Android giữ lại quyền này với các ứng dụng không cài từ cửa hàng, và báo rằng ứng dụng bị từ chối truy cập. Cho phép cài đặt bị hạn chế trong Thông tin ứng dụng sẽ gỡ giới hạn đó, sau khi bạn xác nhận là mình.</string>
     <string name="lock_screen_layout_label">Bố cục</string>
     <string name="lock_screen_layout_cover">Ảnh bìa</string>

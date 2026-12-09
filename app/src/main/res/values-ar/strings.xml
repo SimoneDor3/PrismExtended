@@ -5068,7 +5068,7 @@
     <string name="lock_screen_allow_detail">يفتح قائمة Android: ابحث عن Prism وفعّله</string>
     <string name="lock_screen_allow_info">لا يسمح Android ببدء شاشة في الخلفية إلا بهذا الإذن. وبدونه، يمكن لبعض الهواتف أن تُظهر المشغّل بعد لحظة من استيقاظها، ولن تُظهره هواتف أخرى على الإطلاق.</string>
     <string name="lock_screen_app_info">1. افتح معلومات التطبيق</string>
-    <string name="lock_screen_app_info_detail">⋮ في الزاوية العلوية ← السماح بالإعدادات المقيّدة. لا تجدها؟ انتقل إلى 2</string>
+    <string name="lock_screen_app_info_detail">النقاط الثلاث في الزاوية العلوية ← السماح بالإعدادات المقيّدة. لا تجدها؟ انتقل إلى 2</string>
     <string name="lock_screen_app_info_info">يحجب Android هذا الإذن عن التطبيقات التي لم تُثبَّت من متجر، ويعرض أنه تم رفض وصول التطبيق. السماح بالإعدادات المقيّدة في معلومات التطبيق يرفع هذا الحجب، بعد أن تؤكد أنه أنت.</string>
     <string name="lock_screen_layout_label">التخطيط</string>
     <string name="lock_screen_layout_cover">الغلاف</string>

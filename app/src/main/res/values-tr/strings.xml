@@ -4800,7 +4800,7 @@
     <string name="lock_screen_allow_detail">Android\'in listesini açar: Prism\'i bul ve aç</string>
     <string name="lock_screen_allow_info">Android, bir ekranın arka planda başlamasına yalnızca bu izinle izin verir. Bu izin olmadan bazı telefonlar oynatıcıyı uyandıktan kısa süre sonra yine de gösterebilir, bazıları ise hiç göstermez.</string>
     <string name="lock_screen_app_info">1. Uygulama bilgisini aç</string>
-    <string name="lock_screen_app_info_detail">Sağ üstteki ⋮ → Kısıtlı ayarlara izin ver. Yok mu? 2\'ye geç</string>
+    <string name="lock_screen_app_info_detail">Sağ üstteki üç nokta → Kısıtlı ayarlara izin ver. Yok mu? 2\'ye geç</string>
     <string name="lock_screen_app_info_info">Android, bir mağazadan yüklenmemiş uygulamalar için bu izni tutar ve uygulamanın erişiminin reddedildiğini söyler. Uygulama bilgisinde kısıtlı ayarlara izin vermek bunu kaldırır, senin olduğunu onayladıktan sonra.</string>
     <string name="lock_screen_layout_label">Düzen</string>
     <string name="lock_screen_layout_cover">Kapak</string>

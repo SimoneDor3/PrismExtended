@@ -4800,7 +4800,7 @@
     <string name="lock_screen_allow_detail">Megnyitja az Android listáját: keresd meg a Prismet, és kapcsold be</string>
     <string name="lock_screen_allow_info">Az Android csak ezzel az engedéllyel enged egy képernyőt a háttérből elindulni. Nélküle egyes telefonok így is megjelenítik a lejátszót egy pillanattal az ébredés után, mások viszont egyáltalán nem.</string>
     <string name="lock_screen_app_info">1. Nyisd meg az Alkalmazásinfót</string>
-    <string name="lock_screen_app_info_detail">⋮ jobbra fent → Korlátozott beállítások engedélyezése. Nincs ott? Menj a 2-re</string>
+    <string name="lock_screen_app_info_detail">A három pont jobbra fent → Korlátozott beállítások engedélyezése. Nincs ott? Menj a 2-re</string>
     <string name="lock_screen_app_info_info">Az Android visszatartja ezt az engedélyt a nem áruházból telepített alkalmazásoktól, és azt írja, hogy az alkalmazás hozzáférését megtagadták. A Korlátozott beállítások engedélyezése az Alkalmazásinfóban ezt feloldja, miután megerősítetted, hogy te vagy az.</string>
     <string name="lock_screen_layout_label">Elrendezés</string>
     <string name="lock_screen_layout_cover">Borító</string>

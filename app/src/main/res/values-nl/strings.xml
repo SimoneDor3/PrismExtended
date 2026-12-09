@@ -4800,7 +4800,7 @@
     <string name="lock_screen_allow_detail">Opent de lijst van Android: zoek Prism en zet het aan</string>
     <string name="lock_screen_allow_info">Android laat een scherm alleen op de achtergrond starten met deze toestemming. Zonder kunnen sommige telefoons de speler nog steeds een moment na het wakker worden tonen, en andere tonen hem helemaal niet.</string>
     <string name="lock_screen_app_info">1. Open App-info</string>
-    <string name="lock_screen_app_info_detail">⋮ rechtsboven → Beperkte instellingen toestaan. Niets te zien? Ga door naar 2</string>
+    <string name="lock_screen_app_info_detail">De drie puntjes rechtsboven → Beperkte instellingen toestaan. Niets te zien? Ga door naar 2</string>
     <string name="lock_screen_app_info_info">Android houdt deze toestemming tegen voor apps die niet uit een winkel zijn geïnstalleerd, en meldt dat de app toegang is geweigerd. Beperkte instellingen toestaan in App-info heft dat op, nadat je hebt bevestigd dat jij het bent.</string>
     <string name="lock_screen_layout_label">Indeling</string>
     <string name="lock_screen_layout_cover">Cover</string>

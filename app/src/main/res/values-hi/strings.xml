@@ -4800,7 +4800,7 @@
     <string name="lock_screen_allow_detail">Android की सूची खोलता है: Prism ढूँढकर उसे चालू करें</string>
     <string name="lock_screen_allow_info">Android किसी स्क्रीन को बैकग्राउंड में सिर्फ़ इसी अनुमति से शुरू होने देता है। इसके बिना भी कुछ फ़ोन जागने के कुछ पल बाद प्लेयर दिखा सकते हैं, और कुछ उसे बिल्कुल नहीं दिखाएंगे।</string>
     <string name="lock_screen_app_info">1. ऐप जानकारी खोलें</string>
-    <string name="lock_screen_app_info_detail">⋮ ऊपर दाईं ओर → प्रतिबंधित सेटिंग की अनुमति दें। वहाँ कुछ नहीं दिखा? 2 पर जाएँ</string>
+    <string name="lock_screen_app_info_detail">ऊपर दाईं ओर तीन बिंदु → प्रतिबंधित सेटिंग की अनुमति दें। वहाँ कुछ नहीं दिखा? 2 पर जाएँ</string>
     <string name="lock_screen_app_info_info">Android उन ऐप्स के लिए यह अनुमति रोककर रखता है जो किसी स्टोर से इंस्टॉल नहीं किए गए, और बताता है कि ऐप को एक्सेस देने से मना कर दिया गया। ऐप जानकारी में प्रतिबंधित सेटिंग की अनुमति देने से यह रोक हट जाती है, आपके यह पुष्टि करने के बाद कि यह आप ही हैं।</string>
     <string name="lock_screen_layout_label">लेआउट</string>
     <string name="lock_screen_layout_cover">कवर</string>

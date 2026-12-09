@@ -4867,7 +4867,7 @@
     <string name="lock_screen_allow_detail">Ouvre la liste d’Android : trouvez Prism et activez-le</string>
     <string name="lock_screen_allow_info">Android ne laisse un écran démarrer en arrière-plan qu’avec cette autorisation. Sans elle, certains téléphones peuvent quand même afficher le lecteur un instant après leur réveil, et d’autres ne l’afficheront pas du tout.</string>
     <string name="lock_screen_app_info">1. Ouvrez Infos sur l’appli</string>
-    <string name="lock_screen_app_info_detail">⋮ en haut à droite → Autoriser les paramètres restreints. Rien de tel ? Passez au 2</string>
+    <string name="lock_screen_app_info_detail">Les trois points en haut à droite → Autoriser les paramètres restreints. Rien de tel ? Passez au 2</string>
     <string name="lock_screen_app_info_info">Android bloque cette autorisation pour les applis qui n’ont pas été installées depuis une boutique, et indique que l’accès a été refusé à l’appli. Autoriser les paramètres restreints dans Infos sur l’appli lève ce blocage, une fois que vous avez confirmé que c’est bien vous.</string>
     <string name="lock_screen_layout_label">Disposition</string>
     <string name="lock_screen_layout_cover">Pochette</string>

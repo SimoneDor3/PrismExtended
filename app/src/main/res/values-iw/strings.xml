@@ -4867,7 +4867,7 @@
     <string name="lock_screen_allow_detail">פותח את הרשימה של Android: מצא את Prism והפעל</string>
     <string name="lock_screen_allow_info">Android מאפשר למסך להתחיל ברקע רק עם ההרשאה הזאת. בלעדיה חלק מהטלפונים עדיין יכולים להעלות את הנגן רגע אחרי שהם מתעוררים, ואחרים לא יציגו אותו בכלל.</string>
     <string name="lock_screen_app_info">1. פתח את פרטי האפליקציה</string>
-    <string name="lock_screen_app_info_detail">⋮ בפינה העליונה ← אפשר הגדרות מוגבלות. אין שם כלום? המשך ל-2</string>
+    <string name="lock_screen_app_info_detail">שלוש הנקודות בפינה העליונה ← אפשר הגדרות מוגבלות. אין שם כלום? המשך ל-2</string>
     <string name="lock_screen_app_info_info">Android מונע את ההרשאה הזאת מאפליקציות שלא הותקנו מחנות, ומציג שהגישה של האפליקציה נדחתה. אם מאפשרים הגדרות מוגבלות בפרטי האפליקציה, ההגבלה מוסרת, אחרי שתאשר שזה אתה.</string>
     <string name="lock_screen_layout_label">פריסה</string>
     <string name="lock_screen_layout_cover">עטיפה</string>

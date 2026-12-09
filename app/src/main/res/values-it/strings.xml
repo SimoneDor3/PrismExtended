@@ -4867,7 +4867,7 @@
     <string name="lock_screen_allow_detail">Apre l\'elenco di Android: trova Prism e attivalo</string>
     <string name="lock_screen_allow_info">Android permette a una schermata di partire in background solo con questa autorizzazione. Senza, alcuni telefoni possono comunque mostrare il player un istante dopo essersi accesi, altri non lo mostreranno affatto.</string>
     <string name="lock_screen_app_info">1. Apri Info app</string>
-    <string name="lock_screen_app_info_detail">⋮ in alto a destra → Consenti impostazioni con limitazioni. Non c\'è? Vai al 2</string>
+    <string name="lock_screen_app_info_detail">I tre puntini in alto a destra → Consenti impostazioni con limitazioni. Non c\'è? Vai al 2</string>
     <string name="lock_screen_app_info_info">Android blocca questa autorizzazione per le app non installate da uno store e dice che all\'app è stato negato l\'accesso. Consentire le impostazioni con limitazioni in Info app toglie il blocco, dopo che hai confermato che sei tu.</string>
     <string name="lock_screen_layout_label">Layout</string>
     <string name="lock_screen_layout_cover">Copertina</string>

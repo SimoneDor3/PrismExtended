@@ -4800,7 +4800,7 @@
     <string name="lock_screen_allow_detail">فهرست Android را باز می‌کند: Prism را پیدا کنید و روشن کنید</string>
     <string name="lock_screen_allow_info">Android فقط با این مجوز اجازه می‌دهد صفحه‌ای در پس‌زمینه شروع شود. بدون آن، برخی گوشی‌ها باز هم می‌توانند پخش‌کننده را لحظه‌ای پس از بیدار شدن نشان دهند و برخی دیگر اصلاً آن را نشان نمی‌دهند.</string>
     <string name="lock_screen_app_info">1. اطلاعات برنامه را باز کنید</string>
-    <string name="lock_screen_app_info_detail">⋮ در گوشهٔ بالا ← اجازه دادن به تنظیمات محدودشده. چیزی نیست؟ به 2 بروید</string>
+    <string name="lock_screen_app_info_detail">سه نقطه در گوشهٔ بالا ← اجازه دادن به تنظیمات محدودشده. چیزی نیست؟ به 2 بروید</string>
     <string name="lock_screen_app_info_info">Android این مجوز را از برنامه‌هایی که از فروشگاه نصب نشده‌اند دریغ می‌کند و می‌گوید دسترسی برنامه رد شده است. با اجازه دادن به تنظیمات محدودشده در اطلاعات برنامه، این محدودیت برداشته می‌شود، بعد از اینکه تأیید کنید خودتان هستید.</string>
     <string name="lock_screen_layout_label">چیدمان</string>
     <string name="lock_screen_layout_cover">کاور</string>

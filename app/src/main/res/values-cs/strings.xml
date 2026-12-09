@@ -4934,7 +4934,7 @@
     <string name="lock_screen_allow_detail">Otevře seznam Androidu: najdi Prism a zapni ho</string>
     <string name="lock_screen_allow_info">Android dovolí spustit obrazovku na pozadí jen s tímto oprávněním. Bez něj některé telefony přehrávač i tak ukážou chvíli po probuzení, jiné ho neukážou vůbec.</string>
     <string name="lock_screen_app_info">1. Otevři Informace o aplikaci</string>
-    <string name="lock_screen_app_info_detail">⋮ vpravo nahoře → Povolit omezená nastavení. Nic tam není? Pokračuj bodem 2</string>
+    <string name="lock_screen_app_info_detail">Tři tečky vpravo nahoře → Povolit omezená nastavení. Nic tam není? Pokračuj bodem 2</string>
     <string name="lock_screen_app_info_info">Android tohle oprávnění zadržuje u aplikací, které nebyly nainstalované z obchodu, a hlásí, že aplikaci byl přístup odepřen. Povolení omezených nastavení v Informacích o aplikaci to zruší, jakmile potvrdíš, že jsi to ty.</string>
     <string name="lock_screen_layout_label">Rozložení</string>
     <string name="lock_screen_layout_cover">Obal</string>
