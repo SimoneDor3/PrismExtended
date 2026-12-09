@@ -6192,7 +6192,7 @@
     <string name="select_all">Seleccionar todo</string>
     <string name="select_none">No seleccionar nada</string>
     <string name="playback_pause_on_duck">Pausar con la voz de navegación</string>
-    <string name="playback_pause_on_duck_info">Cuando habla una app de navegación o un asistente de voz, Prism pausa la música y la reanuda después en vez de bajar el volumen. Se aplica en Android Auto y en el teléfono.</string>
+    <string name="playback_pause_on_duck_info">Cuando otra app pide que la música suene más baja, como hacen las voces de navegación, los asistentes de voz y algunos sonidos de notificación, Prism la pausa y la reanuda después en su lugar. Se aplica en Android Auto y en el teléfono.</string>
     <string name="playback_pause_on_duck_keywords">navegación maps waze android auto voz atenuación bajar volumen pausa reanudar</string>
     <string name="gb_cover_tap">Toque</string>
     <string name="gb_cover_tap_info">Qué hace un solo toque en la portada del reproductor. Con el diseño Portada o sobre un video a pantalla completa, tocar sigue mostrando u ocultando los controles.</string>

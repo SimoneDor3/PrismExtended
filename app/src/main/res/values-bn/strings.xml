@@ -6101,7 +6101,7 @@
     <string name="select_all">সব বাছুন</string>
     <string name="select_none">কিছুই না বাছুন</string>
     <string name="playback_pause_on_duck">নেভিগেশনের কথার সময় থামান</string>
-    <string name="playback_pause_on_duck_info">কোনো নেভিগেশন অ্যাপ বা ভয়েস অ্যাসিস্ট্যান্ট কথা বললে Prism ভলিউম কমানোর বদলে গান থামায় এবং পরে আবার চালায়। Android Auto আর ফোন দুটোতেই প্রযোজ্য।</string>
+    <string name="playback_pause_on_duck_info">যখন অন্য কোনো অ্যাপ গান আস্তে করতে বলে, যেমন নেভিগেশনের কণ্ঠ, ভয়েস অ্যাসিস্ট্যান্ট আর কিছু নোটিফিকেশনের শব্দ করে, তখন Prism তার বদলে গান থামায় এবং পরে আবার চালায়। Android Auto আর ফোন দুটোতেই প্রযোজ্য।</string>
     <string name="playback_pause_on_duck_keywords">নেভিগেশন ম্যাপ waze android auto ভয়েস ভলিউম কমানো থামান আবার চালান navigation ducking</string>
     <string name="gb_cover_tap">ট্যাপ</string>
     <string name="gb_cover_tap_info">প্লেয়ারের কভারে একবার ট্যাপ করলে কী হবে। কভার লেআউটে বা ফুল-স্ক্রিন ভিডিওর ওপর ট্যাপ করলে আগের মতোই কন্ট্রোল দেখায় বা লুকায়।</string>

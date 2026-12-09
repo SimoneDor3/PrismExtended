@@ -6192,7 +6192,7 @@
     <string name="select_all">Selectează tot</string>
     <string name="select_none">Deselectează tot</string>
     <string name="playback_pause_on_duck">Pauză la vocea navigației</string>
-    <string name="playback_pause_on_duck_info">Când vorbește o aplicație de navigație sau un asistent vocal, Prism pune muzica pe pauză și o reia după, în loc să dea volumul mai încet. Se aplică în Android Auto și pe telefon.</string>
+    <string name="playback_pause_on_duck_info">Când altă aplicație cere ca muzica să se audă mai încet, cum fac vocile de navigație, asistenții vocali și unele sunete de notificare, Prism o pune în schimb pe pauză și o reia după. Se aplică în Android Auto și pe telefon.</string>
     <string name="playback_pause_on_duck_keywords">navigație hărți waze android auto voce volum mai încet pauză reluare ducking</string>
     <string name="gb_cover_tap">Atingere</string>
     <string name="gb_cover_tap_info">Ce face o singură atingere pe coperta din player. În aspectul Copertă sau peste un videoclip pe tot ecranul, atingerea arată sau ascunde în continuare comenzile.</string>

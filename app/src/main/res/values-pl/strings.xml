@@ -6283,7 +6283,7 @@
     <string name="select_all">Zaznacz wszystko</string>
     <string name="select_none">Odznacz wszystko</string>
     <string name="playback_pause_on_duck">Pauza na głos nawigacji</string>
-    <string name="playback_pause_on_duck_info">Gdy mówi aplikacja nawigacyjna lub asystent głosowy, Prism wstrzymuje muzykę i potem ją wznawia, zamiast ją ściszać. Działa w Android Auto i na telefonie.</string>
+    <string name="playback_pause_on_duck_info">Gdy inna aplikacja prosi o ściszenie muzyki, tak jak robią to głosy nawigacji, asystenci głosowi i niektóre dźwięki powiadomień, Prism zamiast tego wstrzymuje muzykę i potem ją wznawia. Działa w Android Auto i na telefonie.</string>
     <string name="playback_pause_on_duck_keywords">nawigacja mapy waze android auto głos ściszanie głośność pauza wznów ducking</string>
     <string name="gb_cover_tap">Dotknięcie</string>
     <string name="gb_cover_tap_info">Co robi pojedyncze dotknięcie okładki w odtwarzaczu. W układzie Okładka lub na pełnoekranowym wideo dotknięcie nadal pokazuje lub ukrywa sterowanie.</string>

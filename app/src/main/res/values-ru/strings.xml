@@ -6283,7 +6283,7 @@
     <string name="select_all">Выбрать все</string>
     <string name="select_none">Снять выбор</string>
     <string name="playback_pause_on_duck">Пауза на подсказки навигатора</string>
-    <string name="playback_pause_on_duck_info">Когда говорит навигатор или голосовой помощник, Prism ставит музыку на паузу и потом продолжает, а не убавляет громкость. Действует в Android Auto и на телефоне.</string>
+    <string name="playback_pause_on_duck_info">Когда другое приложение просит сделать музыку тише, как это делают голоса навигаторов, голосовые помощники и некоторые звуки уведомлений, Prism вместо этого ставит музыку на паузу и потом продолжает. Действует в Android Auto и на телефоне.</string>
     <string name="playback_pause_on_duck_keywords">навигация карты waze android auto голос приглушение тише громкость пауза продолжить</string>
     <string name="gb_cover_tap">Нажатие</string>
     <string name="gb_cover_tap_info">Что делает одно нажатие на обложку в плеере. В макете «Обложка» или поверх полноэкранного видео нажатие по-прежнему показывает или скрывает элементы управления.</string>

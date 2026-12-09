@@ -6101,7 +6101,7 @@
     <string name="select_all">Tümünü seç</string>
     <string name="select_none">Seçimi kaldır</string>
     <string name="playback_pause_on_duck">Navigasyon sesinde duraklat</string>
-    <string name="playback_pause_on_duck_info">Bir navigasyon uygulaması veya sesli asistan konuştuğunda Prism sesi kısmak yerine müziği duraklatır ve ardından devam ettirir. Android Auto\'da ve telefonda geçerlidir.</string>
+    <string name="playback_pause_on_duck_info">Başka bir uygulama müziğin sesinin kısılmasını istediğinde, navigasyon sesleri, sesli asistanlar ve bazı bildirim sesleri gibi, Prism bunun yerine müziği duraklatır ve ardından devam ettirir. Android Auto\'da ve telefonda geçerlidir.</string>
     <string name="playback_pause_on_duck_keywords">navigasyon haritalar waze android auto ses kısma sesli asistan duraklat devam et ducking</string>
     <string name="gb_cover_tap">Dokunma</string>
     <string name="gb_cover_tap_info">Oynatıcıdaki kapağa tek dokunmanın ne yaptığı. Kapak düzeninde veya tam ekran videonun üzerinde dokunmak yine kontrolleri gösterir ya da gizler.</string>

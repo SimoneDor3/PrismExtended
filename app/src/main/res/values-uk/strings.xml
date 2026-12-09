@@ -6283,7 +6283,7 @@
     <string name="select_all">Вибрати все</string>
     <string name="select_none">Зняти вибір</string>
     <string name="playback_pause_on_duck">Пауза на підказки навігатора</string>
-    <string name="playback_pause_on_duck_info">Коли говорить навігатор або голосовий помічник, Prism ставить музику на паузу й потім продовжує, а не зменшує гучність. Діє в Android Auto та на телефоні.</string>
+    <string name="playback_pause_on_duck_info">Коли інший застосунок просить зробити музику тихішою, як це роблять голоси навігаторів, голосові помічники та деякі звуки сповіщень, Prism натомість ставить музику на паузу й потім продовжує. Діє в Android Auto та на телефоні.</string>
     <string name="playback_pause_on_duck_keywords">навігація карти waze android auto голос приглушення тихіше гучність пауза продовжити</string>
     <string name="gb_cover_tap">Дотик</string>
     <string name="gb_cover_tap_info">Що робить один дотик до обкладинки в плеєрі. У макеті «Обкладинка» або поверх повноекранного відео дотик, як і раніше, показує чи ховає елементи керування.</string>

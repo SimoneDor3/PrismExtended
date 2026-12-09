@@ -6101,7 +6101,7 @@
     <string name="select_all">Piliin lahat</string>
     <string name="select_none">Walang piliin</string>
     <string name="playback_pause_on_duck">I-pause para sa boses ng navigation</string>
-    <string name="playback_pause_on_duck_info">Kapag nagsalita ang navigation app o voice assistant, pino-pause ng Prism ang musika at itinutuloy pagkatapos, sa halip na hinaan ang volume. Gumagana sa Android Auto at sa telepono.</string>
+    <string name="playback_pause_on_duck_info">Kapag may ibang app na humihiling na hinaan ang musika, gaya ng ginagawa ng boses ng navigation, mga voice assistant at ilang tunog ng notification, pino-pause ito ng Prism at itinutuloy pagkatapos. Gumagana sa Android Auto at sa telepono.</string>
     <string name="playback_pause_on_duck_keywords">navigation maps waze android auto boses ducking hinaan volume pause ituloy</string>
     <string name="gb_cover_tap">Tap</string>
     <string name="gb_cover_tap_info">Ang ginagawa ng isang tap sa cover sa player. Sa layout na Cover o sa ibabaw ng full-screen na video, ipinapakita o itinatago pa rin ng tap ang mga control.</string>

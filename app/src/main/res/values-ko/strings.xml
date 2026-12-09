@@ -6010,7 +6010,7 @@
     <string name="select_all">모두 선택</string>
     <string name="select_none">선택 해제</string>
     <string name="playback_pause_on_duck">길 안내 음성에 일시중지</string>
-    <string name="playback_pause_on_duck_info">내비게이션 앱이나 음성 어시스턴트가 말할 때 Prism은 음량을 낮추는 대신 음악을 일시중지하고 끝나면 다시 재생해요. Android Auto와 휴대전화에 모두 적용돼요.</string>
+    <string name="playback_pause_on_duck_info">내비게이션 음성, 음성 어시스턴트, 일부 알림음처럼 다른 앱이 음악을 줄여 달라고 요청하면 Prism은 대신 음악을 일시중지하고 끝나면 다시 재생해요. Android Auto와 휴대전화에 모두 적용돼요.</string>
     <string name="playback_pause_on_duck_keywords">내비게이션 지도 길 안내 waze android auto 음성 더킹 음량 낮추기 일시중지 다시 재생 navigation maps</string>
     <string name="gb_cover_tap">탭</string>
     <string name="gb_cover_tap_info">플레이어의 커버를 한 번 탭하면 할 동작이에요. 커버 레이아웃이나 전체 화면 동영상에서는 그대로 탭하면 컨트롤이 표시되거나 숨겨져요.</string>

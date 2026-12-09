@@ -6101,7 +6101,7 @@
     <string name="select_all">सभी चुनें</string>
     <string name="select_none">कोई न चुनें</string>
     <string name="playback_pause_on_duck">नेविगेशन की आवाज़ पर रोकें</string>
-    <string name="playback_pause_on_duck_info">जब कोई नेविगेशन ऐप या वॉइस असिस्टेंट बोलता है, तो Prism आवाज़ धीमी करने के बजाय संगीत रोक देता है और बाद में फिर चलाता है। यह Android Auto और फ़ोन दोनों पर लागू होता है।</string>
+    <string name="playback_pause_on_duck_info">जब कोई दूसरा ऐप संगीत की आवाज़ धीमी करने को कहता है, जैसा नेविगेशन की आवाज़, वॉइस असिस्टेंट और कुछ नोटिफ़िकेशन ध्वनियाँ करती हैं, तो Prism उसकी जगह संगीत रोक देता है और बाद में फिर चलाता है। यह Android Auto और फ़ोन दोनों पर लागू होता है।</string>
     <string name="playback_pause_on_duck_keywords">नेविगेशन मैप waze android auto आवाज़ धीमी वॉल्यूम रोकें फिर चलाएं navigation ducking</string>
     <string name="gb_cover_tap">टैप</string>
     <string name="gb_cover_tap_info">प्लेयर के कवर पर एक बार टैप करने से क्या हो। कवर लेआउट में या फ़ुल-स्क्रीन वीडियो पर, टैप करने से अब भी कंट्रोल दिखते या छिपते हैं।</string>

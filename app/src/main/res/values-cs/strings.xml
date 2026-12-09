@@ -6283,7 +6283,7 @@
     <string name="select_all">Vybrat vše</string>
     <string name="select_none">Zrušit výběr</string>
     <string name="playback_pause_on_duck">Pauza při hlasu navigace</string>
-    <string name="playback_pause_on_duck_info">Když mluví navigace nebo hlasový asistent, Prism hudbu pozastaví a potom ji obnoví, místo aby ji ztlumil. Platí v Android Auto i v telefonu.</string>
+    <string name="playback_pause_on_duck_info">Když jiná aplikace požádá o ztlumení hudby, jako to dělají hlasy navigace, hlasoví asistenti a některé zvuky oznámení, Prism hudbu místo toho pozastaví a potom ji obnoví. Platí v Android Auto i v telefonu.</string>
     <string name="playback_pause_on_duck_keywords">navigace mapy waze android auto hlas ztlumení hlasitost pauza obnovit ducking</string>
     <string name="gb_cover_tap">Klepnutí</string>
     <string name="gb_cover_tap_info">Co udělá jedno klepnutí na obal v přehrávači. V rozložení Obal nebo na videu přes celou obrazovku klepnutí dál zobrazuje a skrývá ovládání.</string>

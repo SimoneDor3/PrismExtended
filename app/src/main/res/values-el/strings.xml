@@ -6101,7 +6101,7 @@
     <string name="select_all">Επιλογή όλων</string>
     <string name="select_none">Καμία επιλογή</string>
     <string name="playback_pause_on_duck">Παύση για τη φωνή πλοήγησης</string>
-    <string name="playback_pause_on_duck_info">Όταν μιλά μια εφαρμογή πλοήγησης ή ένας φωνητικός βοηθός, το Prism κάνει παύση στη μουσική και συνεχίζει μετά, αντί να χαμηλώνει την ένταση. Ισχύει στο Android Auto και στο τηλέφωνο.</string>
+    <string name="playback_pause_on_duck_info">Όταν μια άλλη εφαρμογή ζητά να χαμηλώσει η μουσική, όπως κάνουν οι φωνές πλοήγησης, οι φωνητικοί βοηθοί και ορισμένοι ήχοι ειδοποιήσεων, το Prism κάνει παύση στη μουσική και συνεχίζει μετά. Ισχύει στο Android Auto και στο τηλέφωνο.</string>
     <string name="playback_pause_on_duck_keywords">πλοήγηση χάρτες waze android auto φωνή χαμήλωμα έντασης παύση συνέχιση ducking</string>
     <string name="gb_cover_tap">Πάτημα</string>
     <string name="gb_cover_tap_info">Τι κάνει ένα απλό πάτημα στο εξώφυλλο της οθόνης αναπαραγωγής. Στη διάταξη Εξώφυλλο ή πάνω από βίντεο πλήρους οθόνης, το πάτημα εξακολουθεί να εμφανίζει ή να κρύβει τα χειριστήρια.</string>

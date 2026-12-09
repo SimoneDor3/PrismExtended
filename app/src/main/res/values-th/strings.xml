@@ -6010,7 +6010,7 @@
     <string name="select_all">เลือกทั้งหมด</string>
     <string name="select_none">ไม่เลือกเลย</string>
     <string name="playback_pause_on_duck">หยุดชั่วคราวเมื่อมีเสียงนำทาง</string>
-    <string name="playback_pause_on_duck_info">เมื่อแอปนำทางหรือผู้ช่วยเสียงพูด Prism จะหยุดเพลงชั่วคราวแล้วเล่นต่อเมื่อพูดจบ แทนการลดระดับเสียง ใช้ได้ทั้งใน Android Auto และบนโทรศัพท์</string>
+    <string name="playback_pause_on_duck_info">เมื่อแอปอื่นขอให้เพลงเบาลง เหมือนที่เสียงนำทาง ผู้ช่วยเสียง และเสียงแจ้งเตือนบางอย่างทำ Prism จะหยุดเพลงชั่วคราวแทน แล้วเล่นต่อเมื่อเสร็จ ใช้ได้ทั้งใน Android Auto และบนโทรศัพท์</string>
     <string name="playback_pause_on_duck_keywords">นำทาง แผนที่ waze android auto เสียงพูด ลดเสียง หยุดชั่วคราว เล่นต่อ navigation maps</string>
     <string name="gb_cover_tap">แตะ</string>
     <string name="gb_cover_tap_info">สิ่งที่เกิดขึ้นเมื่อแตะปกบนเพลเยอร์หนึ่งครั้ง ในเลย์เอาต์ปกหรือบนวิดีโอเต็มหน้าจอ การแตะจะยังคงแสดงหรือซ่อนปุ่มควบคุม</string>
