@@ -7,7 +7,7 @@ What changed in each release. Older releases are described on the [Releases page
 ### Lyrics, everywhere
 
 - **Lyrics on music videos.** While a music video plays, the line being sung shows along its bottom, word by word where the song has it, with the translation under it when lyrics are translated. Tap it to open the lyrics. Settings, Lyrics & Sing, Sources and timing, Where lyrics show, or the player's menu while a video plays. Off until you turn it on.
-- **Floating lyrics.** The line being sung, in a small bubble over your other apps while Prism plays. Drag it anywhere, double tap to open Prism, hold it to close it. It asks for "Display over other apps" only when you turn it on, in the same Where lyrics show sheet. Off until you turn it on.
+- **Floating lyrics.** The line being sung, in a small bubble over your other apps while Prism plays. Drag it anywhere, double tap to open Prism, hold it for a Close button. It asks for "Display over other apps" only when you turn it on, in the same Where lyrics show sheet. Off until you turn it on.
 - **The translated line in the car.** Android Auto can show the translated lyric under the original line while lyric translation is on. Settings, Car (#700).
 - **Share lyric lines as a picture.** Hold a lyric line to pick it, pick a few more, then share them as a Story or Square picture in the cover's colors or over the blurred cover (#744, #584).
 - **Lyric animation speed.** Settings, Lyrics & Sing: words can animate slower or faster than the song's timing.
