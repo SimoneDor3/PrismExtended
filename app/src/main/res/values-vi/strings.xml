@@ -6010,7 +6010,7 @@
     <string name="select_all">Chọn tất cả</string>
     <string name="select_none">Bỏ chọn tất cả</string>
     <string name="playback_pause_on_duck">Tạm dừng khi có giọng dẫn đường</string>
-    <string name="playback_pause_on_duck_info">Khi ứng dụng dẫn đường hoặc trợ lý giọng nói lên tiếng, Prism tạm dừng nhạc rồi phát tiếp sau đó thay vì giảm âm lượng. Áp dụng trên Android Auto và trên điện thoại.</string>
+    <string name="playback_pause_on_duck_info">Khi một ứng dụng khác yêu cầu nhạc nhỏ đi, như giọng dẫn đường, trợ lý giọng nói và một số âm báo thông báo vẫn làm, Prism sẽ tạm dừng nhạc rồi phát tiếp sau đó thay vào đó. Áp dụng trên Android Auto và trên điện thoại.</string>
     <string name="playback_pause_on_duck_keywords">dẫn đường bản đồ waze android auto giọng nói giảm âm lượng tạm dừng phát tiếp navigation maps</string>
     <string name="gb_cover_tap">Nhấn</string>
     <string name="gb_cover_tap_info">Việc xảy ra khi nhấn một lần vào ảnh bìa trên trình phát. Ở bố cục Ảnh bìa hoặc trên video toàn màn hình, nhấn vẫn để hiện hoặc ẩn nút điều khiển.</string>

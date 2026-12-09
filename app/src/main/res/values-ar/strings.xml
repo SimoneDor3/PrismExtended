@@ -6465,7 +6465,7 @@
     <string name="select_all">تحديد الكل</string>
     <string name="select_none">إلغاء تحديد الكل</string>
     <string name="playback_pause_on_duck">الإيقاف المؤقت لصوت الملاحة</string>
-    <string name="playback_pause_on_duck_info">عندما يتحدث تطبيق ملاحة أو مساعد صوتي، يوقف Prism الموسيقى مؤقتًا ثم يستأنفها بعده بدلًا من خفض مستوى الصوت. ينطبق على Android Auto وعلى الهاتف.</string>
+    <string name="playback_pause_on_duck_info">عندما يطلب تطبيق آخر خفض صوت الموسيقى، كما تفعل أصوات الملاحة والمساعدات الصوتية وبعض أصوات الإشعارات، يوقف Prism الموسيقى مؤقتًا ثم يستأنفها بعد ذلك بدلًا من ذلك. ينطبق على Android Auto وعلى الهاتف.</string>
     <string name="playback_pause_on_duck_keywords">الملاحة الخرائط waze android auto صوت خفض مستوى الصوت إيقاف مؤقت استئناف navigation ducking</string>
     <string name="gb_cover_tap">النقر</string>
     <string name="gb_cover_tap_info">ما تفعله نقرة واحدة على غلاف المشغّل. في تخطيط الغلاف أو فوق فيديو بملء الشاشة، يظل النقر يُظهر عناصر التحكم أو يخفيها.</string>

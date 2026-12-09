@@ -6010,7 +6010,7 @@
     <string name="select_all">すべて選択</string>
     <string name="select_none">選択を解除</string>
     <string name="playback_pause_on_duck">ナビ音声で一時停止</string>
-    <string name="playback_pause_on_duck_info">ナビアプリや音声アシスタントが話すとき、Prism は音量を下げる代わりに音楽を一時停止し、終わったら再開します。Android Auto と端末の両方に適用されます。</string>
+    <string name="playback_pause_on_duck_info">ナビの音声や音声アシスタント、一部の通知音のように、別のアプリが音楽の音量を下げるよう求めたとき、Prism は代わりに音楽を一時停止し、終わったら再開します。Android Auto と端末の両方に適用されます。</string>
     <string name="playback_pause_on_duck_keywords">ナビ 地図 waze android auto 音声 ダッキング 音量を下げる 一時停止 再開 navigation maps pause</string>
     <string name="gb_cover_tap">タップ</string>
     <string name="gb_cover_tap_info">プレーヤーのジャケットを 1 回タップしたときの動作です。カバー レイアウトや全画面の動画上では、これまでどおりタップでコントロールの表示と非表示を切り替えます。</string>

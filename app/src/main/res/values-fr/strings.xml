@@ -6192,7 +6192,7 @@
     <string name="select_all">Tout sélectionner</string>
     <string name="select_none">Tout désélectionner</string>
     <string name="playback_pause_on_duck">Pause pour la voix du GPS</string>
-    <string name="playback_pause_on_duck_info">Quand une appli de navigation ou un assistant vocal parle, Prism met la musique en pause et la reprend ensuite au lieu de baisser le volume. S’applique dans Android Auto et sur le téléphone.</string>
+    <string name="playback_pause_on_duck_info">Quand une autre appli demande de baisser le son de la musique, comme le font les voix de navigation, les assistants vocaux et certains sons de notification, Prism met plutôt la musique en pause et la reprend ensuite. S’applique dans Android Auto et sur le téléphone.</string>
     <string name="playback_pause_on_duck_keywords">navigation gps maps waze android auto voix atténuation baisser volume pause reprise</string>
     <string name="gb_cover_tap">Appui</string>
     <string name="gb_cover_tap_info">Ce que fait un appui simple sur la pochette du lecteur. Avec la disposition Pochette ou sur une vidéo en plein écran, un appui affiche ou masque toujours les commandes.</string>

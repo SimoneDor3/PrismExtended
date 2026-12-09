@@ -6101,7 +6101,7 @@
     <string name="select_all">Alles selecteren</string>
     <string name="select_none">Niets selecteren</string>
     <string name="playback_pause_on_duck">Pauzeren bij navigatiestem</string>
-    <string name="playback_pause_on_duck_info">Als een navigatie-app of spraakassistent praat, pauzeert Prism de muziek en gaat daarna verder, in plaats van het volume te verlagen. Geldt in Android Auto en op de telefoon.</string>
+    <string name="playback_pause_on_duck_info">Als een andere app vraagt om de muziek zachter te zetten, zoals navigatiestemmen, spraakassistenten en sommige meldingsgeluiden doen, pauzeert Prism de muziek in plaats daarvan en gaat daarna verder. Geldt in Android Auto en op de telefoon.</string>
     <string name="playback_pause_on_duck_keywords">navigatie maps waze android auto stem ducking zachter volume pauzeren hervatten</string>
     <string name="gb_cover_tap">Tik</string>
     <string name="gb_cover_tap_info">Wat één tik op de cover in de speler doet. In de indeling Cover of over een video op volledig scherm toont of verbergt een tik nog steeds de bediening.</string>

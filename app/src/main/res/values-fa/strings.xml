@@ -6101,7 +6101,7 @@
     <string name="select_all">انتخاب همه</string>
     <string name="select_none">لغو انتخاب همه</string>
     <string name="playback_pause_on_duck">توقف هنگام صدای مسیریاب</string>
-    <string name="playback_pause_on_duck_info">وقتی برنامهٔ مسیریاب یا دستیار صوتی حرف می‌زند، Prism به‌جای کم کردن صدا موسیقی را متوقف می‌کند و بعد ادامه می‌دهد. در Android Auto و روی گوشی اعمال می‌شود.</string>
+    <string name="playback_pause_on_duck_info">وقتی برنامه‌ای دیگر می‌خواهد صدای موسیقی کم شود، مثل کاری که صدای مسیریاب، دستیارهای صوتی و بعضی صداهای اعلان می‌کنند، Prism به‌جای آن موسیقی را متوقف می‌کند و بعد ادامه می‌دهد. در Android Auto و روی گوشی اعمال می‌شود.</string>
     <string name="playback_pause_on_duck_keywords">مسیریاب مسیریابی نقشه waze android auto صدا کم شدن صدا توقف ادامه navigation ducking</string>
     <string name="gb_cover_tap">ضربه</string>
     <string name="gb_cover_tap_info">یک ضربه روی کاور پخش‌کننده چه کاری کند. در چیدمان کاور یا روی ویدیوی تمام‌صفحه، ضربه همچنان کنترل‌ها را نشان می‌دهد یا پنهان می‌کند.</string>

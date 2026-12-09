@@ -6101,7 +6101,7 @@
     <string name="select_all">Alle auswählen</string>
     <string name="select_none">Auswahl aufheben</string>
     <string name="playback_pause_on_duck">Bei Navigationsansagen pausieren</string>
-    <string name="playback_pause_on_duck_info">Wenn eine Navigations-App oder ein Sprachassistent spricht, pausiert Prism die Musik und spielt danach weiter, statt die Lautstärke zu senken. Gilt in Android Auto und auf dem Handy.</string>
+    <string name="playback_pause_on_duck_info">Wenn eine andere App darum bittet, die Musik leiser zu machen, wie es Navigationsansagen, Sprachassistenten und manche Benachrichtigungstöne tun, pausiert Prism sie stattdessen und spielt danach weiter. Gilt in Android Auto und auf dem Handy.</string>
     <string name="playback_pause_on_duck_keywords">navigation maps waze android auto sprachansage stimme ducking leiser lautstärke pause fortsetzen</string>
     <string name="gb_cover_tap">Tippen</string>
     <string name="gb_cover_tap_info">Was einmaliges Tippen auf das Cover im Player macht. Im Layout Cover oder über einem bildschirmfüllenden Video blendet Tippen weiterhin die Steuerung ein oder aus.</string>

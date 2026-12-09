@@ -6101,7 +6101,7 @@
     <string name="select_all">Összes kijelölése</string>
     <string name="select_none">Kijelölés törlése</string>
     <string name="playback_pause_on_duck">Szünet a navigáció hangjánál</string>
-    <string name="playback_pause_on_duck_info">Amikor egy navigációs alkalmazás vagy hangasszisztens beszél, a Prism a hangerő csökkentése helyett szünetelteti a zenét, majd folytatja. Android Autóban és a telefonon is érvényes.</string>
+    <string name="playback_pause_on_duck_info">Amikor egy másik alkalmazás azt kéri, hogy halkuljon a zene, ahogy a navigáció hangja, a hangasszisztensek és néhány értesítési hang teszi, a Prism ehelyett szünetelteti a zenét, majd folytatja. Android Autóban és a telefonon is érvényes.</string>
     <string name="playback_pause_on_duck_keywords">navigáció térkép waze android auto hang halkítás hangerő szünet folytatás ducking</string>
     <string name="gb_cover_tap">Koppintás</string>
     <string name="gb_cover_tap_info">Mit csinál egy koppintás a lejátszó borítóján. Borító elrendezésben vagy teljes képernyős videó felett a koppintás továbbra is megjeleníti vagy elrejti a vezérlőket.</string>

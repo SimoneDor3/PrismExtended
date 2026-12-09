@@ -6192,7 +6192,7 @@
     <string name="select_all">בחירת הכול</string>
     <string name="select_none">ביטול הבחירה</string>
     <string name="playback_pause_on_duck">השהיה בזמן הוראות ניווט</string>
-    <string name="playback_pause_on_duck_info">כשאפליקציית ניווט או עוזר קולי מדברים, Prism משהה את המוזיקה וממשיך אחר כך, במקום להנמיך את העוצמה. חל ב-Android Auto ובטלפון.</string>
+    <string name="playback_pause_on_duck_info">כשאפליקציה אחרת מבקשת להנמיך את המוזיקה, כמו שעושים קולות ניווט, עוזרים קוליים וצלילי התראה מסוימים, Prism משהה אותה וממשיך אחר כך במקום זאת. חל ב-Android Auto ובטלפון.</string>
     <string name="playback_pause_on_duck_keywords">ניווט מפות waze android auto קול הנמכה עוצמה השהיה המשך navigation ducking</string>
     <string name="gb_cover_tap">הקשה</string>
     <string name="gb_cover_tap_info">מה עושה הקשה אחת על העטיפה בנגן. בפריסת העטיפה או מעל סרטון במסך מלא, הקשה עדיין מציגה או מסתירה את הפקדים.</string>

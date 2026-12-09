@@ -6010,7 +6010,7 @@
     <string name="select_all">Pilih semua</string>
     <string name="select_none">Batalkan pilihan</string>
     <string name="playback_pause_on_duck">Jeda saat suara navigasi</string>
-    <string name="playback_pause_on_duck_info">Saat aplikasi navigasi atau asisten suara berbicara, Prism menjeda musik lalu melanjutkannya, bukan mengecilkan volume. Berlaku di Android Auto dan di ponsel.</string>
+    <string name="playback_pause_on_duck_info">Saat aplikasi lain meminta musik dikecilkan, seperti yang dilakukan suara navigasi, asisten suara, dan beberapa suara notifikasi, Prism menjeda musik lalu melanjutkannya sebagai gantinya. Berlaku di Android Auto dan di ponsel.</string>
     <string name="playback_pause_on_duck_keywords">navigasi peta waze android auto suara kecilkan volume jeda lanjutkan ducking</string>
     <string name="gb_cover_tap">Ketuk</string>
     <string name="gb_cover_tap_info">Apa yang dilakukan satu ketukan pada sampul di pemutar. Di tata letak Sampul atau di atas video layar penuh, ketukan tetap menampilkan atau menyembunyikan kontrol.</string>

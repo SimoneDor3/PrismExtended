@@ -6192,7 +6192,7 @@
     <string name="select_all">Seleziona tutto</string>
     <string name="select_none">Deseleziona tutto</string>
     <string name="playback_pause_on_duck">Pausa per la voce del navigatore</string>
-    <string name="playback_pause_on_duck_info">Quando un\'app di navigazione o un assistente vocale parla, Prism mette in pausa la musica e poi riprende, invece di abbassare il volume. Vale in Android Auto e sul telefono.</string>
+    <string name="playback_pause_on_duck_info">Quando un\'altra app chiede di abbassare la musica, come fanno le voci di navigazione, gli assistenti vocali e alcuni suoni di notifica, Prism la mette invece in pausa e poi riprende. Vale in Android Auto e sul telefono.</string>
     <string name="playback_pause_on_duck_keywords">navigazione navigatore maps waze android auto voce ducking abbassa volume pausa riprendi</string>
     <string name="gb_cover_tap">Tocco</string>
     <string name="gb_cover_tap_info">Cosa fa un singolo tocco sulla copertina del player. Con il layout Copertina o sopra un video a schermo intero, il tocco continua a mostrare o nascondere i controlli.</string>

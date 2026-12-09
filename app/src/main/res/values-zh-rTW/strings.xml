@@ -6010,7 +6010,7 @@
     <string name="select_all">全選</string>
     <string name="select_none">全部取消選取</string>
     <string name="playback_pause_on_duck">導航語音時暫停</string>
-    <string name="playback_pause_on_duck_info">當導航應用程式或語音助理說話時，Prism 會暫停音樂並在結束後繼續播放，而不是降低音量。適用於 Android Auto 和手機。</string>
+    <string name="playback_pause_on_duck_info">當其他應用程式要求調低音樂音量時，比如導航語音、語音助理和部分通知提示音，Prism 會改為暫停音樂並在結束後繼續播放。適用於 Android Auto 和手機。</string>
     <string name="playback_pause_on_duck_keywords">導航 地圖 waze android auto 語音 壓低 降低音量 暫停 繼續 navigation maps</string>
     <string name="gb_cover_tap">輕觸</string>
     <string name="gb_cover_tap_info">在播放器封面上輕觸一下時執行的動作。在「封面」版面或全螢幕影片上，輕觸仍是顯示或隱藏控制項。</string>

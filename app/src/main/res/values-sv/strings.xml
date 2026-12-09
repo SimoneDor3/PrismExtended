@@ -6101,7 +6101,7 @@
     <string name="select_all">Markera alla</string>
     <string name="select_none">Avmarkera alla</string>
     <string name="playback_pause_on_duck">Pausa för navigeringsröst</string>
-    <string name="playback_pause_on_duck_info">När en navigeringsapp eller röstassistent pratar pausar Prism musiken och fortsätter efteråt i stället för att sänka volymen. Gäller i Android Auto och på telefonen.</string>
+    <string name="playback_pause_on_duck_info">När en annan app ber om att musiken ska bli tystare, som navigeringsröster, röstassistenter och en del aviseringsljud gör, pausar Prism den i stället och fortsätter efteråt. Gäller i Android Auto och på telefonen.</string>
     <string name="playback_pause_on_duck_keywords">navigering maps waze android auto röst ducking sänk volym pausa återuppta</string>
     <string name="gb_cover_tap">Tryck</string>
     <string name="gb_cover_tap_info">Vad ett enkelt tryck på omslaget i spelaren gör. I layouten Omslag eller över en video i helskärm visar eller döljer ett tryck fortfarande kontrollerna.</string>

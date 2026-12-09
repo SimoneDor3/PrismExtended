@@ -6101,7 +6101,7 @@
     <string name="select_all">سب منتخب کریں</string>
     <string name="select_none">کوئی منتخب نہ کریں</string>
     <string name="playback_pause_on_duck">نیویگیشن کی آواز پر روکیں</string>
-    <string name="playback_pause_on_duck_info">جب کوئی نیویگیشن ایپ یا وائس اسسٹنٹ بولے تو Prism آواز کم کرنے کے بجائے میوزک روک دیتا ہے اور بعد میں دوبارہ چلاتا ہے۔ Android Auto اور فون دونوں پر لاگو ہوتا ہے۔</string>
+    <string name="playback_pause_on_duck_info">جب کوئی دوسری ایپ موسیقی کی آواز کم کرنے کو کہتی ہے، جیسا کہ نیویگیشن کی آواز، وائس اسسٹنٹ اور کچھ نوٹیفکیشن آوازیں کرتی ہیں، تو Prism اس کی جگہ میوزک روک دیتا ہے اور بعد میں دوبارہ چلاتا ہے۔ Android Auto اور فون دونوں پر لاگو ہوتا ہے۔</string>
     <string name="playback_pause_on_duck_keywords">نیویگیشن نقشے waze android auto آواز کم کرنا والیوم روکیں دوبارہ چلائیں navigation ducking</string>
     <string name="gb_cover_tap">ٹیپ</string>
     <string name="gb_cover_tap_info">پلیئر کے کور پر ایک ٹیپ کیا کرے۔ کور لے آؤٹ میں یا فل اسکرین ویڈیو پر، ٹیپ سے اب بھی کنٹرولز دکھتے یا چھپتے ہیں۔</string>
