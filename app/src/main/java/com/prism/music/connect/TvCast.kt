@@ -235,14 +235,20 @@ internal class TvCast(
         // The TV gone quiet meanwhile: not waited for any more.
         // Held no longer than the TV's extra time and a margin: a TV that stops a little short of its video's end (and
         // keeps reporting) doesn't hold the phone for good (second read).
-        val heldSince = SystemClock.elapsedRealtime()
+        // Only the time the TV's video plays counts: a pause (here or on the TV) doesn't use it up, or a long pause would
+        // send the phone to its song's end the moment Play is pressed, skipping the rest of the video.
         val maxHold = TvSync.maxHoldMs(w!!.durationMs, p.duration)
+        var heldMs = 0L
+        var tickAt = SystemClock.elapsedRealtime()
         holdJob = scope.launch {
             while (isActive && holding) {
                 delay(1_000)
                 val now = SystemClock.elapsedRealtime()
-                if (now - lastWhereAt > TvSync.HOLD_STALE_MS) letGoHold(moveOn = false)
-                else if (now - heldSince > maxHold) letGoHold(moveOn = true)
+                val dt = now - tickAt
+                tickAt = now
+                if (now - lastWhereAt > TvSync.HOLD_STALE_MS) { letGoHold(moveOn = false); continue }
+                if (player()?.playWhenReady == true && lastWhere?.let { TvSync.moves(it) } == true) heldMs += dt
+                if (heldMs > maxHold) letGoHold(moveOn = true)
             }
         }
     }

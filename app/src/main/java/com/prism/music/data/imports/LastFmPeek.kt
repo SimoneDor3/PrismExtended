@@ -47,6 +47,9 @@ object LastFmPeek {
             } else {
                 val body = try {
                     fetch(pageNum, LastFmHistory.PER_PAGE)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    // Cancelled (the sheet closed): not a failed page, so no half answer.
+                    throw e
                 } catch (e: Exception) {
                     onOldestError("page $pageNum failed: $e")
                     return null

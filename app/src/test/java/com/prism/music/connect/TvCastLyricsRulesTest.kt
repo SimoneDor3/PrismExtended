@@ -82,8 +82,13 @@ class TvCastLyricsRulesTest {
         var since = now()
         var playWhenReady = true
         var state = Player.STATE_READY
-        fun position() = if (playWhenReady && state == Player.STATE_READY) base + (now() - since) else base
+        var speed = 1f
+        /** Every place the player was sent to. */
+        val seeks = mutableListOf<Long>()
+        fun position() = if (playWhenReady && state == Player.STATE_READY) base + ((now() - since) * speed).toLong() else base
         fun to(i: Int, ms: Long) { index = i; base = ms; since = now() }
+        fun pause() { base = position(); playWhenReady = false }
+        fun play() { since = now(); playWhenReady = true }
 
         val timeline = object : Timeline() {
             override fun getWindowCount() = items.size
@@ -109,7 +114,9 @@ class TvCastLyricsRulesTest {
                 "getCurrentTimeline" -> timeline
                 "getDuration" -> 180_000L
                 "getCurrentPosition" -> position()
-                "getPlaybackParameters" -> PlaybackParameters(1f)
+                "getPlaybackParameters" -> PlaybackParameters(speed)
+                "setPlaybackSpeed" -> { base = position(); since = now(); speed = args!![0] as Float; null }
+                "seekTo" -> { val at = args!!.last() as Long; seeks += at; base = at; since = now(); null }
                 "getRepeatMode" -> Player.REPEAT_MODE_OFF
                 "getApplicationLooper" -> Looper.getMainLooper()
                 else -> when (method.returnType) {
@@ -129,8 +136,48 @@ class TvCastLyricsRulesTest {
     ).also { it.took(TvCast.build(phone.player, 1, 0)) }
 
     /** What the TV says (its seq far on: it has taken every state the phone sent). */
-    private fun where(id: String, ms: Long, playing: Boolean = true, buffering: Boolean = false) =
-        HMsg.Where(TvWhere(id, ms, playing, buffering, 180_000, 50, seq = 1_000))
+    private fun where(id: String, ms: Long, playing: Boolean = true, buffering: Boolean = false, duration: Long = 180_000) =
+        HMsg.Where(TvWhere(id, ms, playing, buffering, duration, 50, seq = 1_000))
+
+    /**
+     * Release check P1: the TV plays [a] as a video 30 s longer than the song. The phone's player is held near the song's
+     * end; a pause on the way there, longer than the most it is held for (30 s and 10 s), doesn't use that time up. Time
+     * is counted only while the TV plays, so after Play the phone waits on and doesn't jump to its end (it used to,
+     * skipping the rest of the video).
+     */
+    @Test fun aLongPauseWhileWaitingForALongerVideoDoesNotSkipItsEnd() {
+        val phone = Phone().apply { to(0, 176_000) }
+        val cast = tvCast(phone)
+        cast.resync()
+        val video = 210_000L
+        val runOut = 180_000L - TvSync.RUN_OUT_MS
+        var tv = 176_000L
+        // The TV reports once a second, as it does; the phone gets to its hold point and is held there.
+        fun second(playing: Boolean) {
+            if (playing) tv += 1_000
+            cast.onMessage(where(a.id, tv, playing = playing, duration = video))
+            idleFor(1_000)
+        }
+        repeat(6) { second(true) }
+        assertEquals("held near the song's end", TvSync.HOLD_SPEED, phone.speed)
+        // Paused (on the phone or the TV) for far longer than the 40 s it may be held for.
+        phone.pause()
+        cast.onPlayWhenReadyChanged()
+        repeat(60) { second(false) }
+        assertFalse("the pause didn't send the phone to its end: ${phone.seeks}", phone.seeks.any { it >= runOut })
+        assertEquals("still held", TvSync.HOLD_SPEED, phone.speed)
+        // Play: the video's outro plays on, and the phone still waits for it.
+        phone.play()
+        cast.onPlayWhenReadyChanged()
+        repeat(5) { second(true) }
+        assertFalse("no jump to the end after Play: ${phone.seeks}", phone.seeks.any { it >= runOut })
+        assertEquals(TvSync.HOLD_SPEED, phone.speed)
+        // A TV that stops short of its video's end (and keeps reporting) is waited for only as long as the video plays:
+        // its extra time and a margin, as before.
+        repeat(45) { cast.onMessage(where(a.id, 190_000, duration = video)); idleFor(1_000) }
+        assertTrue("held no longer than the video's extra time and a margin: ${phone.seeks}", phone.seeks.any { it >= runOut })
+        cast.end(back = false)
+    }
 
     @Test fun aSongPlayedIntoWaitsForTheTvWhenTheTvIsntOnItYet() {
         val phone = Phone().apply { to(0, 177_000) }
