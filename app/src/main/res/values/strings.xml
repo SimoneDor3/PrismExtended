@@ -6188,8 +6188,8 @@
     <string name="select_none">Select none</string>
     <!-- 1.8.9.5 (I41, #627): Pause for navigation voice -->
     <string name="playback_pause_on_duck">Pause for navigation voice</string>
-    <string name="playback_pause_on_duck_info">When a navigation app or voice assistant speaks, Prism pauses the music and resumes after instead of lowering the volume. Applies in Android Auto and on the phone.</string>
-    <string name="playback_pause_on_duck_keywords">navigation maps waze android auto voice ducking lower volume pause resume</string>
+    <string name="playback_pause_on_duck_info">When another app asks for the music to get quieter, as navigation voices, voice assistants and some notification sounds do, Prism pauses it and resumes after instead. Applies in Android Auto and on the phone.</string>
+    <string name="playback_pause_on_duck_keywords">navigation maps waze android auto voice ducking lower volume pause resume notification sound</string>
     <!-- 1.8.9.5 (I37, #624): Single tap on the player's cover -->
     <string name="gb_cover_tap">Tap</string>
     <string name="gb_cover_tap_info">What a single tap on the player\'s cover does. In Cover layout or over a full-screen video, tapping still shows or hides the controls.</string>
