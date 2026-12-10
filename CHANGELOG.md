@@ -27,6 +27,7 @@ What changed in each release. Older releases are described on the [Releases page
 - More music videos in a playlist play the song's studio sound, not the video's: edited, extended and radio-edit labels, remixes and cut-down official videos are matched right (#588).
 - Music videos cast to a Prism TV play to their end.
 - While a Prism TV plays, the lyrics on your phone run smoothly again instead of stepping and freezing.
+- A TV no longer downloads songs by itself: new likes and Smart Downloads come down only on a phone, so they don't fill the TV's storage.
 - Android Auto brings back the last song after reconnecting (#741).
 - A Galaxy Fold6 no longer restarts again and again after a language change (#739, #740, #747).
 - "Not for me" from the queue also takes the song out of the queue, with Undo (#771).

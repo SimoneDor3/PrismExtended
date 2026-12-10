@@ -280,9 +280,7 @@ class LibraryRepository(private val c: AppContainer) {
             }
             if (settled.resend.isNotEmpty()) com.prism.music.playback.AudioDiagnostics.log("likes", "${settled.resend.size} not on the account yet: sent again")
             settled.resend.forEach { (id, liked) -> runCatching { c.ytm.like(id, liked) } }
-            if (c.settings.current.downloadLikes && before.isNotEmpty()) {
-                remote.filter { it.id !in before }.forEach { c.downloads.download(it) }
-            }
+            likesToDownload(c.settings.current.downloadLikes, c.isTv, before, remote).forEach { c.downloads.download(it) }
             reloadPlaylists()
             runCatching { albums.value = c.ytm.libraryAlbums() }
             runCatching { artists.value = c.ytm.libraryArtists() }
@@ -658,6 +656,14 @@ class LibraryRepository(private val c: AppContainer) {
          */
         internal fun likesToDrop(before: Set<String>, remote: Set<String>, kept: Set<String>, complete: Boolean = true): List<String> =
             if (!complete) emptyList() else (before - remote).filterNot { it.startsWith(Song.LOCAL_PREFIX) || it in kept }
+
+        /**
+         * The likes a sync found that download by themselves ("Download liked songs automatically"): the new ones, not on
+         * the first sync (that would take the whole list). I278: none on a TV, whose settings have no such switch and
+         * whose room is small (a TV filled its storage with 100+ songs in a day).
+         */
+        internal fun likesToDownload(on: Boolean, isTv: Boolean, before: Set<String>, remote: List<Song>): List<Song> =
+            if (!on || isTv || before.isEmpty()) emptyList() else remote.filter { it.id !in before }
 
         /**
          * [items] in the listener's [order]; ones not placed yet (new playlists) lead, in the
