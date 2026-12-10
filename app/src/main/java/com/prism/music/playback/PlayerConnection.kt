@@ -500,7 +500,11 @@ class PlayerConnection(private val context: Context, private val c: AppContainer
         // I238: a song on the phone starts from its file at once, not after a lookup of its song or video that weak data
         // makes slow (the lookup waits up to 4 s). A video saved on the phone keeps its own way in below.
         val onPhone = c.availableOffline(tapped.id) && !c.downloads.videoSaved(tapped.id)
-        if ((shuffle && !everywhere) || !tapped.isVideo || tapped.isLive || tapped.isEpisode || onPhone) {
+        // A stream played once and fully cached counts as on the phone too: a song already known for the video needs no
+        // network, so it still plays in the video's place, as before I238 (1.8.9.5 check: the video came back as itself).
+        // With no network only a song that's on the phone itself may take the place of the video that is.
+        val known = if (onPhone && tapped.isVideo) c.plays.songFor(tapped)?.takeIf { c.network.isOnline() || c.availableOffline(it.id) } else null
+        if ((shuffle && !everywhere) || !tapped.isVideo || tapped.isLive || tapped.isEpisode || (onPhone && known == null)) {
             if (pairsFrom != null) scope.launch { pairPlaylist(pairsFrom, tapped.id, source.title) }
             startQueue(songs, first, source, shuffle, null, rest = rest)
             return
@@ -516,7 +520,8 @@ class PlayerConnection(private val context: Context, private val c: AppContainer
         scope.launch {
             // The playlist's own pairing first (a playlist from Home: Prism's title search missed half of #383's).
             val started = android.os.SystemClock.elapsedRealtime()
-            if (pairsFrom != null) pairPlaylist(pairsFrom, tapped.id, source.title)
+            // With the song already known the playlist's pairing is for later rows only: nothing waits for it (I238).
+            if (pairsFrom != null) { if (known == null) pairPlaylist(pairsFrom, tapped.id, source.title) else scope.launch { pairPlaylist(pairsFrom, tapped.id, source.title) } }
             val song = songFor(tapped, (4_000 - (android.os.SystemClock.elapsedRealtime() - started)).coerceAtLeast(500))
             if (token != playToken) return@launch
             val list = if (song == null) songs else songs.toMutableList().also { it[first] = song }
