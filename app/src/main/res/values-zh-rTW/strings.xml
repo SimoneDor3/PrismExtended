@@ -1250,6 +1250,7 @@
     <string name="t_1_min">&lt;1 分鐘</string>
     <string name="d_min" formatted="false">%,d 分鐘</string>
     <string name="dh_dm" formatted="false">%,d 小時 %d 分</string>
+    <string name="d_h" formatted="false">%,d 小時</string>
     <string name="show_minutes">顯示分鐘</string>
     <string name="show_hours">顯示小時</string>
     <string name="prism_rewind">PRISM REWIND</string>

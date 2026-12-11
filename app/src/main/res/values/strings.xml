@@ -1359,6 +1359,7 @@
     <string name="t_1_min">&lt;1 min</string>
     <string name="d_min" formatted="false">%,d min</string>
     <string name="dh_dm" formatted="false">%,dh %dm</string>
+    <string name="d_h" formatted="false">%,dh</string>
     <string name="show_minutes">Show minutes</string>
     <string name="show_hours">Show hours</string>
     <string name="prism_rewind">PRISM REWIND</string>

@@ -1250,6 +1250,7 @@
     <string name="t_1_min">1 分未満</string>
     <string name="d_min" formatted="false">%,d 分</string>
     <string name="dh_dm" formatted="false">%,d 時間 %d 分</string>
+    <string name="d_h" formatted="false">%,d 時間</string>
     <string name="show_minutes">分で表示</string>
     <string name="show_hours">時間で表示</string>
     <string name="prism_rewind">PRISM REWIND</string>

@@ -1250,6 +1250,7 @@
     <string name="t_1_min">&lt;1 phút</string>
     <string name="d_min" formatted="false">%,d phút</string>
     <string name="dh_dm" formatted="false">%,d giờ %d phút</string>
+    <string name="d_h" formatted="false">%,d giờ</string>
     <string name="show_minutes">Hiện số phút</string>
     <string name="show_hours">Hiện số giờ</string>
     <string name="prism_rewind">PRISM REWIND</string>

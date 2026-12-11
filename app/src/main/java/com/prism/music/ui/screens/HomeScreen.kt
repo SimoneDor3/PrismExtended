@@ -791,6 +791,18 @@ private fun HomeTopRow(greeting: String, today: String, showGreeting: Boolean) {
 }
 
 /**
+ * The Rewind pill under the greeting: "Rewind 2026". 1.8.9.5's check: "Your Rewind 2026 is ready" was cut to
+ * "Your Rewind 2026 is r…" beside the greeting's buttons in English, German and Arabic; the pill's chevron says the rest.
+ */
+internal fun rewindChipLabel(year: Int): String = tr(R.string.rewind, year)
+
+/**
+ * The Rewind card's line, "85h 18m. Your top songs and artists…". A time that already ends in a dot (German
+ * "85 Std. 18 Min.") loses it, so the sentence's own dot doesn't make "Min.." (1.8.9.5's check).
+ */
+internal fun rewindCardLine(total: String): String = tr(R.string.your_top_songs_and_artists_your, total.trimEnd('.'))
+
+/**
  * The line under the greeting: what to pick up, in a pill of glass after a short line of split light. Rewind through
  * December once it's open, otherwise the album of the song played last ("Continue After Hours"), which it opens.
  */
@@ -803,7 +815,7 @@ private fun ContextLine() {
     val rewind = remember { Calendar.getInstance().get(Calendar.MONTH) == Calendar.DECEMBER && c.rewind.isOpen(year) }
     val album = recent.firstNotNullOfOrNull { s -> s.album?.takeIf { it.id != null && it.title.isNotBlank() } }
     val (label, open) = when {
-        rewind -> tr(R.string.your_rewind_is_ready, year) to { c.rewindRequest.value = year; nav.go(Routes.REPLAY) }
+        rewind -> rewindChipLabel(year) to { c.rewindRequest.value = year; nav.go(Routes.REPLAY) }
         album != null -> tr(R.string.continue_text, album.title) to { nav.go(Routes.album(album.id!!)) }
         else -> return
     }
@@ -1439,7 +1451,7 @@ internal fun RewindHomeCard(
                 onTextLayout = onHeadlineLayout,
             )
             Text(
-                tr(R.string.your_top_songs_and_artists_your, totalFull),
+                rewindCardLine(totalFull),
                 color = scheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium,
                 maxLines = 3,

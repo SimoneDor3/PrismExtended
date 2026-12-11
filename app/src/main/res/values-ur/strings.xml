@@ -1250,6 +1250,7 @@
     <string name="t_1_min">&lt;1 منٹ</string>
     <string name="d_min" formatted="false">%,d منٹ</string>
     <string name="dh_dm" formatted="false">%,d گھنٹے %d منٹ</string>
+    <string name="d_h" formatted="false">%,d گھنٹے</string>
     <string name="show_minutes">منٹ دکھائیں</string>
     <string name="show_hours">گھنٹے دکھائیں</string>
     <string name="prism_rewind">PRISM REWIND</string>

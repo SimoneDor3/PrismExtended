@@ -1250,6 +1250,7 @@
     <string name="t_1_min">کمتر از ۱ دقیقه</string>
     <string name="d_min" formatted="false">%,d دقیقه</string>
     <string name="dh_dm" formatted="false">%,d ساعت و %d دقیقه</string>
+    <string name="d_h" formatted="false">%,d ساعت</string>
     <string name="show_minutes">نمایش دقیقه</string>
     <string name="show_hours">نمایش ساعت</string>
     <string name="prism_rewind">PRISM REWIND</string>

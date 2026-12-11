@@ -1250,6 +1250,7 @@
     <string name="t_1_min">פחות מדקה</string>
     <string name="d_min" formatted="false">%,d דק׳</string>
     <string name="dh_dm" formatted="false">%,d שע׳ %d דק׳</string>
+    <string name="d_h" formatted="false">%,d שע׳</string>
     <string name="show_minutes">הצגת דקות</string>
     <string name="show_hours">הצגת שעות</string>
     <string name="prism_rewind">PRISM REWIND</string>

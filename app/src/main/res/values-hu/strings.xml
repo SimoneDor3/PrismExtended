@@ -1250,6 +1250,7 @@
     <string name="t_1_min">&lt;1 perc</string>
     <string name="d_min" formatted="false">%,d perc</string>
     <string name="dh_dm" formatted="false">%,d ó %d p</string>
+    <string name="d_h" formatted="false">%,d ó</string>
     <string name="show_minutes">Percek megjelenítése</string>
     <string name="show_hours">Órák megjelenítése</string>
     <string name="prism_rewind">PRISM REWIND</string>

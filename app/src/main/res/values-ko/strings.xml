@@ -1250,6 +1250,7 @@
     <string name="t_1_min">1분 미만</string>
     <string name="d_min" formatted="false">%,d분</string>
     <string name="dh_dm" formatted="false">%,d시간 %d분</string>
+    <string name="d_h" formatted="false">%,d시간</string>
     <string name="show_minutes">분으로 보기</string>
     <string name="show_hours">시간으로 보기</string>
     <string name="prism_rewind">PRISM REWIND</string>

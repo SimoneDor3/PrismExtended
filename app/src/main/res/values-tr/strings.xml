@@ -1250,6 +1250,7 @@
     <string name="t_1_min">&lt;1 dk</string>
     <string name="d_min" formatted="false">%,d dk</string>
     <string name="dh_dm" formatted="false">%,d sa %d dk</string>
+    <string name="d_h" formatted="false">%,d sa</string>
     <string name="show_minutes">Dakikaları göster</string>
     <string name="show_hours">Saatleri göster</string>
     <string name="prism_rewind">PRISM REWIND</string>

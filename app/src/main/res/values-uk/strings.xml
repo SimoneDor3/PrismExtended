@@ -1250,6 +1250,7 @@
     <string name="t_1_min">&lt;1 хв</string>
     <string name="d_min" formatted="false">%,d хв</string>
     <string name="dh_dm" formatted="false">%,d год %d хв</string>
+    <string name="d_h" formatted="false">%,d год</string>
     <string name="show_minutes">Показати хвилини</string>
     <string name="show_hours">Показати години</string>
     <string name="prism_rewind">PRISM REWIND</string>

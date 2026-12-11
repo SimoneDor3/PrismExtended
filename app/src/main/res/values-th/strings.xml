@@ -1250,6 +1250,7 @@
     <string name="t_1_min">&lt;1 นาที</string>
     <string name="d_min" formatted="false">%,d นาที</string>
     <string name="dh_dm" formatted="false">%,d ชม. %d นาที</string>
+    <string name="d_h" formatted="false">%,d ชม.</string>
     <string name="show_minutes">แสดงเป็นนาที</string>
     <string name="show_hours">แสดงเป็นชั่วโมง</string>
     <string name="prism_rewind">PRISM REWIND</string>

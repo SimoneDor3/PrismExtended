@@ -1250,6 +1250,7 @@
     <string name="t_1_min">&lt;1 min</string>
     <string name="d_min" formatted="false">%,d min</string>
     <string name="dh_dm" formatted="false">%,d h %d min</string>
+    <string name="d_h" formatted="false">%,d h</string>
     <string name="show_minutes">Zobrazit minuty</string>
     <string name="show_hours">Zobrazit hodiny</string>
     <string name="prism_rewind">PRISM REWIND</string>
