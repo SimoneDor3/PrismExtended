@@ -18,7 +18,7 @@ What changed in each release. Older releases are described on the [Releases page
 - **Choose what a tap on the cover does.** Settings, Gestures & buttons, Tap: play or pause, lyrics, the queue, like, edge-to-edge cover and more (#624).
 - **Pause for navigation voice.** Settings, Playback: when another app asks for the music to get quieter, as navigation voices, voice assistants and some notification sounds do, Prism pauses and resumes after instead. Off until you turn it on (#627).
 - **Offline, Prism plays what's on your phone.** With no internet, play and shuffle pick only songs that can play offline, and a downloaded playlist starts at once (#681, #718).
-- **Apple Lossless (ALAC) files play** from your own music, through Prism's own decoder when the phone's can't (#657).
+- **Apple Lossless (ALAC) files play** from your own music, through Prism's own decoder when the phone's can't (#657). They show in Local files even when the phone can't tell how long they are.
 - **Compatible equalizer.** For phones where the music goes silent while the equalizer is on (seen on some POCO phones): Settings, Sound & quality. Off until you turn it on.
 - **Tapping ahead skips the songs above it.** Settings, Playback, Queue and shuffle: while shuffled, tapping a song further down "Next from" plays it and carries on down the list from there. Off until you turn it on (#767).
 - Hi-res FLAC files show the visualizer, and skipping between them no longer remakes the sound output (#673).
