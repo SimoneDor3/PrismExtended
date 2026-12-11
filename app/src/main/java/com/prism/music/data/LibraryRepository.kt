@@ -216,7 +216,7 @@ class LibraryRepository(private val c: AppContainer) {
         c.lastFm.liked(song, liked)
         // A file on the phone is liked in Prism only: there's nothing to download or tell YouTube.
         if (song.isLocal) return
-        if (liked && c.settings.current.downloadLikes) c.downloads.download(song)
+        if (downloadsOnLike(liked, c.settings.current.downloadLikes, c.isTv)) c.downloads.download(song)
         if (c.settings.current.isLoggedIn) {
             // L1 (1.8.8.5, #609): kept as it is here until a sync sees it on the account, whatever YouTube answered.
             changeWaiting { it + (song.id to WaitingLike(liked, System.currentTimeMillis())) }
@@ -664,6 +664,9 @@ class LibraryRepository(private val c: AppContainer) {
          */
         internal fun likesToDownload(on: Boolean, isTv: Boolean, before: Set<String>, remote: List<Song>): List<Song> =
             if (!on || isTv || before.isEmpty()) emptyList() else remote.filter { it.id !in before }
+
+        /** A song liked on this device downloads with "Download liked songs automatically", except on a TV (I278, the TV check). */
+        internal fun downloadsOnLike(liked: Boolean, on: Boolean, isTv: Boolean): Boolean = liked && on && !isTv
 
         /**
          * [items] in the listener's [order]; ones not placed yet (new playlists) lead, in the

@@ -31,6 +31,14 @@ class TvNoAutoDownloadsTest {
         assertEquals(emptyList<Song>(), LibraryRepository.likesToDownload(on = false, isTv = false, before = setOf("old1"), remote = songs("new1")))
     }
 
+    // Release check (Fri 11 Dec): the heart pressed in the TV player still downloaded the song, outside the sync path.
+    @Test fun aLikeMadeOnATvDownloadsNothing() {
+        assertFalse(LibraryRepository.downloadsOnLike(liked = true, on = true, isTv = true))
+        assertTrue(LibraryRepository.downloadsOnLike(liked = true, on = true, isTv = false))
+        assertFalse(LibraryRepository.downloadsOnLike(liked = false, on = true, isTv = false))
+        assertFalse(LibraryRepository.downloadsOnLike(liked = true, on = false, isTv = false))
+    }
+
     @Test fun smartDownloadsRunOnlyOnAPhone() {
         assertTrue(SmartDownloadWorker.runs(smartDownloads = true, isTv = false))
         assertFalse(SmartDownloadWorker.runs(smartDownloads = true, isTv = true))
