@@ -6,6 +6,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
@@ -366,6 +368,32 @@ class Library1895Test {
         compose.onNodeWithTag("fromSelectNone").performClick()
         compose.waitForIdle()
         compose.onNodeWithTag("fromDone").assertIsNotEnabled()
+    }
+
+    // ---------------------------------------------------------------- C47 (1.8.9.5): names for a screen reader
+
+    @Test fun songsFromCheckboxesAndSearchFieldAreNamed() {
+        val playlists = listOf(PlaylistItem("p1", "Rock", "5 songs", null), PlaylistItem("p2", "Jazz", "9 songs", null))
+        compose.setContent {
+            PrismTheme(AppSettings(), artworkColor = null) {
+                SongsFromSheet(current = SongsFrom(liked = true, playlists = listOf("p1")), playlists = playlists, onDismiss = {}, onDone = {})
+            }
+        }
+        compose.waitForIdle()
+        // Every box is one checkbox node that carries its row's words, and the words say whether it's ticked.
+        val boxes = compose.onAllNodes(androidx.compose.ui.test.isToggleable()).fetchSemanticsNodes()
+        assertEquals("one checkbox for Liked songs and each playlist", 3, boxes.size)
+        for (name in listOf(tr(R.string.liked_songs), "Rock", "Jazz")) {
+            compose.onNode(androidx.compose.ui.test.isToggleable() and androidx.compose.ui.test.hasText(name, substring = true)).assertIsDisplayed()
+        }
+        compose.onNode(androidx.compose.ui.test.isToggleable() and androidx.compose.ui.test.hasText("Rock", substring = true)).assertIsOn()
+        compose.onNode(androidx.compose.ui.test.isToggleable() and androidx.compose.ui.test.hasText("Jazz", substring = true)).assertIsOff()
+        // The search field is named.
+        compose.onNode(hasSetTextAction() and androidx.compose.ui.test.hasContentDescription(tr(R.string.search_playlists))).assertIsDisplayed()
+        // A tap on a row still ticks it.
+        compose.onNodeWithTag("from:p2").performClick()
+        compose.waitForIdle()
+        compose.onNode(androidx.compose.ui.test.isToggleable() and androidx.compose.ui.test.hasText("Jazz", substring = true)).assertIsOn()
     }
 
     // ---------------------------------------------------------------- I97 update (#760)

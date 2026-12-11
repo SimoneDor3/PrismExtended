@@ -588,7 +588,7 @@ fun MarqueeText(text: String, modifier: Modifier = Modifier, style: androidx.com
 
 /** A search pill for filtering a list in place ("Search in playlist"), as you type. [container] defaults to the theme's. */
 @Composable
-fun SearchField(query: String, hint: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, container: Color = Color.Unspecified) {
+fun SearchField(query: String, hint: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, container: Color = Color.Unspecified, fieldName: String? = null) {
     val scheme = MaterialTheme.colorScheme
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
     // A glass pill (or the page's [container] fill).
@@ -608,7 +608,7 @@ fun SearchField(query: String, hint: String, onChange: (String) -> Unit, modifie
                 cursorBrush = androidx.compose.ui.graphics.SolidColor(scheme.primary),
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { focus.clearFocus() }),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().then(if (fieldName != null) Modifier.semantics { contentDescription = fieldName } else Modifier),
             )
         }
         if (query.isNotEmpty()) IconButton(onClick = { onChange(""); focus.clearFocus() }) {

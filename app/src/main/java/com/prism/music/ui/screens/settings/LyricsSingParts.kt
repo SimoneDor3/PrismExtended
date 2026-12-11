@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.prism.music.R
@@ -533,7 +534,9 @@ private fun LsSourceOrder(d: AppSettings) {
                 PrismSwitch(
                     on, { v -> if (src == LyricsSource.EMBEDDED) prefs.setEmbeddedLyrics(v) else prefs.setLyricsOff(if (v) s.lyrics.off - src else s.lyrics.off + src) },
                     enabled = !on || s.lyrics.order.count(s::lyricsSourceOn) > 1,
-                    drawnAt = 0.8f, modifier = Modifier.testTag("lyricsSing:source:" + src.name),
+                    drawnAt = 0.8f,
+                    // The name is in the sibling text, which a screen reader doesn't join to the switch (C47, 1.8.9.5).
+                    modifier = Modifier.semantics { contentDescription = src.label }.testTag("lyricsSing:source:" + src.name),
                 )
                 DragGrip(Modifier.dragHandle().padding(start = 2.dp), tr(R.string.drag, src.label))
             }

@@ -289,6 +289,19 @@ class LyricsSingPageTest {
         )
     }
 
+    /** C47 (1.8.9.5): each source's on/off switch carries the source's name; a screen reader read it as nothing. */
+    @Test fun eachSourceSwitchIsNamedAfterItsSource() {
+        show()
+        val shown = stored.lyrics.order.filter {
+            compose.onAllNodes(hasTestTag("lyricsSing:source:${it.name}"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        assertTrue("the source list shows switches", shown.size >= 2)
+        for (src in shown) {
+            val node = compose.onNode(hasTestTag("lyricsSing:source:${src.name}"), useUnmergedTree = true).fetchSemanticsNode()
+            assertEquals(listOf(src.label), node.config.getOrNull(SemanticsProperties.ContentDescription))
+        }
+    }
+
     /** The switch of [src]'s row in the source list. */
     private fun sourceSwitch(src: LyricsSource) {
         compose.onNode(hasTestTag("lyricsSing:source:${src.name}"), useUnmergedTree = true).performSemanticsAction(SemanticsActions.OnClick)

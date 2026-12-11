@@ -103,6 +103,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.constrain
@@ -1339,6 +1341,7 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
                                 lyricsOpen, queueOpen || statsOpen, settings.behavior.lyricsCoverPlays, isPlaying,
                                 onPlayPause = { playFlash = playFlashAfterTap(isPlaying); pc.togglePlay() },
                                 onClose = { queueOpen = false; statsOpen = false; closeLyrics() },
+                                name = song.title,
                             ),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -1934,11 +1937,15 @@ internal fun playerTitleStyle(type: androidx.compose.material3.Typography, setti
 internal fun Modifier.smallCoverTaps(
     lyricsOpen: Boolean, otherPanelOpen: Boolean, tapPlays: Boolean, isPlaying: Boolean,
     onPlayPause: () -> Unit, onClose: () -> Unit,
+    /** The song's title, which a screen reader reads for the cover (1.8.9.5, C47: it was a tap target with no name). */
+    name: String? = null,
 ): Modifier = when {
-    lyricsOpen && !otherPanelOpen && tapPlays -> lyricsCoverTaps(isPlaying, onPlayPause, onClose)
-    lyricsOpen || otherPanelOpen -> clickable { onClose() }
+    lyricsOpen && !otherPanelOpen && tapPlays -> lyricsCoverTaps(isPlaying, onPlayPause, onClose).named(name)
+    lyricsOpen || otherPanelOpen -> clickable { onClose() }.named(name)
     else -> this
 }
+
+private fun Modifier.named(name: String?): Modifier = if (name == null) this else semantics { contentDescription = name }
 
 /**
  * Single tap, double tap and long press on the player's cover (1.8.9.5, I37 #624):
