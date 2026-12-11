@@ -95,7 +95,10 @@ internal class FloatingLyricsBubble(
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
         background = GradientDrawable().apply { cornerRadius = dp(18).toFloat(); setColor(0xE6161618.toInt()) }
         setPadding(dp(14), dp(10), dp(14), dp(10))
-        addView(lineView)
+        // WRAP_CONTENT, not the vertical layout's default MATCH_PARENT: a wrap-content LinearLayout takes its width from its
+        // other children only, so the bold line was squeezed to the dimmer next line's width at its one-line height
+        // ("Line 10" showed as "Line").
+        addView(lineView, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
         addView(nextView, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(2) })
         addView(closeView, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
         ViewCompat.addAccessibilityAction(this, tr(R.string.floating_lyrics_open)) { _, _ -> onOpen(); true }
