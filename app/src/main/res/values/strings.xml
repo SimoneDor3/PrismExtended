@@ -83,6 +83,8 @@
     <string name="couldn_t_reach_github">Couldn\'t reach GitHub</string>
     <string name="from_the_community">Community</string>
     <string name="browse_community_looks">Browse community Looks</string>
+    <string name="community_looks">Community Looks</string>
+    <string name="search_community_looks">Search by name, author or note</string>
     <string name="looks_people_shared_on_github">Looks people shared on GitHub</string>
     <string name="the_list_is_downloaded_from_prism">The list is downloaded from Prism\'s GitHub repository when you open it (GitHub sees the download, nothing else is sent). Each Look shows as a preview first, and can only change how Prism looks.</string>
     <string name="couldn_t_load_the_gallery">Couldn\'t load the gallery</string>
@@ -983,6 +985,8 @@
     <string name="google_and_others">Google and others</string>
     <string name="protocol_buffers_lite">Protocol Buffers (lite)</string>
     <string name="bsd_3_clause">BSD 3-Clause</string>
+    <string name="java_apple_lossless_decoder">Java Apple Lossless Decoder (Apple Lossless files)</string>
+    <string name="peter_mcquillan_david_hammerton">Peter McQuillan, David Hammerton</string>
     <string name="checker_framework_qualifiers">Checker Framework qualifiers</string>
     <string name="checker_framework_developers">Checker Framework developers</string>
     <string name="kuromoji_japanese_readings_for_romanized_lyrics">Kuromoji (Japanese readings for romanized lyrics)</string>
@@ -1115,9 +1119,9 @@
     <string name="background_vocals">Background vocals</string>
     <string name="of_the_line">%1$s%% of the line</string>
     <string name="progress_line">Progress line</string>
-    <string name="split_light_under_the_line_being">Split light under the line being sung</string>
+    <string name="split_light_under_the_line_being">Progress line: a split light under the line being sung.</string>
     <string name="shadow">Shadow</string>
-    <string name="helps_the_words_read_over_photos">Helps the words read over photos and moving covers</string>
+    <string name="helps_the_words_read_over_photos">Shadow: helps the words read over photos and moving covers.</string>
     <string name="capitals">Capitals</string>
     <string name="every_line_in_capitals">EVERY LINE IN CAPITALS</string>
     <string name="the_line_being_sung">The line being sung</string>
@@ -1355,6 +1359,7 @@
     <string name="t_1_min">&lt;1 min</string>
     <string name="d_min" formatted="false">%,d min</string>
     <string name="dh_dm" formatted="false">%,dh %dm</string>
+    <string name="d_h" formatted="false">%,dh</string>
     <string name="show_minutes">Show minutes</string>
     <string name="show_hours">Show hours</string>
     <string name="prism_rewind">PRISM REWIND</string>
@@ -2302,7 +2307,7 @@
     <string name="from_prism_s_next_start">From Prism\'s next start.</string>
     <string name="cast_mark">Cast mark</string>
     <string name="they_come_back_with_a_tap">They come back with a tap on the video</string>
-    <string name="while_a_music_video_plays_the">While a music video plays, the controls under it go after a few seconds, so the video has the screen. Paused, they stay.</string>
+    <string name="while_a_music_video_plays_the">Always shown: the controls under a music video stay. Hide controls: while a music video plays, they go after a few seconds, so the video has the screen; paused, they stay. Hide controls and buttons: the video\'s own buttons wait for a tap too.</string>
     <string name="opening_the_player_the_mini_player">Opening the player, the mini player\'s cover grows into it</string>
     <string name="instead_of_the_whole_player_sliding">Instead of the whole player sliding up, it fades in while the cover moves from the mini player to its place. Not with Reduce motion, and not for the record or tape layouts, full-bleed artwork or videos.</string>
     <string name="instead_of_the_time_left">Instead of the time left</string>
@@ -2432,7 +2437,7 @@
     <string name="korean_japanese_russian_and_greek_are">Korean, Japanese, Russian and Greek are spelled out on the phone (word by word with karaoke); other scripts by Google Translate, which is sent only the lyrics\' text. Turn it on or off for one song from the player\'s ⋯ menu.</string>
     <string name="so_other_players_show_them_too">So other players show them too</string>
     <string name="synced_lyrics_go_into_your_flac">Synced lyrics go into your FLAC, MP3 and M4A (AAC, ALAC) files\' tags (as LRC): Local files, and the lossless files played for songs. Lyrics already saved are used, others are looked up. Android asks once before any file is changed. For one song, use its ⋯ menu.</string>
-    <string name="tried_top_to_bottom_hold_one">Tried top to bottom; hold one to move it. Switch source per song from the player\'s ⋯.</string>
+    <string name="tried_top_to_bottom_hold_one">Tried top to bottom; hold one to move it. Switch source per song from the player\'s ⋯. You can also sync a song\'s lyrics yourself there.</string>
     <string name="on_the_car_s_player">On the car\'s player</string>
     <string name="in_place_of_the_song_title">In place of the song title and cover. The car\'s Lyrics button turns them on and off too.</string>
     <string name="lyrics_on_the_cover_only">Lyrics on the cover only</string>
@@ -2520,7 +2525,7 @@
     <string name="software_spatial_audio_a_wider_stage">Software spatial audio: a wider stage, sound placed outside your head and a sense of room. Built into Prism, so it needs no Dolby Atmos or spatial audio hardware.</string>
     <string name="t_10_bands_your_presets_headphone_correction">10 bands, your presets, headphone correction</string>
     <string name="how_the_ending_song_goes_down">How the ending song goes down and the next comes up over the crossfade. The line coming up is the next song.</string>
-    <string name="how_loud_normalize_volume_makes_every">How loud every song is made. Loud suits noisy places and quiet earbuds; Broadcast leaves the most room for big moments. Songs are only lifted by up to 6 dB.</string>
+    <string name="how_loud_normalize_volume_makes_every">The pick sets how loud every song is made. Loud suits noisy places and quiet earbuds; Broadcast leaves the most room for big moments. Songs are only lifted by up to 6 dB.</string>
     <string name="like_spotify_and_youtube">, like Spotify and YouTube</string>
     <string name="like_apple_music">, like Apple Music</string>
     <string name="like_tv_and_radio">, like TV and radio</string>
@@ -2674,6 +2679,7 @@
     <string name="lock_the_order">Lock the order</string>
     <string name="use_mobile_data">Use mobile data</string>
     <string name="removed">Removed “%1$s”</string>
+    <string name="moved">Moved “%1$s”</string>
     <string name="similar_music_plays_next">Similar music plays next</string>
     <string name="similar_music_will_play_after_your">Similar music will play after your queue</string>
     <string name="opus">Opus</string>
@@ -3083,6 +3089,7 @@
     <string name="start_a_session">Start a session</string>
     <string name="find_songs">Find songs</string>
     <string name="add_songs">Add songs</string>
+    <string name="search_songs_hint">Search songs</string>
     <string name="show_the_player">Show the player</string>
     <string name="on_2">On</string>
     <string name="song_options">Song options</string>
@@ -3849,7 +3856,7 @@
     <string name="supporters_line">The people who help keep Prism going</string>
     <string name="lyrics_source_ytm">YouTube Music (LyricFind)</string>
     <string name="equalizer_info">Shape the sound with presets or your own bands. It applies to everything Prism plays.</string>
-    <string name="rewind_on_december_1">Rewind, on December 1</string>
+    <string name="rewind_on_december_1">Rewind</string>
     <plurals name="buttons_and_n_more">
         <item quantity="one">%1$s and %2$d more</item>
         <item quantity="other">%1$s and %2$d more</item>
@@ -3879,6 +3886,18 @@
     <string name="tour_189_also_shuffle">%1$s: keep the shuffled order, or shuffle again</string>
     <string name="tour_189_also_episodes">Episodes for later can be rearranged, and episodes taken out</string>
     <string name="tour_189_also_widget">Widget buttons grow when you make the widget bigger</string>
+    <!-- 1.8.9.5's What's new: the headline (lyrics everywhere) and "Also new". -->
+    <string name="tour_1895_lyrics_title">Lyrics, everywhere</string>
+    <string name="tour_1895_lyrics_about">Lyrics can now show in more places than the lyrics page.</string>
+    <string name="tour_1895_lyrics_point_1">%1$s: the sung line along the bottom of a music video</string>
+    <string name="tour_1895_lyrics_point_2">%1$s: the line in a small bubble over your other apps</string>
+    <string name="tour_1895_lyrics_point_3">The translated line under the original in Android Auto</string>
+    <string name="tour_1895_lyrics_point_4">Hold a lyric line to pick a few, then share them as a picture</string>
+    <string name="tour_1895_lyrics_coach">Tap %1$s to turn them on.</string>
+    <string name="tour_1895_also_speed">%1$s: lyric words animate slower or faster</string>
+    <string name="tour_1895_also_offline">With no internet, play and shuffle pick only songs that play offline</string>
+    <string name="tour_1895_also_duck">%1$s: the music pauses instead of getting quieter</string>
+    <string name="tour_1895_also_cover">Choose what a tap on the player\'s cover does</string>
     <!-- Counts (1.7.9): each language gives its own forms (Polish and Arabic have more than English). -->
     <plurals name="n_songs">
         <item quantity="one">%d song</item>
@@ -4118,6 +4137,9 @@
     <string name="eq_custom">Custom</string>
     <!-- #519: on the Equalizer screen, when Android refuses the effects the equalizer needs. -->
     <string name="eq_refused">Android is refusing sound effects right now. Restarting the phone fixes it.</string>
+    <string name="compatible_equalizer">Compatible equalizer</string>
+    <string name="compatible_equalizer_info">Try this if there\'s no sound while the equalizer is on. It uses Android\'s plain equalizer, which works on more phones but has fewer bands (most have 5), so neighboring sliders are combined. Prism never turns this on by itself.</string>
+    <string name="compatible_equalizer_keywords">no sound silent equalizer compatibility plain 5 band</string>
     <string name="audio_quality_x">%1$s quality</string>
     <!-- A Look's areas, as listed in "Changes your theme, colors and icons". -->
     <string name="area_theme">theme</string>
@@ -4604,7 +4626,7 @@
     <string name="lines_timed_as_a_whole_move_too">Lines timed as a whole move too</string>
     <string name="word_by_word_on_every_line_info">Some lyrics are timed by the line, not by the word. On, their words are timed by their length, the way a karaoke screen fills a line; off, such a line lights up all at once.</string>
     <string name="with_color_fills_white_fills_with_your_light">With Color fills, White fills the words with your light.</string>
-    <string name="glow_round_the_words">A soft light around the words being sung</string>
+    <string name="glow_round_the_words">Glow: a soft light around the words being sung.</string>
     <string name="glow_needs_android_12_or_later">Glow needs Android 12 or later; on this phone the words don\'t glow.</string>
     <string name="on_the_player">On the player</string>
     <string name="lyrics_animation_keywords">lyrics animation motion moving sweep fill grow bolder typewriter karaoke still none</string>
@@ -4753,6 +4775,8 @@
     <string name="tv_ambient_screen">Ambient screen</string>
     <string name="tv_ambient_after">After %1$d min without the remote</string>
     <string name="tv_ambient_info">While music plays and the remote is put down, the screen dims to the song and its lyrics, slowly drifting, instead of the TV\'s screensaver.</string>
+    <string name="tv_ambient_keep_player">Keep the player on</string>
+    <string name="tv_ambient_keep_info">Keep the player on: the player stays on screen while music plays, instead of the ambient screen or the TV\'s screensaver.</string>
     <string name="tv_ambient_style">Resting screen</string>
     <string name="tv_ambient_cover">Cover and lyrics</string>
     <string name="tv_ambient_black">Black</string>
@@ -5155,7 +5179,7 @@
     <string name="lock_screen_detail">Prism\'s own player on the lock screen while music plays</string>
     <string name="lock_screen_info">It replaces what you see while locked, only while something plays, and can only control what\'s playing: no library, search or settings can be opened from it. Unlocking closes it and leaves you where you were. Android\'s own media controls stay as they are. Calls and alarms stay above it.</string>
     <string name="lock_screen_keywords">lock screen player locked keyguard cover lyrics clock swipe unlock over other apps media controls restricted denied app info</string>
-    <string name="lock_screen_needs_permission">To come up by itself while music plays, this needs \"Display over other apps\". Prism never draws over other apps with it.</string>
+    <string name="lock_screen_needs_permission">To come up by itself while music plays, this needs \"Display over other apps\". The lock screen never draws over other apps with it.</string>
     <string name="lock_screen_allow">Allow it</string>
     <string name="lock_screen_allow_step">2. Allow it</string>
     <string name="lock_screen_allow_detail">Opens Android\'s list: find Prism and turn it on</string>
@@ -5166,8 +5190,16 @@
     <string name="lock_screen_maker_info">Your phone\'s maker adds these permissions to Android\'s own, and Android can\'t tell Prism whether they\'re on. Without them the player may not come up on the lock screen.</string>
     <string name="lock_screen_refused">Last time, your phone didn\'t let the player come up. Check the permissions above.</string>
     <string name="lock_screen_app_info">1. Open App info</string>
-    <string name="lock_screen_app_info_detail">⋮ at the top right → Allow restricted settings. Nothing there? Go on to 2</string>
+    <string name="lock_screen_app_info_detail">The three dots at the top right → Allow restricted settings. Nothing there? Go on to 2</string>
     <string name="lock_screen_app_info_info">Android holds this permission back for apps that weren\'t installed from a store, and says the app was denied access. Allowing restricted settings in App info lifts that, after you confirm it\'s you.</string>
+    <string name="floating_lyrics">Floating lyrics</string>
+    <string name="floating_lyrics_detail">The line being sung, in a small bubble over other apps while Prism plays.</string>
+    <string name="floating_lyrics_info">Drag it anywhere and it stays there. Double tap opens Prism. Hold it for Close, which hides it until you next open Prism. It hides by itself while Prism is on screen, when the screen is off, and after 30 seconds paused. Only songs with timed lyrics show a line.</string>
+    <string name="floating_lyrics_keywords">bubble overlay over other apps on top pop up popup window display over other apps</string>
+    <string name="floating_lyrics_ask">Prism shows the line being sung in a small bubble on top of the apps you use, while music plays. For that, Android needs you to allow \"Display over other apps\". Prism draws nothing else over other apps, and only while this is on: turn it off and the bubble goes at once.</string>
+    <string name="floating_lyrics_refused">\"Display over other apps\" wasn\'t allowed, so it stays off.</string>
+    <string name="floating_lyrics_needs_permission">Waiting for \"Display over other apps\": turn it off and on again to allow it.</string>
+    <string name="floating_lyrics_open">Open Prism</string>
     <string name="lock_screen_layout_label">Layout</string>
     <string name="lock_screen_layout_cover">Cover</string>
     <string name="lock_screen_layout_cover_detail">The clock, the cover and all the controls</string>
@@ -5458,6 +5490,9 @@
     <string name="dd_sections_in_local_files">Sections in Local files</string>
     <string name="dd_sections_keywords">local files sections tabs order songs favorites artists albums recently added edit</string>
     <string name="dd_space_used">%1$s used</string>
+    <string name="dd_clear_smart_what">This removes the songs Smart Downloads saved ahead and the ones kept from streaming.</string>
+    <string name="dd_clear_saved_covers_what">This removes every animated cover you saved from the player.</string>
+    <string name="dd_clear_recent_covers_what">This removes the animated covers kept from songs you played lately.</string>
     <string name="dd_use_mobile_data_for">Use mobile data for</string>
     <string name="dd_use_saving_covers">Saving animated covers</string>
     <string name="dd_use_measuring">Checking loudness and tempo</string>
@@ -5482,7 +5517,7 @@
     <string name="gb_lyrics_in_notification_info">Shows the line being sung as the title on the lock screen, the notification and a watch, with or without a car.</string>
     <string name="gb_lyrics_in_notification_keywords">lock screen notification watch lyrics title line on this phone too</string>
     <string name="gb_value_double_tap">Double tap: %1$s</string>
-    <string name="car_style_info">How the line being sung shows in the car. It shapes the lyrics in the notification too. Karaoke and Line by line also show the line as the song\'s title, unless the title is kept.</string>
+    <string name="car_style_info">How the line being sung shows in the car. It shapes the lyrics in the notification too. Karaoke and Line by line also show the line as the song\'s title, unless Title only is picked.</string>
     <string name="car_long_lines">Long lines</string>
     <string name="car_long_lines_info">A lyric too long for the car\'s title carries on into the second line, in place of the song\'s name.</string>
     <string name="car_long_lines_keywords">android auto car lyrics long line wrap two lines title subtitle</string>
@@ -5533,6 +5568,7 @@
     <string name="ls_pick_your_colors_first">Pick Your colors as the background first</string>
     <string name="ls_offset_keywords">timing sync delay offset late early bluetooth speaker headphones lag</string>
     <string name="ls_source_order">Source order</string>
+    <string name="ls_source_order_keywords">sync lyrics yourself share LRCLIB report wrong lyrics</string>
     <string name="ls_offset">Lyrics earlier / later</string>
     <string name="ls_offset_earlier">%1$d ms earlier</string>
     <string name="ls_offset_later">%1$d ms later</string>
@@ -5565,6 +5601,9 @@
     <string name="played_tap_keep_order">Keep the order</string>
     <string name="played_tap_info">New shuffle from it: the song plays and every other song follows it in a fresh order. Keep the order: the song plays again and the shuffled order carries on from there.</string>
     <string name="played_tap_keywords">shuffle played again reshuffle tap order previous history</string>
+    <string name="queue_tap_skips_title">Tapping ahead skips the songs above it</string>
+    <string name="queue_tap_skips_info">While shuffled, tapping a song further down Next from plays it and carries on down the list from there. The songs above it count as skipped and go back to Played, instead of playing after it.</string>
+    <string name="queue_tap_skips_keywords">queue next from tap jump skip songs above shuffle cursor advance</string>
     <string name="tap_song_title">Tapping a song in a list</string>
     <string name="tap_song_plays_the_list">Plays the list from that song</string>
     <string name="tap_song_keeps_the_queue">Plays it now, keeps your queue</string>
@@ -6063,6 +6102,99 @@
     <string name="sleep_timer_minutes">Minutes</string>
     <string name="sleep_timer_increase">Increase</string>
     <string name="sleep_timer_decrease">Decrease</string>
+    <!-- 1.8.9.5: Look titles of the new settings (plan §12.11); their rows come with each item. -->
+    <string name="look_tab_bar_color">Tab bar color</string>
+    <string name="look_canvas_brightness">Canvas brightness</string>
+    <string name="look_lyrics_on_videos">Lyrics on music videos</string>
+    <string name="look_lyrics_motion_speed">Lyric animation speed</string>
+    <!-- 1.8.9.5 (L1, I193): captions on music videos; the "Where lyrics show" sheet -->
+    <string name="ls_where_lyrics_show">Where lyrics show</string>
+    <string name="ls_where_lyrics_show_info">Places lyrics can appear besides the lyrics page and the line on the player. Each one is off until you turn it on.</string>
+    <string name="ls_where_lyrics_show_keywords">captions subtitles music video clip karaoke on screen</string>
+    <string name="ls_where_value_videos">Music videos</string>
+    <string name="ls_where_value_none">Only on the player</string>
+    <string name="lyrics_on_videos_info">The line being sung shows along the bottom of a playing music video, word by word where the song has it, with its translation under it when translation is on. Tap it to open the lyrics.</string>
+    <!-- 1.8.9.5 (C6, I190, #728): Last.fm history import preview -->
+    <plurals name="imp_lastfm_count">
+        <item quantity="one">%1$s scrobble</item>
+        <item quantity="other">%1$s scrobbles</item>
+    </plurals>
+    <string name="imp_lastfm_err_private">Last.fm is hiding your recent listening. Turn off \"Hide recent listening information\" in your Last.fm privacy settings, then try again.</string>
+    <string name="imp_lastfm_err_user">Last.fm couldn\'t find that account. Try reconnecting Last.fm in Settings.</string>
+    <string name="imp_lastfm_err_busy">Last.fm is busy right now. Try again in a moment.</string>
+    <string name="imp_lastfm_err_api">Last.fm returned an error (%1$d): %2$s</string>
+    <string name="imp_lastfm_err_network">Couldn\'t reach Last.fm. Check your connection and try again.</string>
+    <string name="imp_lastfm_err_unreadable">Last.fm sent an unexpected reply. Try again in a moment.</string>
+    <!-- 1.8.9.5 (C7, I207): Diagnostics solver failure causes -->
+    <string name="selftest_fix_solver_download">Couldn\'t download YouTube\'s player script. Check your connection or try another network, then check again.</string>
+    <string name="selftest_fix_solver_sig">YouTube\'s player script didn\'t unlock the test link. Check for a Prism update.</string>
+    <!-- 1.8.9.5 (C8, I172): Last.fm love requires Pro -->
+    <string name="lastfm_love_needs_pro">Last.fm only allows this with a Pro subscription.</string>
+    <!-- 1.8.9.5 (L5, I174): Lyric animation speed -->
+    <string name="lyrics_motion_speed">Animation speed</string>
+    <string name="lyrics_motion_speed_info">How fast each word animates as it\'s sung. 1× matches the song\'s timing.</string>
+    <string name="lyrics_motion_speed_keywords">animation speed faster slower sweep karaoke</string>
+    <!-- 1.8.9.5 (L3, #700): Translated line on Android Auto -->
+    <string name="car_translated_line">Translated line</string>
+    <string name="car_translated_line_info">Shows the translated lyric under the original line on Android Auto while lyric translation is on.</string>
+    <string name="car_translated_line_keywords">android auto car translation translated lyrics</string>
+    <string name="car_needs_translation">Turn on Lyrics in the car and Translate into first</string>
+    <!-- 1.8.9.5 (I208): pointing to the per-song transition editor under Crossfade -->
+    <string name="crossfade_transition_editor_hint">To edit one transition by hand, open a playlist, tap ⋯ on a song, and choose Transition to the next song.</string>
+    <!-- 1.8.9.5 (§5 picks A): Canvas brightness, Canvas held-still reason, Tab bar color, Speed dial rows, Screen speed -->
+    <string name="canvas_brightness_info">How bright a full-screen canvas shows through its darkening. Lower makes the controls easier to read; 100% is the usual look.</string>
+    <string name="canvas_brightness_keywords">canvas brightness dark light dim scrim visibility</string>
+    <string name="canvas_held_battery_saver">Battery saver</string>
+    <string name="canvas_held_hot">Hot phone</string>
+    <string name="nav_bar_tint_usual">Usual</string>
+    <string name="nav_bar_tint_accent">Match the accent</string>
+    <string name="nav_bar_tint_info">Tints the tab bar\'s fill with your accent color.</string>
+    <string name="nav_bar_tint_keywords">tab bar navigation color accent tint fill</string>
+    <string name="speed_dial_rows">Speed dial rows</string>
+    <string name="speed_dial_rows_info">How many rows of tiles each Speed dial page shows on Home.</string>
+    <string name="speed_dial_rows_keywords">speed dial rows tiles home grid 3 5 6</string>
+    <string name="screen_speed">Screen speed</string>
+    <string name="screen_speed_phone">Phone decides</string>
+    <string name="screen_speed_fastest">Fastest</string>
+    <string name="screen_speed_60">60 Hz</string>
+    <string name="screen_speed_info">What refresh rate Prism asks your screen for while it\'s open. Performance mode and battery saver pause Fastest; 60 Hz saves battery.</string>
+    <string name="screen_speed_keywords">refresh rate hz 60 90 120 smooth scrolling fps battery</string>
+    <string name="lyric_share_count">%1$d of %2$d lines</string>
+    <string name="lyric_share_max">You can pick up to %1$d lines</string>
+    <string name="lyric_share_story">Story</string>
+    <string name="lyric_share_square">Square</string>
+    <string name="lyric_share_colors">Cover colors</string>
+    <string name="lyric_share_blur">Blurred cover</string>
+    <string name="lyric_share_button">Share</string>
+    <string name="lyric_share_cancel">Cancel</string>
+    <string name="lyric_share_chooser">Share lyric lines</string>
+    <string name="lyric_share_pick">Pick to share</string>
+    <string name="lyric_share_failed">Couldn\'t make the picture</string>
+    <!-- 1.8.9.5 (I144, #696): Spotify session card Followed artists row -->
+    <string name="spot_session_followed_artists_sub">With your own developer app or a data download</string>
+    <string name="spot_session_followed_artists_info">Signing in on Spotify\'s page only reads your liked songs and playlists. Bring your followed artists from a Spotify data download in Bring your history, or connect with your own developer app.</string>
+    <string name="spot_session_followed_artists_data">Spotify data download</string>
+    <string name="spot_session_followed_artists_data_sub">Open Bring your history to import from your Spotify export</string>
+    <string name="spot_session_followed_artists_own_app_sub">Connect with Spotify\'s official API (needs Spotify Premium)</string>
+    <!-- 1.8.9.5 (I127, #579): Cached songs row search keywords -->
+    <string name="dd_saved_while_playing_keywords">cached songs cache offline saved while playing</string>
+    <!-- 1.8.9.5 Library: I167, I168, I170, I201 -->
+    <string name="hl_library_tabs">Tabs in Library</string>
+    <string name="hl_library_tabs_info">Choose which tabs show at the top of Library. Playlists always shows.</string>
+    <string name="hl_library_tabs_keywords">hide show library tabs songs albums artists history downloads</string>
+    <string name="folders_first">Folders: First</string>
+    <string name="folders_last">Folders: Last</string>
+    <string name="add_folder_to_queue">Add folder to queue</string>
+    <string name="select_all">Select all</string>
+    <string name="select_none">Select none</string>
+    <!-- 1.8.9.5 (I41, #627): Pause for navigation voice -->
+    <string name="playback_pause_on_duck">Pause for navigation voice</string>
+    <string name="playback_pause_on_duck_info">When another app asks for the music to get quieter, as navigation voices, voice assistants and some notification sounds do, Prism pauses it and resumes after instead. Applies in Android Auto and on the phone.</string>
+    <string name="playback_pause_on_duck_keywords">navigation maps waze android auto voice ducking lower volume pause resume notification sound</string>
+    <!-- 1.8.9.5 (I37, #624): Single tap on the player's cover -->
+    <string name="gb_cover_tap">Tap</string>
+    <string name="gb_cover_tap_info">What a single tap on the player\'s cover does. In Cover layout or over a full-screen video, tapping still shows or hides the controls.</string>
+    <string name="gb_cover_tap_keywords">tap cover single tap artwork action play pause lyrics queue like full bleed immersive</string>
     <string name="section_new_episodes">New episodes</string>
     <string name="podcast_top_shows">Top shows</string>
 </resources>

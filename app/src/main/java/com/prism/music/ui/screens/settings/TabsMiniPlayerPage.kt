@@ -31,6 +31,7 @@ import com.prism.music.data.prefs.MiniProgress
 import com.prism.music.data.prefs.NavBarFill
 import com.prism.music.data.prefs.NavBarSize
 import com.prism.music.data.prefs.NavBarStyle
+import com.prism.music.data.prefs.NavBarTint
 import com.prism.music.data.prefs.NavLabels
 import com.prism.music.data.prefs.NavTab
 import com.prism.music.data.prefs.ScrubberColor
@@ -146,6 +147,7 @@ fun TabsMiniPlayerPage(bottomPadding: Dp, find: String? = null, showBack: Boolea
         Triple(tr(R.string.labels), s.navLabels.label, d.navLabels.label),
         Triple(tr(R.string.height), s.navBarSize.label, d.navBarSize.label),
         Triple(tr(R.string.background), s.navBarFill.label, d.navBarFill.label),
+        Triple(tr(R.string.look_tab_bar_color), s.view.navBarTint.label, d.view.navBarTint.label),
         Triple(tr(R.string.tabs_on_a_tablet), s.behavior.tabBarPosition.label, d.behavior.tabBarPosition.label),
         Triple(tr(R.string.the_tab_you_re_on), s.shapes.tabTint.label, d.shapes.tabTint.label),
         Triple(tr(R.string.hide_the_tab_line), onOff(s.shapes.tabLineHidden), onOff(d.shapes.tabLineHidden)),
@@ -199,10 +201,21 @@ internal fun TabsMiniPlayerBarRows() {
         changed = s.navLabels != d.navLabels, searchable = false,
     ) { prefs.setNavLabels(it) }
     ChoiceRow(tr(R.string.height), NavBarSize.entries, s.navBarSize, { it.label }, changed = s.navBarSize != d.navBarSize) { prefs.setNavBarSize(it) }
-    ChoiceRow(
-        tr(R.string.background), NavBarFill.entries, s.navBarFill, { it.label }, info = tr(R.string.see_through_lets_the_page_show),
-        changed = s.navBarFill != d.navBarFill,
-    ) { prefs.setNavBarFill(it) }
+    // I184 (#725, 1.8.9.5): fill and color together in one sheet, keeping Navigation bar at seven rows.
+    SheetRow(
+        tr(R.string.background),
+        if (s.view.navBarTint == NavBarTint.ACCENT) "${s.navBarFill.label} · ${s.view.navBarTint.label}" else s.navBarFill.label,
+        changed = s.navBarFill != d.navBarFill || s.view.navBarTint != d.view.navBarTint,
+    ) {
+        ChoiceRow(
+            tr(R.string.fill), NavBarFill.entries, s.navBarFill, { it.label }, info = tr(R.string.see_through_lets_the_page_show),
+            changed = s.navBarFill != d.navBarFill,
+        ) { prefs.setNavBarFill(it) }
+        ChoiceRow(
+            tr(R.string.look_tab_bar_color), NavBarTint.entries, s.view.navBarTint, { it.label }, info = tr(R.string.nav_bar_tint_info),
+            changed = s.view.navBarTint != d.view.navBarTint,
+        ) { prefs.setNavBarTint(it) }
+    }
     // #264 (1.8.0): only where it means something, a tablet or wide window (phones: always the bottom).
     if (tablet) ChoiceRow(
         tr(R.string.tabs_on_a_tablet), TabBarPosition.entries, s.behavior.tabBarPosition, { it.label }, info = tr(R.string.tabs_on_a_tablet_info),
@@ -359,7 +372,7 @@ val tabsMiniPlayerLookKeys: List<String> = listOf(
     "tab_icon_tint", "tab_line_hidden",
     "nav_style", "nav_labels", "nav_hide_on_scroll", "nav_tabs", "start_tab", "mini_player_style", "mini_skip_buttons",
     "mini_prev_button", "mini_play_button", "mini_progress", "mini_progress_color", "mini_fill_strength", "ui_density", "title_size", "card_size", "hide_status_bar", "hide_status_bar_player",
-    "tab_names", "nav_bar_size", "nav_bar_fill", "mini_player_joined", "mini_cover_color", "mini_large_cover",
+    "tab_names", "nav_bar_size", "nav_bar_fill", "nav_bar_tint", "mini_player_joined", "mini_cover_color", "mini_large_cover",
 )
 
 /** Old group titles → this page's group keys (a group's key is its title): the old Screen group's switches are Pages' Status bar. */
@@ -384,6 +397,9 @@ val tabsMiniPlayerIndex: List<SettingEntry> by lazy {
             needs = Needs(tr(R.string.the_minimal_bar_has_no_labels)) { it.navStyle != NavBarStyle.MINIMAL }),
         SettingEntry(page, bar, tr(R.string.height), tr(R.string.tab_bar_size_tall_compact)),
         SettingEntry(page, bar, tr(R.string.background), tr(R.string.tab_bar_see_through_solid_opacity)),
+        // I184: Fill is a row inside the Background sheet now (beside Tab bar color).
+        SettingEntry(page, bar, tr(R.string.fill), tr(R.string.tab_bar_see_through_solid_opacity)),
+        SettingEntry(page, bar, tr(R.string.look_tab_bar_color), tr(R.string.nav_bar_tint_keywords)),
         SettingEntry(page, bar, tr(R.string.tabs_on_a_tablet), tr(R.string.down_the_side) + " " + tr(R.string.at_the_bottom)),
         SettingEntry(page, bar, tr(R.string.the_tab_you_re_on), tr(R.string.tab_icon_color_tint_accent_light)),
         SettingEntry(page, bar, tr(R.string.hide_the_tab_line), tr(R.string.hide_the_tab_line_keywords),

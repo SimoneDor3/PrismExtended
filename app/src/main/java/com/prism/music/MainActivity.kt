@@ -500,9 +500,9 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
         com.prism.music.ui.PortraitLockEffect(settings.behavior.lockPortrait)
         // Settings → Car → "Keep the screen on in the car" (#616): for a car without Android Auto, marked by its Bluetooth.
         com.prism.music.ui.CarScreenOnEffect(settings.behavior.carScreenOn, settings.behavior.carDeviceKey)
-        // Settings → Performance → "Smoother scrolling" (#336): the screen's fastest mode while Prism is open. `settings` is
-        // the effective one, so Performance mode reads it as off; battery saver does too.
-        com.prism.music.ui.SmoothScrollingEffect(settings.behavior.smoothScrolling)
+        // I139 (#691, #688, 1.8.9.5): ask the screen for the chosen speed (Phone decides / Fastest / 60 Hz) while Prism is open.
+        // `settings` is the effective one, so Performance mode pauses Fastest (leaving 60 Hz); battery saver does too.
+        com.prism.music.ui.ScreenSpeedEffect(settings.behavior.screenSpeed)
         val navController = rememberNavController()
         var playerOpen by rememberSaveable { mutableStateOf(false) }
         val navigator = remember(navController) {
@@ -736,6 +736,9 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
                                 c.blends.pending.value = code
                             }
                         }
+                        composable(Routes.COMMUNITY_LOOKS) {
+                            ScreenBackdrop(BackdropScreen.SETTINGS) { com.prism.music.ui.screens.settings.CommunityLooksScreen(bottomPadding) }
+                        }
                         composable(Routes.LOOK_SCAN) {
                             com.prism.music.ui.screens.BlendScanScreen(tr(R.string.point_at_a_prism_look_s), com.prism.music.data.looks.LookCode::findIn) { code ->
                                 navController.popBackStack()
@@ -953,7 +956,8 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
                         runCatching {
                             com.prism.music.ui.player.warmPlayerArt(
                                 warmContext, artAhead, settings.fullBleedArtwork,
-                                meshToo = settings.player.background != com.prism.music.data.prefs.PlayerBackground.GRADIENT,
+                                meshToo = settings.player.background != com.prism.music.data.prefs.PlayerBackground.GRADIENT &&
+                                    settings.player.background != com.prism.music.data.prefs.PlayerBackground.ONE_COLOR,
                                 blurStrength = settings.player.blur,
                             )
                         }
@@ -1154,7 +1158,7 @@ private fun TabBar(
     onSelect: (String) -> Unit,
 ) {
     val barSize = settings.navBarSize
-    val tint = navFill(settings.navBarFill)
+    val tint = navFill(settings.navBarFill, settings.view.navBarTint)
     when (settings.navStyle) {
         NavBarStyle.FLOATING -> {
             val full = barSize.floating.dp
@@ -1234,16 +1238,38 @@ private fun swipeBetweenTabs(tabs: List<Tab>, route: String?, onSelect: (String)
     }
 }
 
+/** I184 (#725, 1.8.9.5): the tab bar's fill color for [fill] and [tint] (USUAL = as before; ACCENT tints with [accent]). */
+internal fun navBarFillColor(
+    fill: com.prism.music.data.prefs.NavBarFill,
+    tint: com.prism.music.data.prefs.NavBarTint,
+    surface: Color,
+    accent: Color,
+    dark: Boolean,
+): Color {
+    if (tint == com.prism.music.data.prefs.NavBarTint.USUAL) {
+        return when (fill) {
+            com.prism.music.data.prefs.NavBarFill.GLASS -> Color.Unspecified
+            com.prism.music.data.prefs.NavBarFill.LIGHT -> surface.copy(alpha = if (dark) 0.28f else 0.34f)
+            com.prism.music.data.prefs.NavBarFill.SOLID -> surface
+        }
+    }
+    val base = androidx.compose.ui.graphics.lerp(surface, accent, if (dark) 0.38f else 0.22f)
+    return when (fill) {
+        com.prism.music.data.prefs.NavBarFill.GLASS -> base.copy(alpha = if (dark) 0.62f else 0.68f)
+        com.prism.music.data.prefs.NavBarFill.LIGHT -> base.copy(alpha = if (dark) 0.36f else 0.42f)
+        com.prism.music.data.prefs.NavBarFill.SOLID -> base
+    }
+}
+
 /** The tab bar's own background (1.7.6), the mini player's too: unspecified keeps the glass as it is. */
 @Composable
-internal fun navFill(fill: com.prism.music.data.prefs.NavBarFill): Color {
+internal fun navFill(
+    fill: com.prism.music.data.prefs.NavBarFill,
+    tint: com.prism.music.data.prefs.NavBarTint = com.prism.music.data.prefs.NavBarTint.USUAL,
+): Color {
     val scheme = MaterialTheme.colorScheme
     val dark = com.prism.music.ui.theme.LocalIsDark.current
-    return when (fill) {
-        com.prism.music.data.prefs.NavBarFill.GLASS -> Color.Unspecified
-        com.prism.music.data.prefs.NavBarFill.LIGHT -> scheme.surfaceContainerHigh.copy(alpha = if (dark) 0.28f else 0.34f)
-        com.prism.music.data.prefs.NavBarFill.SOLID -> scheme.surfaceContainerHigh
-    }
+    return navBarFillColor(fill, tint, scheme.surfaceContainerHigh, scheme.primary, dark)
 }
 
 /**

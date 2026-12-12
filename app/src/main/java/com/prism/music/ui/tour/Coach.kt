@@ -276,6 +276,9 @@ fun CoachLayer(
     val hole = holeFor(target, layer, pad, margin).takeIf { life.isAtLeast(Lifecycle.State.RESUMED) }
     val holeNow by rememberUpdatedState(hole)
 
+    // A control that is drawn but scrolled out of sight is brought into view, so the hole has somewhere to go.
+    LaunchedEffect(run, i) { step.anchor?.let { TourAnchors.bringIntoViewIfHidden(it) } }
+
     // Never trapped: Next after 2 s without the control, after 8 s without a touch, or at once for a screen reader.
     LaunchedEffect(run, i, hole != null) {
         if (hole == null) { if (step.anchor != null) delay(COACH_MISSING_MS); run.nextOffered = true }

@@ -85,6 +85,7 @@ fun PlaybackPage(bottomPadding: Dp, find: String? = null, showBack: Boolean = tr
     val addToQueueChanged = reset.add(tr(R.string.add_to_queue_puts), s.behavior.addToQueue, d.behavior.addToQueue, { it.label }) { prefs.setAddToQueue(it) }
     val tapSongChanged = reset.add(tr(R.string.tap_song_title), s.behavior.tapSong, d.behavior.tapSong, { it.label }) { prefs.setTapSong(it) }
     val playedTapChanged = reset.add(tr(R.string.played_tap_title), s.behavior.playedTap, d.behavior.playedTap, { it.label }) { prefs.setPlayedTap(it) }
+    val queueTapSkipsChanged = reset.add(tr(R.string.queue_tap_skips_title), s.behavior.queueTapSkips, d.behavior.queueTapSkips, onOff) { prefs.setQueueTapSkips(it) }
     val shuffleButtonChanged = reset.add(tr(R.string.playback_shuffle_button), s.behavior.shuffleButton, d.behavior.shuffleButton, { it.label }) { prefs.setShuffleButton(it) }
     val keepShuffleChanged = reset.add(tr(R.string.playback_keep_shuffle), s.behavior.keepShuffle, d.behavior.keepShuffle, onOff) { prefs.setKeepShuffle(it) }
     val crossfadeChanged = reset.add(tr(R.string.crossfade), crossfade, SoundChoices.crossfade(d), { it.label }) {
@@ -116,6 +117,7 @@ fun PlaybackPage(bottomPadding: Dp, find: String? = null, showBack: Boolean = tr
     val pauseFadeChanged = reset.add(tr(R.string.fade_on_pause_and_play), s.sound.pauseFade, d.sound.pauseFade, onOff) { prefs.setPauseFade(it) }
     val stopOnSwipeChanged = reset.add(tr(R.string.stop_when_swiped_away), s.stopOnSwipeAway, d.stopOnSwipeAway, onOff) { prefs.setStopOnSwipeAway(it) }
     val pauseOnMuteChanged = reset.add(tr(R.string.pause_when_muted), s.behavior.pauseOnMute, d.behavior.pauseOnMute, onOff) { prefs.setPauseOnMute(it) }
+    val pauseOnDuckChanged = reset.add(tr(R.string.playback_pause_on_duck), s.behavior.pauseOnDuck, d.behavior.pauseOnDuck, onOff) { prefs.setPauseOnDuck(it) }
     val faceDownChanged = reset.add(tr(R.string.playback_face_down_pause), s.behavior.faceDownPause, d.behavior.faceDownPause, onOff) { prefs.setFaceDownPause(it) }
 
     SettingsPageScaffold(page.title, bottomPadding, showBack = showBack, onSearch = onSearch, find = find, reset = reset.pageReset()) {
@@ -169,6 +171,8 @@ fun PlaybackPage(bottomPadding: Dp, find: String? = null, showBack: Boolean = tr
                 tr(R.string.played_tap_title), PlayedTap.entries, s.behavior.playedTap, { it.label },
                 info = tr(R.string.played_tap_info), changed = playedTapChanged,
             ) { prefs.setPlayedTap(it) }
+            // I231 (1.8.9.5, #767): shuffled, a tap down "Next from" skips the songs above it.
+            SwitchRow(tr(R.string.queue_tap_skips_title), s.behavior.queueTapSkips, info = tr(R.string.queue_tap_skips_info), changed = queueTapSkipsChanged) { prefs.setQueueTapSkips(it) }
             ChoiceRow(
                 tr(R.string.playback_shuffle_button), ShuffleButton.entries, s.behavior.shuffleButton, { it.label },
                 info = tr(R.string.playback_shuffle_button_info), changed = shuffleButtonChanged,
@@ -245,6 +249,8 @@ fun PlaybackPage(bottomPadding: Dp, find: String? = null, showBack: Boolean = tr
             SwitchRow(tr(R.string.fade_on_pause_and_play), s.sound.pauseFade, info = tr(R.string.pausing_fades_the_sound_out_over), changed = pauseFadeChanged) { prefs.setPauseFade(it) }
             SwitchRow(tr(R.string.stop_when_swiped_away), s.stopOnSwipeAway, info = tr(R.string.swiping_prism_out_of_recent_apps), changed = stopOnSwipeChanged) { prefs.setStopOnSwipeAway(it) }
             SwitchRow(tr(R.string.pause_when_muted), s.behavior.pauseOnMute, info = tr(R.string.only_the_phone_s_media_volume), changed = pauseOnMuteChanged) { prefs.setPauseOnMute(it) }
+            // I41 (1.8.9.5, #627): pause instead of lowering volume when navigation speaks (playback/PauseOnDuckFocus.kt).
+            SwitchRow(tr(R.string.playback_pause_on_duck), s.behavior.pauseOnDuck, info = tr(R.string.playback_pause_on_duck_info), changed = pauseOnDuckChanged) { prefs.setPauseOnDuck(it) }
             // 1.8.5: the accelerometer, only while this is on and music plays (playback/FaceDown.kt).
             SwitchRow(tr(R.string.playback_face_down_pause), s.behavior.faceDownPause, info = tr(R.string.playback_face_down_pause_info), changed = faceDownChanged) { prefs.setFaceDownPause(it) }
         }
@@ -256,7 +262,8 @@ fun PlaybackPage(bottomPadding: Dp, find: String? = null, showBack: Boolean = tr
  * "Last time: …" when the last blend didn't happen.
  */
 fun crossfadeInfo(last: MixRefusal?): String {
-    val base = tr(R.string.crossfade_choice_info) + "\n\n" + tr(R.string.automix_info)
+    // I208: where the per-song transition editor is, behind the ⓘ (settings show no visible notes).
+    val base = tr(R.string.crossfade_choice_info) + "\n\n" + tr(R.string.automix_info) + "\n\n" + tr(R.string.crossfade_transition_editor_hint)
     return if (last == null) base else base + "\n\n" + mixWhyLine(last.why)
 }
 
@@ -370,6 +377,8 @@ val playbackIndex: List<SettingEntry> by lazy {
             SettingEntry(page, shuffle, tr(R.string.tap_song_title), tr(R.string.tap_song_keywords) + " " + tr(R.string.tap_song_plays_the_list) + " " + tr(R.string.tap_song_keeps_the_queue)),
             // 1.8.9: I96.
             SettingEntry(page, shuffle, tr(R.string.played_tap_title), tr(R.string.played_tap_keywords) + " " + tr(R.string.played_tap_new_shuffle) + " " + tr(R.string.played_tap_keep_order)),
+            // 1.8.9.5: I231.
+            SettingEntry(page, shuffle, tr(R.string.queue_tap_skips_title), tr(R.string.queue_tap_skips_keywords)),
             // 1.8.4: D57, #416.
             SettingEntry(page, shuffle, tr(R.string.playback_shuffle_button), tr(R.string.playback_shuffle_keywords) + " " + tr(R.string.shuffle_button_both) + " " + tr(R.string.shuffle_button_only)),
             SettingEntry(page, shuffle, tr(R.string.playback_keep_shuffle), tr(R.string.playback_shuffle_keywords)),
@@ -388,6 +397,7 @@ val playbackIndex: List<SettingEntry> by lazy {
             SettingEntry(page, stopping, tr(R.string.fade_on_pause_and_play), tr(R.string.pause_fade_gentle_soft)),
             SettingEntry(page, stopping, tr(R.string.stop_when_swiped_away), tr(R.string.recents_background)),
             SettingEntry(page, stopping, tr(R.string.pause_when_muted), tr(R.string.volume_zero_mute_pause_resume)),
+            SettingEntry(page, stopping, tr(R.string.playback_pause_on_duck), tr(R.string.playback_pause_on_duck_keywords)),
             SettingEntry(page, stopping, tr(R.string.playback_face_down_pause), tr(R.string.playback_face_down_keywords)),
         )
     }

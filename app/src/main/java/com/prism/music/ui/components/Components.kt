@@ -99,6 +99,7 @@ import com.prism.music.ui.theme.hairline
 import com.prism.music.ui.theme.ink3
 import androidx.compose.foundation.border
 import kotlinx.coroutines.launch
+import com.prism.music.data.prefs.MenuAction
 
 @Composable
 fun Artwork(
@@ -107,6 +108,7 @@ fun Artwork(
     shape: Shape = RoundedCornerShape(12.dp),
     size: Int = 544,
     placeholderIcon: ImageVector = PrismIcons.Song,
+    onError: (() -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     Box(
@@ -121,6 +123,7 @@ fun Artwork(
             model = hiRes(url, size),
             contentDescription = null,
             contentScale = ContentScale.Crop,
+            onError = onError?.let { cb -> { cb() } },
             modifier = Modifier.fillMaxSize(),
         )
     }
@@ -585,7 +588,7 @@ fun MarqueeText(text: String, modifier: Modifier = Modifier, style: androidx.com
 
 /** A search pill for filtering a list in place ("Search in playlist"), as you type. [container] defaults to the theme's. */
 @Composable
-fun SearchField(query: String, hint: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, container: Color = Color.Unspecified) {
+fun SearchField(query: String, hint: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, container: Color = Color.Unspecified, fieldName: String? = null) {
     val scheme = MaterialTheme.colorScheme
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
     // A glass pill (or the page's [container] fill).
@@ -605,7 +608,7 @@ fun SearchField(query: String, hint: String, onChange: (String) -> Unit, modifie
                 cursorBrush = androidx.compose.ui.graphics.SolidColor(scheme.primary),
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { focus.clearFocus() }),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().then(if (fieldName != null) Modifier.semantics { contentDescription = fieldName } else Modifier),
             )
         }
         if (query.isNotEmpty()) IconButton(onClick = { onChange(""); focus.clearFocus() }) {
@@ -644,7 +647,7 @@ internal fun CountsAsOpenWindow() {
 @Composable
 fun PrismSheet(
     onDismiss: () -> Unit,
-    containerColor: Color = androidx.compose.material3.BottomSheetDefaults.ContainerColor,
+    containerColor: Color = if (com.prism.music.ui.theme.LocalIsDark.current && com.prism.music.ui.theme.LocalAppSettings.current.pureBlack) Color.Black else androidx.compose.material3.BottomSheetDefaults.ContainerColor,
     contentColor: Color = androidx.compose.material3.contentColorFor(containerColor),
     dragHandle: (@Composable () -> Unit)? = { androidx.compose.material3.BottomSheetDefaults.DragHandle() },
     content: @Composable androidx.compose.foundation.layout.ColumnScope.(close: (then: () -> Unit) -> Unit) -> Unit,
@@ -732,10 +735,11 @@ fun videoDownloadAction(song: Song, video: com.prism.music.download.VideoDownloa
 
 /**
  * A song's menu, wherever it's held or its ⋯ is tapped: like and share at hand, the queue
- * actions as tiles, then where to go. [extra] adds rows (e.g. "Remove from this playlist").
+ * actions as tiles, then where to go. [extra] adds rows (e.g. "Remove from this playlist"). [onNotForMe] replaces what
+ * marking it "Not for me" does (the queue also takes the song out, I242), and so has to mark it itself.
  */
 @Composable
-fun SongActionsSheet(song: Song, extra: List<SheetItem> = emptyList(), onDismiss: () -> Unit) {
+fun SongActionsSheet(song: Song, extra: List<SheetItem> = emptyList(), onNotForMe: (() -> Unit)? = null, onDismiss: () -> Unit) {
     val c = LocalContainer.current
     val nav = LocalNavigator.current
     val context = LocalContext.current
@@ -778,57 +782,65 @@ fun SongActionsSheet(song: Song, extra: List<SheetItem> = emptyList(), onDismiss
     // #328: as the version picked to play in its place, if any (the actions still act on the song itself).
     val shown = com.prism.music.data.SongVersions.shownOf(song)
     // In someone's Listen Together session, songs go into their queue.
-    val quick = listOf(
-        if (guest != null) ActionItem(PrismIcons.Groups, tr(R.string.play_next)) { c.together.suggest(song, next = true); toast(tr(R.string.sent_to, guest.hostName)) }
-        else ActionItem(PrismIcons.PlaylistPlay, tr(R.string.play_next)) { c.player.playNext(song) },
-        if (guest != null) ActionItem(PrismIcons.PersonAdd, tr(R.string.add_to_queue)) { c.together.suggest(song, next = false); toast(tr(R.string.sent_to, guest.hostName)) }
-        else ActionItem(PrismIcons.QueueMusic, tr(R.string.add_to_queue)) { c.player.addToQueue(song) },
+    // I166 (#710): each is tagged with the player's menu action it is the same as (null: only lists have it), so Edit
+    // this menu's tiles and folds apply here too (ListMenuLayout.kt).
+    fun slot(action: MenuAction?, item: ActionItem?) = item?.let { ListMenuSlot(action, it) }
+    val quick = listOfNotNull(
+        slot(null, if (guest != null) ActionItem(PrismIcons.Groups, tr(R.string.play_next)) { c.together.suggest(song, next = true); toast(tr(R.string.sent_to, guest.hostName)) }
+        else ActionItem(PrismIcons.PlaylistPlay, tr(R.string.play_next)) { c.player.playNext(song) }),
+        slot(null, if (guest != null) ActionItem(PrismIcons.PersonAdd, tr(R.string.add_to_queue)) { c.together.suggest(song, next = false); toast(tr(R.string.sent_to, guest.hostName)) }
+        else ActionItem(PrismIcons.QueueMusic, tr(R.string.add_to_queue)) { c.player.addToQueue(song) }),
         // A radio of a podcast episode is music radio: not offered for episodes.
-        if (song.isEpisode || local) null else ActionItem(PrismIcons.Radio, tr(R.string.radio_2)) { c.player.playRadio(song, announce = true) },
+        slot(MenuAction.RADIO, if (song.isEpisode || local) null else ActionItem(PrismIcons.Radio, tr(R.string.radio_2)) { c.player.playRadio(song, announce = true) }),
         // #471: named for what a tap does once it's downloaded (it read "Downloaded", and nobody found how to remove one).
-        if (local || rss) null else ActionItem(
+        slot(MenuAction.DOWNLOAD, if (local || rss) null else ActionItem(
             if (downloaded) PrismIcons.DownloadDone else PrismIcons.Download, if (downloaded) tr(R.string.remove_download) else tr(R.string.download),
             value = if (!downloaded && dl != null) "${dl.percent.toInt().coerceAtLeast(0)}%" else null,
             active = downloaded, keepOpen = true,
-        ) { if (dl != null) c.downloads.remove(song.id) else c.downloads.download(song) },
-    ).filterNotNull()
+        ) { if (dl != null) c.downloads.remove(song.id) else c.downloads.download(song) }),
+    )
     val go = listOfNotNull(
         // Straight to its most replayed stretch (or its chorus).
-        if (song.isEpisode || song.isLive || guest != null) null else ActionItem(PrismIcons.FlameFilled, tr(R.string.play_from_the_best_part)) { c.player.playFromBestPart(song) },
-        song.podcastId?.let { id -> ActionItem(PrismIcons.Podcasts, tr(R.string.go_to_podcast)) { nav.go(Routes.podcast(id)) } },
-        if (song.isEpisode && song.id in c.episodes.played.value) ActionItem(PrismIcons.Refresh, tr(R.string.mark_as_unplayed)) { c.episodes.forget(song.id); c.episodes.unmarkPlayed(song.id) }
-        else if (song.isEpisode) ActionItem(PrismIcons.DoneAll, tr(R.string.mark_as_played)) { c.episodes.markPlayed(song.id) } else null,
-        if (rss) null else ActionItem(PrismIcons.PlaylistAdd, tr(R.string.add_to_playlist), keepOpen = true) { pickPlaylist = true },
-        if (rss) null else ActionItem(PrismIcons.Tag, tr(R.string.add_a_tag), value = tagsValue(songTags), active = songTags.isNotEmpty(), keepOpen = true) { tagging = true },
+        slot(null, if (song.isEpisode || song.isLive || guest != null) null else ActionItem(PrismIcons.FlameFilled, tr(R.string.play_from_the_best_part)) { c.player.playFromBestPart(song) }),
+        slot(null, song.podcastId?.let { id -> ActionItem(PrismIcons.Podcasts, tr(R.string.go_to_podcast)) { nav.go(Routes.podcast(id)) } }),
+        slot(null, if (song.isEpisode && song.id in c.episodes.played.value) ActionItem(PrismIcons.Refresh, tr(R.string.mark_as_unplayed)) { c.episodes.forget(song.id); c.episodes.unmarkPlayed(song.id) }
+        else if (song.isEpisode) ActionItem(PrismIcons.DoneAll, tr(R.string.mark_as_played)) { c.episodes.markPlayed(song.id) } else null),
+        slot(MenuAction.ADD_TO_PLAYLIST, if (rss) null else ActionItem(PrismIcons.PlaylistAdd, tr(R.string.add_to_playlist), keepOpen = true) { pickPlaylist = true }),
+        slot(MenuAction.TAGS, if (rss) null else ActionItem(PrismIcons.Tag, tr(R.string.add_a_tag), value = tagsValue(songTags), active = songTags.isNotEmpty(), keepOpen = true) { tagging = true }),
         // A picked version's album and artists (#328): it plays as that recording.
-        shown.album?.id?.let { id -> ActionItem(PrismIcons.Album, tr(R.string.go_to_album), value = shown.album?.title?.takeIf { it.length <= 22 }) { nav.go(Routes.album(id)) } },
-    ) + goToArtists(shown) { route -> nav.go(route) } + listOfNotNull(
+        slot(MenuAction.ALBUM, shown.album?.id?.let { id -> ActionItem(PrismIcons.Album, tr(R.string.go_to_album), value = shown.album?.title?.takeIf { it.length <= 22 }) { nav.go(Routes.album(id)) } }),
+    ) + goToArtists(shown) { route -> nav.go(route) }.map { ListMenuSlot(MenuAction.ARTIST, it) } + listOfNotNull(
         // Who performed, wrote and produced it (Reddit 1.7).
-        if (song.isEpisode || local || song.isLive) null else ActionItem(PrismIcons.Info, tr(R.string.song_credits), keepOpen = true) { credits = true },
+        slot(MenuAction.CREDITS, if (song.isEpisode || local || song.isLive) null else ActionItem(PrismIcons.Info, tr(R.string.song_credits), keepOpen = true) { credits = true }),
         // Its plays and dates (#211). The listener's own uploads aren't public: YouTube has nothing to say about them.
-        if (song.isEpisode || local || song.isLive || song.isUpload) null else ActionItem(PrismIcons.Replay, tr(R.string.song_details), keepOpen = true) { details = true },
+        slot(MenuAction.DETAILS, if (song.isEpisode || local || song.isLive || song.isUpload) null else ActionItem(PrismIcons.Replay, tr(R.string.song_details), keepOpen = true) { details = true }),
     )
-    val more = extra.map { it.toAction() } + listOfNotNull(
+    val more = extra.map { ListMenuSlot<ActionItem>(null, it.toAction()) } + listOfNotNull(
         // Your own FLAC / MP3 files (a Local file, or the lossless file played for this song) can keep its lyrics (#16).
-        if (local || dl?.lossless == true) ActionItem(PrismIcons.Lyrics, tr(R.string.save_lyrics_into_the_file)) { c.lyricsToFiles.request(listOf(song)) } else null,
+        slot(MenuAction.LYRICS_INTO_FILE, if (local || dl?.lossless == true) ActionItem(PrismIcons.Lyrics, tr(R.string.save_lyrics_into_the_file)) { c.lyricsToFiles.request(listOf(song)) } else null),
         // Another recording of it in its place (Reddit 1.7.9: an album song played as someone's cover).
-        if (song.isEpisode || local || song.isLive || guest != null) null
-        else ActionItem(PrismIcons.SwapVertical, tr(R.string.play_a_different_version), active = song.id in picks, keepOpen = true) { versions = true },
+        slot(MenuAction.VERSION, if (song.isEpisode || local || song.isLive || guest != null) null
+        else ActionItem(PrismIcons.SwapVertical, tr(R.string.play_a_different_version), active = song.id in picks, keepOpen = true) { versions = true }),
         // #305: a cover of your choosing (a photo, another version's, or back to its own).
-        if (song.isEpisode || song.isLive) null
-        else ActionItem(PrismIcons.Photo, tr(R.string.change_cover), active = c.covers.custom(c.covers.songKey(song.id)) != null, keepOpen = true) { cover = true },
-        if (song.isEpisode || local) null else videoDownloadAction(song, videos[song.id]),
-        if (song.isEpisode) null else if (song.id in disliked) ActionItem(PrismIcons.ThumbDownFilled, tr(R.string.not_for_me), active = true, keepOpen = true) { c.library.setDisliked(song, false) }
-        else ActionItem(PrismIcons.ThumbDown, tr(R.string.not_for_me)) { c.library.setDisliked(song, true); toast(tr(R.string.got_it_prism_will_steer_clear)) },
+        slot(MenuAction.COVER, if (song.isEpisode || song.isLive) null
+        else ActionItem(PrismIcons.Photo, tr(R.string.change_cover), active = c.covers.custom(c.covers.songKey(song.id)) != null, keepOpen = true) { cover = true }),
+        slot(MenuAction.VIDEO_DOWNLOAD, if (song.isEpisode || local) null else videoDownloadAction(song, videos[song.id])),
+        slot(MenuAction.NOT_FOR_ME, if (song.isEpisode) null else if (song.id in disliked) ActionItem(PrismIcons.ThumbDownFilled, tr(R.string.not_for_me), active = true, keepOpen = true) { c.library.setDisliked(song, false) }
+        else ActionItem(PrismIcons.ThumbDown, tr(R.string.not_for_me)) {
+            if (onNotForMe != null) onNotForMe() else c.library.setDisliked(song, true)
+            toast(tr(R.string.got_it_prism_will_steer_clear))
+        }),
         // Plays as usual, but its plays don't shape recommendations (a song played for someone else).
-        if (song.isEpisode || local) null else {
+        slot(null, if (song.isEpisode || local) null else {
             val out = c.exclusions.isSongExcluded(song.id)
             ActionItem(PrismIcons.Block, if (out) tr(R.string.back_in_my_taste) else tr(R.string.leave_out_of_my_taste)) {
                 c.exclusions.setSong(com.prism.music.data.foryou.Excluded(song.id, "${song.title} · ${song.artistText}", song.thumbnail), !out)
                 toast(if (out) tr(R.string.it_counts_towards_your_recommendations_again) else tr(R.string.its_plays_won_t_shape_your))
             }
-        },
+        }),
     )
+    val menu = com.prism.music.ui.theme.LocalAppSettings.current.view.parts.listMenu(quick, go, more)
+    var moreOpen by remember { mutableStateOf(false) }
 
     val songArt = c.covers.art(song)
     ActionSheet(songArt, onDismiss) { close ->
@@ -846,9 +858,14 @@ fun SongActionsSheet(song: Song, extra: List<SheetItem> = emptyList(), onDismiss
             tr(R.string.adding_to_s_session, guest.hostName), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(start = 24.dp, bottom = 8.dp),
         )
-        QuickActions(quick) { runAction(it, close) }
-        ActionGroup(null, go) { runAction(it, close) }
-        ActionGroup(null, more) { runAction(it, close) }
+        QuickActions(menu.tiles) { runAction(it, close) }
+        ActionGroup(null, menu.go) { runAction(it, close) }
+        ActionGroup(null, menu.more) { runAction(it, close) }
+        // I166: what Edit this menu folded away, a tap away, as in the player's menu.
+        if (menu.folded.isNotEmpty()) {
+            val fold = ActionItem(if (moreOpen) PrismIcons.ChevronUp else PrismIcons.ChevronDown, tr(R.string.more), value = if (moreOpen) null else "${menu.folded.size}", keepOpen = true) { moreOpen = !moreOpen }
+            ActionGroup(null, listOf(fold) + if (moreOpen) menu.folded else emptyList()) { runAction(it, close) }
+        }
     }
 }
 
@@ -966,9 +983,13 @@ fun PlaylistPicker(songs: List<Song>, what: String, onDismiss: () -> Unit) {
                         ticked = if (full) null else p.id in ticked,
                         onTick = { ticked = if (p.id in ticked) ticked - p.id else ticked + p.id },
                     ) {
-                        // While some are ticked, a tap ticks too; with none, it adds at once, as before.
+                        // While some are ticked, a tap ticks too; with none, it adds (or removes if already in, #430) at once.
                         if (ticked.isNotEmpty()) { if (!full) ticked = if (p.id in ticked) ticked - p.id else ticked + p.id; return@PickerRow }
                         close {
+                            if (full) {
+                                c.scope.launch(kotlinx.coroutines.Dispatchers.Main) { removeFromPlaylistWithUndo(c, p, songs, ::toast) }
+                                return@close
+                            }
                             if (com.prism.music.data.PrismLibrary.isPrismList(p.id)) {
                                 val added = c.prismLibrary.add(p.id, songs)
                                 toast(
@@ -1065,6 +1086,56 @@ internal suspend fun addToMany(c: com.prism.music.AppContainer, targets: List<Pl
     if (into == 0) { if (failed.isEmpty()) toast(tr(R.string.already_in_those_playlists)); return }
     c.looks.offerUndo(com.prism.music.trp(R.plurals.added_to_n_playlists, into, into)) {
         c.scope.launch(kotlinx.coroutines.Dispatchers.Main) { undos.forEach { runCatching { it() } } }
+    }
+}
+
+/**
+ * I187 (#430): tapping a playlist that already has [songs] takes them out and offers an Undo bar to put them back.
+ */
+internal suspend fun removeFromPlaylistWithUndo(
+    c: com.prism.music.AppContainer,
+    playlist: PlaylistItem,
+    songs: List<Song>,
+    toast: (String) -> Unit,
+) {
+    val ids = songs.map { it.id }.distinct()
+    if (com.prism.music.data.PrismLibrary.isPrismList(playlist.id)) {
+        val current = c.prismLibrary.list(playlist.id)?.songs.orEmpty()
+        val idSet = ids.toSet()
+        val removed = current.filter { it.id in idSet }
+        if (removed.isEmpty()) return
+        c.prismLibrary.removeAll(playlist.id, idSet)
+        c.looks.offerUndo(tr(R.string.removed_from, playlist.title)) {
+            // Back where they were: the list as it was, then whatever was added to it since.
+            val now = c.prismLibrary.list(playlist.id)?.songs.orEmpty()
+            val had = current.map { it.id }.toSet()
+            c.prismLibrary.replace(playlist.id, current + now.filter { it.id !in had })
+        }
+        return
+    }
+    val io = kotlinx.coroutines.Dispatchers.IO
+    val slots = kotlinx.coroutines.withContext(io) { runCatching { c.ytm.playlistSlots(playlist.id) }.getOrNull() }
+    val pairs = ids.mapNotNull { v -> slots?.get(v)?.let { v to it } }
+    if (pairs.isEmpty()) {
+        toast(tr(R.string.couldn_t_remove_it, tr(R.string.try_again_in_a_moment)))
+        return
+    }
+    val ok = kotlinx.coroutines.withContext(io) { runCatching { c.ytm.removeAllFromPlaylist(playlist.id, pairs) }.isSuccess }
+    if (!ok) {
+        toast(tr(R.string.couldn_t_remove_it, tr(R.string.try_again_in_a_moment)))
+        return
+    }
+    val removedIds = pairs.map { it.first }
+    com.prism.music.data.PlaylistMembership.noteRemoved(playlist.id, removedIds)
+    c.library.playlistChanged(playlist.id)
+    c.looks.offerUndo(tr(R.string.removed_from, playlist.title)) {
+        c.scope.launch(kotlinx.coroutines.Dispatchers.Main) {
+            val result = kotlinx.coroutines.withContext(io) { runCatching { c.ytm.addSongsToPlaylist(playlist.id, removedIds) }.getOrNull() }
+            if ((result?.added ?: 0) + (result?.alreadyThere ?: 0) > 0) {
+                com.prism.music.data.PlaylistMembership.noteAdded(playlist.id, removedIds)
+                c.library.playlistChanged(playlist.id)
+            }
+        }
     }
 }
 
@@ -1180,7 +1251,14 @@ fun PagerChips(labels: List<String>, pager: androidx.compose.foundation.pager.Pa
 }
 /** "⇅ Title" — opens a menu of sort orders; the current one is ticked. */
 @Composable
-fun <T> SortButton(options: List<T>, selected: T, label: (T) -> String, modifier: Modifier = Modifier, onSelect: (T) -> Unit) {
+fun <T> SortButton(
+    options: List<T>,
+    selected: T,
+    label: (T) -> String,
+    modifier: Modifier = Modifier,
+    extra: (@Composable androidx.compose.foundation.layout.ColumnScope.(close: () -> Unit) -> Unit)? = null,
+    onSelect: (T) -> Unit,
+) {
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
         Row(
@@ -1198,6 +1276,10 @@ fun <T> SortButton(options: List<T>, selected: T, label: (T) -> String, modifier
                     onClick = { onSelect(o); open = false },
                     trailingIcon = if (o == selected) ({ Icon(PrismIcons.Check, null, tint = MaterialTheme.colorScheme.primary) }) else null,
                 )
+            }
+            if (extra != null) {
+                androidx.compose.material3.HorizontalDivider()
+                extra { open = false }
             }
         }
     }
@@ -1231,10 +1313,18 @@ fun goToArtists(song: Song, go: (String) -> Unit): List<ActionItem> =
 
 /** A list's count on the left and its [SortButton] on the right. */
 @Composable
-fun <T> SortBar(count: String, options: List<T>, selected: T, label: (T) -> String, modifier: Modifier = Modifier, onSelect: (T) -> Unit) {
+fun <T> SortBar(
+    count: String,
+    options: List<T>,
+    selected: T,
+    label: (T) -> String,
+    modifier: Modifier = Modifier,
+    extra: (@Composable androidx.compose.foundation.layout.ColumnScope.(close: () -> Unit) -> Unit)? = null,
+    onSelect: (T) -> Unit,
+) {
     Row(modifier.fillMaxWidth().padding(start = 8.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(count, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-        SortButton(options, selected, label, onSelect = onSelect)
+        SortButton(options, selected, label, extra = extra, onSelect = onSelect)
     }
 }
 

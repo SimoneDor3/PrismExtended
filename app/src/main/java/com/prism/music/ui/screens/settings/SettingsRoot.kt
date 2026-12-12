@@ -77,7 +77,7 @@ val rootIndex: List<SettingEntry> by lazy {
         SettingEntry(null, tr(R.string.performance), tr(R.string.performance_mode), tr(R.string.slow_lag_laggy_stutter_battery_old)),
         SettingEntry(null, tr(R.string.performance), tr(R.string.performance_mode_is_on), tr(R.string.paused_effects_turn_off)),
         SettingEntry(null, tr(R.string.performance), tr(R.string.performance_mode_pauses), tr(R.string.performance_mode_pauses_keywords)),
-        SettingEntry(null, tr(R.string.performance), tr(R.string.smooth_scrolling), tr(R.string.smooth_scrolling_keywords)),
+        SettingEntry(null, tr(R.string.performance), tr(R.string.screen_speed), tr(R.string.screen_speed_keywords) + " " + tr(R.string.smooth_scrolling)),
     )
 }
 
@@ -124,7 +124,7 @@ fun SettingsRoot(
         bottomPadding, LocalAppSettings.current, LocalIsDark.current, showBack, selected,
         account = { AccountCard() }, onPerformance = { c.settings.setPerformanceMode(it) },
         onOpen = onOpen, onRoute = { nav.go(it) }, searchFocus = searchFocus,
-        fastScreen = fastScreen, onSmoothScrolling = { c.settings.setSmoothScrolling(it) },
+        fastScreen = fastScreen, onScreenSpeed = { c.settings.setScreenSpeed(it) },
         onPerformanceKeep = { part, keep -> c.settings.setPerformanceKeeps(part, keep) },
     )
 }
@@ -146,9 +146,9 @@ internal fun SettingsRootContent(
     onRoute: (String) -> Unit,
     onBack: (() -> Unit)? = null,
     searchFocus: FocusRequester? = null,
-    /** #336: the screen can go faster than 60 Hz; on a screen that can't, "Smoother scrolling" is left out (unless on). */
+    /** #336 / I139: the screen can go faster than 60 Hz; on a 60 Hz screen, "Screen speed" is left out (unless changed). */
     fastScreen: Boolean = false,
-    onSmoothScrolling: (Boolean) -> Unit = {},
+    onScreenSpeed: (com.prism.music.data.prefs.ScreenSpeed) -> Unit = {},
     /** #614: Performance mode keeps (true) or pauses a part. */
     onPerformanceKeep: (com.prism.music.data.prefs.PerformancePart, Boolean) -> Unit = { _, _ -> },
 ) {
@@ -207,14 +207,15 @@ internal fun SettingsRootContent(
                 info = tr(R.string.performance_mode_pauses_info),
                 changed = settings.behavior.performanceKeeps.isNotEmpty(),
             )
-            // #336 (1.8.7): the screen's fastest refresh rate while Prism is open. Left out on a screen with nothing
-            // faster than 60 Hz, as other pages leave out what a phone can't do; still shown while on, to turn it off.
-            if (fastScreen || settings.behavior.smoothScrolling) SwitchRow(
-                tr(R.string.smooth_scrolling), settings.behavior.smoothScrolling,
-                // I145 (#688): Performance mode reads it as off; the switch stays as set, the row says it's paused.
-                value = if (settings.performanceMode && settings.behavior.smoothScrolling) tr(R.string.paused) else null,
-                info = tr(R.string.smooth_scrolling_info),
-                onChange = onSmoothScrolling,
+            // I139 (#691, #688, 1.8.9.5): Phone decides / Fastest / 60 Hz (replaces the Smoother scrolling switch).
+            // Left out on a screen with nothing faster than 60 Hz; still shown if already set, so it can be put back.
+            val screenSpeed = settings.behavior.screenSpeed
+            if (fastScreen || screenSpeed != com.prism.music.data.prefs.ScreenSpeed.PHONE) ChoiceRow(
+                tr(R.string.screen_speed), com.prism.music.data.prefs.ScreenSpeed.entries, screenSpeed,
+                { if (settings.performanceMode && it == com.prism.music.data.prefs.ScreenSpeed.FASTEST && screenSpeed == it) "${it.label} (${tr(R.string.paused)})" else it.label },
+                info = tr(R.string.screen_speed_info),
+                changed = screenSpeed != com.prism.music.data.prefs.ScreenSpeed.PHONE,
+                onSelect = onScreenSpeed,
             )
         }
         // Not `group(...)`: five titled groups would give the root jump chips, and it has its search for that.

@@ -260,7 +260,7 @@ fun PlayActionsSheet(target: Playable, extra: List<SheetItem> = emptyList(), ext
             listOf(ActionItem(PrismIcons.PlaylistAdd, tr(R.string.save_a_copy_as_a_prism)) { copyToPrism(c, context, id, name) })
         }.orEmpty()
         // A section of its own on Home (1.7.6): its songs, under its name.
-        val pin = item?.let { com.prism.music.ui.screens.OwnSections.pinOf(it) }?.let { cfg ->
+        val pin = item?.let { com.prism.music.ui.screens.OwnSections.pinOf(it, c.covers.art(it)) }?.let { cfg ->
             val layout = c.settings.current.home.layout
             val on = layout.any { it.key == cfg.key }
             listOf(ActionItem(if (on) PrismIcons.PinFilled else PrismIcons.Pin, if (on) tr(R.string.unpin_from_home) else tr(R.string.pin_to_home)) {
@@ -389,14 +389,17 @@ private suspend fun listStart(c: AppContainer, target: Playable, shuffle: Boolea
     var token = page.continuation
     var count = page.songs.size
     val rest: suspend () -> List<Song>? = rest@{
-        val t = token?.takeIf { count < PLAYLIST_QUEUE_LIMIT } ?: return@rest null
-        val chunk = c.ytm.playlistPage(t)
-        token = chunk.next
-        count += chunk.songs.size
-        chunk.songs.ifEmpty { null }
+        while (token != null && count < PLAYLIST_QUEUE_LIMIT) {
+            val chunk = c.ytm.playlistPage(token!!)
+            token = chunk.next
+            count += chunk.songs.size
+            val kept = com.prism.music.data.foryou.MadeForYou.filterDisliked(item.id, chunk.songs, c.library.dislikedIds.value)
+            if (kept.isNotEmpty()) return@rest kept
+        }
+        null
     }
     val mode = c.settings.current.behavior.explicitContent
-    var songs = page.songs.distinctBy { it.id }
+    var songs = com.prism.music.data.foryou.MadeForYou.filterDisliked(item.id, page.songs, c.library.dislikedIds.value).distinctBy { it.id }
     while (songs.none { com.prism.music.data.ExplicitFilter.plays(mode, it) }) songs = (songs + (rest() ?: break)).distinctBy { it.id }
     return ListStart(songs, source, rest.takeIf { token != null })
 }
@@ -416,8 +419,11 @@ private suspend fun songsFor(c: AppContainer, target: Playable, shuffle: Boolean
                 (c.prismLibrary.list(item.id)?.songs ?: emptyList()) to QueueSource(QueueKind.PLAYLIST, item.title, originId = item.id, page = item)
             // The account's "New episodes" (RDPN) is a list of episodes, not a radio.
             else if (!item.pagedOnYouTube()) radio(c, item.seedVideoId, item.id, item.params, item.title)
-            else orKept(c, item.id.removePrefix("VL")) { c.ytm.playlistAll(item.id, PLAYLIST_QUEUE_LIMIT) }.songs to
-                QueueSource(QueueKind.PLAYLIST, item.title, originId = item.id.removePrefix("VL"), page = item)
+            else com.prism.music.data.foryou.MadeForYou.filterDisliked(
+                item.id,
+                orKept(c, item.id.removePrefix("VL")) { c.ytm.playlistAll(item.id, PLAYLIST_QUEUE_LIMIT) }.songs,
+                c.library.dislikedIds.value,
+            ) to QueueSource(QueueKind.PLAYLIST, item.title, originId = item.id.removePrefix("VL"), page = item)
         is ArtistItem -> {
             val a = c.ytm.artist(item.id)
             // Your own upload has no list of YouTube's to shuffle: their songs, here (playPlayable leaves an artist's order as it comes).

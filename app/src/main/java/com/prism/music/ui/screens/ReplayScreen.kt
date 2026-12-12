@@ -377,7 +377,12 @@ internal fun ReplayContent(
     val open: (Period) -> Unit = { p ->
         if (!storyLoading) scope.launch {
             storyLoading = true
+            val t0 = android.os.SystemClock.elapsedRealtime()
             story = runCatching { loadReplayStory(c, p) }.onFailure { android.util.Log.w("PrismRewind", "story failed", it) }.getOrNull()
+            // I83: how long a story takes to open (the A16 timings in the release check read this line).
+            android.util.Log.i("PrismRewind", "story ${p.key} ready in ${android.os.SystemClock.elapsedRealtime() - t0} ms")
+            // I83: what a year's story takes after it opened (the #1 song's line, a slow top artist's photo).
+            story?.let { opened -> launch { fillRewindLater(c, opened) } }
             if (story == null) Toast.makeText(context, if (p.isYear) tr(R.string.couldn_t_build_your_rewind) else tr(R.string.couldn_t_build_your_replay), Toast.LENGTH_SHORT).show()
             storyLoading = false
         }
@@ -663,9 +668,9 @@ fun listenTime(ms: Long, hours: Boolean): String {
     }
 }
 
-/** "8h 20m", or "8h" on the hour. */
+/** "8h 20m", or "8h" on the hour, each in the listener's language (1.8.9.5 check: Arabic showed a Latin "h" on the hour). */
 fun hoursAndMinutes(totalMinutes: Long): String =
-    if (totalMinutes % 60 == 0L) "%,dh".format(totalMinutes / 60) else tr(R.string.dh_dm).format(totalMinutes / 60, totalMinutes % 60)
+    if (totalMinutes % 60 == 0L) tr(R.string.d_h).format(totalMinutes / 60) else tr(R.string.dh_dm).format(totalMinutes / 60, totalMinutes % 60)
 
 @Composable
 @ReadOnlyComposable
@@ -1325,7 +1330,7 @@ internal fun monthBarLabel(ms: Long, hours: Boolean): String {
     if (ms <= 0) return ""
     val m = ms / 60_000
     // Whole hours, never rounded up: a bar must not say more than the "Busiest month" line under it (19h 36m is "19h").
-    if (hours) return if (m < 60) "<1h" else "%,dh".format(m / 60)
+    if (hours) return if (m < 60) "<" + tr(R.string.d_h).format(1) else tr(R.string.d_h).format(m / 60)
     return when {
         m < 1 -> "<1"
         m < 1_000 -> m.toString()

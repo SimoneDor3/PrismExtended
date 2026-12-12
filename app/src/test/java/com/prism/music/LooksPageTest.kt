@@ -60,7 +60,7 @@ class LooksPageTest : ThemeLooksPageHarness() {
         assertEquals(
             listOf(
                 emptyList(), emptyList(),
-                listOf("Browse community Looks", "Add your Look"),
+                listOf("Community Looks", "Add your Look"),
                 listOf("Scan a Look's QR code", "Paste a Look code", "Open a Look file"),
                 listOf("Change Look by time of day"),
                 listOf("Customize by tapping"),
@@ -214,6 +214,12 @@ class LooksPageTest : ThemeLooksPageHarness() {
         show(routes = true) { LooksPage(0.dp, onSearch = {}) }
         tap("Scan a Look's QR code")
         await("the scanner") { nav?.currentDestination?.route == Routes.LOOK_SCAN }
+    }
+
+    @Test fun communityLooksOpensItsOwnScreen() {
+        show(routes = true) { LooksPage(0.dp, onSearch = {}) }
+        tap("Community Looks")
+        await("the screen") { nav?.currentDestination?.route == Routes.COMMUNITY_LOOKS }
     }
 
     @Test fun oldLinksAndSearchLandOnTheGroups() {

@@ -397,6 +397,7 @@ internal val playerSettings: List<PlayerSetting<*>> by lazy {
         ps(listOf("canvas_video_first"), g.cover, R.string.canvas_both, { it.behavior.canvas.videoFirst }, ::canvasBothWords, canvasSheet) { p, v -> p.setCanvasVideoFirst(v) },
         flag(listOf("canvas_lighter"), g.cover, R.string.canvas_lighter, { it.behavior.canvas.lighter }, canvasSheet) { p, v -> p.setCanvasLighter(v) },
         ps(listOf("canvas_fills_background"), g.cover, R.string.canvas_where, { it.behavior.canvas.fillsBackground }, ::canvasPlaceWords, canvasSheet) { p, v -> p.setCanvasFillsBackground(v) },
+        ps(listOf("canvas_brightness"), g.cover, R.string.look_canvas_brightness, { it.behavior.canvas.brightness }, ::percent, canvasSheet) { p, v -> p.setCanvasBrightness(v) },
         flag(listOf("canvas_keep_controls"), g.cover, R.string.canvas_keep_controls, { it.behavior.canvas.keepControls }, canvasSheet) { p, v -> p.setCanvasKeepControls(v) },
         flag(listOf("canvas_lyrics"), g.cover, R.string.canvas_lyrics, { it.behavior.canvas.lyrics }, canvasSheet) { p, v -> p.setCanvasLyrics(v) },
         // 1.8.8.5 (#550): Canvas and animated covers moving in battery saver.
@@ -498,6 +499,7 @@ internal fun resetPlayerPage(prefs: SettingsRepository, s: AppSettings) {
 internal fun SheetRow(
     title: String,
     value: String,
+    modifier: Modifier = Modifier,
     info: String? = null,
     changed: Boolean = false,
     icon: ImageVector? = null,
@@ -505,7 +507,7 @@ internal fun SheetRow(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     var open by rememberSaveable(title, "player-sheet") { mutableStateOf(false) }
-    LinkRow(title, value = value, icon = icon, info = info, changed = changed) { open = true }
+    LinkRow(title, modifier = modifier, value = value, icon = icon, info = info, changed = changed) { open = true }
     if (open) {
         if (sheetTitle != null) RowsSheet(sheetTitle, { open = false }, info, content)
         else UntitledSheet({ open = false }, content)

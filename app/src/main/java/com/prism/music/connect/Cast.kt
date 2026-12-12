@@ -77,6 +77,12 @@ class Cast(private val app: Application, private val c: AppContainer) : Player.L
         fun afterCasting()
         /** The renderer's volume changed (the media session tells Android, so the volume keys follow it). */
         fun remoteChanged()
+        /**
+         * The phone's own sound went off ([here] false: casting) or came back. Audio focus isn't the phone's to hold
+         * while it's off; who holds it otherwise (ExoPlayer, or "Pause for navigation voice") is the service's one
+         * decision (I41), so casting no longer switches ExoPlayer's focus handling itself.
+         */
+        fun phoneSoundChanged(here: Boolean) {}
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -286,6 +292,8 @@ class Cast(private val app: Application, private val c: AppContainer) : Player.L
     fun attach(p: ExoPlayer, h: Hooks) {
         player = p
         hooks = h
+        // A new player starts with its sound here: what's told from now on is about it.
+        focusOff = false
         if (tv != null || session != null) h.beforeCasting()
         p.addListener(this)
         if (tv != null) applyLocalMode()
@@ -450,10 +458,26 @@ class Cast(private val app: Application, private val c: AppContainer) : Player.L
     // ------------------------------------------------------------ A Prism TV (1.8.0)
 
     /** A TV with Prism on it playing along ([TvCast]), instead of a [session]. */
-    private var tv: TvCast? = null
+    @Volatile private var tv: TvCast? = null
 
     /** Whether it's a Prism TV that plays now (Stop then brings the music back here, playing). */
     val toPrismTv: Boolean get() = tv != null
+
+    /**
+     * 1.8.9.5 I250: while a Prism TV plays [songId], where it is, smooth between its reports ([TvCast.lyricPlace]): the
+     * lyrics' time. Null otherwise. Any thread.
+     */
+    internal fun lyricPlace(songId: String?): CastClock.Reading? = tv?.lyricPlace(songId)
+
+    /** Tests: plays along with [t] as [connectTv] does once connected (the phone's sound off, [t] told what plays). */
+    internal fun playAlongForTest(t: TvCast) {
+        casting = true
+        liveLocal = false
+        tv = t
+        applyLocalMode()
+        _state.value = CastState.Casting(t.renderer, null)
+        t.resync()
+    }
 
     /**
      * What's playing goes to the Prism TV [d] as to a speaker (the owner, 1.8.0: "the phone and TV were supposed to have
@@ -638,7 +662,7 @@ class Cast(private val app: Application, private val c: AppContainer) : Player.L
         if (remote != focusOff) {
             focusOff = remote
             // A muted player taking audio focus would pause other apps, and lose it to every notification sound.
-            p.setAudioAttributes(p.audioAttributes, !remote)
+            hooks?.phoneSoundChanged(here = !remote)
             p.setHandleAudioBecomingNoisy(!remote)
         }
     }

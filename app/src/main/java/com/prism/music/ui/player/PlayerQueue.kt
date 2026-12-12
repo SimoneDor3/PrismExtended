@@ -10,7 +10,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.drag as dragPointer
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.scrollBy
@@ -106,6 +108,19 @@ fun InlineQueue(onRevealPlayer: () -> Unit, onHidePlayer: () -> Unit, modifier: 
     var undo by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
     LaunchedEffect(undo) { if (undo != null) { kotlinx.coroutines.delay(8_000); undo = null } }
     val remove: (QueueEntry) -> Unit = { entry -> pc.removeForUndo(entry.index)?.let { undo = entry.song.title to it } }
+    // I242 (#771): "Not for me" from a song's ⋯ here takes it out too (the playing one: on to the next). Undo puts it back,
+    // takes the mark off, and likes it again if marking it is what unliked it.
+    val notForMe: (QueueEntry) -> Unit = { entry ->
+        val liked = c.library.isLiked(entry.song.id)
+        c.library.setDisliked(entry.song, true)
+        pc.removeForUndo(entry.index)?.let { putBack ->
+            undo = entry.song.title to {
+                putBack()
+                c.library.setDisliked(entry.song, false)
+                if (liked) c.library.setLiked(entry.song, true)
+            }
+        }
+    }
 
     // A queue made for editing (R11, #159): hold a song to pick several and move or take them out together; each song's
     // ⋯ has the same for one; "Lock" keeps the order still (no drag handles, no swiping away) while you scroll.
@@ -131,6 +146,7 @@ fun InlineQueue(onRevealPlayer: () -> Unit, onHidePlayer: () -> Unit, modifier: 
                 com.prism.music.ui.components.SheetItem(PrismIcons.Close, tr(R.string.remove_from_the_queue)) { remove(e) },
                 com.prism.music.ui.components.SheetItem(PrismIcons.Delete, tr(R.string.clear_everything_after_this), danger = true) { pc.clearAfter(e.index) },
             ),
+            onNotForMe = { notForMe(e) },
         ) { menuFor = null }
     }
     adding?.let { songs -> com.prism.music.ui.components.PlaylistPicker(songs, tr(R.string.from_your_queue)) { adding = null } }
@@ -363,6 +379,7 @@ private fun LazyListScope.queueSection(
         val position = if (headingAt in 0 until at) at - headingAt - 1 else at
         val pc = LocalContainer.current.player
         val rowPx = with(LocalDensity.current) { 56.dp.toPx() }
+        val dragStartPx = with(LocalDensity.current) { 3.dp.toPx() }
         var drag by remember { mutableFloatStateOf(0f) }
         // Read at each step of a drag, not as they were when it started (the section as the player has it, unmoved).
         val section by androidx.compose.runtime.rememberUpdatedState(slots)
@@ -460,15 +477,27 @@ private fun LazyListScope.queueSection(
             position = position,
             // Locked (or picking songs), there's nothing to grab: scrolling can't move a song.
             dragHandle = if (rows.locked || selecting) null else Modifier.pointerInput(entry.uid) {
-                detectDragGestures(
-                    // The player's controls go while a song is moved, so the list has the room (R11).
-                    onDragStart = { held = true; rows.onDragStart() },
-                    onDragEnd = { held = false; drag = 0f; commit() },
-                    onDragCancel = { held = false; drag = 0f; commit() },
-                ) { change, amount ->
-                    change.consume()
-                    drag += amount.y
-                    cross()
+                // I199 (#734): the row follows the finger from the first pixel. detectDragGestures hands on only what is past
+                // the touch slop, so the row held back by that much and then went a place at a time behind the finger.
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    var travelled = 0f
+                    var started = false
+                    try {
+                        dragPointer(down.id) { change ->
+                            val dy = change.position.y - change.previousPosition.y
+                            travelled += kotlin.math.abs(dy)
+                            drag += dy
+                            // The player's controls go once it is a drag and not a tap (R11); until then a tap, a long
+                            // press or a sideways swipe on the row still reaches the row.
+                            if (!started && travelled >= dragStartPx) { started = true; held = true; rows.onDragStart() }
+                            if (started) change.consume()
+                            cross()
+                        }
+                    } finally {
+                        // Also when the gesture is cancelled (the queue locked, picking songs): nothing stays lifted.
+                        held = false; drag = 0f; commit()
+                    }
                 }
             },
         )

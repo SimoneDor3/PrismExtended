@@ -98,6 +98,27 @@ internal fun tvSoundRows(s: com.prism.music.data.prefs.AppSettings, prefs: com.p
 private val SIZES = listOf(0.85f, 1f, 1.15f, 1.3f)
 private val LYRICS_SIZES = listOf(0.75f, 1f, 1.25f, 1.5f)
 private val AMBIENT_MINUTES = listOf(1, 3, 5, 10)
+
+/** The TV's Ambient screen row: after N min without the remote, Never, or Keep the player on ([AMBIENT_KEEP_PLAYER]). */
+internal fun tvAmbientRow(s: com.prism.music.data.prefs.AppSettings, prefs: com.prism.music.data.prefs.SettingsRepository): TvSettingRow {
+    val value = when (s.tv.ambientMinutes) {
+        AMBIENT_KEEP_PLAYER -> tr(R.string.tv_ambient_keep_player)
+        0 -> tr(R.string.never)
+        else -> tr(R.string.tv_ambient_after, s.tv.ambientMinutes)
+    }
+    return TvSettingRow(
+        TvSetting(
+            tr(R.string.tv_ambient_screen),
+            value,
+            info = "${tr(R.string.tv_ambient_info)}\n\n${tr(R.string.tv_ambient_keep_info)}",
+        ),
+        TvSettingAction.Choose(
+            AMBIENT_MINUTES.map { m -> tr(R.string.tv_ambient_after, m) to { prefs.setTvAmbientMinutes(m) } } +
+                (tr(R.string.never) to { prefs.setTvAmbientMinutes(0) }) +
+                (tr(R.string.tv_ambient_keep_player) to { prefs.setTvAmbientMinutes(AMBIENT_KEEP_PLAYER) }),
+        ),
+    )
+}
 /** The background's steps, lighter to darkest ([com.prism.music.data.prefs.TvPrefs.backdropDim]). */
 internal val TV_BACKDROP_DIMS = (com.prism.music.data.prefs.TvPrefs.DIM_LIGHTER..com.prism.music.data.prefs.TvPrefs.DIM_DARKEST).toList()
 
@@ -182,10 +203,7 @@ fun TvSettingsPlace(nav: TvNav) {
             ),
         ),
         TvSettingGroup(tr(R.string.tv_ambient_screen), PrismIcons.Moon, emptyList()) to listOf(
-            TvSettingRow(
-                TvSetting(tr(R.string.tv_ambient_screen), if (settings.tv.ambientMinutes == 0) tr(R.string.never) else tr(R.string.tv_ambient_after, settings.tv.ambientMinutes), info = tr(R.string.tv_ambient_info)),
-                TvSettingAction.Choose(AMBIENT_MINUTES.map { m -> tr(R.string.tv_ambient_after, m) to { c.settings.setTvAmbientMinutes(m) } } + (tr(R.string.never) to { c.settings.setTvAmbientMinutes(0) })),
-            ),
+            tvAmbientRow(settings, c.settings),
             TvSettingRow(
                 TvSetting(
                     tr(R.string.tv_ambient_style),

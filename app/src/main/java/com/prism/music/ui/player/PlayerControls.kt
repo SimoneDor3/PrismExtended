@@ -600,6 +600,23 @@ fun BoxScope.BestPartChip(): Boolean {
     return true
 }
 
+/**
+ * The Up Next button pill's motion (I221, #752): its buttons cross-fade in [FADE_MS] with no delay, and its size follows the
+ * cover's shrink on the same [SIZE_MS] curve ([EASING]), so the pill never empties and nothing pops. Reduce motion: 0.
+ */
+internal object UpNextPillMotion {
+    /** The cover's shrink and the pill's resize (the player's `collapse`). */
+    const val SIZE_MS = 420
+    /** Old buttons out and new buttons in, both at once. */
+    const val FADE_MS = 220
+    /** The fade-in starts with the fade-out: no gap. */
+    const val FADE_DELAY_MS = 0
+    val EASING = androidx.compose.animation.core.FastOutSlowInEasing
+
+    fun fadeMs(reduceMotion: Boolean) = if (reduceMotion) 0 else FADE_MS
+    fun sizeMs(reduceMotion: Boolean) = if (reduceMotion) 0 else SIZE_MS
+}
+
 /** Whether the "Your best part" sheet is open (the Best part button held, or ⋯ → Your best part). */
 object BestPartEditor {
     var open by mutableStateOf(false)
@@ -1007,8 +1024,16 @@ fun PlayerActionRow(
             AnimatedContent(
                 queueOpen,
                 transitionSpec = {
-                    (fadeIn(tween(180, delayMillis = 140)) togetherWith fadeOut(tween(140))).using(SizeTransform(clip = false) { _, _ -> tween(220) })
+                    // I221 (#752): the old and new buttons cross-fade together (no empty pill between), and the pill's size
+                    // follows the cover's own 420 ms curve. Reduce motion swaps them at once.
+                    val fade = UpNextPillMotion.fadeMs(settings.reduceMotion)
+                    val size = UpNextPillMotion.sizeMs(settings.reduceMotion)
+                    (fadeIn(tween(fade, delayMillis = UpNextPillMotion.FADE_DELAY_MS, easing = UpNextPillMotion.EASING)) togetherWith
+                        fadeOut(tween(fade, easing = UpNextPillMotion.EASING)))
+                        .using(SizeTransform(clip = false) { _, _ -> tween(size, easing = UpNextPillMotion.EASING) })
                 },
+                // Both rows centered while they cross-fade, so the narrower one isn't left-aligned over the wider.
+                contentAlignment = Alignment.Center,
                 label = "pill",
             ) { modes ->
                 if (modes) Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {

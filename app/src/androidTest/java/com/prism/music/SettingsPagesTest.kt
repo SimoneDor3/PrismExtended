@@ -117,7 +117,11 @@ class SettingsPagesTest {
             // A settings page's own list; a screen that isn't one (the licenses), its first list.
             val list = if (compose.onAllNodes(hasTestTag(SettingsTags.PAGE_LIST)).fetchSemanticsNodes().isNotEmpty()) hasTestTag(SettingsTags.PAGE_LIST) else hasScrollToNodeAction()
             if (compose.onAllNodes(list).fetchSemanticsNodes().isEmpty()) return
-            compose.onAllNodes(list)[0].performTouchInput { swipeUp() }
+            // The rightmost one: on a wide window the root's own list is beside the page (to its left), and swiping that
+            // one scrolls the root away and breaks the walk (an unfolded Fold). On a narrow window there is only one.
+            val lists = compose.onAllNodes(list).fetchSemanticsNodes()
+            val page = lists.indices.maxByOrNull { lists[it].boundsInRoot.left } ?: return
+            compose.onAllNodes(list)[page].performTouchInput { swipeUp() }
             compose.waitForIdle()
             val now = compose.onAllNodes(hasText("", substring = true)).fetchSemanticsNodes()
                 .joinToString("|") { n -> n.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.Text) { null }?.joinToString() ?: "" }

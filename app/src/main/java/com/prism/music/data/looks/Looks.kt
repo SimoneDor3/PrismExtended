@@ -117,7 +117,7 @@ object LookCode {
         val t = text ?: return null
         val at = t.indexOf(PREFIX)
         if (at < 0) return null
-        val body = t.substring(at + PREFIX.length).takeWhile { it.isLetterOrDigit() || it == '-' || it == '_' }
+        val body = codeBody(t.substring(at + PREFIX.length))
         return if (body.isEmpty()) null else PREFIX + body
     }
 
@@ -329,6 +329,9 @@ object LookLabels {
         "lock_screen_player_look" to tr(R.string.look_lock_screen_like_player), "album_hero_cover" to tr(R.string.look_album_picture),
         // 1.8.8.5 (#488, #559).
         "list_rows" to tr(R.string.rows_in_lists),
+        // 1.8.9.5 (I184, I138, L1, L5).
+        "nav_bar_tint" to tr(R.string.look_tab_bar_color), "canvas_brightness" to tr(R.string.look_canvas_brightness),
+        "lyrics_on_videos" to tr(R.string.look_lyrics_on_videos), "lyrics_motion_speed" to tr(R.string.look_lyrics_motion_speed),
         "hide_status_bar" to tr(R.string.hide_the_status_bar),
         "hide_status_bar_player" to tr(R.string.hide_status_bar_on_the_player),
         "volume_matches_progress" to tr(R.string.volume_bar_like_the_progress_bar),
@@ -374,6 +377,7 @@ object LookLabels {
             "nav_labels" to e(com.prism.music.data.prefs.NavLabels.entries) { it.label },
             "nav_bar_size" to e(com.prism.music.data.prefs.NavBarSize.entries) { it.label },
             "nav_bar_fill" to e(com.prism.music.data.prefs.NavBarFill.entries) { it.label },
+            "nav_bar_tint" to e(com.prism.music.data.prefs.NavBarTint.entries) { it.label },
             "start_tab" to e(com.prism.music.data.prefs.NavTab.entries) { it.label },
             "mini_player_style" to e(com.prism.music.data.prefs.MiniPlayerStyle.entries) { it.label },
             "mini_progress" to e(com.prism.music.data.prefs.MiniProgress.entries) { it.label },
@@ -422,7 +426,7 @@ object LookLabels {
     private val percent = setOf(
         "text_scale", "lyrics_scale", "backdrop_dim", "player_backdrop_show", "surface_tint_strength", "mesh_speed", "mesh_intensity", "player_blur",
         "scrubber_thickness", "mini_fill_strength", "lyrics_blur_amount", "lyrics_spacing", "lyrics_others_alpha", "lyrics_backing_size", "lyrics_extra_size",
-        "corner_scale", "glass_blur", "glass_frost", "player_gradient_depth",
+        "corner_scale", "glass_blur", "glass_frost", "player_gradient_depth", "canvas_brightness",
     )
     private val colors = setOf("accent", "accent_light", "surface_color", "lyrics_sung_custom", "lyrics_other_custom", "lyrics_bg_color", "lyrics_bg_color2")
 
@@ -540,4 +544,22 @@ object LookLabels {
         val count = rows?.coerceAtLeast(1) ?: changed.size
         return if (count == 1) one else tr(R.string.and_more_4, one, count - 1)
     }
+}
+
+private const val BACKSLASH = '\\'
+
+/**
+ * The code body at the start of [rest]: letters, digits, "-" and "_". Reddit's Markdown writes "_" and "-" as `\_` and `\-`
+ * when a code is copied from a comment, so a backslash right before either is dropped instead of ending the code.
+ */
+internal fun codeBody(rest: String): String {
+    val sb = StringBuilder()
+    var i = 0
+    while (i < rest.length) {
+        val c = rest[i]
+        if (c == BACKSLASH && i + 1 < rest.length && (rest[i + 1] == '_' || rest[i + 1] == '-')) { i++; continue }
+        if (c.isLetterOrDigit() || c == '-' || c == '_') sb.append(c) else break
+        i++
+    }
+    return sb.toString()
 }

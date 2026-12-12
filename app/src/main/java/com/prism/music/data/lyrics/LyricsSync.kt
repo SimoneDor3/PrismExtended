@@ -81,13 +81,19 @@ data class LyricsSyncSession(
 
     /**
      * Renders every line as standard LRC (`[mm:ss.xx]line`) with Western digits regardless of device
-     * locale. Untimed lines are kept in place by interpolating between their timed neighbors (lines
-     * before the first timed line use the first timed line's time; lines after the last timed line
-     * use the last timed line's time). Returns empty if no line has been timed.
+     * locale. Untimed lines are kept in place by interpolating between their timed neighbors. Lines
+     * before the first timed line and after the last one carry on at the tapped lines' own pace (one
+     * line every [DEFAULT_LINE_MS] when only one line was tapped), earlier ones clamped at 0: before
+     * 1.8.9.5 they all took that line's time, so a save with one tap stamped the whole song at one
+     * moment and nothing could follow it. Returns empty if no line has been timed.
      */
     fun toLrc(): String {
         val timedIndices = lines.indices.filter { lines[it].timeMs != null }
         if (timedIndices.isEmpty()) return ""
+        val firstIdx = timedIndices.first(); val lastIdx = timedIndices.last()
+        val pace = if (lastIdx > firstIdx) {
+            ((lines[lastIdx].timeMs!! - lines[firstIdx].timeMs!!) / (lastIdx - firstIdx)).coerceIn(MIN_LINE_MS, MAX_LINE_MS)
+        } else DEFAULT_LINE_MS
         var nextPos = 0
         val resolved = lines.indices.map { i ->
             val explicit = lines[i].timeMs
@@ -98,8 +104,8 @@ data class LyricsSyncSession(
                 val prevIdx = if (nextPos > 0) timedIndices[nextPos - 1] else -1
                 val nextIdx = if (nextPos < timedIndices.size) timedIndices[nextPos] else -1
                 when {
-                    prevIdx == -1 -> lines[nextIdx].timeMs!!
-                    nextIdx == -1 -> lines[prevIdx].timeMs!!
+                    prevIdx == -1 -> (lines[nextIdx].timeMs!! - pace * (nextIdx - i)).coerceAtLeast(0L)
+                    nextIdx == -1 -> lines[prevIdx].timeMs!! + pace * (i - prevIdx)
                     else -> {
                         val tPrev = lines[prevIdx].timeMs!!
                         val tNext = lines[nextIdx].timeMs!!
@@ -116,6 +122,16 @@ data class LyricsSyncSession(
     }
 
     companion object {
+        /** The pace given to untapped lines past the ends when only one line was tapped: a typical sung line. */
+        const val DEFAULT_LINE_MS = 4_000L
+        /** The least pace taken from the taps, so lines past the ends never pile onto one moment. */
+        const val MIN_LINE_MS = 500L
+        /**
+         * The most: two taps across a long instrumental would otherwise send the lines past the last one far beyond the
+         * song (and past LRC's 999 minutes, which a parse then drops).
+         */
+        const val MAX_LINE_MS = 10_000L
+
         /** Section headers in plain lyrics (e.g. Genius's `[Verse 1]`, `[Chorus]`), skipped when syncing. */
         private val SECTION_HEADER = Regex("^\\[[^\\]]+]$")
 
