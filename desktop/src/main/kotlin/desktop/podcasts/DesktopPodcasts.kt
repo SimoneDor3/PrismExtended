@@ -86,11 +86,10 @@ class DesktopPodcasts(
     /** Shows to add, from Apple's public podcast directory (Top shows, genres, and the page's search). */
     val directory = PodcastDirectory(feedClient)
 
-    @Volatile private var signedIn = false
     @Volatile private var playing: String? = null
     private val fresh = NewEpisodes(
         rss, progress.played,
-        youtube = { if (signedIn) source.newEpisodes() else emptyList() },
+        youtube = { source.newEpisodes() },
         keep = { progress.positionOf(it) > 0 || playing == it },
     )
     /** The listener's shows' new episodes, without the ones played (Podcasts', and Home's section). */
@@ -98,9 +97,8 @@ class DesktopPodcasts(
 
     /** Asks the feeds and, [signedIn], YouTube for new episodes, when it's time to. [playing]: the song on now. */
     suspend fun refreshNewEpisodes(signedIn: Boolean, playing: String?) {
-        this.signedIn = signedIn
         this.playing = playing
-        fresh.refresh()
+        fresh.refresh(signedIn)
     }
 
     private val _speed = MutableStateFlow(1f)

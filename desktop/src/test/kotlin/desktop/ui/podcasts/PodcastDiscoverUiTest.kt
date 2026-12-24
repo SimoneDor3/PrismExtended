@@ -90,6 +90,33 @@ class PodcastDiscoverUiTest {
         assertTrue(podcasts.newEpisodes.first().isEmpty())
     }
 
+    @Test fun aShowAddedAfterTheListWasReadIsInItAndLeavesWithIt() = runBlocking {
+        val podcasts = DesktopPodcasts(tmp.root, PodcastSource.None, feedClient = client())
+        podcasts.refreshNewEpisodes(signedIn = false, playing = null)
+        val show = podcasts.rss.add("https://example.invalid/dispatch.xml")
+        assertEquals("Episode 0", podcasts.newEpisodes.first().firstOrNull()?.title)
+        podcasts.rss.remove(show.id)
+        assertTrue(podcasts.newEpisodes.first().isEmpty())
+    }
+
+    @Test fun signingInAndOutAsksYouTubeAgainAtOnce() = runBlocking {
+        val podcasts = DesktopPodcasts(tmp.root, source, feedClient = client())
+        podcasts.refreshNewEpisodes(signedIn = false, playing = null)
+        podcasts.refreshNewEpisodes(signedIn = true, playing = null)
+        assertEquals(listOf("yt-1"), podcasts.newEpisodes.first().map { it.id })
+        podcasts.refreshNewEpisodes(signedIn = false, playing = null)
+        assertTrue(podcasts.newEpisodes.first().isEmpty())
+    }
+
+    @Test fun theDirectorysResultsDontWaitForYouTube() {
+        val stuck = object : PodcastSource by PodcastSource.None {
+            override suspend fun searchShows(query: String) = kotlinx.coroutines.awaitCancellation()
+        }
+        page(DesktopPodcasts(tmp.root, stuck, feedClient = client()))
+        rule.onNodeWithTag("podcasts_search").performTextInput("harbor")
+        rule.waitUntil(5_000) { shown("podcast_search_directory_apple:11") }
+    }
+
     @Test fun thePageListsFiveNewEpisodesAndTheRestOnAsking() {
         val podcasts = DesktopPodcasts(tmp.root, PodcastSource.None, feedClient = client())
         val show = runBlocking { podcasts.rss.add("https://example.invalid/dispatch.xml") }

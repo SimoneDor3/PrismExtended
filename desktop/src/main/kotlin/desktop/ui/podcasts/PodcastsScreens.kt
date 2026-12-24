@@ -158,8 +158,12 @@ fun PodcastsScreen(
         }
         value = PodcastSearchState(q, loading = true, shows = localShows, episodes = localEps)
         delay(250)
+        // The directory's shows go up as they come: YouTube Music can take many seconds more.
         val (youtube, listed) = coroutineScope {
-            val listed = async { runCatching { podcasts.directory.search(q, country) }.onFailure { if (it is CancellationException) throw it }.getOrDefault(emptyList()) }
+            val listed = async {
+                runCatching { podcasts.directory.search(q, country) }.onFailure { if (it is CancellationException) throw it }.getOrDefault(emptyList())
+                    .also { value = value?.copy(directory = it) }
+            }
             podcasts.search(q) to listed.await()
         }
         val (ytShows, ytEps) = youtube

@@ -578,10 +578,7 @@ class AppContainer(val app: Application) {
     val newEpisodes by lazy {
         com.prism.music.data.podcast.NewEpisodes(
             rssPodcasts, episodes.played,
-            youtube = {
-                if (!settings.current.isLoggedIn) emptyList()
-                else ytm.playlist(com.prism.music.data.innertube.YouTubeMusic.NEW_EPISODES).songs.filter { it.isEpisode }
-            },
+            youtube = { ytm.playlist(com.prism.music.data.innertube.YouTubeMusic.NEW_EPISODES).songs.filter { it.isEpisode } },
             keep = { ep -> episodes.positionOf(ep) > 0 || player.currentSong.value?.id == ep },
         )
     }

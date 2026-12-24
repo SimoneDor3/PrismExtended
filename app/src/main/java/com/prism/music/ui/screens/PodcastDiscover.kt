@@ -45,7 +45,7 @@ internal const val PODCAST_DIRECTORY = "Apple Podcasts"
 @Composable
 internal fun rememberNewEpisodes(): List<Song> {
     val c = LocalContainer.current
-    LaunchedEffect(Unit) { c.scope.launch { runCatching { c.newEpisodes.refresh() } } }
+    LaunchedEffect(Unit) { c.scope.launch { runCatching { c.newEpisodes.refresh(c.settings.current.isLoggedIn) } } }
     val episodes by c.newEpisodes.episodes.collectAsState(emptyList())
     return episodes
 }
