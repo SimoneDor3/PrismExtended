@@ -6,3 +6,6 @@
 ## Friction
 - 2026-12-24: the daily fork release stopped for five days on one conflict (Settings.kt) and opened an issue each day while the run said "success".
 - 2026-12-24: this PC has only JDK 21.0.5; 1.9.0 asks for 17. Tests ran on 21 through a local override, without the Sing engine's.
+- 2026-12-24: the podcast tests all passed while New episodes missed a show just added; opening the real app showed it in a minute.
+- 2026-12-24: the review found eight more faults in the podcast work after its tests passed. Each has a test now.
+- 2026-12-24: the Android emulator crashes on this PC shortly after Prism opens, so the phone pages need a real phone.
