@@ -594,6 +594,15 @@ fun PrismDesktopShell(
                             extras = homeExtras,
                             replay = replay,
                             ownSongs = remember(ownLibrary) { { id: String -> ownLibrary?.songsOf(id) } },
+                            newEpisodes = podcasts?.let { p ->
+                                { title ->
+                                    desktop.ui.podcasts.NewEpisodesSection(
+                                        title, p, signedIn, playerState.current?.id,
+                                        onPlayEpisode = { ep -> player.playList(listOf(ep), 0, desktop.player.QueueSource(desktop.player.QueueSource.Kind.OTHER, ep.podcastId ?: ep.id)) },
+                                        onNavigate = { navigator.navigate(it) },
+                                    )
+                                }
+                            },
                         )
                         is Route.Mix -> MixScreen(
                             mixId = route.id,
@@ -785,6 +794,14 @@ fun PrismDesktopShell(
                                 onBack = { if (!navigator.back()) navigator.navigate(Route.Podcasts) },
                             )
                         } else PlaceholderSectionScreen(title = route.title.ifBlank { com.prism.music.tr(com.prism.music.R.string.podcast) }, subtitle = "", tag = "screen_podcast_show")
+                        is Route.PodcastGenre -> if (podcasts != null) {
+                            desktop.ui.podcasts.PodcastGenreScreen(
+                                genreId = route.id,
+                                initialTitle = route.title,
+                                podcasts = podcasts,
+                                onNavigate = { navigator.navigate(it) },
+                            )
+                        } else PlaceholderSectionScreen(title = route.title.ifBlank { com.prism.music.tr(com.prism.music.R.string.podcasts) }, subtitle = "", tag = "screen_podcast_genre")
                         is Route.SmartPlaylist -> if (ownLibrary != null) {
                             desktop.ui.library.SmartPlaylistScreen(
                                 listId = route.id,

@@ -226,6 +226,9 @@ val copyShared by tasks.registering(Sync::class) {
             "com/prism/music/data/podcast/RssGuard.kt",
             "com/prism/music/data/podcast/RssPodcasts.kt",
             "com/prism/music/data/podcast/EpisodeSearch.kt",
+            // The fork's: new episodes of the listener's shows, and shows to find (Apple's public directory).
+            "com/prism/music/data/podcast/NewEpisodes.kt",
+            "com/prism/music/data/podcast/PodcastDirectory.kt",
             "com/prism/music/data/EpisodeProgress.kt",
             // Smart playlists, tags and Prism's own playlists (milestone 4, B11): the phone's rules as one SQL query on the
             // database, its tags and its playlist file (data/library/prism.json). Room's Android-only raw SQL has desktop
@@ -346,6 +349,7 @@ val sharedTestSrc = layout.buildDirectory.dir("shared-test-src")
 val copySharedTests by tasks.registering(Sync::class) {
     from("../app/src/test/java") {
         include(
+            "com/prism/music/PodcastDiscoverTest.kt",
             "com/prism/music/ReplayBucketsTest.kt",
             "com/prism/music/MilestonesTest.kt",
             "com/prism/music/RecapCalendarTest.kt",

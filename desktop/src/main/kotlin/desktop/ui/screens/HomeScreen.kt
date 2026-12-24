@@ -124,6 +124,8 @@ fun HomeScreen(
     replay: desktop.replay.Replay = desktop.replay.Replay.None,
     /** The songs of one of Prism's own playlists (`prism:…`) pinned to Home, here or on a paired phone. */
     ownSongs: suspend (String) -> List<Song>? = { null },
+    /** New episodes of your shows, under the section's title; null (no podcasts) shows nothing. */
+    newEpisodes: (@Composable (title: String) -> Unit)? = null,
 ) {
     val settings = PrismDesktopTheme.settings
     val spacing = PrismDesktopTheme.spacing
@@ -235,6 +237,7 @@ fun HomeScreen(
                                     is HomeBlock.NewReleases -> NewReleasesSection(block.title, extras, onPlaySongs, onNavigate)
                                     is HomeBlock.Holiday -> HolidaySection(block.title, extras, onNavigate)
                                     is HomeBlock.OnThisDay -> OnThisDaySection(block.title, plays, onPlaySongs, onNavigate)
+                                    is HomeBlock.NewEpisodes -> newEpisodes?.invoke(block.title)
                                     is HomeBlock.Genres -> GenresSection(block.title, likedAll, listening, onNavigate)
                                     is HomeBlock.Moods -> MoodsSection(block.title, musicSource, onNavigate)
                                     is HomeBlock.Own -> OwnSection(block, ownSources, onPlaySongs, onNavigate)

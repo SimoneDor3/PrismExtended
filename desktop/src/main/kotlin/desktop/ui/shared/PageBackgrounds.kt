@@ -50,7 +50,7 @@ import desktop.ui.theme.desktopColorsOf
 fun backdropScreenOf(route: Route): BackdropScreen? = when (route) {
     Route.Home -> BackdropScreen.HOME
     is Route.Search, Route.Explore, is Route.Mood -> BackdropScreen.SEARCH
-    Route.Library, Route.Uploads, Route.Podcasts, is Route.Podcast, is Route.SmartPlaylist, is Route.TagPage, Route.Blend, is Route.BlendDetail,
+    Route.Library, Route.Uploads, Route.Podcasts, is Route.Podcast, is Route.PodcastGenre, is Route.SmartPlaylist, is Route.TagPage, Route.Blend, is Route.BlendDetail,
     Route.Downloads, Route.LocalFiles -> BackdropScreen.LIBRARY
     Route.Replay -> BackdropScreen.REPLAY
     is Route.Settings, Route.About, Route.SignIn, Route.Guide -> BackdropScreen.SETTINGS

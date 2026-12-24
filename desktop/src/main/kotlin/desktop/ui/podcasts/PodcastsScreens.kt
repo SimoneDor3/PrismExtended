@@ -54,6 +54,7 @@ import com.prism.music.data.model.Episode
 import com.prism.music.data.model.PodcastItem
 import com.prism.music.data.model.PodcastPage
 import com.prism.music.data.model.Song
+import com.prism.music.data.podcast.DirectoryShow
 import com.prism.music.data.podcast.EpisodeSearch
 import com.prism.music.data.podcast.RssException
 import com.prism.music.data.podcast.RssShow
@@ -72,6 +73,8 @@ import desktop.ui.state.Route
 import desktop.ui.theme.PrismDesktopTheme
 import desktop.ui.theme.PrismIcons
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.DateFormat
@@ -89,7 +92,12 @@ private data class PodcastSearchState(
     val loading: Boolean,
     val shows: List<PodcastItem> = emptyList(),
     val episodes: List<Song> = emptyList(),
+    /** Shows the directory has for it, to add by their feeds. */
+    val directory: List<DirectoryShow> = emptyList(),
 )
+
+/** How many new episodes the page lists before "Show more". */
+private const val NEW_SHOWN = 5
 
 /**
  * Podcasts hub (B10): episode/show search, continue listening, RSS shows (with add dialog),
@@ -114,7 +122,13 @@ fun PodcastsScreen(
     val speed by podcasts.speed.collectAsState()
 
     var query by remember { mutableStateOf("") }
-    var addingRss by remember { mutableStateOf(false) }
+    // The address the Add dialog opens with: none typed yet, or a show's picked from the directory. Null when it's closed.
+    var addingRss by remember { mutableStateOf<String?>(null) }
+    // An episode under way is in Continue listening, so not here too.
+    val fresh = rememberNewEpisodes(podcasts, signedIn, currentSongId).filter { e -> resume.none { it.song.id == e.id } }
+    var allFresh by remember { mutableStateOf(false) }
+    val country = directoryCountry()
+    val genres = rememberDirectoryGenres(podcasts)
     var retryTick by remember { mutableIntStateOf(0) }
     var homeState by remember(podcasts, signedIn) { mutableStateOf<PodcastsHomeState>(PodcastsHomeState.Loading) }
 
@@ -128,7 +142,7 @@ fun PodcastsScreen(
             )
     }
 
-    val searchState by produceState<PodcastSearchState?>(null, query, rssShows, podcasts) {
+    val searchState by produceState<PodcastSearchState?>(null, query, rssShows, podcasts, country) {
         val q = query.trim()
         if (q.length < 2) {
             value = null
@@ -144,10 +158,14 @@ fun PodcastsScreen(
         }
         value = PodcastSearchState(q, loading = true, shows = localShows, episodes = localEps)
         delay(250)
-        val (ytShows, ytEps) = podcasts.search(q)
+        val (youtube, listed) = coroutineScope {
+            val listed = async { runCatching { podcasts.directory.search(q, country) }.onFailure { if (it is CancellationException) throw it }.getOrDefault(emptyList()) }
+            podcasts.search(q) to listed.await()
+        }
+        val (ytShows, ytEps) = youtube
         val allShows = (localShows + ytShows.orEmpty()).distinctBy { it.id }
         val allEps = (localEps + ytEps.orEmpty()).distinctBy { it.id }
-        value = PodcastSearchState(q, loading = false, shows = allShows, episodes = allEps)
+        value = PodcastSearchState(q, loading = false, shows = allShows, episodes = allEps, directory = listed)
     }
 
     Column(
@@ -171,7 +189,7 @@ fun PodcastsScreen(
                 SecondaryActionButton(
                     label = tr(R.string.rss_add_a_podcast),
                     icon = PrismIcons.Plus,
-                    onClick = { addingRss = true },
+                    onClick = { addingRss = "" },
                     tag = "podcasts_add_rss",
                 )
             }
@@ -197,13 +215,16 @@ fun PodcastsScreen(
 
         val activeSearch = searchState
         if (activeSearch != null) {
+            // A genre by that name (a kind inside one too: "video games" is in Leisure), to open its page.
+            val named = genres.flatMap { listOf(it) + it.sub }.filter { it.name.contains(activeSearch.query, ignoreCase = true) }.take(4)
+            val nothing = activeSearch.shows.isEmpty() && activeSearch.episodes.isEmpty() && activeSearch.directory.isEmpty() && named.isEmpty()
             Column(
                 modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).testTag("podcasts_search_results"),
                 verticalArrangement = Arrangement.spacedBy(spacing.md),
             ) {
-                if (activeSearch.loading && activeSearch.shows.isEmpty() && activeSearch.episodes.isEmpty()) {
+                if (activeSearch.loading && nothing) {
                     ScreenLoadingState(label = tr(R.string.d_podcasts_searching), tag = "podcasts_searching", modifier = Modifier.fillMaxWidth())
-                } else if (!activeSearch.loading && activeSearch.shows.isEmpty() && activeSearch.episodes.isEmpty()) {
+                } else if (nothing) {
                     ScreenEmptyState(
                         title = tr(R.string.nothing_found),
                         subtitle = tr(R.string.no_shows_or_episodes_for_try, activeSearch.query),
@@ -211,11 +232,15 @@ fun PodcastsScreen(
                         modifier = Modifier.fillMaxWidth(),
                     )
                 } else {
+                    if (named.isNotEmpty()) GenreTiles(named, onNavigate)
                     if (activeSearch.shows.isNotEmpty()) {
                         SectionTitle(tr(R.string.shows))
                         ShowCardRow(activeSearch.shows, tagPrefix = "podcast_search_show") { show ->
                             onNavigate(Route.Podcast(show.id, show.title))
                         }
+                    }
+                    if (activeSearch.directory.isNotEmpty()) {
+                        DirectoryShows(tr(R.string.shows), activeSearch.directory, "podcast_search_directory") { addingRss = it.feedUrl }
                     }
                     if (activeSearch.episodes.isNotEmpty()) {
                         SectionTitle(tr(R.string.episodes))
@@ -263,6 +288,40 @@ fun PodcastsScreen(
                     }
                 }
 
+                if (fresh.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.testTag("podcasts_new")) {
+                        SectionTitle(tr(R.string.section_new_episodes))
+                        (if (allFresh) fresh else fresh.take(NEW_SHOWN)).forEach { ep ->
+                            androidx.compose.runtime.key(ep.id) {
+                                EpisodeRow(
+                                    episode = Episode(ep, date = null, description = null),
+                                    showShow = true,
+                                    playing = currentSongId == ep.id,
+                                    leftMs = null,
+                                    onClick = { onPlayEpisode(ep) },
+                                    onTogglePlayed = { podcasts.progress.markPlayed(ep.id) },
+                                    modifier = Modifier.testTag("podcast_new_${ep.id}"),
+                                )
+                            }
+                        }
+                        if (fresh.size > NEW_SHOWN) {
+                            TextButton(onClick = { allFresh = !allFresh }, modifier = Modifier.testTag("podcasts_new_more")) {
+                                Text(tr(if (allFresh) R.string.show_less else R.string.show_more))
+                            }
+                        }
+                    }
+                }
+
+                // The account's shows as soon as YouTube has answered; what else its page has comes last.
+                (homeState as? PodcastsHomeState.Ready)?.home?.yourShows?.takeIf { it.isNotEmpty() }?.let { yours ->
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        SectionTitle(tr(R.string.your_shows))
+                        ShowCardRow(yours, tagPrefix = "podcast_your_show") { show ->
+                            onNavigate(Route.Podcast(show.id, show.title))
+                        }
+                    }
+                }
+
                 if (rssShows.isNotEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.testTag("podcasts_rss_section")) {
                         SectionTitle(tr(R.string.rss_your_shows))
@@ -272,6 +331,8 @@ fun PodcastsScreen(
                         }
                     }
                 }
+
+                PodcastDiscovery(podcasts, genres, onNavigate) { addingRss = it.feedUrl }
 
                 when (val st = homeState) {
                     PodcastsHomeState.Loading -> ScreenLoadingState(label = tr(R.string.d_podcasts_loading), tag = "podcasts_loading", modifier = Modifier.fillMaxWidth())
@@ -285,14 +346,6 @@ fun PodcastsScreen(
                     )
                     is PodcastsHomeState.Ready -> {
                         val home = st.home
-                        if (home.yourShows.isNotEmpty()) {
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                SectionTitle(tr(R.string.your_shows))
-                                ShowCardRow(home.yourShows, tagPrefix = "podcast_your_show") { show ->
-                                    onNavigate(Route.Podcast(show.id, show.title))
-                                }
-                            }
-                        }
                         if (home.saved.isNotEmpty()) {
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 SectionTitle(tr(R.string.episodes_for_later))
@@ -343,12 +396,13 @@ fun PodcastsScreen(
         }
     }
 
-    if (addingRss) {
+    addingRss?.let { preset ->
         AddRssShowDialog(
             podcasts = podcasts,
-            onDismiss = { addingRss = false },
+            preset = preset,
+            onDismiss = { addingRss = null },
             onAdded = { show ->
-                addingRss = false
+                addingRss = null
                 onNavigate(Route.Podcast(show.id, show.title))
             },
         )
@@ -821,9 +875,11 @@ fun AddRssShowDialog(
     podcasts: DesktopPodcasts,
     onDismiss: () -> Unit,
     onAdded: (RssShow) -> Unit,
+    /** The feed of a show picked from the directory: there to see, and to add with one click. */
+    preset: String = "",
 ) {
     val scope = rememberCoroutineScope()
-    var address by remember { mutableStateOf("") }
+    var address by remember(preset) { mutableStateOf(preset) }
     var problem by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
 
@@ -882,7 +938,7 @@ fun AddRssShowDialog(
 }
 
 @Composable
-private fun SectionTitle(title: String) {
+internal fun SectionTitle(title: String) {
     Text(
         text = title,
         style = MaterialTheme.typography.titleLarge,
@@ -891,51 +947,54 @@ private fun SectionTitle(title: String) {
 }
 
 @Composable
-private fun ShowCardRow(
+internal fun ShowCardRow(
     shows: List<PodcastItem>,
     tagPrefix: String,
     onOpen: (PodcastItem) -> Unit,
 ) {
-    val colors = PrismDesktopTheme.colors
-    val shapes = PrismDesktopTheme.shapes
     Row(
         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        shows.forEach { show ->
-            Column(
-                modifier = Modifier
-                    .width(152.dp)
-                    .clip(shapes.rounded(12.dp))
-                    .clickable { onOpen(show) }
-                    .padding(4.dp)
-                    .testTag("${tagPrefix}_${show.id}"),
-            ) {
-                CoverArt(
-                    thumbnail = show.thumbnail,
-                    seedKey = show.id,
-                    shape = shapes.tile,
-                    modifier = Modifier.fillMaxWidth().aspectRatio(1f),
-                    contentDescription = show.title,
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = show.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = colors.material.onSurface,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (show.subtitle.isNotBlank()) {
-                    Text(
-                        text = show.subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.material.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
+        shows.forEach { show -> ShowCard(show, "${tagPrefix}_${show.id}") { onOpen(show) } }
+    }
+}
+
+@Composable
+internal fun ShowCard(show: PodcastItem, tag: String, onOpen: () -> Unit) {
+    val colors = PrismDesktopTheme.colors
+    val shapes = PrismDesktopTheme.shapes
+    Column(
+        modifier = Modifier
+            .width(152.dp)
+            .clip(shapes.rounded(12.dp))
+            .clickable(onClick = onOpen)
+            .padding(4.dp)
+            .testTag(tag),
+    ) {
+        CoverArt(
+            thumbnail = show.thumbnail,
+            seedKey = show.id,
+            shape = shapes.tile,
+            modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+            contentDescription = show.title,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = show.title,
+            style = MaterialTheme.typography.titleSmall,
+            color = colors.material.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (show.subtitle.isNotBlank()) {
+            Text(
+                text = show.subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.material.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

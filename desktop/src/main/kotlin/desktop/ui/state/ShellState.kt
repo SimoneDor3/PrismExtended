@@ -33,6 +33,8 @@ sealed interface Route {
     data class Mix(val id: String, val title: String = "") : Route
     data object Podcasts : Route
     data class Podcast(val id: String, val title: String = "") : Route
+    /** One genre of the podcast directory, by the directory's id for it. */
+    data class PodcastGenre(val id: String, val title: String = "") : Route
     /** A playlist Prism keeps itself (`prism:…`): a smart one, or one made in Prism here or on a paired phone. */
     data class SmartPlaylist(val id: String, val title: String = "") : Route
     data class TagPage(val tag: String) : Route

@@ -575,7 +575,16 @@ class AppContainer(val app: Application) {
         com.prism.music.data.podcast.PodcastDirectory(com.prism.music.data.podcast.RssGuard.feedClient(TestHooks.network))
     }
     /** The listener's shows' new episodes (Home's section, and Podcasts'). */
-    val newEpisodes by lazy { com.prism.music.data.podcast.NewEpisodes(this) }
+    val newEpisodes by lazy {
+        com.prism.music.data.podcast.NewEpisodes(
+            rssPodcasts, episodes.played,
+            youtube = {
+                if (!settings.current.isLoggedIn) emptyList()
+                else ytm.playlist(com.prism.music.data.innertube.YouTubeMusic.NEW_EPISODES).songs.filter { it.isEpisode }
+            },
+            keep = { ep -> episodes.positionOf(ep) > 0 || player.currentSong.value?.id == ep },
+        )
+    }
     val library = LibraryRepository(this)
     /** Liked songs mirrored into a real YouTube Music playlist, when the listener turns that on. */
     val likedPlaylist = com.prism.music.data.LikedPlaylist(this)

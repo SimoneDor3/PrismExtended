@@ -75,7 +75,7 @@ fun isTabSelected(tab: NavTab, route: Route): Boolean = when (tab) {
     NavTab.REPLAY -> route is Route.Replay
     NavTab.SETTINGS -> route is Route.Settings
     NavTab.LIKED -> route is Route.PlaylistPage && route.id == LIKED_PLAYLIST_ID
-    NavTab.PODCASTS -> route is Route.Podcasts || route is Route.Podcast
+    NavTab.PODCASTS -> route is Route.Podcasts || route is Route.Podcast || route is Route.PodcastGenre
     else -> false
 }
 

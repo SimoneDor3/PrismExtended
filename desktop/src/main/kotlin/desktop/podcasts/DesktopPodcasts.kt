@@ -11,11 +11,14 @@ import com.prism.music.data.model.PodcastPage
 import com.prism.music.data.model.Shelf
 import com.prism.music.data.model.Song
 import com.prism.music.data.model.SongItem
+import com.prism.music.data.podcast.NewEpisodes
+import com.prism.music.data.podcast.PodcastDirectory
 import com.prism.music.data.podcast.RssGuard
 import com.prism.music.data.podcast.RssPodcasts
 import desktop.player.TrackOpener
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -30,6 +33,8 @@ interface PodcastSource {
     suspend fun yourShows(): List<PodcastItem>
     /** The account's "Episodes for later" (signed in). */
     suspend fun saved(): List<Song>
+    /** YouTube Music's "New episodes" of the shows the account follows (signed in). */
+    suspend fun newEpisodes(): List<Song> = emptyList()
     suspend fun show(id: String): PodcastPage
     /** The next page of [show]'s episodes, and the token after it (null at the end). */
     suspend fun more(token: String, show: PodcastItem): Pair<List<Episode>, String?>
@@ -53,6 +58,7 @@ class YouTubePodcasts(private val ytm: YouTubeMusic) : PodcastSource {
     override suspend fun home() = ytm.podcastsHome()
     override suspend fun yourShows() = ytm.libraryPodcasts()
     override suspend fun saved() = ytm.savedEpisodes()
+    override suspend fun newEpisodes() = ytm.playlist(YouTubeMusic.NEW_EPISODES).songs.filter { it.isEpisode }
     override suspend fun show(id: String) = ytm.podcast(id)
     override suspend fun more(token: String, show: PodcastItem) = ytm.podcastEpisodes(token, show)
     override suspend fun searchShows(query: String) = ytm.search(query, SearchFilter.PODCASTS).items.filterIsInstance<PodcastItem>()
@@ -76,6 +82,26 @@ class DesktopPodcasts(
 ) {
     val rss = RssPodcasts(File(dataDir, RssPodcasts.DIR), feedClient)
     val progress = EpisodeProgress(FilePrefsContext(File(dataDir, "prefs")))
+
+    /** Shows to add, from Apple's public podcast directory (Top shows, genres, and the page's search). */
+    val directory = PodcastDirectory(feedClient)
+
+    @Volatile private var signedIn = false
+    @Volatile private var playing: String? = null
+    private val fresh = NewEpisodes(
+        rss, progress.played,
+        youtube = { if (signedIn) source.newEpisodes() else emptyList() },
+        keep = { progress.positionOf(it) > 0 || playing == it },
+    )
+    /** The listener's shows' new episodes, without the ones played (Podcasts', and Home's section). */
+    val newEpisodes: Flow<List<Song>> = fresh.episodes
+
+    /** Asks the feeds and, [signedIn], YouTube for new episodes, when it's time to. [playing]: the song on now. */
+    suspend fun refreshNewEpisodes(signedIn: Boolean, playing: String?) {
+        this.signedIn = signedIn
+        this.playing = playing
+        fresh.refresh()
+    }
 
     private val _speed = MutableStateFlow(1f)
     /** Episodes' speed: 1× unless picked with the speed button. */

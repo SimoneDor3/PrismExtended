@@ -48,6 +48,8 @@ sealed interface HomeBlock {
     data class Holiday(override val title: String) : HomeBlock { override val key = HomeSections.SEASONAL }
     /** What was played a year ago today. */
     data class OnThisDay(override val title: String) : HomeBlock { override val key = HomeSections.ON_THIS_DAY }
+    /** New episodes of your shows (desktop.ui.podcasts.NewEpisodesSection). */
+    data class NewEpisodes(override val title: String) : HomeBlock { override val key = HomeSections.NEW_EPISODES }
     /** Your top genres, from your liked songs. */
     data class Genres(override val title: String) : HomeBlock { override val key = HomeSections.GENRES }
     /** YouTube Music's moods and genres, picked for you. */
@@ -94,6 +96,7 @@ fun homeBlocks(s: AppSettings, shelves: List<Shelf>, owner: String? = s.accountN
             // The season's own name (Thanksgiving, Holiday music) unless the listener renamed it.
             HomeSections.SEASONAL -> com.prism.music.data.seasonal.Holiday.on(today)?.let { HomeBlock.Holiday(cfg.titled(tr(it.section))) }
             HomeSections.ON_THIS_DAY -> HomeBlock.OnThisDay(title)
+            HomeSections.NEW_EPISODES -> HomeBlock.NewEpisodes(title)
             HomeSections.GENRES -> HomeBlock.Genres(cfg.titled(tr(R.string.your_top_genres)))
             HomeSections.MOODS -> HomeBlock.Moods(title)
             else -> if (OwnSections.isOwn(cfg.key)) {
