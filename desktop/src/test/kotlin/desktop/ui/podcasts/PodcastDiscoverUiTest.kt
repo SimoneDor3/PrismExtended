@@ -13,6 +13,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import com.prism.music.data.model.ArtistRef
 import com.prism.music.data.model.Song
+import com.prism.music.data.podcast.NewEpisodes
 import com.prism.music.data.podcast.RssPodcasts
 import com.prism.music.data.podcast.song
 import com.prism.music.data.prefs.AppSettings
@@ -90,7 +91,7 @@ class PodcastDiscoverUiTest {
     @Test fun newEpisodesAreTheFeedsThenYouTubesWithoutThePlayed() = runBlocking {
         val podcasts = DesktopPodcasts(tmp.root, source, feedClient = client())
         podcasts.rss.add("https://example.invalid/dispatch.xml")
-        podcasts.refreshNewEpisodes("me", playing = null).join()
+        podcasts.refreshNewEpisodes("me").join()
         val all = podcasts.newEpisodes.first()
         assertEquals((0..6).map { "Episode $it" } + "From YouTube", all.map { it.title })
         podcasts.progress.markPlayed(all[0].id)
@@ -99,13 +100,13 @@ class PodcastDiscoverUiTest {
 
     @Test fun signedOutYouTubeIsNotAsked() = runBlocking {
         val podcasts = DesktopPodcasts(tmp.root, source, feedClient = client())
-        podcasts.refreshNewEpisodes(null, playing = null).join()
+        podcasts.refreshNewEpisodes(null).join()
         assertTrue(podcasts.newEpisodes.first().isEmpty())
     }
 
     @Test fun aShowAddedAfterTheListWasReadIsInItAndLeavesWithIt() = runBlocking {
         val podcasts = DesktopPodcasts(tmp.root, PodcastSource.None, feedClient = client())
-        podcasts.refreshNewEpisodes(null, playing = null).join()
+        podcasts.refreshNewEpisodes(null).join()
         val show = podcasts.rss.add("https://example.invalid/dispatch.xml")
         assertEquals("Episode 0", podcasts.newEpisodes.first().firstOrNull()?.title)
         podcasts.rss.remove(show.id)
@@ -114,10 +115,10 @@ class PodcastDiscoverUiTest {
 
     @Test fun signingInAndOutAsksYouTubeAgainAtOnce() = runBlocking {
         val podcasts = DesktopPodcasts(tmp.root, source, feedClient = client())
-        podcasts.refreshNewEpisodes(null, playing = null).join()
-        podcasts.refreshNewEpisodes("me", playing = null).join()
+        podcasts.refreshNewEpisodes(null).join()
+        podcasts.refreshNewEpisodes("me").join()
         assertEquals(listOf("yt-1"), podcasts.newEpisodes.first().map { it.id })
-        podcasts.refreshNewEpisodes(null, playing = null).join()
+        podcasts.refreshNewEpisodes(null).join()
         assertTrue(podcasts.newEpisodes.first().isEmpty())
     }
 
@@ -128,9 +129,9 @@ class PodcastDiscoverUiTest {
             override suspend fun newEpisodes(): List<Song> { if (asked++ > 0) gate.await(); return listOf(youtubes.copy(id = "yt-$asked")) }
         }
         val podcasts = DesktopPodcasts(tmp.root, slowSecond, feedClient = client())
-        podcasts.refreshNewEpisodes("a", playing = null).join()
+        podcasts.refreshNewEpisodes("a").join()
         assertEquals(listOf("yt-1"), podcasts.newEpisodes.first().map { it.id })
-        val second = podcasts.refreshNewEpisodes("b", playing = null)
+        val second = podcasts.refreshNewEpisodes("b")
         withTimeout(5_000) { podcasts.newEpisodes.first { it.isEmpty() } }
         gate.complete(Unit)
         second.join()
@@ -149,12 +150,47 @@ class PodcastDiscoverUiTest {
         val feeds = AtomicInteger()
         val podcasts = DesktopPodcasts(tmp.root, source, feedClient = client(before = { feeds.incrementAndGet(); gate.await(20, TimeUnit.SECONDS) }))
         try {
-            podcasts.refreshNewEpisodes("me", playing = null)
+            podcasts.refreshNewEpisodes("me")
             withTimeout(5_000) { podcasts.newEpisodes.first { l -> l.any { it.id == "yt-1" } } }
-            podcasts.refreshNewEpisodes(null, playing = null)
+            podcasts.refreshNewEpisodes(null)
             withTimeout(5_000) { podcasts.newEpisodes.first { l -> l.none { it.id == "yt-1" } } }
             assertEquals("the feed was still being read", 1, feeds.get())
         } finally { gate.countDown() }
+    }
+
+    @Test fun aFailedAnswerKeepsTheListAndIsAskedForAgain() = runBlocking {
+        var asked = 0
+        val flaky = object : PodcastSource by PodcastSource.None {
+            override suspend fun newEpisodes(): List<Song> { if (asked++ == 0) throw java.io.IOException("offline"); return listOf(youtubes) }
+        }
+        val podcasts = DesktopPodcasts(tmp.root, flaky, feedClient = client())
+        podcasts.refreshNewEpisodes("me").join()
+        podcasts.refreshNewEpisodes("me").join()
+        assertEquals(listOf("yt-1"), podcasts.newEpisodes.first().map { it.id })
+        podcasts.refreshNewEpisodes("me").join()
+        assertEquals("answered, so not asked again yet", 2, asked)
+    }
+
+    @Test fun theEpisodeStartedMeanwhileOutlivesItsFeed() = runBlocking {
+        var now = feed
+        val podcasts = DesktopPodcasts(tmp.root, PodcastSource.None, feedClient = client(feedNow = { now }))
+        val old = podcasts.addShow("https://example.invalid/dispatch.xml").episodes.last()
+        now = feed.replace(Regex("<item><guid>e30<.*?</item>"), "")
+        podcasts.playing = { old.id }
+        podcasts.addShow("https://example.invalid/dispatch.xml")
+        assertEquals(old.audioUrl, podcasts.rss.audioUrl(old.id))
+    }
+
+    @Test fun twoChannelsOfOneNameAreTwoAccounts() {
+        val one = AppSettings(cookie = "SAPISID=x", accountName = "Same", dataSyncId = "1")
+        assertEquals(null, NewEpisodes.accountKey(AppSettings()))
+        assertTrue(NewEpisodes.accountKey(one) != NewEpisodes.accountKey(one.copy(dataSyncId = "2")))
+    }
+
+    @Test fun makingTheListDoesntReadTheShows() {
+        var read = false
+        NewEpisodes({ read = true; error("read") }, kotlinx.coroutines.flow.flowOf(emptySet()), { emptyList() }, { false }).episodes
+        assertTrue(!read)
     }
 
     @Test fun leavingThePageDoesntCutTheRefreshShort() {
@@ -164,7 +200,7 @@ class PodcastDiscoverUiTest {
         }
         val podcasts = DesktopPodcasts(tmp.root, slow, feedClient = client())
         var on by mutableStateOf(true)
-        rule.setContent { PrismDesktopTheme { if (on) NewEpisodesSection("New", podcasts, "me", null, {}, {}) } }
+        rule.setContent { PrismDesktopTheme(settings = AppSettings(cookie = "SAPISID=x")) { if (on) NewEpisodesSection("New", podcasts, {}, {}) } }
         rule.waitForIdle()
         on = false
         rule.waitForIdle()
@@ -175,11 +211,11 @@ class PodcastDiscoverUiTest {
     @Test fun addingAShowAlreadyHereKeepsAnEpisodeUnderWay() = runBlocking {
         var now = feed
         val podcasts = DesktopPodcasts(tmp.root, PodcastSource.None, feedClient = client(feedNow = { now }))
-        val show = podcasts.addShow("https://example.invalid/dispatch.xml", playing = null)
+        val show = podcasts.addShow("https://example.invalid/dispatch.xml")
         val old = show.episodes.last()
         podcasts.progress.save(old.song(show), 600_000, 3_600_000)
         now = feed.replace(Regex("<item><guid>e30<.*?</item>"), "")
-        val again = podcasts.addShow("https://example.invalid/dispatch.xml", playing = null)
+        val again = podcasts.addShow("https://example.invalid/dispatch.xml")
         assertEquals(old.id, again.episodes.last().id)
         assertEquals(old.audioUrl, podcasts.rss.audioUrl(old.id))
     }

@@ -92,31 +92,26 @@ class DesktopPodcasts(
     /** Shows to add, from Apple's public podcast directory (Top shows, genres, and the page's search). */
     val directory = PodcastDirectory(feedClient)
 
-    @Volatile private var playing: String? = null
+    /** The song on now, asked each time: the player is made after this (Main.kt). */
+    @Volatile var playing: () -> String? = { null }
     /** An episode to hold on to though its feed dropped it: one under way, or playing. */
-    private fun keep(id: String) = progress.positionOf(id) > 0 || playing == id
+    private fun keep(id: String) = progress.positionOf(id) > 0 || playing() == id
 
     /** Adds a show by its feed, or brings one already here up to date. Throws RssException. */
-    suspend fun addShow(address: String, playing: String?): RssShow {
-        this.playing = playing
-        return rss.add(address, ::keep)
-    }
+    suspend fun addShow(address: String): RssShow = rss.add(address, ::keep)
 
     /** Not a page's: leaving the page doesn't cut a refresh short. */
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val fresh = NewEpisodes(
-        rss, progress.played,
+        { rss }, progress.played,
         youtube = { source.newEpisodes() },
         keep = ::keep,
     )
     /** The listener's shows' new episodes, without the ones played (Podcasts', and Home's section). */
     val newEpisodes: Flow<List<Song>> = fresh.episodes
 
-    /** Asks the feeds and, for an [account] (null when signed out), YouTube for new episodes, when it's time to. [playing]: the song on now. */
-    fun refreshNewEpisodes(account: String?, playing: String?): Job {
-        this.playing = playing
-        return scope.launch { fresh.refresh(account) }
-    }
+    /** Asks the feeds and, for an [account] (null when signed out), YouTube for new episodes, when it's time to. */
+    fun refreshNewEpisodes(account: String?): Job = scope.launch { fresh.refresh(account) }
 
     private val _speed = MutableStateFlow(1f)
     /** Episodes' speed: 1× unless picked with the speed button. */

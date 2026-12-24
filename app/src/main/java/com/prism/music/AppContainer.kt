@@ -577,7 +577,7 @@ class AppContainer(val app: Application) {
     /** The listener's shows' new episodes (Home's section, and Podcasts'). */
     val newEpisodes by lazy {
         com.prism.music.data.podcast.NewEpisodes(
-            rssPodcasts, episodes.played,
+            { rssPodcasts }, episodes.played,
             youtube = { ytm.playlist(com.prism.music.data.innertube.YouTubeMusic.NEW_EPISODES).songs.filter { it.isEpisode } },
             keep = ::keepEpisode,
         )

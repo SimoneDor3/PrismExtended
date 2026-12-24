@@ -29,6 +29,7 @@ import com.prism.music.data.model.MoodItem
 import com.prism.music.data.model.Song
 import com.prism.music.data.podcast.DirectoryGenre
 import com.prism.music.data.podcast.DirectoryShow
+import com.prism.music.data.podcast.NewEpisodes
 import com.prism.music.data.podcast.PodcastDirectory
 import com.prism.music.tr
 import desktop.podcasts.DesktopPodcasts
@@ -44,10 +45,11 @@ import desktop.ui.theme.PrismDesktopTheme
 /** Whose directory the shows under a heading come from. A name, so the same in every language. */
 internal const val PODCAST_DIRECTORY = "Apple Podcasts"
 
-/** The listener's shows' new episodes, asked for when the page opens. [account]: whose is on, null when signed out. */
+/** The listener's shows' new episodes, asked for when the page opens. */
 @Composable
-internal fun rememberNewEpisodes(podcasts: DesktopPodcasts, account: String?, playing: String?): List<Song> {
-    LaunchedEffect(podcasts, account) { podcasts.refreshNewEpisodes(account, playing) }
+internal fun rememberNewEpisodes(podcasts: DesktopPodcasts): List<Song> {
+    val account = NewEpisodes.accountKey(PrismDesktopTheme.settings)
+    LaunchedEffect(podcasts, account) { podcasts.refreshNewEpisodes(account) }
     val episodes by podcasts.newEpisodes.collectAsState(emptyList())
     return episodes
 }
@@ -55,9 +57,9 @@ internal fun rememberNewEpisodes(podcasts: DesktopPodcasts, account: String?, pl
 /** New episodes on Home (added from Customize Home); its title opens Podcasts. With none, no section. */
 @Composable
 internal fun NewEpisodesSection(
-    title: String, podcasts: DesktopPodcasts, account: String?, playing: String?, onPlayEpisode: (Song) -> Unit, onNavigate: (Route) -> Unit,
+    title: String, podcasts: DesktopPodcasts, onPlayEpisode: (Song) -> Unit, onNavigate: (Route) -> Unit,
 ) {
-    val episodes = rememberNewEpisodes(podcasts, account, playing).take(20)
+    val episodes = rememberNewEpisodes(podcasts).take(20)
     SongShelf(title, null, episodes, "home_new_episodes", { list, i -> onPlayEpisode(list[i]) }, onNavigate, onOpen = { onNavigate(Route.Podcasts) })
 }
 
@@ -135,7 +137,7 @@ internal fun PodcastDiscovery(podcasts: DesktopPodcasts, genres: List<DirectoryG
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PodcastGenreScreen(genreId: String, initialTitle: String, podcasts: DesktopPodcasts, onNavigate: (Route) -> Unit, modifier: Modifier = Modifier, currentSongId: String? = null) {
+fun PodcastGenreScreen(genreId: String, initialTitle: String, podcasts: DesktopPodcasts, onNavigate: (Route) -> Unit, modifier: Modifier = Modifier) {
     val spacing = PrismDesktopTheme.spacing
     val genres = rememberDirectoryGenres(podcasts)
     val genre = remember(genres, genreId) { genres.flatMap { listOf(it) + it.sub }.firstOrNull { it.id == genreId } }
@@ -169,7 +171,7 @@ fun PodcastGenreScreen(genreId: String, initialTitle: String, podcasts: DesktopP
 
     adding?.let { preset ->
         AddRssShowDialog(
-            podcasts = podcasts, preset = preset, playing = currentSongId, onDismiss = { adding = null },
+            podcasts = podcasts, preset = preset, onDismiss = { adding = null },
             onAdded = { show -> adding = null; onNavigate(Route.Podcast(show.id, show.title)) },
         )
     }

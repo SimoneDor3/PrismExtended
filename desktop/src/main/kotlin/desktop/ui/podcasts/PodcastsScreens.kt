@@ -113,8 +113,6 @@ fun PodcastsScreen(
     onPlayEpisode: (Song) -> Unit,
     onNavigate: (Route) -> Unit,
     modifier: Modifier = Modifier,
-    /** Whose account is on, to tell one from the next. */
-    account: String? = if (signedIn) "" else null,
 ) {
     val colors = PrismDesktopTheme.colors
     val spacing = PrismDesktopTheme.spacing
@@ -129,7 +127,7 @@ fun PodcastsScreen(
     // The address the Add dialog opens with: none typed yet, or a show's picked from the directory. Null when it's closed.
     var addingRss by remember { mutableStateOf<String?>(null) }
     // An episode in Continue listening isn't here too.
-    val fresh = rememberNewEpisodes(podcasts, account, currentSongId).filter { e -> resume.take(RESUME_SHOWN).none { it.song.id == e.id } }
+    val fresh = rememberNewEpisodes(podcasts).filter { e -> resume.take(RESUME_SHOWN).none { it.song.id == e.id } }
     var allFresh by remember { mutableStateOf(false) }
     val country = directoryCountry()
     val genres = rememberDirectoryGenres(podcasts)
@@ -410,7 +408,6 @@ fun PodcastsScreen(
         AddRssShowDialog(
             podcasts = podcasts,
             preset = preset,
-            playing = currentSongId,
             onDismiss = { addingRss = null },
             onAdded = { show ->
                 addingRss = null
@@ -888,7 +885,6 @@ fun AddRssShowDialog(
     onAdded: (RssShow) -> Unit,
     /** The feed of a show picked from the directory: there to see, and to add with one click. */
     preset: String = "",
-    playing: String? = null,
 ) {
     val scope = rememberCoroutineScope()
     var address by remember(preset) { mutableStateOf(preset) }
@@ -901,7 +897,7 @@ fun AddRssShowDialog(
         problem = null
         scope.launch {
             try {
-                val show = podcasts.addShow(address, playing)
+                val show = podcasts.addShow(address)
                 onAdded(show)
             } catch (e: RssException) {
                 problem = e.message

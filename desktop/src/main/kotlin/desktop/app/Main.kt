@@ -329,6 +329,7 @@ fun main(args: Array<String>) {
             }
             val player = remember { createPlayerController(net, settingsRepo, inner, ytm, loudness, heard, corrections, eqPresets, podcasts, dataDir, database, offline = offline, sing = singParts.sing).also { shutdown.player.set(it as? AutoCloseable) } }
             LaunchedEffect(player, offline) { offline.watch(player, this) }
+            LaunchedEffect(player, podcasts) { podcasts.playing = { player.state.value.current?.id } }
             // desktop/sing (B44, B45): Sing on the player's decks, and song recognition by the search box (the microphone
             // is opened only when the listener asks; fingerprints kept offline are looked up a little after start).
             DisposableEffect(player) {

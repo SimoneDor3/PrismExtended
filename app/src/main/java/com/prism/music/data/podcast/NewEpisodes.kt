@@ -1,10 +1,13 @@
 package com.prism.music.data.podcast
 
 import com.prism.music.data.model.Song
+import com.prism.music.data.prefs.AppSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -16,7 +19,8 @@ import kotlinx.coroutines.withContext
  * Shared with Prism for Windows as it is (desktop/build.gradle.kts), so it's given what it needs.
  */
 class NewEpisodes(
-    private val rss: RssPodcasts,
+    /** The shows added by RSS. Asked for off the main thread only: the first time reads their whole file. */
+    private val rss: () -> RssPodcasts,
     played: Flow<Set<String>>,
     /** YouTube Music's "New episodes" list. Asked only when signed in. */
     private val youtube: suspend () -> List<Song>,
@@ -30,30 +34,34 @@ class NewEpisodes(
     private var loadedAt = 0L
     private var loadedFor: String? = null
 
+    private val shows = flow { emitAll(withContext(Dispatchers.IO) { rss() }.shows) }
+
     /** Follows the shows themselves, so one just added (or removed) counts at once, and never lists another account's. */
-    val episodes: Flow<List<Song>> = combine(rss.shows, theirs, account, played) { shows, (whose, list), account, played ->
+    val episodes: Flow<List<Song>> = combine(shows, theirs, account, played) { shows, (whose, list), account, played ->
         // YouTube's rows carry no date to sort the two together by, so the feeds' (which do) go first.
         (recentRss(shows, System.currentTimeMillis()) + if (whose == account) list else emptyList()).filter { it.id !in played }
     }
 
     /**
      * Asks the feeds and YouTube again, when what's here is older than [STALE_MS] or for another [account] (null when
-     * signed out: YouTube isn't asked). A feed that can't answer keeps what it had.
+     * signed out: YouTube isn't asked). What can't answer keeps what it had, and YouTube is asked again the next time.
      */
     suspend fun refresh(account: String?) {
         this.account.value = account
         lock.withLock {
             val now = System.currentTimeMillis()
             if (now - loadedAt < STALE_MS && account == loadedFor) return
+            var answered = true
             withContext(Dispatchers.IO) {
                 // YouTube's answer shows as it comes, whatever the feeds take.
-                if (account != null) launch { theirs.value = account to runCatching { youtube() }.getOrDefault(emptyList()) }
+                if (account != null) launch { runCatching { youtube() }.onSuccess { theirs.value = account to it }.onFailure { answered = false } }
+                val rss = rss()
                 // ponytail: one feed after another; ask them together if someone with many shows finds this slow.
                 rss.shows.value.filter { now - it.refreshedAt > STALE_MS }.forEach { show ->
                     runCatching { rss.refresh(show.id, keep) }
                 }
             }
-            loadedAt = now
+            loadedAt = if (answered) now else 0L
             loadedFor = account
         }
     }
@@ -61,6 +69,9 @@ class NewEpisodes(
     companion object {
         private const val STALE_MS = 30 * 60_000L
         private const val RECENT_MS = 14 * 24 * 3_600_000L
+
+        /** Which account and channel is on, for [refresh]: names alone don't tell two apart. Null when signed out. */
+        fun accountKey(s: AppSettings): String? = if (!s.isLoggedIn) null else "${s.authUser} ${s.dataSyncId} ${s.accountEmail}"
 
         /** The feeds' episodes of the last [RECENT_MS], newest first. One with no date isn't known to be new. */
         internal fun recentRss(shows: List<RssShow>, now: Long): List<Song> = shows

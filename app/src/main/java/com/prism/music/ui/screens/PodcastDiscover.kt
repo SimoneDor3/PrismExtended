@@ -46,8 +46,7 @@ internal const val PODCAST_DIRECTORY = "Apple Podcasts"
 @Composable
 internal fun rememberNewEpisodes(): List<Song> {
     val c = LocalContainer.current
-    val s = LocalAppSettings.current
-    val account = if (s.isLoggedIn) "${s.accountName} ${s.accountEmail}" else null
+    val account = com.prism.music.data.podcast.NewEpisodes.accountKey(LocalAppSettings.current)
     LaunchedEffect(account) { c.scope.launch { runCatching { c.newEpisodes.refresh(account) } } }
     val episodes by c.newEpisodes.episodes.collectAsState(emptyList())
     return episodes

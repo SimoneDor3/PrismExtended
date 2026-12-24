@@ -170,8 +170,6 @@ fun PrismDesktopShell(
     val account = signIn?.account?.collectAsState()?.value
     // With a sign-in controller the account decides: Library, the sidebar's playlists and every "Sign in" follow it.
     val signedIn = if (signIn != null) account != null else isLoggedIn
-    /** Whose account is on, to tell one from the next; null when signed out. */
-    val accountKey = if (signedIn) "${account?.name} ${account?.email}" else null
     val openSignIn: () -> Unit = if (signIn != null) ({ navigator.navigate(Route.SignIn) }) else onSignIn
     val colors = PrismDesktopTheme.colors
     val scope = rememberCoroutineScope()
@@ -599,7 +597,7 @@ fun PrismDesktopShell(
                             newEpisodes = podcasts?.let { p ->
                                 { title ->
                                     desktop.ui.podcasts.NewEpisodesSection(
-                                        title, p, accountKey, playerState.current?.id,
+                                        title, p,
                                         onPlayEpisode = { ep -> player.playList(listOf(ep), 0, desktop.player.QueueSource(desktop.player.QueueSource.Kind.OTHER, ep.podcastId ?: ep.id)) },
                                         onNavigate = { navigator.navigate(it) },
                                     )
@@ -780,7 +778,6 @@ fun PrismDesktopShell(
                             desktop.ui.podcasts.PodcastsScreen(
                                 podcasts = podcasts,
                                 signedIn = signedIn,
-                                account = accountKey,
                                 currentSongId = playerState.current?.id,
                                 onPlayEpisode = { ep -> player.playList(listOf(ep), 0, desktop.player.QueueSource(desktop.player.QueueSource.Kind.OTHER, ep.podcastId ?: ep.id)) },
                                 onNavigate = { navigator.navigate(it) },
@@ -802,7 +799,6 @@ fun PrismDesktopShell(
                                 genreId = route.id,
                                 initialTitle = route.title,
                                 podcasts = podcasts,
-                                currentSongId = playerState.current?.id,
                                 onNavigate = { navigator.navigate(it) },
                             )
                         } else PlaceholderSectionScreen(title = route.title.ifBlank { com.prism.music.tr(com.prism.music.R.string.podcasts) }, subtitle = "", tag = "screen_podcast_genre")
