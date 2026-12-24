@@ -158,17 +158,27 @@ class PodcastDiscoverUiTest {
         } finally { gate.countDown() }
     }
 
-    @Test fun aFailedAnswerKeepsTheListAndIsAskedForAgain() = runBlocking {
+    @Test fun aFailedAnswerIsAskedForAgainSoonAndTheFeedsAreNot() = runBlocking {
+        DesktopPodcasts(tmp.root, PodcastSource.None, feedClient = client()).rss.add("https://example.invalid/dispatch.xml")
+        aged(tmp.root)
         var asked = 0
-        val flaky = object : PodcastSource by PodcastSource.None {
+        val feeds = AtomicInteger()
+        val down = object : PodcastSource by PodcastSource.None {
             override suspend fun newEpisodes(): List<Song> { if (asked++ == 0) throw java.io.IOException("offline"); return listOf(youtubes) }
         }
-        val podcasts = DesktopPodcasts(tmp.root, flaky, feedClient = client())
-        podcasts.refreshNewEpisodes("me").join()
-        podcasts.refreshNewEpisodes("me").join()
-        assertEquals(listOf("yt-1"), podcasts.newEpisodes.first().map { it.id })
-        podcasts.refreshNewEpisodes("me").join()
+        val rss = RssPodcasts(File(tmp.root, RssPodcasts.DIR), client(before = { feeds.incrementAndGet(); throw java.io.IOException("offline") }))
+        var clock = System.currentTimeMillis()
+        val list = NewEpisodes({ rss }, kotlinx.coroutines.flow.flowOf(emptySet()), { down.newEpisodes() }, { false }, now = { clock })
+        list.refresh("me")
+        list.refresh("me")
+        assertEquals("not at once", 1, asked)
+        clock += 31_000
+        list.refresh("me")
+        assertTrue(list.episodes.first().any { it.id == "yt-1" })
+        clock += 60_000
+        list.refresh("me")
         assertEquals("answered, so not asked again yet", 2, asked)
+        assertEquals("a feed that's down waits its half hour", 1, feeds.get())
     }
 
     @Test fun theEpisodeStartedMeanwhileOutlivesItsFeed() = runBlocking {
@@ -185,6 +195,7 @@ class PodcastDiscoverUiTest {
         val one = AppSettings(cookie = "SAPISID=x", accountName = "Same", dataSyncId = "1")
         assertEquals(null, NewEpisodes.accountKey(AppSettings()))
         assertTrue(NewEpisodes.accountKey(one) != NewEpisodes.accountKey(one.copy(dataSyncId = "2")))
+        assertEquals("its email filled in", NewEpisodes.accountKey(one), NewEpisodes.accountKey(one.copy(accountEmail = "a@example.invalid")))
     }
 
     @Test fun makingTheListDoesntReadTheShows() {
