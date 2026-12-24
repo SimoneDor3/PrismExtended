@@ -579,9 +579,12 @@ class AppContainer(val app: Application) {
         com.prism.music.data.podcast.NewEpisodes(
             rssPodcasts, episodes.played,
             youtube = { ytm.playlist(com.prism.music.data.innertube.YouTubeMusic.NEW_EPISODES).songs.filter { it.isEpisode } },
-            keep = { ep -> episodes.positionOf(ep) > 0 || player.currentSong.value?.id == ep },
+            keep = ::keepEpisode,
         )
     }
+
+    /** An episode to hold on to though its feed dropped it: one under way, or playing. */
+    fun keepEpisode(id: String): Boolean = episodes.positionOf(id) > 0 || player.currentSong.value?.id == id
     val library = LibraryRepository(this)
     /** Liked songs mirrored into a real YouTube Music playlist, when the listener turns that on. */
     val likedPlaylist = com.prism.music.data.LikedPlaylist(this)

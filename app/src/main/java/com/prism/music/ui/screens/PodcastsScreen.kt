@@ -81,14 +81,16 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.launch
 
 /** A search on the Podcasts page: null lists while it's asking. */
-private class PodcastSearch(
+private data class PodcastSearch(
     val query: String, val shows: List<PodcastItem>?, val episodes: List<Song>?,
     /** Shows the directory has for it, to add by their feeds. */
-    val directory: List<com.prism.music.data.podcast.DirectoryShow> = emptyList(),
+    val directory: List<com.prism.music.data.podcast.DirectoryShow>? = null,
 )
 
 /** How many new episodes the Podcasts page lists before its heading is tapped for the rest. */
 private const val NEW_SHOWN = 5
+/** How many episodes under way Continue listening lists. */
+private const val RESUME_SHOWN = 5
 
 /** What the Podcasts page shows: the account's shows and saved episodes (signed in), then YouTube Music's Podcasts page. */
 private class PodcastsHome(val yourShows: List<PodcastItem>, val saved: List<Song>, val shelves: List<Shelf>)
@@ -122,8 +124,8 @@ fun PodcastsScreen(bottomPadding: Dp) {
     // The address the Add dialog opens with: none typed yet, or a show's picked from the directory. Null when it's closed.
     var addingRss by remember { mutableStateOf<String?>(null) }
     val onSong: (SongItem) -> Unit = { playEpisode(c, it.song, tr(R.string.podcasts)) }
-    // An episode under way is in Continue listening, so not here too.
-    val fresh = rememberNewEpisodes().filter { e -> resume.none { it.song.id == e.id } }
+    // An episode in Continue listening isn't here too.
+    val fresh = rememberNewEpisodes().filter { e -> resume.take(RESUME_SHOWN).none { it.song.id == e.id } }
     var allFresh by remember { mutableStateOf(false) }
     val country = directoryCountry()
     val genres = rememberDirectoryGenres()
@@ -137,8 +139,11 @@ fun PodcastsScreen(bottomPadding: Dp) {
         coroutineScope {
             val shows = async { runCatching { c.ytm.search(q, com.prism.music.data.innertube.SearchFilter.PODCASTS).items.filterIsInstance<PodcastItem>() }.getOrNull() }
             val eps = async { runCatching { c.ytm.search(q, com.prism.music.data.innertube.SearchFilter.EPISODES).items.filterIsInstance<SongItem>().map { it.song } }.getOrNull() }
-            val listed = async { runCatching { c.podcastDirectory.search(q, country) }.getOrDefault(emptyList()) }
-            value = PodcastSearch(q, shows.await() ?: emptyList(), eps.await() ?: emptyList(), listed.await())
+            // Each side's results show as they come: either can take many seconds more than the other.
+            launch { val listed = com.prism.music.data.podcast.PodcastDirectory.orNone { c.podcastDirectory.search(q, country) }; value = value?.copy(directory = listed) }
+            val foundShows = shows.await() ?: emptyList()
+            val foundEps = eps.await() ?: emptyList()
+            value = value?.copy(shows = foundShows, episodes = foundEps)
         }
     }
 
@@ -147,26 +152,30 @@ fun PodcastsScreen(bottomPadding: Dp) {
             com.prism.music.ui.components.SearchField(query, tr(R.string.search_shows_and_episodes), { query = it }, Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
         }
         found?.let { f ->
+            val shows = f.shows.orEmpty()
+            val episodes = f.episodes.orEmpty()
+            val directory = f.directory.orEmpty()
+            val nothing = shows.isEmpty() && episodes.isEmpty() && directory.isEmpty() && genres.none { g -> (listOf(g) + g.sub).any { it.name.contains(f.query, ignoreCase = true) } }
             when {
-                f.shows == null || f.episodes == null -> item(key = "searching") { LoadingState() }
-                f.shows.isEmpty() && f.episodes.isEmpty() && f.directory.isEmpty() && genres.none { g -> (listOf(g) + g.sub).any { it.name.contains(f.query, ignoreCase = true) } } -> item(key = "none") {
+                nothing && (f.shows == null || f.episodes == null || f.directory == null) -> item(key = "searching") { LoadingState() }
+                nothing -> item(key = "none") {
                     EmptyState(PrismIcons.Podcasts, tr(R.string.nothing_found), tr(R.string.no_shows_or_episodes_for_try, f.query))
                 }
                 else -> {
                     // A genre by that name (a kind inside one too: "video games" is in Leisure), to open its page.
                     val named = genres.flatMap { listOf(it) + it.sub }.filter { it.name.contains(f.query, ignoreCase = true) }.take(4)
                     if (named.isNotEmpty()) item(key = "found-genres") { Column { GenreTiles(named) } }
-                    if (f.shows.isNotEmpty()) item(key = "found-shows") {
+                    if (shows.isNotEmpty()) item(key = "found-shows") {
                         SectionHeader(tr(R.string.shows))
-                        ItemCarousel(f.shows, { nav.open(it, onSong) })
+                        ItemCarousel(shows, { nav.open(it, onSong) })
                     }
-                    if (f.directory.isNotEmpty()) item(key = "found-directory") {
-                        DirectoryShows(tr(R.string.shows), f.directory) { addingRss = it.feedUrl }
+                    if (directory.isNotEmpty()) item(key = "found-directory") {
+                        DirectoryShows(tr(R.string.shows), directory) { addingRss = it.feedUrl }
                     }
-                    if (f.episodes.isNotEmpty()) {
+                    if (episodes.isNotEmpty()) {
                         item(key = "found-eps-h") { SectionHeader(tr(R.string.episodes)) }
                         // YouTube's search can list an episode twice: each row a key of its own (#330's kind).
-                        val eps = f.episodes.take(30)
+                        val eps = episodes.take(30)
                         val keys = com.prism.music.ui.components.rowKeys(eps) { "fe:" + it.id }
                         items(eps.size, key = { keys[it] }) { i ->
                             val song = eps[i]
@@ -179,7 +188,7 @@ fun PodcastsScreen(bottomPadding: Dp) {
         }
         if (resume.isNotEmpty()) {
             item(key = "resume-h") { SectionHeader(tr(R.string.continue_listening)) }
-            items(resume.take(5), key = { "r:" + it.song.id }) { e ->
+            items(resume.take(RESUME_SHOWN), key = { "r:" + it.song.id }) { e ->
                 EpisodeRow(
                     Episode(e.song, date = null, description = null, progress = e.fraction),
                     showShow = true,
@@ -454,7 +463,7 @@ internal fun AddRssShowDialog(preset: String, onDismiss: () -> Unit, onAdded: (c
             problem = null
             scope.launch {
                 try {
-                    val show = c.rssPodcastsReady().add(address)
+                    val show = c.rssPodcastsReady().add(address, c::keepEpisode)
                     // onAdded opens the show's page, and navigating has to happen on the main thread.
                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) { onAdded(show) }
                 } catch (e: com.prism.music.data.podcast.RssException) {

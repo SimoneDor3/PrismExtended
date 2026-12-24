@@ -100,11 +100,11 @@ class RssPodcasts(private val dir: File, private val client: OkHttpClient) {
     fun videoUrl(id: String): String? =
         show(id.substringBeforeLast(':'))?.episodes?.firstOrNull { it.id == id }?.videoUrl ?: goneVideos[id]
 
-    /** Reads the feed the listener pasted and keeps the show (one already here is brought up to date). Throws [RssException]. */
-    suspend fun add(address: String): RssShow = withContext(Dispatchers.IO) {
+    /** Reads the feed the listener pasted and keeps the show (one already here is brought up to date, as [refresh] does). Throws [RssException]. */
+    suspend fun add(address: String, keep: (String) -> Boolean = { false }): RssShow = withContext(Dispatchers.IO) {
         val url = RssGuard.feedAddress(address)
         val id = showId(url)
-        show(id)?.let { return@withContext refreshShow(it, keep = { false }, conditional = false) ?: it }
+        show(id)?.let { return@withContext refreshShow(it, keep, conditional = false) ?: it }
         if (_shows.value.size >= MAX_SHOWS) throw RssException(RssProblem.TOO_MANY_SHOWS)
         val feed = fetch(url, null, null, askedInsecure = address.trim().startsWith("http://", ignoreCase = true)) ?: throw RssException(RssProblem.NOT_A_FEED)
         val now = System.currentTimeMillis()

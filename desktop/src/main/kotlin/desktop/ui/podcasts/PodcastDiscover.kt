@@ -29,6 +29,7 @@ import com.prism.music.data.model.MoodItem
 import com.prism.music.data.model.Song
 import com.prism.music.data.podcast.DirectoryGenre
 import com.prism.music.data.podcast.DirectoryShow
+import com.prism.music.data.podcast.PodcastDirectory
 import com.prism.music.tr
 import desktop.podcasts.DesktopPodcasts
 import desktop.ui.components.MoodTile
@@ -43,10 +44,10 @@ import desktop.ui.theme.PrismDesktopTheme
 /** Whose directory the shows under a heading come from. A name, so the same in every language. */
 internal const val PODCAST_DIRECTORY = "Apple Podcasts"
 
-/** The listener's shows' new episodes, asked for when the page opens. */
+/** The listener's shows' new episodes, asked for when the page opens. [account]: whose is on, null when signed out. */
 @Composable
-internal fun rememberNewEpisodes(podcasts: DesktopPodcasts, signedIn: Boolean, playing: String?): List<Song> {
-    LaunchedEffect(podcasts, signedIn) { podcasts.refreshNewEpisodes(signedIn, playing) }
+internal fun rememberNewEpisodes(podcasts: DesktopPodcasts, account: String?, playing: String?): List<Song> {
+    LaunchedEffect(podcasts, account) { podcasts.refreshNewEpisodes(account, playing) }
     val episodes by podcasts.newEpisodes.collectAsState(emptyList())
     return episodes
 }
@@ -54,9 +55,9 @@ internal fun rememberNewEpisodes(podcasts: DesktopPodcasts, signedIn: Boolean, p
 /** New episodes on Home (added from Customize Home); its title opens Podcasts. With none, no section. */
 @Composable
 internal fun NewEpisodesSection(
-    title: String, podcasts: DesktopPodcasts, signedIn: Boolean, playing: String?, onPlayEpisode: (Song) -> Unit, onNavigate: (Route) -> Unit,
+    title: String, podcasts: DesktopPodcasts, account: String?, playing: String?, onPlayEpisode: (Song) -> Unit, onNavigate: (Route) -> Unit,
 ) {
-    val episodes = rememberNewEpisodes(podcasts, signedIn, playing).take(20)
+    val episodes = rememberNewEpisodes(podcasts, account, playing).take(20)
     SongShelf(title, null, episodes, "home_new_episodes", { list, i -> onPlayEpisode(list[i]) }, onNavigate, onOpen = { onNavigate(Route.Podcasts) })
 }
 
@@ -69,7 +70,7 @@ internal fun directoryCountry(): String = PrismDesktopTheme.settings.contentCoun
 internal fun rememberDirectoryGenres(podcasts: DesktopPodcasts): List<DirectoryGenre> {
     val country = directoryCountry()
     val genres by produceState(emptyList<DirectoryGenre>(), podcasts, country) {
-        value = runCatching { podcasts.directory.genres(country) }.getOrDefault(emptyList())
+        value = PodcastDirectory.orNone { podcasts.directory.genres(country) }
     }
     return genres
 }
@@ -80,7 +81,7 @@ private fun rememberTopShows(podcasts: DesktopPodcasts, genre: String?): List<Di
     val country = directoryCountry()
     val shows by produceState<List<DirectoryShow>?>(null, podcasts, country, genre) {
         value = null
-        value = runCatching { podcasts.directory.top(country, genre) }.getOrDefault(emptyList())
+        value = PodcastDirectory.orNone { podcasts.directory.top(country, genre) }
     }
     return shows
 }
@@ -134,7 +135,7 @@ internal fun PodcastDiscovery(podcasts: DesktopPodcasts, genres: List<DirectoryG
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PodcastGenreScreen(genreId: String, initialTitle: String, podcasts: DesktopPodcasts, onNavigate: (Route) -> Unit, modifier: Modifier = Modifier) {
+fun PodcastGenreScreen(genreId: String, initialTitle: String, podcasts: DesktopPodcasts, onNavigate: (Route) -> Unit, modifier: Modifier = Modifier, currentSongId: String? = null) {
     val spacing = PrismDesktopTheme.spacing
     val genres = rememberDirectoryGenres(podcasts)
     val genre = remember(genres, genreId) { genres.flatMap { listOf(it) + it.sub }.firstOrNull { it.id == genreId } }
@@ -168,7 +169,7 @@ fun PodcastGenreScreen(genreId: String, initialTitle: String, podcasts: DesktopP
 
     adding?.let { preset ->
         AddRssShowDialog(
-            podcasts = podcasts, preset = preset, onDismiss = { adding = null },
+            podcasts = podcasts, preset = preset, playing = currentSongId, onDismiss = { adding = null },
             onAdded = { show -> adding = null; onNavigate(Route.Podcast(show.id, show.title)) },
         )
     }

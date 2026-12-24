@@ -55,6 +55,7 @@ import com.prism.music.data.model.PodcastItem
 import com.prism.music.data.model.PodcastPage
 import com.prism.music.data.model.Song
 import com.prism.music.data.podcast.DirectoryShow
+import com.prism.music.data.podcast.PodcastDirectory
 import com.prism.music.data.podcast.EpisodeSearch
 import com.prism.music.data.podcast.RssException
 import com.prism.music.data.podcast.RssShow
@@ -73,7 +74,6 @@ import desktop.ui.state.Route
 import desktop.ui.theme.PrismDesktopTheme
 import desktop.ui.theme.PrismIcons
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -98,6 +98,8 @@ private data class PodcastSearchState(
 
 /** How many new episodes the page lists before "Show more". */
 private const val NEW_SHOWN = 5
+/** How many episodes under way Continue listening lists. */
+private const val RESUME_SHOWN = 5
 
 /**
  * Podcasts hub (B10): episode/show search, continue listening, RSS shows (with add dialog),
@@ -111,6 +113,8 @@ fun PodcastsScreen(
     onPlayEpisode: (Song) -> Unit,
     onNavigate: (Route) -> Unit,
     modifier: Modifier = Modifier,
+    /** Whose account is on, to tell one from the next. */
+    account: String? = if (signedIn) "" else null,
 ) {
     val colors = PrismDesktopTheme.colors
     val spacing = PrismDesktopTheme.spacing
@@ -124,8 +128,8 @@ fun PodcastsScreen(
     var query by remember { mutableStateOf("") }
     // The address the Add dialog opens with: none typed yet, or a show's picked from the directory. Null when it's closed.
     var addingRss by remember { mutableStateOf<String?>(null) }
-    // An episode under way is in Continue listening, so not here too.
-    val fresh = rememberNewEpisodes(podcasts, signedIn, currentSongId).filter { e -> resume.none { it.song.id == e.id } }
+    // An episode in Continue listening isn't here too.
+    val fresh = rememberNewEpisodes(podcasts, account, currentSongId).filter { e -> resume.take(RESUME_SHOWN).none { it.song.id == e.id } }
     var allFresh by remember { mutableStateOf(false) }
     val country = directoryCountry()
     val genres = rememberDirectoryGenres(podcasts)
@@ -142,34 +146,36 @@ fun PodcastsScreen(
             )
     }
 
-    val searchState by produceState<PodcastSearchState?>(null, query, rssShows, podcasts, country) {
-        val q = query.trim()
-        if (q.length < 2) {
+    val asked = query.trim()
+    // What the shows added have for it. Apart from the search: a feed refreshed meanwhile mustn't start that again.
+    val localShows = remember(asked, rssShows) {
+        if (asked.length < 2) emptyList() else rssShows.filter { it.title.contains(asked, ignoreCase = true) || it.author?.contains(asked, ignoreCase = true) == true }
+            .map { PodcastItem(it.id, it.title, it.author.orEmpty(), it.image) }
+    }
+    val localEps = remember(asked, rssShows) {
+        if (asked.length < 2) emptyList() else rssShows.flatMap { show ->
+            show.episodes
+                .filter { it.title.contains(asked, ignoreCase = true) || it.description?.contains(asked, ignoreCase = true) == true }
+                .map { it.song(show) }
+        }
+    }
+    val found by produceState<PodcastSearchState?>(null, asked, podcasts, country) {
+        if (asked.length < 2) {
             value = null
             return@produceState
         }
-        val localShows = rssShows
-            .filter { it.title.contains(q, ignoreCase = true) || it.author?.contains(q, ignoreCase = true) == true }
-            .map { PodcastItem(it.id, it.title, it.author.orEmpty(), it.image) }
-        val localEps = rssShows.flatMap { show ->
-            show.episodes
-                .filter { it.title.contains(q, ignoreCase = true) || it.description?.contains(q, ignoreCase = true) == true }
-                .map { it.song(show) }
-        }
-        value = PodcastSearchState(q, loading = true, shows = localShows, episodes = localEps)
+        value = PodcastSearchState(asked, loading = true)
         delay(250)
-        // The directory's shows go up as they come: YouTube Music can take many seconds more.
-        val (youtube, listed) = coroutineScope {
-            val listed = async {
-                runCatching { podcasts.directory.search(q, country) }.onFailure { if (it is CancellationException) throw it }.getOrDefault(emptyList())
-                    .also { value = value?.copy(directory = it) }
-            }
-            podcasts.search(q) to listed.await()
+        // YouTube's results and the directory's show as they come: either can take many seconds more than the other.
+        coroutineScope {
+            launch { val listed = PodcastDirectory.orNone { podcasts.directory.search(asked, country) }; value = value?.copy(directory = listed) }
+            val (ytShows, ytEps) = podcasts.search(asked)
+            value = value?.copy(shows = ytShows.orEmpty(), episodes = ytEps.orEmpty())
         }
-        val (ytShows, ytEps) = youtube
-        val allShows = (localShows + ytShows.orEmpty()).distinctBy { it.id }
-        val allEps = (localEps + ytEps.orEmpty()).distinctBy { it.id }
-        value = PodcastSearchState(q, loading = false, shows = allShows, episodes = allEps, directory = listed)
+        value = value?.copy(loading = false)
+    }
+    val searchState = found?.let { f ->
+        f.copy(shows = (localShows + f.shows).distinctBy { it.id }, episodes = (localEps + f.episodes).distinctBy { it.id })
     }
 
     Column(
@@ -275,7 +281,7 @@ fun PodcastsScreen(
                 if (resume.isNotEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.testTag("podcasts_continue")) {
                         SectionTitle(tr(R.string.continue_listening))
-                        resume.take(5).forEach { entry ->
+                        resume.take(RESUME_SHOWN).forEach { entry ->
                             androidx.compose.runtime.key(entry.song.id) {
                                 EpisodeRow(
                                     episode = Episode(entry.song, date = null, description = null, progress = entry.fraction),
@@ -404,6 +410,7 @@ fun PodcastsScreen(
         AddRssShowDialog(
             podcasts = podcasts,
             preset = preset,
+            playing = currentSongId,
             onDismiss = { addingRss = null },
             onAdded = { show ->
                 addingRss = null
@@ -881,6 +888,7 @@ fun AddRssShowDialog(
     onAdded: (RssShow) -> Unit,
     /** The feed of a show picked from the directory: there to see, and to add with one click. */
     preset: String = "",
+    playing: String? = null,
 ) {
     val scope = rememberCoroutineScope()
     var address by remember(preset) { mutableStateOf(preset) }
@@ -893,7 +901,7 @@ fun AddRssShowDialog(
         problem = null
         scope.launch {
             try {
-                val show = podcasts.rss.add(address)
+                val show = podcasts.addShow(address, playing)
                 onAdded(show)
             } catch (e: RssException) {
                 problem = e.message

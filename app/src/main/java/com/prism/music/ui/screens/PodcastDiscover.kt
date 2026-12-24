@@ -26,6 +26,7 @@ import com.prism.music.data.model.MoodItem
 import com.prism.music.data.model.Song
 import com.prism.music.data.podcast.DirectoryGenre
 import com.prism.music.data.podcast.DirectoryShow
+import com.prism.music.data.podcast.PodcastDirectory
 import com.prism.music.data.prefs.HomeSectionConfig
 import com.prism.music.tr
 import com.prism.music.ui.LocalNavigator
@@ -45,7 +46,9 @@ internal const val PODCAST_DIRECTORY = "Apple Podcasts"
 @Composable
 internal fun rememberNewEpisodes(): List<Song> {
     val c = LocalContainer.current
-    LaunchedEffect(Unit) { c.scope.launch { runCatching { c.newEpisodes.refresh(c.settings.current.isLoggedIn) } } }
+    val s = LocalAppSettings.current
+    val account = if (s.isLoggedIn) "${s.accountName} ${s.accountEmail}" else null
+    LaunchedEffect(account) { c.scope.launch { runCatching { c.newEpisodes.refresh(account) } } }
     val episodes by c.newEpisodes.episodes.collectAsState(emptyList())
     return episodes
 }
@@ -85,7 +88,7 @@ internal fun rememberDirectoryGenres(): List<DirectoryGenre> {
     val c = LocalContainer.current
     val country = directoryCountry()
     val genres by produceState(emptyList<DirectoryGenre>(), country) {
-        value = runCatching { c.podcastDirectory.genres(country) }.getOrDefault(emptyList())
+        value = PodcastDirectory.orNone { c.podcastDirectory.genres(country) }
     }
     return genres
 }
@@ -110,7 +113,7 @@ private fun GenreChart(genre: String?, onPick: (DirectoryShow) -> Unit) {
     val c = LocalContainer.current
     val country = directoryCountry()
     val shows by produceState(emptyList<DirectoryShow>(), country, genre) {
-        value = runCatching { c.podcastDirectory.top(country, genre) }.getOrDefault(emptyList())
+        value = PodcastDirectory.orNone { c.podcastDirectory.top(country, genre) }
     }
     if (shows.isNotEmpty()) DirectoryShows(tr(R.string.podcast_top_shows), shows, onPick)
 }
@@ -148,7 +151,7 @@ fun PodcastGenreScreen(id: String, bottomPadding: Dp) {
     val c = LocalContainer.current
     val country = directoryCountry()
     val shows by produceState(emptyList<DirectoryShow>(), country, id) {
-        value = runCatching { c.podcastDirectory.top(country, id) }.getOrDefault(emptyList())
+        value = PodcastDirectory.orNone { c.podcastDirectory.top(country, id) }
     }
     SubPage(genre?.name ?: tr(R.string.podcasts), bottomPadding, subtitle = PODCAST_DIRECTORY) {
         // A genre with kinds inside it: its chart in a row, as on the Podcasts page, then the kinds to go into.

@@ -15,13 +15,19 @@ import com.prism.music.data.podcast.NewEpisodes
 import com.prism.music.data.podcast.PodcastDirectory
 import com.prism.music.data.podcast.RssGuard
 import com.prism.music.data.podcast.RssPodcasts
+import com.prism.music.data.podcast.RssShow
 import desktop.player.TrackOpener
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import java.io.File
 
@@ -87,18 +93,29 @@ class DesktopPodcasts(
     val directory = PodcastDirectory(feedClient)
 
     @Volatile private var playing: String? = null
+    /** An episode to hold on to though its feed dropped it: one under way, or playing. */
+    private fun keep(id: String) = progress.positionOf(id) > 0 || playing == id
+
+    /** Adds a show by its feed, or brings one already here up to date. Throws RssException. */
+    suspend fun addShow(address: String, playing: String?): RssShow {
+        this.playing = playing
+        return rss.add(address, ::keep)
+    }
+
+    /** Not a page's: leaving the page doesn't cut a refresh short. */
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val fresh = NewEpisodes(
         rss, progress.played,
         youtube = { source.newEpisodes() },
-        keep = { progress.positionOf(it) > 0 || playing == it },
+        keep = ::keep,
     )
     /** The listener's shows' new episodes, without the ones played (Podcasts', and Home's section). */
     val newEpisodes: Flow<List<Song>> = fresh.episodes
 
-    /** Asks the feeds and, [signedIn], YouTube for new episodes, when it's time to. [playing]: the song on now. */
-    suspend fun refreshNewEpisodes(signedIn: Boolean, playing: String?) {
+    /** Asks the feeds and, for an [account] (null when signed out), YouTube for new episodes, when it's time to. [playing]: the song on now. */
+    fun refreshNewEpisodes(account: String?, playing: String?): Job {
         this.playing = playing
-        fresh.refresh(signedIn)
+        return scope.launch { fresh.refresh(account) }
     }
 
     private val _speed = MutableStateFlow(1f)
