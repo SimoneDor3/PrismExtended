@@ -362,6 +362,7 @@ fn song(id: String, title: String) -> Song {
         is_episode: false,
         podcast_id: None,
         is_upload: false,
+        unavailable: false,
     }
 }
 
@@ -622,6 +623,7 @@ pub fn responsive(r: &Obj) -> Option<BrowseItem> {
         song.is_video = is_video;
         song.is_upload = vt.as_deref() == Some(UPLOAD);
         song.explicit = is_explicit(r);
+        song.unavailable = is_unavailable(r);
         return Some(BrowseItem::Song {
             song,
             plays: plays.filter(|n| *n > 0),
@@ -649,6 +651,7 @@ pub fn responsive(r: &Obj) -> Option<BrowseItem> {
             title,
             subtitle,
             thumb,
+            is_owned(r),
         )),
         Some(PODCAST) => Some(BrowseItem::Podcast {
             id: browse_id,
@@ -669,7 +672,40 @@ fn artist(id: String, title: String, subtitle: String, thumbnail: Option<String>
     }
 }
 
-fn playlist(id: String, title: String, subtitle: String, thumbnail: Option<String>) -> BrowseItem {
+/// A greyed-out row, or one whose play button is disabled (`Parser.kt`, `unavailable`).
+fn is_unavailable(r: &Obj) -> bool {
+    s(r, &["musicItemRendererDisplayPolicy"]).as_deref()
+        == Some("MUSIC_ITEM_RENDERER_DISPLAY_POLICY_GREY_OUT")
+        || s(
+            r,
+            &[
+                "overlay",
+                "musicItemThumbnailOverlayRenderer",
+                "content",
+                "musicPlayButtonRenderer",
+                "disabled",
+            ],
+        )
+        .as_deref()
+            == Some("true")
+}
+
+/// The account's own playlists carry edit or delete in their menu; saved ones don't (`Parser.kt`, `isOwnedPlaylist`).
+fn is_owned(r: &Obj) -> bool {
+    r.get("menu").filter(|m| m.is_object()).is_some_and(|m| {
+        ["deletePlaylistEndpoint", "playlistEditorEndpoint"]
+            .iter()
+            .any(|k| find_first(m, k).is_some())
+    })
+}
+
+fn playlist(
+    id: String,
+    title: String,
+    subtitle: String,
+    thumbnail: Option<String>,
+    owned: bool,
+) -> BrowseItem {
     BrowseItem::Playlist {
         id,
         title,
@@ -678,6 +714,7 @@ fn playlist(id: String, title: String, subtitle: String, thumbnail: Option<Strin
         is_mix: false,
         seed_video_id: None,
         params: None,
+        owned,
     }
 }
 
@@ -731,6 +768,7 @@ pub fn card(r: &Obj) -> Option<BrowseItem> {
             title,
             subtitle,
             thumb,
+            is_owned(r),
         )),
         _ => None,
     }
@@ -765,6 +803,7 @@ pub fn two_row(r: &Obj) -> Option<BrowseItem> {
                     is_mix: true,
                     seed_video_id: id,
                     params: str_at(Some(w), &["params"]),
+                    owned: false,
                 });
             }
         }
@@ -795,6 +834,7 @@ pub fn two_row(r: &Obj) -> Option<BrowseItem> {
             is_mix: true,
             seed_video_id: None,
             params: str_at(Some(w), &["params"]),
+            owned: false,
         });
     }
     let browse_id = str_at(nav, &["browseEndpoint", "browseId"])?;
@@ -835,6 +875,7 @@ pub fn two_row(r: &Obj) -> Option<BrowseItem> {
             title,
             subtitle,
             thumb,
+            is_owned(r),
         )),
         _ => None,
     }

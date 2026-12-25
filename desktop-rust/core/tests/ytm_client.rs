@@ -469,6 +469,51 @@ async fn s0_4_a_visitor_id_the_session_holds_is_kept() {
     assert_eq!(c.visitor_data(), "VISITOR");
 }
 
+// ---------------------------------------------------------------- the 403 rule (InnerTube.kt, retryOnce403)
+
+#[tokio::test]
+async fn a_403_reads_the_page_again_as_the_account_and_asks_once_more() {
+    let s = serve(&[(403, "{}"), (200, r#"{"ok":1}"#), (200, "{}")], PAGE);
+    let saved = Arc::new(Mutex::new(Vec::new()));
+    let log = Arc::clone(&saved);
+    let c = client_for(&s, Some(session()), en()).with_visitor_saver(Arc::new(move |v: &str| {
+        log.lock().unwrap().push(v.to_owned());
+    }));
+    assert_eq!(c.post(&home()).await.expect("the second answer")["ok"], 1);
+    c.post(&home()).await.expect("later requests");
+    let gets = s.gets();
+    assert_eq!(gets.len(), 2, "the start's reading, and one after the 403");
+    assert_eq!(gets[0].header("cookie"), None);
+    let cookie = format!("SAPISID={SECRET}");
+    assert_eq!(gets[1].header("cookie"), Some(cookie.as_str()));
+    let visitors: Vec<_> = s
+        .posts()
+        .iter()
+        .map(|p| p.header("x-goog-visitor-id").map(str::to_owned))
+        .collect();
+    let of = |v: &str| Some(v.to_owned());
+    assert_eq!(visitors, [of("VISITOR"), of("FETCHEDV"), of("FETCHEDV")]);
+    assert_eq!(*saved.lock().unwrap(), ["FETCHEDV"]);
+}
+
+#[tokio::test]
+async fn a_second_403_stands_and_the_page_is_not_read_again_at_once() {
+    let no = r#"{"error":{"message":"nope"}}"#;
+    let s = serve(&[(403, no), (403, no), (403, no), (403, no)], PAGE);
+    let c = client_for(&s, Some(session()), en());
+    for r in [
+        c.post_raw(&home()).await,
+        c.post_anonymous_raw(&home()).await,
+    ] {
+        match r {
+            Err(e @ YtError::Http { status: 403, .. }) => no_secret(&e),
+            other => panic!("{other:?}"),
+        }
+    }
+    assert_eq!(s.posts().len(), 4, "each asked twice");
+    assert_eq!(s.gets().len(), 2, "the refused requests share one reading");
+}
+
 #[tokio::test]
 async fn s0_4_requests_that_arrive_together_fetch_once() {
     let s = serve(&[(200, "{}"), (200, "{}"), (200, "{}"), (200, "{}")], PAGE);

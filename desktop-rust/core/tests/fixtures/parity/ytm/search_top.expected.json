@@ -25,7 +25,8 @@
                 "explicit": false,
                 "is_episode": false,
                 "podcast_id": null,
-                "is_upload": false
+                "is_upload": false,
+                "unavailable": false
             },
             "plays": 10000000
         },
@@ -50,7 +51,8 @@
                 "explicit": false,
                 "is_episode": false,
                 "podcast_id": null,
-                "is_upload": false
+                "is_upload": false,
+                "unavailable": false
             },
             "plays": 2000000000
         }

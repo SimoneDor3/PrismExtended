@@ -257,6 +257,7 @@ fn a_song() -> Song {
         is_episode: false,
         podcast_id: Some("MPSP1".into()),
         is_upload: true,
+        unavailable: false,
     }
 }
 
@@ -267,7 +268,7 @@ fn s0_4_model_song_serialises_every_field_in_snake_case() {
         json!({ "id": "v1", "title": "Title",
             "artists": [ { "name": "A", "id": "UC1" }, { "name": "B", "id": null } ],
             "album": { "title": "Alb", "id": null }, "duration_sec": 190, "thumbnail": null,
-            "is_video": true, "explicit": false, "is_episode": false, "podcast_id": "MPSP1", "is_upload": true })
+            "is_video": true, "explicit": false, "is_episode": false, "podcast_id": "MPSP1", "is_upload": true, "unavailable": false })
     );
 }
 
@@ -306,10 +307,11 @@ fn s0_4_model_browse_items_carry_a_kind_tag() {
             thumbnail: Some("u".into()),
             is_mix: true,
             seed_video_id: Some("v".into()),
-            params: None
+            params: None,
+            owned: false,
         }),
         json!({ "kind": "playlist", "id": "p", "title": "t", "subtitle": "s", "thumbnail": "u",
-            "is_mix": true, "seed_video_id": "v", "params": null })
+            "is_mix": true, "seed_video_id": "v", "params": null, "owned": false })
     );
     assert_eq!(
         to_json(&BrowseItem::Artist {
@@ -353,6 +355,7 @@ fn s0_4_model_id_and_title_of_each_kind() {
             is_mix: false,
             seed_video_id: None,
             params: None,
+            owned: false,
         },
         BrowseItem::Artist {
             id: "ar".into(),
@@ -622,7 +625,7 @@ fn s0_4_parser_responsive_reads_a_song_row() {
         json!({ "kind": "song", "plays": 189_000_000, "song": {
             "id": "v1", "title": "Title", "artists": [ { "name": "Artist", "id": "UCa" } ],
             "album": { "title": "Album", "id": "MPREb_x" }, "duration_sec": 190, "thumbnail": "big",
-            "is_video": false, "explicit": true, "is_episode": false, "podcast_id": null, "is_upload": false } })
+            "is_video": false, "explicit": true, "is_episode": false, "podcast_id": null, "is_upload": false, "unavailable": false } })
     );
 }
 
@@ -815,7 +818,7 @@ fn s0_4_parser_two_row_reads_the_browse_kinds() {
     assert_eq!(
         pl,
         json!({ "kind": "playlist", "id": "PLroad", "title": "Title", "subtitle": "Playlist • Me", "thumbnail": null,
-            "is_mix": false, "seed_video_id": null, "params": null })
+            "is_mix": false, "seed_video_id": null, "params": null, "owned": false })
     );
     // No page type: a VL, RD or PL browse id is a playlist (only a leading VL is dropped); anything else is nothing.
     for (id, want) in [
@@ -870,7 +873,7 @@ fn s0_4_parser_two_row_stations_and_mixes() {
     assert_eq!(
         station,
         json!({ "kind": "playlist", "id": "RDEM1", "title": "Mix", "subtitle": "Station • Some Band", "thumbnail": null,
-            "is_mix": true, "seed_video_id": null, "params": "wAEB" })
+            "is_mix": true, "seed_video_id": null, "params": "wAEB", "owned": false })
     );
     let seeded = two_row(&base(
         "Station",
@@ -934,7 +937,7 @@ fn s0_4_parser_card_reads_an_artist_a_song_and_a_video() {
         json!({ "kind": "song", "plays": null, "song": {
             "id": "v1", "title": "Card Song", "artists": [ { "name": "Artist", "id": "UCa" } ],
             "album": { "title": "Album", "id": "MPREb_1" }, "duration_sec": 190, "thumbnail": null,
-            "is_video": false, "explicit": false, "is_episode": false, "podcast_id": null, "is_upload": false } })
+            "is_video": false, "explicit": false, "is_episode": false, "podcast_id": null, "is_upload": false, "unavailable": false } })
     );
     let video = json!({ "title": { "runs": [ { "text": "A Video", "navigationEndpoint": watch("v2", OMV) } ] },
         "subtitle": { "runs": [ run("Video"), run(" • "), run("Black Gryph0n & Baasik"), run(" • "), run("52M views"), run(" • "), run("2:44") ] } });

@@ -7,7 +7,8 @@
         "thumbnail": "https://example.test/road-big",
         "is_mix": false,
         "seed_video_id": null,
-        "params": null
+        "params": null,
+        "owned": false
     },
     {
         "kind": "playlist",
@@ -17,7 +18,8 @@
         "thumbnail": null,
         "is_mix": false,
         "seed_video_id": null,
-        "params": null
+        "params": null,
+        "owned": false
     },
     {
         "kind": "playlist",
@@ -27,7 +29,8 @@
         "thumbnail": null,
         "is_mix": true,
         "seed_video_id": null,
-        "params": "wAEB"
+        "params": "wAEB",
+        "owned": false
     },
     {
         "kind": "playlist",
@@ -37,7 +40,8 @@
         "thumbnail": null,
         "is_mix": false,
         "seed_video_id": null,
-        "params": null
+        "params": null,
+        "owned": false
     },
     {
         "kind": "playlist",
@@ -47,6 +51,40 @@
         "thumbnail": null,
         "is_mix": true,
         "seed_video_id": null,
-        "params": "wAEB8gECGAE%3D"
+        "params": "wAEB8gECGAE%3D",
+        "owned": false
+    },
+    {
+        "kind": "playlist",
+        "id": "PLowned0",
+        "title": "My List",
+        "subtitle": "Playlist • Me",
+        "thumbnail": "https://example.test/road-big",
+        "is_mix": false,
+        "seed_video_id": null,
+        "params": null,
+        "owned": true
+    },
+    {
+        "kind": "playlist",
+        "id": "PLowned1",
+        "title": "My Edited List",
+        "subtitle": "Playlist • Me",
+        "thumbnail": "https://example.test/road-big",
+        "is_mix": false,
+        "seed_video_id": null,
+        "params": null,
+        "owned": true
+    },
+    {
+        "kind": "playlist",
+        "id": "PLowned2",
+        "title": "A Saved List",
+        "subtitle": "Playlist • Me",
+        "thumbnail": "https://example.test/road-big",
+        "is_mix": false,
+        "seed_video_id": null,
+        "params": null,
+        "owned": false
     }
 ]

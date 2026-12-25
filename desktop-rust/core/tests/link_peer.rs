@@ -428,7 +428,7 @@ fn vector_private(i: usize) -> [u8; 32] {
 
 /// A hello line as raw JSON, for the malformed cases.
 fn hello_json(version: i32, key: &str, nonce: &str) -> String {
-    json!({"t": "hello", "name": "Pixel", "device": "phone-1", "version": version, "key": key, "nonce": nonce, "tv": false})
+    json!({"t": "hello", "name": "Pixel", "device": "phone-1", "version": version, "key": key, "nonce": nonce, "tv": false, "kind": "phone"})
         .to_string()
 }
 

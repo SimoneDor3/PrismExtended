@@ -13,7 +13,7 @@ Proof:
 
 It began before upstream had a Windows app. The owner is considering finishing it, to port the Android experience in
 Rust and to try this version of Chef. The plan is `product-desktop/build/mvp/plan.md` on `feat/desktop-app`: M0 and M1
-are done, M2 (Listen) is next. Upstream now uses `desktop/` too, so the Rust app needs another folder.
+are done, M2 (Listen) is next. It lives in `desktop-rust/`, since upstream's own Windows app is in `desktop/`.
 
 ## Out for now
 
@@ -23,6 +23,7 @@ New features in the Kotlin Windows app beyond podcasts.
 
 - JDK 17 for `:core` and the Windows app (Gradle toolchain), Android SDK 37.
 - Android: `./gradlew testDebugUnitTest`; a copy beside the real app: `./gradlew assembleDebug -PsideBySide`.
+- Rust, in `desktop-rust/`: `cargo test --workspace --locked`, `cargo clippy --workspace --all-targets --locked -- -D warnings`.
 - Windows: `./gradlew -p desktop :test`, `./gradlew -p desktop run`. `-Pprism.data=<folder>` keeps it off your real data.
 - On JDK 21.0.5 the Sing engine's tests crash the test JVM (its old `msvcp140.dll`); `SingEngineTest` and
   `shippedFfmpegTest` need another JDK.

@@ -307,7 +307,7 @@ fn closed_within(s: &mut TcpStream, within: Duration) -> bool {
 }
 
 fn hello_line(name: &str, device: &str, key: &str, nonce: &str, tv: bool) -> String {
-    json!({"t": "hello", "name": name, "device": device, "version": 2, "key": key, "nonce": nonce, "tv": tv})
+    json!({"t": "hello", "name": name, "device": device, "version": 2, "key": key, "nonce": nonce, "tv": tv, "kind": "phone"})
         .to_string()
 }
 

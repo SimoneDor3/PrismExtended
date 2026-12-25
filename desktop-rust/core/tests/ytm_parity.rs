@@ -269,7 +269,7 @@ const PORTED: [(&str, &str); 6] = [
 #[test]
 fn sources_unchanged() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../app/src/main/java/com/prism/music/data");
+        .join("../../core/src/main/kotlin/com/prism/music/data");
     let pinned = read_value(&parity_dir().join("sources.json"));
     let mut changed = Vec::new();
     for (key, path) in PORTED {

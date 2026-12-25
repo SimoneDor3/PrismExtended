@@ -301,11 +301,8 @@ impl Accounts {
         if st.epoch != epoch {
             return;
         }
-        let Some(s) = st
-            .session
-            .as_mut()
-            .filter(|s| s.visitor_data.trim().is_empty())
-        else {
+        // The client gives one only when the session had none, or YouTube refused the one it had.
+        let Some(s) = st.session.as_mut() else {
             return;
         };
         s.visitor_data = visitor.to_owned();

@@ -48,7 +48,7 @@ class LinkVectorsTest {
         else -> error("not a JSON value: $v")
     }
 
-    /** The transcript string, as [HandoffPeer] builds it (it's private there: called by reflection, never copied). */
+    /** The transcript string, as [HandoffPeer] builds it with a side that says no kind (1.9.0): Rust's PC says none, so it pairs as an older TV. */
     private fun transcript(callerDevice: String, receiverDevice: String, callerKey: String, receiverKey: String, callerNonce: String, receiverNonce: String, callerTv: Boolean, receiverTv: Boolean): String {
         val local = object : HandoffLocal {
             override val name = "vectors"
@@ -61,12 +61,7 @@ class LinkVectorsTest {
             override fun takeOver(s: HandoffSnapshot, from: String): String? = null
             override fun stepAside() = Unit
         }
-        val m = HandoffPeer::class.java.getDeclaredMethod(
-            "transcript",
-            String::class.java, String::class.java, String::class.java, String::class.java, String::class.java, String::class.java,
-            Boolean::class.javaPrimitiveType, Boolean::class.javaPrimitiveType,
-        ).apply { isAccessible = true }
-        return m.invoke(HandoffPeer(local), callerDevice, receiverDevice, callerKey, receiverKey, callerNonce, receiverNonce, callerTv, receiverTv) as String
+        return HandoffPeer(local).transcript(callerDevice, receiverDevice, callerKey, receiverKey, callerNonce, receiverNonce, callerTv, receiverTv)
     }
 
     private fun x25519(): JsonObject {

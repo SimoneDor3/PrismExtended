@@ -268,7 +268,7 @@ fn edge_locale_never_panics_and_always_gives_a_valid_pair() {
 
 #[tokio::test]
 async fn edge_other_statuses_are_one_request_with_the_status_kept() {
-    for status in [401u16, 403, 429, 500, 503] {
+    for status in [401u16, 429, 500, 503] {
         let s = serve(vec![full(status, r#"{"error":{"message":"nope"}}"#)]);
         let c = client_for(&s);
         match c.post(&home()).await {

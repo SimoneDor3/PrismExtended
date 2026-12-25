@@ -23,7 +23,8 @@
             "explicit": false,
             "is_episode": false,
             "podcast_id": null,
-            "is_upload": true
+            "is_upload": true,
+            "unavailable": false
         },
         {
             "id": "Dtffhy8WJgw",
@@ -41,7 +42,8 @@
             "explicit": false,
             "is_episode": false,
             "podcast_id": null,
-            "is_upload": true
+            "is_upload": true,
+            "unavailable": false
         }
     ],
     "rows": 3,

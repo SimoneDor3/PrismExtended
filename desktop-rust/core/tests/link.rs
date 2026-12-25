@@ -78,8 +78,17 @@ fn hex(b: &[u8]) -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
 }
 
+/// The line as JSON, without what 1.9.0 added for phone/desktop sync (M6) when it says nothing: the PC doesn't write
+/// those fields, and the phone reads a missing one as exactly that.
 fn json(line: &str) -> Value {
-    serde_json::from_str(line).unwrap_or_else(|e| panic!("not JSON ({e}): {line}"))
+    let mut v: Value =
+        { serde_json::from_str(line).unwrap_or_else(|e| panic!("not JSON ({e}): {line}")) };
+    if let Some(o) = v.as_object_mut() {
+        o.retain(|k, x| {
+            !(k == "kind" && x == "" || (k == "sync" || k == "ack") && x == &Value::Bool(false))
+        });
+    }
+    v
 }
 
 // ------------------------------------------------------------------------------------------------ X25519, HKDF, proofs

@@ -19,7 +19,8 @@
             "explicit": false,
             "is_episode": false,
             "podcast_id": null,
-            "is_upload": false
+            "is_upload": false,
+            "unavailable": false
         },
         {
             "id": "pl000000002",
@@ -41,7 +42,8 @@
             "explicit": false,
             "is_episode": false,
             "podcast_id": null,
-            "is_upload": false
+            "is_upload": false,
+            "unavailable": false
         },
         {
             "id": "pl000000001",
@@ -62,7 +64,8 @@
             "explicit": false,
             "is_episode": false,
             "podcast_id": null,
-            "is_upload": false
+            "is_upload": false,
+            "unavailable": false
         }
     ],
     "next": "PLTOKEN"

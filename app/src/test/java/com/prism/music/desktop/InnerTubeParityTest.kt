@@ -70,7 +70,7 @@ class InnerTubeParityTest {
         "album" to s.album?.let { obj("title" to it.title, "id" to it.id) },
         "duration_sec" to s.durationSec, "thumbnail" to s.thumbnail,
         "is_video" to s.isVideo, "explicit" to s.explicit, "is_episode" to s.isEpisode,
-        "podcast_id" to s.podcastId, "is_upload" to s.isUpload,
+        "podcast_id" to s.podcastId, "is_upload" to s.isUpload, "unavailable" to s.unavailable,
     )
 
     private fun item(i: BrowseItem): JsonObject = when (i) {
@@ -78,7 +78,7 @@ class InnerTubeParityTest {
         is AlbumItem -> obj("kind" to "album", "id" to i.id, "title" to i.title, "subtitle" to i.subtitle, "thumbnail" to i.thumbnail, "playlist_id" to i.playlistId)
         is PlaylistItem -> obj(
             "kind" to "playlist", "id" to i.id, "title" to i.title, "subtitle" to i.subtitle, "thumbnail" to i.thumbnail,
-            "is_mix" to i.isMix, "seed_video_id" to i.seedVideoId, "params" to i.params,
+            "is_mix" to i.isMix, "seed_video_id" to i.seedVideoId, "params" to i.params, "owned" to i.owned,
         )
         is ArtistItem -> obj("kind" to "artist", "id" to i.id, "title" to i.title, "subtitle" to i.subtitle, "thumbnail" to i.thumbnail)
         is PodcastItem -> obj("kind" to "podcast", "id" to i.id, "title" to i.title, "subtitle" to i.subtitle, "thumbnail" to i.thumbnail)

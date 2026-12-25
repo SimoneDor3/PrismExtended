@@ -10,14 +10,16 @@ use serde_json::{Map, Value};
 use sha1::{Digest, Sha1};
 use std::fmt;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, LazyLock};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
-use tokio::sync::OnceCell;
+use std::sync::{Arc, LazyLock, RwLock};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use tokio::sync::{Mutex, OnceCell};
 
 pub const ORIGIN: &str = "https://music.youtube.com";
 pub const USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
 pub const DEFAULT_CLIENT_VERSION: &str = "1.20260928.13.00";
 pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(20);
+/// Requests refused together share one new reading of the page (`InnerTube.kt`, `REFRESH_GAP_MS`).
+const REFRESH_GAP: Duration = Duration::from_secs(10);
 /// A body over this is refused: no answer YouTube Music gives comes near it.
 const MAX_BODY: usize = 16 * 1024 * 1024;
 /// YouTube's `error.message` is cut to this many bytes in `YtError::Http`.
@@ -173,7 +175,14 @@ struct Fetched {
     visitor_data: String,
 }
 
-/// Gets the visitor id the one-time fetch took.
+/// What the page said when it was read again after a 403; each wins over what was used before.
+#[derive(Default)]
+struct Refreshed {
+    client_version: Option<String>,
+    visitor_data: Option<String>,
+}
+
+/// Gets the visitor id read from the page: the one-time fetch's, or the one that replaces a refused id.
 type Saver = Arc<dyn Fn(&str) + Send + Sync>;
 
 /// The InnerTube client. One per session; requests may run at once.
@@ -189,6 +198,9 @@ pub struct InnerTube {
     /// running at once, as Android's `plainContext` (`InnerTube.kt:211`).
     plain: AtomicBool,
     fetched: OnceCell<Fetched>,
+    refreshed: RwLock<Refreshed>,
+    /// When the page was last read again after a 403.
+    refreshed_at: Mutex<Option<Instant>>,
     saver: Option<Saver>,
 }
 
@@ -212,12 +224,14 @@ impl InnerTube {
             locale,
             plain: AtomicBool::new(false),
             fetched: OnceCell::new(),
+            refreshed: RwLock::default(),
+            refreshed_at: Mutex::new(None),
             saver: None,
         }
     }
 
-    /// Android's `saveVisitorData` (`InnerTube.kt:30`): [save] gets the visitor id the one-time fetch took, at most
-    /// once per client.
+    /// Android's `saveVisitorData` (`InnerTube.kt:30`): [save] gets the visitor id the one-time fetch took (only when
+    /// the session had none), and each one read again after a 403, which replaces the session's.
     pub fn with_visitor_saver(mut self, save: Arc<dyn Fn(&str) + Send + Sync>) -> InnerTube {
         self.saver = Some(save);
         self
@@ -227,8 +241,11 @@ impl InnerTube {
         self.session.is_some()
     }
 
-    /// The session's visitor id, else the one read from the web app's page, else empty.
+    /// The visitor id read again after a 403, else the session's, else the one read from the web app's page, else empty.
     pub fn visitor_data(&self) -> String {
+        if let Some(v) = self.refreshed().visitor_data.clone() {
+            return v;
+        }
         match &self.session {
             Some(s) if !s.visitor_data.trim().is_empty() => s.visitor_data.clone(),
             _ => self
@@ -239,10 +256,18 @@ impl InnerTube {
         }
     }
 
-    fn client_version(&self) -> &str {
+    fn refreshed(&self) -> std::sync::RwLockReadGuard<'_, Refreshed> {
+        self.refreshed.read().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn client_version(&self) -> String {
+        if let Some(v) = self.refreshed().client_version.clone() {
+            return v;
+        }
         self.fetched
             .get()
             .map_or(DEFAULT_CLIENT_VERSION, |f| f.client_version.as_str())
+            .to_owned()
     }
 
     /// A brand account's id when the session is one (data sync id "brand||user").
@@ -257,7 +282,7 @@ impl InnerTube {
         let mut client = Map::new();
         let mut put = |k: &str, v: &str| client.insert(k.to_owned(), Value::String(v.to_owned()));
         put("clientName", "WEB_REMIX");
-        put("clientVersion", self.client_version());
+        put("clientVersion", &self.client_version());
         put("hl", if plain { "en" } else { &self.locale.hl });
         put("gl", if plain { "US" } else { &self.locale.gl });
         put("platform", "DESKTOP");
@@ -339,6 +364,50 @@ impl InnerTube {
             .await;
     }
 
+    /// After a while YouTube can answer every request with a 403: the client version or the visitor id has gone stale
+    /// (`InnerTube.kt`, `refreshAfterRefusal`). Reads both again, at most once in [REFRESH_GAP]. Signed in, the page is
+    /// read as the account, so an anonymous visitor id never replaces its own. A failed read changes nothing.
+    async fn refresh_after_refusal(&self) {
+        let mut at = self.refreshed_at.lock().await;
+        if at.is_some_and(|t| t.elapsed() < REFRESH_GAP) {
+            return;
+        }
+        *at = Some(Instant::now());
+        let Some(base) = &self.base_url else {
+            return;
+        };
+        let mut b = self
+            .http
+            .get(format!("{base}/"))
+            .header("User-Agent", USER_AGENT);
+        if let Some(s) = &self.session {
+            let Ok(cookie) = sensitive(&s.cookie) else {
+                return;
+            };
+            b = b.header("Cookie", cookie);
+        }
+        let Ok(page) = b.send().await else {
+            return;
+        };
+        let Ok(html) = read_body(page).await else {
+            return;
+        };
+        let read = |r: &Regex| r.captures(&html).map(|c| c[1].to_owned());
+        let visitor = read(&VISITOR_DATA);
+        {
+            let mut now = self.refreshed.write().unwrap_or_else(|e| e.into_inner());
+            if let Some(v) = read(&CLIENT_VERSION) {
+                now.client_version = Some(v);
+            }
+            if visitor.is_some() {
+                now.visitor_data = visitor.clone();
+            }
+        }
+        if let (Some(save), Some(v)) = (&self.saver, visitor) {
+            save(&v);
+        }
+    }
+
     async fn post_once(&self, req: &Request, anonymous: bool) -> Result<String, YtError> {
         let Some(base) = &self.base_url else {
             return Err(YtError::Network);
@@ -399,8 +468,19 @@ impl InnerTube {
     /// As the account, with the 400 rule of `InnerTube.kt:198-216`: on a 400 when not plain, set plain and retry once;
     /// if the retry fails, clear plain and return the first error. The body comes back exactly as returned. Kept as
     /// Android does: a request running at once with the retry sees plain set, and a failed retry clears it for all.
+    /// On a 403, once more after [InnerTube::refresh_after_refusal]; the second answer stands.
     pub async fn post_raw(&self, req: &Request) -> Result<String, YtError> {
         self.ensure_fetched().await;
+        match self.post_or_plain(req).await {
+            Err(YtError::Http { status: 403, .. }) => {
+                self.refresh_after_refusal().await;
+                self.post_or_plain(req).await
+            }
+            other => other,
+        }
+    }
+
+    async fn post_or_plain(&self, req: &Request) -> Result<String, YtError> {
         match self.post_once(req, false).await {
             Err(first @ YtError::Http { status: 400, .. })
                 if !self.plain.load(Ordering::SeqCst) =>
@@ -422,10 +502,17 @@ impl InnerTube {
         read_json(&self.post_raw(req).await?)
     }
 
-    /// Without the account: no cookie, no SAPISIDHASH, no brand delegation, no retry; the visitor id stays.
+    /// Without the account: no cookie, no SAPISIDHASH, no brand delegation, no plain retry; the visitor id stays.
+    /// A 403 is asked once more, as in [InnerTube::post_raw].
     pub async fn post_anonymous_raw(&self, req: &Request) -> Result<String, YtError> {
         self.ensure_fetched().await;
-        self.post_once(req, true).await
+        match self.post_once(req, true).await {
+            Err(YtError::Http { status: 403, .. }) => {
+                self.refresh_after_refusal().await;
+                self.post_once(req, true).await
+            }
+            other => other,
+        }
     }
 
     pub async fn post_anonymous(&self, req: &Request) -> Result<Value, YtError> {

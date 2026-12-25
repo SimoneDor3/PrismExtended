@@ -32,6 +32,8 @@ pub struct Song {
     pub podcast_id: Option<String>,
     /// Music the listener uploaded to YouTube Music.
     pub is_upload: bool,
+    /// Not out yet, or not available on YouTube Music: shown dimmed and skipped when queueing. The id stays real.
+    pub unavailable: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -55,6 +57,8 @@ pub enum BrowseItem {
         is_mix: bool,
         seed_video_id: Option<String>,
         params: Option<String>,
+        /// The listener's own playlist; false for one saved from someone else.
+        owned: bool,
     },
     Artist {
         id: String,
