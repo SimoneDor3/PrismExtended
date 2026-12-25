@@ -537,7 +537,7 @@ impl InnerTube {
 }
 
 /// https, or http on 127.0.0.1 or localhost.
-fn base_allowed(base: &str) -> bool {
+pub(crate) fn base_allowed(base: &str) -> bool {
     let Ok(url) = reqwest::Url::parse(base) else {
         return false;
     };
@@ -557,7 +557,7 @@ fn sensitive(value: &str) -> Result<reqwest::header::HeaderValue, YtError> {
 }
 
 /// The body as text, refused over `MAX_BODY`. Bytes that are not UTF-8 are replaced, as `Response::text` does.
-async fn read_body(mut resp: reqwest::Response) -> Result<String, YtError> {
+pub(crate) async fn read_body(mut resp: reqwest::Response) -> Result<String, YtError> {
     if resp.content_length().is_some_and(|n| n > MAX_BODY as u64) {
         return Err(YtError::Network);
     }

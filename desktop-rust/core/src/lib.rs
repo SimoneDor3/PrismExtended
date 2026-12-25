@@ -11,6 +11,7 @@ pub mod link {
     pub mod wire;
 }
 pub mod player {
+    pub mod engine;
     pub mod mpv;
 }
 pub mod secrets;

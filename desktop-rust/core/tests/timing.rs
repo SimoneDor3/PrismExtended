@@ -1,13 +1,12 @@
-//! S0.3's measurement, run by hand (it goes to YouTube): `cargo test -p prism_core --test timing -- --ignored
-//! --nocapture`. Time to a stream URL by the visionOS request (D-021's fast path, here through curl.exe until S2.1
-//! ports it) and by yt-dlp with QuickJS-NG (D-018; Deno was measured too and dropped, see product-desktop/build/mvp/S0.3-review.md); then mpv's time from loadfile to the first audio
-//! out, on the real audio device, muted.
+//! Time to sound against YouTube itself, run by hand: `cargo test -p prism_core --test timing -- --ignored
+//! --nocapture`. The engine as the app runs it, on the real audio device, muted (F-005 AC-001: under 3 s by the quick
+//! request), then yt-dlp alone. S0.3's numbers are in product-desktop/build/mvp/S0.3-review.md.
 
-use prism_core::player::mpv::{Event, Mpv};
-use prism_core::stream::YtDlp;
-use serde_json::{Value, json};
+use prism_core::player::engine::{Engine, MpvAudio, Phase};
+use prism_core::stream::{Resolver, YtDlp};
+use prism_core::ytm::client::Locale;
 use std::path::PathBuf;
-use std::process::Command;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 const SONGS: [&str; 5] = [
@@ -24,97 +23,66 @@ fn vendor(p: &str) -> PathBuf {
         .join(p)
 }
 
-/// InnerTube.visionOsPost (Android), anonymous.
-fn vision(endpoint: &str, body: Value, visitor: Option<&str>) -> Value {
-    let mut client = json!({"clientName": "VISIONOS", "clientVersion": "1.02", "clientScreen": "WATCH",
-        "platform": "MOBILE", "deviceMake": "Apple", "deviceModel": "RealityDevice14,1", "osName": "visionOS",
-        "osVersion": "25.6.0.23O471", "hl": "en", "gl": "US", "utcOffsetMinutes": 0});
-    if let Some(v) = visitor {
-        client["visitorData"] = v.into();
-    }
-    let mut payload = json!({"context": {"client": client}});
-    payload
-        .as_object_mut()
-        .unwrap()
-        .extend(body.as_object().unwrap().clone());
-    let mut cmd = Command::new("curl.exe");
-    cmd.args(["-s", "-X", "POST", &format!("https://www.youtube.com/youtubei/v1/{endpoint}?prettyPrint=false")])
-        .args(["-H", "Content-Type: application/json", "-H", "X-Goog-Api-Format-Version: 2"])
-        .args(["-H", "X-YouTube-Client-Name: 101", "-H", "X-YouTube-Client-Version: 1.02"])
-        .args(["-A", "com.google.visionos.youtube/1.02(RealityDevice14,1; U; CPU visionOS 25_6_0 like Mac OS X; US)"])
-        .args(["--data-binary", &payload.to_string()]);
-    if let Some(v) = visitor {
-        cmd.args(["-H", &format!("X-Goog-Visitor-Id: {v}")]);
-    }
-    serde_json::from_slice(&cmd.output().unwrap().stdout).unwrap()
-}
-
-fn vision_url(id: &str, visitor: &str) -> Result<String, String> {
-    let r = vision(
-        "player",
-        json!({"videoId": id, "contentCheckOk": true, "racyCheckOk": true}),
-        Some(visitor),
-    );
-    r["streamingData"]["adaptiveFormats"]
-        .as_array()
-        .and_then(|f| {
-            f.iter()
-                .filter(|f| {
-                    f["mimeType"]
-                        .as_str()
-                        .is_some_and(|m| m.starts_with("audio/"))
-                })
-                .max_by_key(|f| f["bitrate"].as_u64())
-        })
-        .and_then(|f| f["url"].as_str().map(str::to_owned))
-        .ok_or_else(|| format!("{}", r["playabilityStatus"]))
-}
-
-/// Seconds from loadfile to the first audio out.
-fn to_sound(url: &str) -> Result<f64, String> {
-    let mpv = Mpv::new(&vendor("mpv/libmpv-2.dll"), &[("mute", "yes")]).unwrap();
-    mpv.log_from("warn").unwrap();
-    let (t, mut log) = (Instant::now(), String::new());
-    mpv.command(&["loadfile", url]).unwrap();
-    while t.elapsed() < Duration::from_secs(20) {
-        match mpv.wait(0.5) {
-            Some(Event::PlaybackRestart) => return Ok(t.elapsed().as_secs_f64()),
-            Some(Event::Log { prefix, text, .. }) => log += &format!(" [{prefix}] {text}"),
-            Some(Event::EndFile { error, .. }) => return Err(error + &log),
-            _ => {}
+/// Seconds from the ask to the sound.
+fn to_sound(engine: &Engine, id: &str) -> Result<f64, String> {
+    let t = Instant::now();
+    engine.play(id);
+    while t.elapsed() < Duration::from_secs(60) {
+        let s = engine.state();
+        match s.phase {
+            Phase::Playing if s.song.as_deref() == Some(id) => {
+                return Ok(t.elapsed().as_secs_f64());
+            }
+            Phase::Failed(e) if s.song.as_deref() == Some(id) => return Err(format!("{e:?}")),
+            _ => std::thread::sleep(Duration::from_millis(5)),
         }
     }
-    Err("no sound in 20 s".into())
+    Err("no sound in 60 s".into())
 }
 
-fn row(path: &str, id: &str, resolve: Duration, url: Result<String, String>) {
-    let r = resolve.as_secs_f64();
-    match url.and_then(|u| to_sound(&u)) {
-        Ok(s) => println!("| {path} | {id} | {r:.2} | {s:.2} | {:.2} |", r + s),
-        Err(e) => println!("| {path} | {id} | {r:.2} | failed: {e} | |"),
-    }
+fn engine(base: &str) -> Engine {
+    let y = YtDlp {
+        exe: vendor("yt-dlp/yt-dlp.exe"),
+        qjs: vendor("qjs/qjs.exe"),
+    };
+    let streams = Arc::new(Resolver::with_base_url(Locale::new("en", "US"), y, base));
+    Engine::start(
+        || MpvAudio::new(&vendor("mpv/libmpv-2.dll"), &[("mute", "yes")]).map_err(|e| e.0),
+        streams,
+    )
+    .unwrap()
 }
 
 #[test]
 #[ignore = "goes to YouTube; run by hand"]
 fn time_to_sound() {
-    println!("| path | song | URL s | load to sound s | total s |\n|---|---|---|---|---|");
-    let visitor = vision("visitor_id", json!({}), None)["responseContext"]["visitorData"]
-        .as_str()
-        .unwrap()
-        .to_owned();
+    let quick = engine(prism_core::stream::VISION_ORIGIN);
     for id in SONGS {
-        let t = Instant::now();
-        let url = vision_url(id, &visitor);
-        row("visionOS", id, t.elapsed(), url);
+        println!("quick   {id} {:.2?}", to_sound(&quick, id));
     }
-    let y = YtDlp {
-        exe: vendor("yt-dlp/yt-dlp.exe"),
-        qjs: vendor("qjs/qjs.exe"),
-    };
-    for id in SONGS {
-        let t = Instant::now();
-        let url = y.audio_url(id);
-        row("yt-dlp + QuickJS-NG", id, t.elapsed(), url);
+    // Looked up ahead, as the next song in a queue is.
+    quick.stop();
+    println!("kept    {} {:.2?}", SONGS[0], to_sound(&quick, SONGS[0]));
+}
+
+#[test]
+#[ignore = "goes to YouTube; run by hand"]
+fn time_to_sound_by_yt_dlp() {
+    // This PC answers the quick request with a 404, so every song goes to yt-dlp.
+    let nobody = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let base = format!("http://{}", nobody.local_addr().unwrap());
+    std::thread::spawn(move || {
+        for s in nobody.incoming().flatten() {
+            use std::io::{Read, Write};
+            let mut s = s;
+            let _ = s.read(&mut [0; 4096]);
+            let _ = s.write_all(
+                b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+            );
+        }
+    });
+    let slow = engine(&base);
+    for id in &SONGS[..2] {
+        println!("yt-dlp  {id} {:.2?}", to_sound(&slow, id));
     }
 }

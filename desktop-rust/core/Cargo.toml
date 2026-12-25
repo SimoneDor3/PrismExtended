@@ -21,7 +21,7 @@ serde_json = { version = "1", features = ["preserve_order"] }
 sha1 = "0.10"
 sha2 = "0.10"
 socket2 = "0.6"
-tokio = { version = "1", features = ["sync", "rt"] }
+tokio = { version = "1", features = ["io-util", "macros", "process", "rt", "sync", "time"] }
 url = "2"
 x25519-dalek = "2"
 zip = { version = "2", default-features = false, features = ["deflate"] }
@@ -29,6 +29,4 @@ zip = { version = "2", default-features = false, features = ["deflate"] }
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Networking_WinSock", "Win32_Foundation", "Win32_Security_Cryptography", "Win32_Globalization"] }
 
-[dev-dependencies]
-tokio = { version = "1", features = ["rt", "macros"] }
 

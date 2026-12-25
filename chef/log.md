@@ -3,6 +3,7 @@
 ## Moves
 - 2026-12-24: bring the fork to 1.9.0 with the podcasts kept, then decide on the Rust desktop. Changed to: also bring the podcasts to upstream's Windows app, and keep finishing the Rust one in view, as a trial of Chef.
 - 2026-12-25: merge 1.9.0 into the Rust app's branch and move it to `desktop-rust/`. Agreed.
+- 2026-12-25: start M2 (Listen) with one Prism per data folder, then the stream and the engine. Agreed.
 
 ## Friction
 - 2026-12-24: the daily fork release stopped for five days on one conflict (Settings.kt) and opened an issue each day while the run said "success".
@@ -11,3 +12,4 @@
 - 2026-12-24: the review found eight more faults in the podcast work after its tests passed. Each has a test now.
 - 2026-12-24: the Android emulator crashes on this PC shortly after Prism opens, so the phone pages need a real phone.
 - 2026-12-25: `HardeningTest.clipReadingStopsWhenCancelled` (upstream's, a 100 ms limit) fails in full Windows runs beside the Android suite and passes alone.
+- 2026-12-25: the Rust checks on GitHub failed on a test race that never showed here: two tests used the same port one after the other.

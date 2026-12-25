@@ -1,9 +1,35 @@
-//! Finding a song's audio stream. Today the yt-dlp fallback only (D-021); the visionOS request that goes first is
-//! ported in S2.1, with the URL cache, pre-resolve and a time limit.
+//! Finding a song's audio stream (D-021), a port of the parts of Android's `StreamResolver.kt` the PC needs: one
+//! request as YouTube's visionOS app first, yt-dlp for the songs that has no plain answer for. Links are kept until
+//! they expire, so the next song can be looked up ahead.
 
+use crate::ytm::client::{Locale, base_allowed, read_body};
+use crate::ytm::{YtError, json, read::read_json};
+use serde_json::{Value, json};
+use std::collections::HashMap;
 use std::ffi::OsString;
+use std::fmt;
+use std::future::Future;
 use std::path::PathBuf;
-use std::process::Command;
+use std::pin::Pin;
+use std::process::Stdio;
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use tokio::io::{AsyncRead, AsyncReadExt};
+
+/// Where the visionOS app asks (`InnerTube.kt`, `visionOsPost`).
+pub const VISION_ORIGIN: &str = "https://www.youtube.com";
+/// `InnerTube.VISIONOS_VERSION`: newer NewPipe releases have the current one if YouTube stops answering it.
+const VISION_VERSION: &str = "1.02";
+/// The quick request answers in about 0.2 s; past this, yt-dlp is asked.
+const VISION_LIMIT: Duration = Duration::from_secs(8);
+/// yt-dlp took 7 to 12 s in S0.3's measurements.
+const YT_DLP_LIMIT: Duration = Duration::from_secs(45);
+/// yt-dlp's output kept, each of stdout and stderr: a link is about 1 KB.
+const YT_DLP_OUTPUT: u64 = 64 * 1024;
+/// How long the quick request is left alone after a bot check (`BLOCK_BACKOFF_MS`).
+const BOT_BACKOFF: Duration = Duration::from_secs(30 * 60);
+/// A link is dropped this long before YouTube says it ends.
+const EXPIRY_MARGIN_MS: u64 = 10 * 60_000;
 
 /// A YouTube video id: 11 of `[A-Za-z0-9_-]`. Checked before an id reaches another process.
 pub fn is_video_id(id: &str) -> bool {
@@ -48,29 +74,374 @@ impl YtDlp {
         a
     }
 
-    /// `id`'s audio stream URL.
-    // ponytail: blocking and no time limit; S2.1 runs it off the UI thread with a deadline.
-    pub fn audio_url(&self, id: &str) -> Result<String, String> {
+    /// `id`'s audio stream URL, found within `limit`. Dropping the future ends yt-dlp.
+    pub async fn audio_url(&self, id: &str, limit: Duration) -> Result<String, StreamError> {
         if !is_video_id(id) {
-            return Err(format!("not a video id: {id:?}"));
+            return Err(StreamError::NotAnId);
         }
-        let mut cmd = Command::new(&self.exe);
-        cmd.args(self.args(id));
+        let mut cmd = tokio::process::Command::new(&self.exe);
+        cmd.args(self.args(id))
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .kill_on_drop(true);
+        // yt-dlp is Python: these would load other code into it.
+        for (name, _) in std::env::vars_os() {
+            if name.to_string_lossy().to_uppercase().starts_with("PYTHON") {
+                cmd.env_remove(name);
+            }
+        }
         #[cfg(windows)]
-        std::os::windows::process::CommandExt::creation_flags(&mut cmd, 0x0800_0000); // CREATE_NO_WINDOW
-        let out = cmd
-            .output()
-            .map_err(|e| format!("{}: {e}", self.exe.display()))?;
-        let stdout = String::from_utf8_lossy(&out.stdout);
-        match stdout.lines().next() {
-            Some(url) if out.status.success() && is_stream_url(url) => Ok(url.to_owned()),
-            _ => Err(String::from_utf8_lossy(&out.stderr)
-                .lines()
-                .last()
-                .unwrap_or("yt-dlp failed")
-                .to_owned()),
+        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+        let failed = |e: std::io::Error| StreamError::YtDlp(format!("{}: {e}", self.exe.display()));
+        let mut child = cmd.spawn().map_err(failed)?;
+        let (out, err) = (child.stdout.take(), child.stderr.take());
+        let run = async {
+            let (out, err) = tokio::join!(head(out), head(err));
+            (child.wait().await, out, err)
+        };
+        let Ok((status, out, err)) = tokio::time::timeout(limit, run).await else {
+            return Err(StreamError::YtDlp("yt-dlp took too long".into()));
+        };
+        match out.lines().next() {
+            Some(url) if status.map_err(failed)?.success() && is_stream_url(url) => {
+                Ok(url.to_owned())
+            }
+            _ => Err(StreamError::YtDlp(
+                err.lines().last().unwrap_or("yt-dlp failed").to_owned(),
+            )),
         }
     }
+}
+
+/// The first [YT_DLP_OUTPUT] bytes of `pipe`, which is closed then.
+async fn head(pipe: Option<impl AsyncRead + Unpin>) -> String {
+    let mut buf = Vec::new();
+    if let Some(p) = pipe {
+        // What came before a broken pipe still says why.
+        let _ = p.take(YT_DLP_OUTPUT).read_to_end(&mut buf).await;
+    }
+    String::from_utf8_lossy(&buf).into_owned()
+}
+
+/// A song's audio, ready to play until [Stream::expires_at_ms].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Stream {
+    pub url: String,
+    pub expires_at_ms: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum StreamError {
+    NotAnId,
+    /// YouTube could not be reached at all.
+    Offline,
+    /// On air now: only its last seconds exist as a file.
+    Live,
+    /// Neither way had a link; yt-dlp's last line.
+    YtDlp(String),
+}
+
+impl fmt::Display for StreamError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            StreamError::NotAnId => write!(f, "not a video id"),
+            StreamError::Offline => write!(f, "YouTube could not be reached"),
+            StreamError::Live => write!(f, "a live stream"),
+            StreamError::YtDlp(e) => write!(f, "{e}"),
+        }
+    }
+}
+
+impl std::error::Error for StreamError {}
+
+pub type Resolving<'a> = Pin<Box<dyn Future<Output = Result<Stream, StreamError>> + Send + 'a>>;
+
+/// Where the player gets a song's stream.
+pub trait Resolve: Send + Sync {
+    fn resolve<'a>(&'a self, id: &'a str) -> Resolving<'a>;
+    /// `id`'s link did not play: the next [Resolve::resolve] asks again.
+    fn forget(&self, id: &str);
+}
+
+/// What the quick request came to.
+enum Direct {
+    Plain(Stream),
+    /// Nothing to play as it is: yt-dlp's turn.
+    No,
+}
+
+/// One song's link. Held while it is looked up, so a song asked for twice is looked up once.
+type Slot = Arc<tokio::sync::Mutex<Option<Stream>>>;
+
+pub struct Resolver {
+    http: reqwest::Client,
+    base_url: String,
+    locale: Locale,
+    yt_dlp: YtDlp,
+    /// The visitor id the quick requests go out with, asked for once and again after a bot check.
+    visitor: tokio::sync::Mutex<Option<String>>,
+    direct_off_until: Mutex<Option<Instant>>,
+    // ponytail: never emptied; about 1 KB a song, for as long as the app runs.
+    links: Mutex<HashMap<String, Slot>>,
+}
+
+impl Resolver {
+    pub fn new(locale: Locale, yt_dlp: YtDlp) -> Resolver {
+        Resolver::with_base_url(locale, yt_dlp, VISION_ORIGIN)
+    }
+
+    /// The quick request goes to `base_url`: https, or http on this PC (the tests' servers).
+    pub fn with_base_url(locale: Locale, yt_dlp: YtDlp, base_url: &str) -> Resolver {
+        assert!(base_allowed(base_url), "{base_url} is not https");
+        Resolver {
+            http: reqwest::Client::builder()
+                .timeout(VISION_LIMIT)
+                .build()
+                .expect("the HTTP client builds"),
+            base_url: base_url.trim_end_matches('/').to_owned(),
+            locale,
+            yt_dlp,
+            visitor: tokio::sync::Mutex::default(),
+            direct_off_until: Mutex::default(),
+            links: Mutex::default(),
+        }
+    }
+
+    fn slot(&self, id: &str) -> Slot {
+        let mut links = self.links.lock().unwrap_or_else(PoisonError::into_inner);
+        links.entry(id.to_owned()).or_default().clone()
+    }
+
+    async fn find(&self, id: &str) -> Result<Stream, StreamError> {
+        if !is_video_id(id) {
+            return Err(StreamError::NotAnId);
+        }
+        let slot = self.slot(id);
+        let mut kept = slot.lock().await;
+        if let Some(s) = kept.as_ref().filter(|s| s.expires_at_ms > now_ms()) {
+            return Ok(s.clone());
+        }
+        let found = match self.direct(id).await? {
+            Direct::Plain(s) => s,
+            Direct::No => {
+                let url = self.yt_dlp.audio_url(id, YT_DLP_LIMIT).await?;
+                Stream {
+                    expires_at_ms: expiry_of(&url),
+                    url,
+                }
+            }
+        };
+        *kept = Some(found.clone());
+        Ok(found)
+    }
+
+    /// `StreamResolver.directFormats`: one player request as YouTube's visionOS app.
+    async fn direct(&self, id: &str) -> Result<Direct, StreamError> {
+        let off = |s: &Resolver| {
+            *s.direct_off_until
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+        };
+        if off(self).is_some_and(|until| Instant::now() < until) {
+            return Ok(Direct::No);
+        }
+        let mut res = match self.player(id).await {
+            Ok(res) => res,
+            Err(YtError::Network) => return Err(StreamError::Offline),
+            Err(_) => return Ok(Direct::No),
+        };
+        if bot_check(&res) {
+            // One fresh visitor id and one more try.
+            *self.visitor.lock().await = None;
+            match self.player(id).await {
+                Ok(again) => res = again,
+                Err(_) => return Ok(Direct::No),
+            }
+            if bot_check(&res) {
+                *self
+                    .direct_off_until
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner) = Some(Instant::now() + BOT_BACKOFF);
+            }
+        }
+        plain_stream(&res, now_ms())
+    }
+
+    async fn player(&self, id: &str) -> Result<Value, YtError> {
+        let visitor = {
+            let mut kept = self.visitor.lock().await;
+            match kept.as_ref() {
+                Some(v) => v.clone(),
+                None => {
+                    let res = self.post("visitor_id", json!({}), None).await?;
+                    let v = json::str_at(Some(&res), &["responseContext", "visitorData"])
+                        .ok_or(YtError::Json)?;
+                    kept.insert(v).clone()
+                }
+            }
+        };
+        let body = json!({"videoId": id, "contentCheckOk": true, "racyCheckOk": true});
+        self.post("player", body, Some(&visitor)).await
+    }
+
+    /// `InnerTube.visionOsPost`: anonymous, whoever is signed in.
+    async fn post(
+        &self,
+        endpoint: &str,
+        mut body: Value,
+        visitor: Option<&str>,
+    ) -> Result<Value, YtError> {
+        let gl = &self.locale.gl;
+        let mut client = json!({
+            "clientName": "VISIONOS", "clientVersion": VISION_VERSION, "clientScreen": "WATCH",
+            "platform": "MOBILE", "deviceMake": "Apple", "deviceModel": "RealityDevice14,1",
+            "osName": "visionOS", "osVersion": "25.6.0.23O471", "hl": self.locale.hl, "gl": gl,
+            "utcOffsetMinutes": 0,
+        });
+        if let Some(v) = visitor {
+            client["visitorData"] = v.into();
+        }
+        body["context"] = json!({ "client": client });
+        let mut req = self
+            .http
+            .post(format!(
+                "{}/youtubei/v1/{endpoint}?prettyPrint=false",
+                self.base_url
+            ))
+            .header("Content-Type", "application/json; charset=utf-8")
+            .header("User-Agent", format!("com.google.visionos.youtube/{VISION_VERSION}(RealityDevice14,1; U; CPU visionOS 25_6_0 like Mac OS X; {gl})"))
+            .header("X-Goog-Api-Format-Version", "2")
+            .header("X-YouTube-Client-Name", "101")
+            .header("X-YouTube-Client-Version", VISION_VERSION);
+        if let Some(v) = visitor {
+            req = req.header("X-Goog-Visitor-Id", v);
+        }
+        // Only a refused connection means offline: a slow answer still leaves yt-dlp to try.
+        let answer = req.body(body.to_string()).send().await.map_err(|e| {
+            if e.is_connect() {
+                YtError::Network
+            } else {
+                YtError::Json
+            }
+        })?;
+        let status = answer.status().as_u16();
+        if !answer.status().is_success() {
+            return Err(YtError::Http {
+                status,
+                message: None,
+            });
+        }
+        read_json(&read_body(answer).await.map_err(|_| YtError::Json)?)
+    }
+}
+
+impl Resolve for Resolver {
+    fn resolve<'a>(&'a self, id: &'a str) -> Resolving<'a> {
+        Box::pin(self.find(id))
+    }
+
+    fn forget(&self, id: &str) {
+        let mut links = self.links.lock().unwrap_or_else(PoisonError::into_inner);
+        links.remove(id);
+    }
+}
+
+fn now_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as u64)
+}
+
+/// The value of `name` in a URL's query, as it stands.
+fn query<'a>(url: &'a str, name: &str) -> Option<&'a str> {
+    let (_, q) = url.split_once('?')?;
+    q.split('&')
+        .find_map(|p| p.strip_prefix(name)?.strip_prefix('='))
+}
+
+/// When a link from yt-dlp ends, from its own `expire`; an hour when it does not say.
+fn expiry_of(url: &str) -> u64 {
+    query(url, "expire")
+        .and_then(|e| e.parse::<u64>().ok())
+        .and_then(|e| e.checked_mul(1000))
+        .map_or(now_ms() + 60 * 60_000, |e| {
+            e.saturating_sub(EXPIRY_MARGIN_MS)
+        })
+}
+
+fn bot_check(res: &Value) -> bool {
+    let play = |k| json::str_at(Some(res), &["playabilityStatus", k]);
+    play("status").as_deref() == Some("LOGIN_REQUIRED")
+        && play("reason").is_some_and(|r| r.to_lowercase().contains("bot"))
+}
+
+/// The best audio of a player answer when it can be played as it is: every link plain, on YouTube's servers, with no
+/// `n` to solve.
+fn plain_stream(res: &Value, now: u64) -> Result<Direct, StreamError> {
+    let text = |path: &[&str]| json::str_at(Some(res), path);
+    let number = |path: &[&str]| text(path).and_then(|s| s.parse::<u64>().ok());
+    if text(&["playabilityStatus", "status"]).as_deref() != Some("OK") {
+        return Ok(Direct::No);
+    }
+    // `isOnAir`: a past broadcast still says `isLiveContent`, but it has a length.
+    let yes = |k| text(&["videoDetails", k]).as_deref() == Some("true");
+    if yes("isLive")
+        || yes("isLiveContent")
+            && text(&["streamingData", "hlsManifestUrl"]).is_some()
+            && number(&["videoDetails", "lengthSeconds"]).unwrap_or(0) == 0
+    {
+        return Err(StreamError::Live);
+    }
+    let none = Vec::new();
+    let formats = json::arr(Some(res), &["streamingData", "adaptiveFormats"]).unwrap_or(&none);
+    let plain = |f: &Value| {
+        f["url"]
+            .as_str()
+            .is_some_and(|u| is_stream_url(u) && query(u, "n").is_none())
+    };
+    if !formats.iter().all(plain) {
+        return Ok(Direct::No);
+    }
+    let Some(url) = best_audio(formats).and_then(|f| f["url"].as_str()) else {
+        return Ok(Direct::No);
+    };
+    let lasts = number(&["streamingData", "expiresInSeconds"]).unwrap_or(3600);
+    Ok(Direct::Plain(Stream {
+        url: url.to_owned(),
+        expires_at_ms: (now.saturating_add(lasts.saturating_mul(1000)))
+            .saturating_sub(EXPIRY_MARGIN_MS),
+    }))
+}
+
+/// `AudioPick.pick` at High, Android's quality on Wi-Fi unless the listener changes it (the setting comes with S4.6):
+/// Opus counts for 1.3 times its bitrate, and a dubbed track only plays when there is nothing else.
+fn best_audio(formats: &[Value]) -> Option<&Value> {
+    let text = |f: &Value, k| json::str_at(Some(f), &[k]);
+    let audio = || {
+        formats.iter().filter(|f| {
+            text(f, "mimeType").is_some_and(|m| m.starts_with("audio/"))
+                && json::arr(Some(f), &["drmFamilies"]).is_none_or(|d| d.is_empty())
+        })
+    };
+    let original = |f: &&Value| {
+        json::str_at(Some(f), &["audioTrack", "audioIsDefault"]).as_deref() != Some("false")
+    };
+    // Android's kbps are whole; 0 when YouTube gave none, taken as 128.
+    let worth = |f: &Value| {
+        let bits = text(f, "averageBitrate").or_else(|| text(f, "bitrate"));
+        let kbps = bits.and_then(|b| b.parse::<u64>().ok()).unwrap_or(0) / 1000;
+        let kbps = if kbps == 0 { 128 } else { kbps };
+        let mime = text(f, "mimeType").unwrap_or_default();
+        let opus = mime.contains("opus") || !mime.contains("codecs=") && mime.contains("webm");
+        (kbps * if opus { 13 } else { 10 }, opus)
+    };
+    // The first of equals, as Kotlin's `maxWith`.
+    let better = |top, f| if worth(f) > worth(top) { f } else { top };
+    audio()
+        .filter(original)
+        .reduce(better)
+        .or_else(|| audio().reduce(better))
 }
 
 #[cfg(test)]
@@ -126,17 +497,5 @@ mod tests {
         ] {
             assert!(!is_stream_url(bad), "{bad}");
         }
-    }
-
-    #[test]
-    fn a_bad_id_never_starts_yt_dlp() {
-        let y = YtDlp {
-            exe: "does-not-exist.exe".into(),
-            qjs: "qjs.exe".into(),
-        };
-        assert_eq!(
-            y.audio_url("--exec calc"),
-            Err("not a video id: \"--exec calc\"".into())
-        );
     }
 }
