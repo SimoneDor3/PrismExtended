@@ -19,7 +19,7 @@ import java.io.File
 
 /**
  * Prism Desktop, plan S1.5: what Android's theme code makes of fixed inputs, written to
- * `desktop/core/tests/fixtures/parity/theme/theme.json` for the PC's Rust port to match (`desktop/app/tests/theme.rs`).
+ * `desktop-rust/core/tests/fixtures/parity/theme/theme.json` for the PC's Rust port to match (`desktop-rust/app/tests/theme.rs`).
  * `ColorUtils` needs Robolectric.
  *
  * Shape of the file (every colour is `#AARRGGBB`, upper-case; floats are the phone's `Float`s):
@@ -130,7 +130,7 @@ class ThemeParityTest {
             JsonObject.serializer(),
             obj("color_math" to colorMath, "schemes" to JsonArray(schemes), "readable_on" to JsonArray(readable)),
         ) + "\n"
-        val f = File("../desktop/core/tests/fixtures/parity/theme/theme.json")
+        val f = File("../desktop-rust/core/tests/fixtures/parity/theme/theme.json")
         f.parentFile.mkdirs()
         if (!f.isFile || f.readText() != text) f.writeText(text)
     }

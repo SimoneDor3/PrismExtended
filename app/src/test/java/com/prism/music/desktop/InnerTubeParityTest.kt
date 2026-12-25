@@ -32,16 +32,16 @@ import java.util.Locale
 
 /**
  * Prism Desktop, plan S0.4 (D-031): what Android's real `YouTubeMusic` makes of a set of answers, and what it sends,
- * written to `desktop/core/tests/fixtures/parity/ytm/` for the PC's Rust port to match (`desktop/core/tests/ytm_parity.rs`).
+ * written to `desktop-rust/core/tests/fixtures/parity/ytm/` for the PC's Rust port to match (`desktop-rust/core/tests/ytm_parity.rs`).
  * The inputs are hand-written with invented data. Every output is in the Rust model's serde shape (snake_case, every
  * field written, `None` as `null`, a `kind` tag on a [BrowseItem]).
- * Gradle runs unit tests from `app/`, so the files are at `../desktop/...`.
+ * Gradle runs unit tests from `app/`, so the files are at `../desktop-rust/...`.
  */
 @RunWith(RobolectricTestRunner::class)
 class InnerTubeParityTest {
-    private val dir = File("../desktop/core/tests/fixtures/parity/ytm")
+    private val dir = File("../desktop-rust/core/tests/fixtures/parity/ytm")
     private val uploads = File("src/test/resources/uploads-handwritten")
-    private val localDir = File("../desktop/core/tests/fixtures/ytm")
+    private val localDir = File("../desktop-rust/core/tests/fixtures/ytm")
     private lateinit var previousLocale: Locale
 
     @Before fun pinLocale() {

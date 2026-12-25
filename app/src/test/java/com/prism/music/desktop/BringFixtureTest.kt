@@ -28,16 +28,16 @@ import java.util.zip.ZipOutputStream
 
 /**
  * Prism Desktop, plan S1.4: the bundles Android's real `Backup.writeBring` makes, and what `Backup.readBring` and
- * `BringOver` make of them, written to `desktop/core/tests/fixtures/sync/bring/` for the PC's Rust port to match
- * (`desktop/core/tests/bring_bundle.rs`, `bring_merge.rs`, `bring_link.rs`). All values are invented.
+ * `BringOver` make of them, written to `desktop-rust/core/tests/fixtures/sync/bring/` for the PC's Rust port to match
+ * (`desktop-rust/core/tests/bring_bundle.rs`, `bring_merge.rs`, `bring_link.rs`). All values are invented.
  *
  * Run from the repo root: `./gradlew testDebugUnitTest --tests "*BringFixture*"`. Gradle runs unit tests from `app/`,
- * so the files are at `../desktop/...`. A file is written only when missing or when its content differs, so a second
+ * so the files are at `../desktop-rust/...`. A file is written only when missing or when its content differs, so a second
  * run leaves git clean (`writeBring` puts `createdAt` and zip times into the bytes).
  */
 @RunWith(RobolectricTestRunner::class)
 class BringFixtureTest {
-    private val dir = File("../desktop/core/tests/fixtures/sync/bring")
+    private val dir = File("../desktop-rust/core/tests/fixtures/sync/bring")
     private val pretty = Json { prettyPrint = true; encodeDefaults = true }
     private val plain = Json { ignoreUnknownKeys = true }
 

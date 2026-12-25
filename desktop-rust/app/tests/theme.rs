@@ -1,6 +1,6 @@
 //! Plan S1.5 (F-009 AC-001, UI side): `prism_desktop::theme`, the port of Android's `Theme.kt`, `ColorMath.kt`,
 //! `Spectrum.kt` basics, `Tokens.kt` and `WindowLayout.kt`, against what Android's own code makes of the same
-//! inputs: `desktop/core/tests/fixtures/parity/theme/theme.json`, written by `ThemeParityTest.kt`
+//! inputs: `desktop-rust/core/tests/fixtures/parity/theme/theme.json`, written by `ThemeParityTest.kt`
 //! (`./gradlew testDebugUnitTest --tests "*ThemeParity*"`; its shape is described there).
 //!
 //! Tolerances (plan): `color_math` hue +-0.01, other floats +-0.0001, ARGB exact; scheme roles and `readable_on`

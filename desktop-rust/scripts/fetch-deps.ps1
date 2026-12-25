@@ -1,4 +1,4 @@
-# Fills desktop/vendor (gitignored) with the pinned files Prism Desktop runs beside: libmpv, yt-dlp and a JavaScript
+# Fills desktop-rust/vendor (gitignored) with the pinned files Prism Desktop runs beside: libmpv, yt-dlp and a JavaScript
 # runtime for it. Each download must match its SHA-256 below; a folder already holding the pinned version is skipped.
 # Windows PowerShell 5.1; unpacks with Windows' own tar.exe (it reads .7z and .zip).
 # The JavaScript runtime is QuickJS-NG (D-018, measured in S0.3: Deno 2.9.8's challenge answers were refused).

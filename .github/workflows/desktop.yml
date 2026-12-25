@@ -3,9 +3,9 @@ name: Desktop
 on:
   push:
     branches: [main, feat/desktop-app]
-    paths: ["desktop/**", "product-desktop/design/**", ".github/workflows/desktop.yml", "app/src/main/res/font/outfit.ttf", "docs/screenshots/icon.png"]
+    paths: ["desktop-rust/**", "product-desktop/design/**", ".github/workflows/desktop.yml", "app/src/main/res/font/outfit.ttf", "docs/screenshots/icon.png"]
   pull_request:
-    paths: ["desktop/**", "product-desktop/design/**", ".github/workflows/desktop.yml", "app/src/main/res/font/outfit.ttf", "docs/screenshots/icon.png"]
+    paths: ["desktop-rust/**", "product-desktop/design/**", ".github/workflows/desktop.yml", "app/src/main/res/font/outfit.ttf", "docs/screenshots/icon.png"]
   workflow_dispatch:
 
 permissions:
@@ -21,7 +21,7 @@ jobs:
     timeout-minutes: 45
     defaults:
       run:
-        working-directory: desktop
+        working-directory: desktop-rust
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,7 +33,7 @@ jobs:
           rustup default ((rustup show active-toolchain) -split ' ')[0]
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: desktop
+          workspaces: desktop-rust
           save-if: ${{ github.event_name == 'push' }}
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
@@ -48,4 +48,4 @@ jobs:
       - name: Mockup reference PNGs
         run: |
           node scripts/render-mockups.mjs --out "$env:RUNNER_TEMP/mockups"
-          node -e "const k = f => Object.keys(require(f)).sort().join(); if (k(process.argv[1]) !== k(process.argv[2])) { console.error('the mockups changed: run node desktop/scripts/render-mockups.mjs and commit app/tests/mockups'); process.exit(1) } if (require('fs').readdirSync('app/tests/mockups').filter(f => f.endsWith('.png')).length !== Object.keys(require(process.argv[2])).length) { console.error('app/tests/mockups holds PNGs index.json does not list, or misses some'); process.exit(1) }" "$env:RUNNER_TEMP/mockups/index.json" "$PWD/app/tests/mockups/index.json"
+          node -e "const k = f => Object.keys(require(f)).sort().join(); if (k(process.argv[1]) !== k(process.argv[2])) { console.error('the mockups changed: run node desktop-rust/scripts/render-mockups.mjs and commit app/tests/mockups'); process.exit(1) } if (require('fs').readdirSync('app/tests/mockups').filter(f => f.endsWith('.png')).length !== Object.keys(require(process.argv[2])).length) { console.error('app/tests/mockups holds PNGs index.json does not list, or misses some'); process.exit(1) }" "$env:RUNNER_TEMP/mockups/index.json" "$PWD/app/tests/mockups/index.json"

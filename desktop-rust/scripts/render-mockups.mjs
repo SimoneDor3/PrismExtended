@@ -2,7 +2,7 @@
 // D-019: each screen is opened by its #address, each state and theme reached by clicking its review-toolbar
 // button; the toolbar and notes are hidden by CSS injected here only, so the mockups stay as approved.
 // Drives headless Edge over the DevTools protocol (Node 22+'s own WebSocket): no dependencies.
-//   node desktop/scripts/render-mockups.mjs [--out <dir>]
+//   node desktop-rust/scripts/render-mockups.mjs [--out <dir>]
 // Writes <screen>-<state>-<theme>.png, system.png, index.json and ../compare.html (gitignored).
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -14,7 +14,7 @@ const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const design = join(repo, "product-desktop/design");
 const outArg = process.argv.indexOf("--out");
 if (outArg > 0 && !process.argv[outArg + 1]) throw new Error("--out needs a folder");
-const out = outArg > 0 ? resolve(process.argv[outArg + 1]) : join(repo, "desktop/app/tests/mockups");
+const out = outArg > 0 ? resolve(process.argv[outArg + 1]) : join(repo, "desktop-rust/app/tests/mockups");
 const W = 1280, H = 800;
 
 // The screens: every design/<screen>.md whose Mockup field names a page and an #address.

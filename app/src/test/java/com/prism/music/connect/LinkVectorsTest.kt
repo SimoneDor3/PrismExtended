@@ -18,9 +18,9 @@ import java.security.MessageDigest
 
 /**
  * Prism Desktop, plan S0.5 (F-009 AC-001, protocol part): the link's numbers as this app works them out, written to
- * `desktop/core/tests/fixtures/link/vectors.json` for the PC's Rust port to match byte for byte (`desktop/core/tests/link.rs`).
+ * `desktop-rust/core/tests/fixtures/link/vectors.json` for the PC's Rust port to match byte for byte (`desktop-rust/core/tests/link.rs`).
  * Every input is fixed (no random numbers), so the file only changes when the Kotlin link does.
- * Gradle runs unit tests from `app/`, so the file is at `../desktop/...`.
+ * Gradle runs unit tests from `app/`, so the file is at `../desktop-rust/...`.
  */
 class LinkVectorsTest {
     private val hex = LinkKeys::hex
@@ -291,7 +291,7 @@ class LinkVectorsTest {
             "sealed" to sealed(),
             "wire" to wire(),
         )
-        val file = File("../desktop/core/tests/fixtures/link/vectors.json")
+        val file = File("../desktop-rust/core/tests/fixtures/link/vectors.json")
         file.parentFile!!.mkdirs()
         file.writeText(Json { prettyPrint = true }.encodeToString(JsonElement.serializer(), all) + "\n")
 
