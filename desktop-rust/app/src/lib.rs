@@ -6,6 +6,7 @@ pub mod avatar;
 pub mod fixtures;
 pub mod run;
 pub mod shell;
+pub mod single;
 pub mod text;
 pub mod theme;
 pub mod screens {

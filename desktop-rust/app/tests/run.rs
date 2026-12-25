@@ -66,6 +66,13 @@ fn start(dir: &Path) -> Services {
     Services::start_with(dir, PC, Arc::new(MemoryKeys::default()), clock()).expect("start_with")
 }
 
+/// One test at a time runs the link's server: the port one test frees is the next one's first pick.
+fn one_server() -> std::sync::MutexGuard<'static, ()> {
+    static ONE: Mutex<()> = Mutex::new(());
+    ONE.lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
 fn names(dir: &Path) -> Vec<String> {
     let mut v: Vec<String> = std::fs::read_dir(dir)
         .unwrap()
@@ -236,6 +243,7 @@ fn f009_ac001_a_new_install_is_not_signed_in() {
 
 #[test]
 fn f009_ac001_start_link_twice_gives_one_port_and_stop_ends_it() {
+    let _one = one_server();
     let d = Dir::new();
     let s = start(d.path());
     assert_eq!(s.link_port(), None, "D-043: no server before Pair opens");
@@ -252,6 +260,7 @@ fn f009_ac001_start_link_twice_gives_one_port_and_stop_ends_it() {
 
 #[test]
 fn f009_ac001_open_pairing_gives_six_digits_and_a_link_that_matches_the_parts() {
+    let _one = one_server();
     let d = Dir::new();
     let s = start(d.path());
     let opened = s.open_pairing();
@@ -331,6 +340,7 @@ fn call(caller: &Peer, addr: SocketAddr, request: Request, code: Option<String>)
 
 #[test]
 fn f009_ac001_a_phone_pairs_signs_in_and_brings_and_the_screens_follow() {
+    let _one = one_server();
     let d = Dir::new();
     let services = Arc::new(start(d.path()));
 

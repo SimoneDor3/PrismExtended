@@ -1,4 +1,5 @@
 use prism_desktop::run::{POLL, Services, data_dir, init_state, pc_name};
+use prism_desktop::single::{self, Taken};
 use prism_desktop::theme::MIN_WINDOW;
 use prism_desktop::{OUTFIT, announcement, view};
 use std::sync::Arc;
@@ -9,6 +10,20 @@ fn main() {
     let Some(dir) = data_dir(std::env::var_os("LOCALAPPDATA").as_deref()) else {
         eprintln!("Prism: LOCALAPPDATA is not set, so there is no data folder");
         std::process::exit(1);
+    };
+    // Held until the window closes. Before the db and the link: both belong to one Prism at a time.
+    let _only = match single::claim(&dir) {
+        Ok(only) => only,
+        Err(Taken::By(pid)) => {
+            if !pid.is_some_and(single::show) {
+                eprintln!("Prism: already running");
+            }
+            return;
+        }
+        Err(Taken::Io(e)) => {
+            eprintln!("Prism: the data folder could not be used: {e}");
+            std::process::exit(1);
+        }
     };
     let name = pc_name(std::env::var_os("COMPUTERNAME").as_deref());
     let services = match Services::start(&dir, &name) {
