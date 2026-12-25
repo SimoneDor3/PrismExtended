@@ -2,7 +2,7 @@
 //! the phone's look. Enter takes the primary button; Tab reaches both.
 
 use crate::shell::mark_rgba;
-use crate::theme::{Scheme, TypeRole, type_style};
+use crate::theme::{Scheme, ToRune, TypeRole, type_style};
 use crate::{Choice, State};
 use rune::tok::TextStyle;
 use rune::{El, Key, Pixels, col, el, text};

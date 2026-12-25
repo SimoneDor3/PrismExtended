@@ -7,7 +7,7 @@
 //! within +-1 per 8-bit channel.
 
 use prism_desktop::theme::{
-    self, ACCENT_SWATCHES, PRISM_VIOLET, Scheme, Srgb, TypeRole, WidthClass, WindowLayout,
+    self, ACCENT_SWATCHES, PRISM_VIOLET, Scheme, Srgb, ToRune, TypeRole, WidthClass, WindowLayout,
     color_math, first_run_scheme, readable_on, scheme_from_seed, type_style, ui,
 };
 use serde_json::Value;

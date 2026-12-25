@@ -17,6 +17,7 @@ pub mod player {
     mod retry;
 }
 pub mod net;
+pub mod palette;
 pub mod secrets;
 pub mod stream;
 pub mod sync {

@@ -2,7 +2,7 @@
 //! no counts, a state waiting for the phone, and Dropped with Go to Home only. The full design returns in M6.
 
 use crate::shell::spinner;
-use crate::theme::{Scheme, Srgb, TypeRole, type_style};
+use crate::theme::{Scheme, Srgb, ToRune, TypeRole, type_style};
 use crate::{Avatar, Screen, State};
 use rune::tok::TextStyle;
 use rune::{El, Pixels, col, el, row, text};

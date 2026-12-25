@@ -2,7 +2,7 @@
 //! Home is built (S2.11).
 
 use crate::State;
-use crate::theme::{Scheme, TypeRole, type_style, ui};
+use crate::theme::{Scheme, ToRune, TypeRole, type_style, ui};
 use rune::{Current, El, Icon, Pixels, col, el, icon, row, text};
 use std::sync::LazyLock;
 

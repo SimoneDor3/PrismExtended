@@ -3,7 +3,7 @@
 
 use crate::shell::spinner;
 use crate::text::format_code;
-use crate::theme::{Scheme, Srgb, TypeRole, type_style};
+use crate::theme::{Scheme, Srgb, ToRune, TypeRole, type_style};
 use crate::{Screen, State};
 use qrcodegen::{QrCode, QrCodeEcc, QrSegment, Version};
 use rune::tok::TextStyle;

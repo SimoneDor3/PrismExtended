@@ -15,6 +15,7 @@ pub mod screens {
     pub mod welcome;
 }
 
+use crate::theme::ToRune;
 use prism_core::account::AccountInfo;
 use prism_core::link::bring::BringIn;
 use prism_core::link::peer::PairState;
