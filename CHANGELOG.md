@@ -2,6 +2,171 @@
 
 What changed in each release. Older releases are described on the [Releases page](https://github.com/Yigder/Prism/releases).
 
+## 1.9.0
+
+### Prism, everywhere
+
+- **Prism for Windows (preview).** Prism now runs on a Windows computer, with your library, lyrics and downloads. Sign it in from your phone with Prism Connect: no password is typed on the computer. It's a preview and isn't signed yet, so Windows may warn you the first time you run the installer (`Prism-Setup-1.9.0-preview.msi`, attached to this release).
+- **Keep Prism's playlists in your YouTube account.** Each playlist you make in Prism gets a private copy in your YouTube Music account, so it's on every device signed in to it, and changes made on either side follow. Covers and folders stay in Prism, and playlists you made on YouTube are never changed. Settings, Accounts & sharing. Off until you turn it on.
+- **Your phone and computer, in sync at home.** Pair Prism for Windows with your phone once, by scanning its QR code (the computer's first sign-in shows it, so one scan signs it in and sets up sync). From then on, whenever both are on the same Wi-Fi, they keep the same Prism playlists and folders, saved albums and playlists, tags, best parts, your own covers, lyric timing and your own synced lyrics, hidden songs and dislikes, Replay plays, and your Looks and the settings that mean the same on both. Likes go through your YouTube account when you're signed in; between two signed-out devices, home sync carries them too, and a like from another device is never sent to an account. It goes straight between your devices on your home network: no server, no new sign-in. Your sign-in, downloaded audio and settings for one device (like its sound output or window size) never sync. Settings, Speakers & TVs, Sync. Nothing runs until you pair a computer. On Windows, choose Allow when Windows asks whether Prism can use your network, and set your home Wi-Fi to Private network in Windows settings.
+- **Likes and playlists stay current.** When you come back to Prism it reads your likes and playlists again, so changes made on another device show up. On Wi-Fi it also does so once an hour in the background.
+- **Swipe feed (preview).** Songs new to you, each starting at its best part: swipe for the next one, or play the whole song. Settings, Recommendations, then a card at the top of Explore. Off until you turn it on.
+- **Score my singing (preview).** While Sing plays a song without its lead voice, Prism listens through the microphone and scores how close your pitch is to the song's own singer. Settings, Lyrics & Sing. It asks for the microphone when you turn it on. Off until you turn it on.
+- **Skip AI-made songs.** Leaves songs by AI artists out of the radios, autoplay, mixes and picks Prism makes for you, using a community list of AI artists' channels (Soul Over AI) and YouTube's own "AI" label. It works through crossfades and Mix too. A song you tap or line up yourself always plays, and "Allow this artist" in an artist's menu puts one back. Settings, Recommendations. Off until you turn it on.
+
+### Car, TV and speakers
+
+- **Choose the folders Android Auto shows**, in your order, each with its own icon instead of a white square. Settings, Car, Folders in the car (#791).
+- An artist in Android Auto lists all their top songs, up to 200, instead of 15 to 17 (#791).
+- Your own music files in Android Auto, under Library.
+- **Holding next or previous in the car can seek** instead of skipping song after song. Settings, Gestures & buttons. Off until you turn it on (#812). Taps in the notification and in the app always skip.
+- After a restart, the car also plays a downloaded song offline.
+- **On TV: Delete all downloads**, in Storage beside Clear cache.
+- **On TV: lyrics and the player over the blurred cover.** TV Settings, Background style (#807).
+- On a Bluetooth speaker a blend no longer jumps, and the crackle after a slow-to-fast blend is gone (#825).
+- Casting to a Google speaker group: the playback log now says so, with the format sent, to help find why some groups stay silent (#793).
+
+### Playback and the player
+
+- **Prefer the explicit version.** A clean song you play gives way to its explicit copy when YouTube has one. Settings, Playback. Off until you turn it on (#810).
+- **Open videos as songs.** A music video you tap in Search or Home plays as its song, sound only. Settings, Playback. Off until you turn it on.
+- **Show where it's playing from.** "Playing from" with the playlist's name on the player and at the top of the queue; tap it to open the playlist. Settings, Player. Off until you turn it on (#622).
+- **Fill or Fit** for music videos in full screen (#805).
+- **Player background: Follow the phone**, black at night and white by day (#797).
+- **The blurred cover, blurred or sharp.** Settings, Player (#815).
+- **Canvas edge to edge**: the loop plays edge to edge at the top of the player while the cover stays as it is (#831).
+- **Phone face down**: stay paused when you pick the phone up, and how sensitive it is. Settings, Playback.
+- "Tapping ahead skips the songs above it" now works without shuffle too, so songs you queued above the one you tap are skipped (#829).
+- An offline downloaded song starts at once, instead of after about a minute.
+- More songs play their studio sound instead of the music video's (#588).
+- A music video fades into the player's background instead of ending in a hard line.
+- The player fits a small cover screen such as a Razr's (#809), and in landscape the song's title no longer sits on top of the artist.
+- With "Stop when swiped away" on, the notification goes with the music.
+- A Canvas loop that showed nothing on some phones plays again.
+- Pausing just before a crossfade no longer uses battery for as long as the pause lasts, which made Android close Prism on some phones.
+- The opt-in skip blend never gets louder than the songs.
+- "Show only the translation" also applies to the one-line lyric and to Immersive (#816).
+- **Floating lyrics size** (#830), and the lyrics screen's progress line moves smoothly.
+
+### Library and Home
+
+- **Playlist chips**: All, Yours, Saved and From Spotify (#801).
+- **Library can open where you left it**: Settings, Home & Library, Open Library on, "Last used". Each tab keeps its scroll (#799).
+- **Your own files and Search as Home sections**, from Customize Home (#791).
+- **YouTube's Home only**, in Customize Home. Off until you turn it on (#826).
+- **Import a public Spotify playlist from its link** (thanks to bttglc, PR #789), and Spotify playlist links open in Prism (#800).
+- Play and Shuffle on a long playlist queue every song, not only the first page (#831).
+- An artist's Albums and Singles load all of them, up to 500.
+- The playing song is marked in an artist's Top songs (#827), and the artist page keeps its place when you come back.
+- Song lengths on playlist pages (#774), and playlist length as hours and minutes (#750).
+- A playlist's header counts the songs that can play (#823).
+- Songs you dislike leave Home's playlist previews at once (#625).
+- A playlist made with Gemini plays all its songs, not only the first, and a shared link with a playlist or a list of songs in it queues the whole list.
+- Select none in the From sheet clears the picks (#736).
+- Search's row of filters scrolls to the one you picked.
+- Replay's genre bar is easier to read, and TalkBack reads it.
+- Hide Library's three buttons. Settings, Home & Library.
+- Tapping Download on mobile data says it's waiting for Wi-Fi, with Download now (#810). Download now fetches the song at once; a music video's picture still waits for Wi-Fi.
+- The 4x2 widget's play button keeps its size on big widgets (#828).
+- A new community Look, Midnight Blue, by Alukkk (#790).
+
+### Podcasts
+
+- YouTube podcast episodes have a Video button, like songs.
+- Podcast feeds that publish video show the picture too.
+- A podcast that went silent after 15 to 25 minutes plays on (#817).
+
+### Settings and the rest
+
+- **Your Discord sign-in is now sealed on the phone**, the way your Spotify sign-in already was: locked with a key kept in Android's secure storage, never stored as plain text. A sign-in saved by an older Prism is sealed when Prism starts. Thanks to the person who pointed this out.
+- **Day and night keeps your own changes.** Once you've changed the layout (buttons, tabs, cover size, the greeting), a timed Look switch changes only colors and backgrounds.
+- Example cards for When the queue ends, Tapping a played song while shuffled, Controls over videos and Labels, and a Transitions group on Playback with the crossfade choices and Fade on pause and play.
+- The Guide is a row on the Settings front page, a few pages have shorter names (Discord status, Speakers & TVs, Recommendations), and the loudness cards say plain words first.
+- A Lyrics tools row on Lyrics & Sing, and Theme & colors explains each group.
+- Small buttons are easier to tap, with the same look.
+- The Last.fm history import says plainly that Last.fm now needs a paid Pro plan for it, and points to a Spotify data download or Google Takeout instead (#773). Artist genres now come from Deezer.
+- Search no longer fails with "HTTP 403" until a restart.
+- "Settings & looks" backups leave caches out, so they're much smaller (#831).
+- Lyrics can be saved into small FLAC and MP3 files too.
+- Prism keeps fewer covers in memory, so album pages and other cover-heavy screens use less memory on small phones.
+- Settings written to a log never include your sign-in.
+- A downloaded model only writes inside its own folder, and the code is checked by CodeQL (thanks to cyberlog69, PR #811).
+
+## 1.8.9.5
+
+### Lyrics, everywhere
+
+- **Lyrics on music videos.** While a music video plays, the line being sung shows along its bottom, word by word where the song has it, with the translation under it when lyrics are translated. Tap it to open the lyrics. Settings, Lyrics & Sing, Sources and timing, Where lyrics show, or the player's menu while a video plays. Off until you turn it on.
+- **Floating lyrics.** The line being sung, in a small bubble over your other apps while Prism plays. Drag it anywhere, double tap to open Prism, hold it for a Close button. It asks for "Display over other apps" only when you turn it on, in the same Where lyrics show sheet. Off until you turn it on.
+- **The translated line in the car.** Android Auto can show the translated lyric under the original line while lyric translation is on. Settings, Car (#700).
+- **Share lyric lines as a picture.** Hold a lyric line to pick it, pick a few more, then share them as a Story or Square picture in the cover's colors or over the blurred cover (#744, #584).
+- **Lyric animation speed.** Settings, Lyrics & Sing: words can animate slower or faster than the song's timing.
+- A sync saved with some lines left untapped spreads those lines at the pace of the ones you tapped.
+
+### Playback and the player
+
+- **Choose what a tap on the cover does.** Settings, Gestures & buttons, Tap: play or pause, lyrics, the queue, like, edge-to-edge cover and more (#624).
+- **Pause for navigation voice.** Settings, Playback: when another app asks for the music to get quieter, as navigation voices, voice assistants and some notification sounds do, Prism pauses and resumes after instead. Off until you turn it on (#627).
+- **Offline, Prism plays what's on your phone.** With no internet, play and shuffle pick only songs that can play offline, and a downloaded playlist starts at once (#681, #718).
+- **Apple Lossless (ALAC) files play** from your own music, through Prism's own decoder when the phone's can't (#657). They show in Local files even when the phone can't tell how long they are.
+- **Compatible equalizer.** For phones where the music goes silent while the equalizer is on (seen on some POCO phones): Settings, Sound & quality. Off until you turn it on.
+- **Tapping ahead skips the songs above it.** Settings, Playback, Queue and shuffle: while shuffled, tapping a song further down "Next from" plays it and carries on down the list from there. Off until you turn it on (#767).
+- Hi-res FLAC files show the visualizer, and skipping between them no longer remakes the sound output (#673).
+- A crossfade no longer jumps back a little at the start of the blend after you skipped ahead in the song, which was easy to hear on fast songs (#761).
+- Music videos try YouTube's other ways to play after a refusal (#558).
+- More music videos in a playlist play the song's studio sound, not the video's: edited, extended and radio-edit labels, remixes and cut-down official videos are matched right (#588).
+- Music videos cast to a Prism TV play to their end.
+- While a Prism TV plays, the lyrics on your phone run smoothly again instead of stepping and freezing.
+- A TV no longer downloads songs by itself: new likes and Smart Downloads come down only on a phone, so they don't fill the TV's storage.
+- Android Auto brings back the last song after reconnecting (#741).
+- A Galaxy Fold6 no longer restarts again and again after a language change (#739, #740, #747).
+- "Not for me" from the queue also takes the song out of the queue, with Undo (#771).
+- Smart Shuffle stays on, with its added songs, when Android closes Prism in the background (#787).
+- Moving a song in the queue follows your finger (#734), and the Up Next button animates smoothly (#752).
+- "Just played" stays when a song radio starts (#731).
+- A centered title sits truly in the center when the heart or ⋯ isn't beside it (#774).
+- Songs you dislike leave YouTube's made-for-you playlists, in the car and on TV too (#625).
+
+### Library
+
+- **Show or hide each Library tab** (Settings, Home & Library; #711), and put folders first or last.
+- **Play or shuffle a whole folder**, and add it to the queue (#713).
+- **Add songs from a playlist's page**, with the new button in its top bar (thanks to TedjaSatedji, PR #472).
+- Add to playlist: tap a ticked playlist to take the song out of it (#430).
+- While you rearrange a playlist, each song's ⋯ has Move to top and Move to bottom, with Undo (#782).
+- The Songs tab's "From" sheet has search, A to Z, and Select all or none (#736), and says what is chosen as you tick (#760).
+- Your edited song menu applies in lists too (#710).
+- Artists sort by name in the order you'd expect (#703).
+- Album songs that aren't out yet are dimmed and skipped.
+- A History play found by search can be removed.
+- Playlist length keeps its days, with an hours-only choice (#659, #750), and Library's playlist rows line up (#749).
+- A pinned playlist's Home tile keeps its cover (#745).
+- Downloads & data asks before Clear (#757), and songs saved while playing have a row of their own (#579).
+
+### Looks and screen
+
+- **Community Looks on a screen of their own**, newest first, with search. Five new ones: Matro by n-ce (#319), Minimal Vinyl by qwRey (#487), Accent Glass by ph1lar (#533), Void Pulse by nylx-dev (#532), Midnight+ by abdullahmirza0093-commits (#508). A Look or Blend code copied from Reddit works too.
+- **One color player background**, in the cover's main color (#682).
+- **Canvas brightness**, a slider for how bright a full-screen canvas shows (#690). When a canvas is held still, the menu says why (battery saver, a hot phone).
+- **Tab bar color**, with "Match the accent" (#725).
+- **Speed dial with 3, 5 or 6 rows** (#730).
+- **Screen speed**: let the phone decide, the fastest it has, or 60 Hz (#691, #688).
+- The Black theme turns playlist pages and the song menu truly black.
+- On a flip phone's cover screen the player stays one column (#719).
+- On TV, Settings' right panel keeps off the screen edge.
+- On TV, Ambient screen has a new choice, Keep the player on: the player stays on screen while music plays, instead of the TV's screensaver.
+
+### History, Replay and accounts
+
+- Bring your history no longer closes on a long review list (#743).
+- The Last.fm import says what really went wrong instead of "Couldn't read that" (#728, #773), and Rewind can use your Last.fm scrobbles (#776).
+- Last.fm "love" explains it needs Last.fm Pro, and stops retrying.
+- Rewind opens in under 2 seconds, and Prism uses less memory after a song's first play.
+- In December, Home's Replay card keeps the card style you picked, worded for Rewind (#751).
+- The Spotify card explains where followed artists come from (#696).
+- Diagnostics says what really went wrong when YouTube's links can't be unlocked.
+- Clearer words in a few settings, from the 1.8.9 settings walk.
+
 ## 1.8.9
 
 ### Lyrics, from everyone

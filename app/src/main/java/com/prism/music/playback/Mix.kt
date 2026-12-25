@@ -102,6 +102,12 @@ class MixEngine(
     private val shapeOf: (String) -> SongShape? = { null },
     /** Where [shapeOf] is read: never the main thread, where this engine's loop runs. */
     private val shapeReads: kotlinx.coroutines.CoroutineDispatcher = kotlinx.coroutines.Dispatchers.IO,
+    /**
+     * #761: how much further apart the tail's sound is from the main player's than their positions say (ms, the tail
+     * ahead positive), found by comparing the sound itself ([SoundAligner]); null while not known for sure. Asked often
+     * while the two play along, so it must answer at once (the comparing happens elsewhere).
+     */
+    private val soundApart: (ShiftProcessor) -> Long? = { null },
 ) {
     /** Wakes the loop early (a skip-blend just started: its first steps can't wait out a long idle look). */
     private val wakes = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
@@ -203,6 +209,8 @@ class MixEngine(
     private var windowFrom = 0L
     /** How far the tail is ahead of the main player (ms) by the last full window since it was shifted; null until measured. */
     private var offset: Long? = null
+    /** #761: the part of the last [offset] heard in the sound and not in the positions ([soundApart]; 0 for none). */
+    private var soundLag = 0L
     /** The main player's position less the clock, by the last window (for timing the cross-over between readings). */
     private var clockLead = Long.MIN_VALUE
     /** How long the cross-over to the tail takes, settled as the blend comes up (0 until then). */
@@ -229,10 +237,13 @@ class MixEngine(
                     abort("error", MixWhy.GLITCH)
                     500L
                 }
-                if (skip == null) delay(wait) else kotlinx.coroutines.withTimeoutOrNull(wait) { wakes.receive() }
+                kotlinx.coroutines.withTimeoutOrNull(wait) { wakes.receive() }
             }
         }
     }
+
+    /** The song plays again after a pause: looked at now, not at the next rare look ([PAUSED_LOOK_MS]). */
+    fun wake() { wakes.trySend(Unit) }
 
     fun release() {
         loop?.cancel()
@@ -250,6 +261,13 @@ class MixEngine(
 
     /** A blend is under way (the next song's tempo is the blend's until it settles): the Speed button waits for it. */
     val blending: Boolean get() = phase == Phase.BLENDING || phase == Phase.SETTLING || phase == Phase.SKIP_FADE
+
+    /**
+     * True only inside the hand-over's own seek: the main player's listeners tell this move to the next song, which came by
+     * itself, from a skip of the listener's (both arrive as a seek; 1.9.0 check, P1).
+     */
+    var handingOver = false
+        private set
 
     /** Debug builds' in-app tests (AutomixAppTest): Automix on or off whatever the setting says; null for the setting. */
     @Volatile var testAutomix: Boolean? = null
@@ -413,6 +431,7 @@ class MixEngine(
         mainLost.reset()
         state.mark.value = BlendMark(p.fromId, p.startMs, p.lengthMs)
         phase = Phase.PREPARED
+        soundLag = 0L
         note("planned ${p.fromId} -> ${p.toId}: blend at ${p.startMs} ms for ${p.lengthMs} ms, next from ${p.inMs} ms" +
             (if (p.beats) ", tempo ×%.3f, on the beat".format(p.ratio) else "") +
             (p.saved?.let { ", the listener's own (${it.style.key}, playlist ${it.playlistId})" } ?: "") + moveLine(p))
@@ -717,6 +736,8 @@ class MixEngine(
         val pos = main.currentPosition
         if (pos > p.startMs + 200 || pos < p.startMs - LEAD_MS - PREPARE_MS - 15_000) return abort("seeked away", null, again = true)
         watchMain(pos, "while the tail got ready")
+        // I384: paused here, it was looked at ten times a second for as long as the pause lasted (Android closed Prism for it).
+        if (!main.isPlaying && !main.playWhenReady) return PAUSED_LOOK_MS
         if (pos < p.startMs - LEAD_MS) return if (p.startMs - LEAD_MS - pos > 400) 100 else 10
         if (t.playbackState != Player.STATE_READY) {
             // Still loading the ending (slow network): it can wait as long as there's time left to get in step.
@@ -797,8 +818,8 @@ class MixEngine(
             syncActionAt = now
             mainLost.reset()
             resetMainStall()
-            // Looked at ten times a second, not a hundred: a pause can last.
-            return 100
+            // Looked at now and then (I384): a pause can last, and [wake] says when it's over. Loading, ten times a second.
+            return if (main.playWhenReady) 100 else PAUSED_LOOK_MS
         }
         watchMain(pos, "as the tail played along")
         val drift = tailPosition(t) - pos
@@ -843,13 +864,20 @@ class MixEngine(
         if (t.isPlaying && main.isPlaying && now - syncActionAt > SETTLE_READINGS_MS) {
             mainLead = maxOf(mainLead, pos - now)
             tailLead = maxOf(tailLead, tailPosition(t) - now)
+            // #761: a player can be tens of ms from where it says it is (the main one after a seek, on some phones), which
+            // its position can't show; the sound can. Under [IN_STEP_MS] it's left out, so a blend in step is as before.
+            val lag = shifter?.let(soundApart)?.takeIf { abs(it) >= IN_STEP_MS } ?: 0L
             if (windowFrom == 0L) windowFrom = now
             if (now - windowFrom >= WINDOW_MS) {
-                val off = tailLead - mainLead
+                if (lag != 0L && abs(lag - soundLag) > 2) note("by their sound the tail is $lag ms further ahead of the ending song than their positions say")
+                soundLag = lag
+                val off = tailLead - mainLead + lag
                 offset = off
                 clockLead = mainLead
                 mainLead = Long.MIN_VALUE; tailLead = Long.MIN_VALUE; windowFrom = 0L
-                Log.d(TAG, "tail $off ms off (shifted ${shifter?.shiftedMs} ms), ${p.startMs - pos} ms to the blend")
+                // I310 (#825): each reading in Playback diagnostics too, not only logcat, so a shared log shows how the
+                // lead-in went (how far apart, how often shifted) and not just where it ended.
+                note(leadInReading(off, shifter?.shiftedMs, p.startMs - pos))
                 // A shift is only made while there's time to check it before the blend.
                 if (abs(off) > IN_STEP_MS && p.startMs - pos > SETTLE_READINGS_MS + WINDOW_MS + LONG_HANDOVER_MS + 100) {
                     shifter?.shift(-off)
@@ -871,7 +899,7 @@ class MixEngine(
         // measured, not at all (the song ends as usual).
         if (handoverMs == 0L) {
             handoverMs = when {
-                outOfStep(d, t.isPlaying, p.beats) -> {
+                outOfStep(d, t.isPlaying) -> {
                     // Usually the tail stopped for a moment to load (a slow connection) and fell behind after it was put in
                     // step. Rather than no crossfade at all, the blend is put off a little (it ends where it would have),
                     // the tail shifted, and measured again.
@@ -922,7 +950,8 @@ class MixEngine(
         p.fx?.second?.takeIf { it.ramps.isNotEmpty() }?.let { mainFx?.arm(it, p.inMs, afterNextFlush = true) }
         // #610: said before the seek (the player's listeners hear of the next song's loading from inside it).
         state.carrying.value = p.toId
-        main.seekTo(p.toIndex, p.inMs)
+        handingOver = true
+        try { main.seekTo(p.toIndex, p.inMs) } finally { handingOver = false }
         main.playbackParameters = at(p.ratio)
         p.move?.let { heard(if (p.plain) Move.BLEND else it) }
         // The next song's bar grows in over the blend, in its own time (faster or slower by the tempo match).
@@ -940,7 +969,7 @@ class MixEngine(
         blendFurthest = p.inMs
         lastProgress = 0f
         phase = Phase.BLENDING
-        note("blend ${p.fromId} -> ${p.toId} started (tail $d ms off, crossed over in $handoverMs ms, put off ${p.postponed} times; tail stopped $tailStops times in the lead-in, $tailStoppedMs ms)" + moveLine(p))
+        note("blend ${p.fromId} -> ${p.toId} started (tail $d ms off${if (soundLag != 0L) ", $soundLag ms of it by the sound" else ""}, crossed over in $handoverMs ms, put off ${p.postponed} times; tail stopped $tailStops times in the lead-in, $tailStoppedMs ms)" + moveLine(p))
         return 20
     }
 
@@ -1104,9 +1133,12 @@ class MixEngine(
             main.playbackParameters = at(1f)
             finish(); return 250
         }
-        val f = ((SystemClock.elapsedRealtime() - settleStartedAt) / SETTLE_MS.toFloat()).coerceIn(0f, 1f)
-        main.playbackParameters = at(settleFrom + (1f - settleFrom) * f)
-        if (f >= 1f) { main.playbackParameters = at(1f); finish() }
+        val elapsed = SystemClock.elapsedRealtime() - settleStartedAt
+        // I310 (#825): only when the step changes. Each new speed drains and starts Media3's time-stretch afresh (Sonic, in
+        // DefaultAudioSink), and ~40 of those over the settle were heard as a crackle; [SETTLE_STEPS] are not.
+        val want = at(settleSpeed(settleFrom, elapsed))
+        if (main.playbackParameters != want) main.playbackParameters = want
+        if (elapsed >= SETTLE_MS) finish()
         return 100
     }
 
@@ -1316,10 +1348,13 @@ class MixEngine(
          * At the hand-over, the tail [d] ms ahead of the main player (null: not measured) is too far out of step to cross
          * over to: the blend is put off and the tail set right, or there's no blend. #210: with the beats matched, a tail
          * more than [IN_STEP_DOUBLING_MS] behind counts too: the slow cross-over to it played that much of the ending
-         * song again, heard as a repeat. (Ahead, the cross-over skips a moment instead; a plain crossfade keeps it.)
+         * song again, heard as a repeat. (Ahead, the cross-over skips a moment instead.) I310 (#825): a plain crossfade
+         * too, not only a beat-matched one: on a Bluetooth speaker its tail came in 75–199 ms behind in 10 of 11 blends,
+         * and the 350 ms cross-over replayed that much of the ending song, heard as a jump. Once it has been put off as
+         * often as it may be, a plain blend still goes ahead, crossed over slowly ([LAST_CHANCE_MS]).
          */
-        fun outOfStep(d: Long?, tailPlaying: Boolean, beats: Boolean): Boolean =
-            d == null || !tailPlaying || abs(d) > 250 || (beats && d < -IN_STEP_DOUBLING_MS)
+        fun outOfStep(d: Long?, tailPlaying: Boolean): Boolean =
+            d == null || !tailPlaying || abs(d) > 250 || d < -IN_STEP_DOUBLING_MS
 
         /** Two copies of the song this close are heard as one (the quick cross-over's limit). */
         private const val IN_STEP_DOUBLING_MS = 45L
@@ -1377,6 +1412,8 @@ class MixEngine(
         private const val AUTO_UNKNOWN_MS = 6_000L
         /** The tail starts playing along this long before the blend, to get in step while still silent. */
         private const val LEAD_MS = 5000L
+        /** How often a paused song with a blend coming is looked at ([idle]'s own pace while paused). */
+        private const val PAUSED_LOOK_MS = 500L
         /** The last moments before the blend, when the two players (same song, in step) cross over. */
         private const val HANDOVER_MS = 120L
         /** The cross-over when the two are a little apart. */
@@ -1414,6 +1451,26 @@ class MixEngine(
         private const val MAX_STRETCH = 0.06
         /** How long the next song takes to ease back to its own tempo after a tempo-matched blend. */
         private const val SETTLE_MS = 4000L
+        /**
+         * I310: one lead-in reading as Playback diagnostics keep it: the tail [offMs] ahead of the ending song (behind when
+         * negative), [shiftedMs] shifted so far (null: no shifter), [toBlendMs] before the blend. English, as all diagnostics.
+         */
+        fun leadInReading(offMs: Long, shiftedMs: Long?, toBlendMs: Long): String =
+            "tail $offMs ms off (shifted ${shiftedMs ?: "?"} ms), $toBlendMs ms to the blend"
+
+        /** In how many even steps it eases back ([settleSpeed]). */
+        const val SETTLE_STEPS = 4
+
+        /**
+         * I310 (#825): the next song's speed [elapsedMs] into easing back from [from] to its own (1) after a tempo-matched
+         * blend: [SETTLE_STEPS] even steps over [SETTLE_MS], the first a step in, the last at 1. It used to glide, a new speed
+         * every 100 ms; Media3 drains and restarts its time-stretch at each change, so those ~40 joins crackled. A step of
+         * a percent or two in tempo isn't heard as one.
+         */
+        fun settleSpeed(from: Float, elapsedMs: Long): Float {
+            val step = (elapsedMs * SETTLE_STEPS / SETTLE_MS).coerceIn(0L, SETTLE_STEPS.toLong()).toInt()
+            return if (step >= SETTLE_STEPS) 1f else from + (1f - from) * step / SETTLE_STEPS
+        }
     }
 }
 

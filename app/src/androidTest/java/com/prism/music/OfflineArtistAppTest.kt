@@ -71,6 +71,10 @@ class OfflineArtistAppTest {
         RecordedNetwork.pages.clear()
         shell("cmd media_session volume --stream 3 --set 0")
         shell("cmd connectivity airplane-mode disable")
+        // A real phone can take over a minute to rejoin Wi-Fi after the last test's airplane mode (A16, 9 Dec 2026):
+        // the tests that start online wait for it here instead of failing their "starts online" check.
+        val end = System.currentTimeMillis() + 120_000
+        while (!(c.network.isOnline() && c.network.online.value) && System.currentTimeMillis() < end) Thread.sleep(250)
     }
 
     @After fun end() {
@@ -255,6 +259,21 @@ class OfflineArtistAppTest {
         openArtist(artistId) // no answer set: RecordedNetwork says 503
         compose.seeText("Kept on this phone")
         compose.seeText("Not Here Song")
+    }
+
+    /**
+     * 1.9.0 check: the playback service reads Prism's download list as it starts, and Bluetooth's media browser can
+     * start it before the test does (after the last test's airplane mode). [Fixture.downloaded] written after that
+     * read still counts (theirAlbumFromThePhoneOpens and withNoCopyAPageIsMadeFromThePhone timed out on it every time).
+     */
+    @Test fun aDownloadWrittenAfterPrismsListWasReadCounts() {
+        Fixture.ready()
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { c.downloads } // as PlaybackService does at its start
+        Thread.sleep(1_000) // its first read of the (empty) index is done
+        Fixture.downloaded(listOf(kept))
+        Fixture.launch()
+        waitForApp()
+        waitForDownload(kept)
     }
 
     @Test fun theCarListsOnlyWhatPlays() {

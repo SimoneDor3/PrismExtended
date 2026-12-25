@@ -27,6 +27,7 @@ import com.prism.music.data.prefs.HomeHeader
 import com.prism.music.data.prefs.LibraryColumns
 import com.prism.music.data.prefs.LibraryTile
 import com.prism.music.data.prefs.LibraryView
+import com.prism.music.data.prefs.PlaylistLengthFormat
 import com.prism.music.data.prefs.RecentShows
 import com.prism.music.data.prefs.ReplayGraph
 import com.prism.music.data.prefs.SearchSection
@@ -65,6 +66,14 @@ private val libraryTabs: List<Pair<String, String>>
         "HISTORY" to tr(R.string.history), "DOWNLOADS" to tr(R.string.downloads),
     )
 
+/** Library → Playlists' three action buttons, by the name each is stored under ("Library's buttons"). */
+private val libraryButtons: List<Pair<String, String>>
+    get() = listOf(
+        "LINK" to tr(R.string.open_a_link),
+        "FOLDER" to tr(R.string.new_folder),
+        "SMART" to tr(R.string.smart_playlist),
+    )
+
 /**
  * Settings → Home & Library (1.8.4's map, plan §2.3), built with the kit: Home's own rows under a link to Customize
  * Home (a screen of its own, plan §2.6), Search, the Replay card, Library, the song lists, and what artist pages show.
@@ -92,6 +101,7 @@ fun HomeLibraryPage(bottomPadding: Dp, find: String? = null, showBack: Boolean =
     val recentChanged = reset.add(tr(R.string.recently_played_shows), s.behavior.recentShows, d.behavior.recentShows, { it.label }) { prefs.setRecentShows(it) }
     val topButtons = HomeChoices.topButtons(s)
     val topButtonsChanged = reset.add(tr(R.string.buttons_at_the_top_of_home), topButtons, HomeChoices.topButtons(d), { it.label }) { HomeChoices.setTopButtons(prefs, it) }
+    val speedDialRowsChanged = reset.add(tr(R.string.speed_dial_rows), s.home.speedDialRows, d.home.speedDialRows, { it.toString() }) { prefs.setSpeedDialRows(it) }
     val keyboardChanged = reset.add(tr(R.string.open_the_keyboard), s.searchKeyboard, d.searchKeyboard, onOff) { prefs.setSearchKeyboard(it) }
     val arrangeDefault = d.searchSections to d.searchChips
     val arrangeChanged = reset.add(tr(R.string.arrange_search), s.searchSections to s.searchChips, arrangeDefault, asPrismComes(arrangeDefault)) { (sections, chips) ->
@@ -110,11 +120,26 @@ fun HomeLibraryPage(bottomPadding: Dp, find: String? = null, showBack: Boolean =
     val columnsChanged = reset.add(tr(R.string.covers_across), s.library.columns, d.library.columns, { it.label }) { prefs.setLibraryColumns(it) }
     val detailsChanged = reset.add(tr(R.string.details_under_each_one), s.library.subtitles, d.library.subtitles, onOff) { prefs.setLibrarySubtitles(it) }
     val tabs = libraryTabs
+    val hideableTabs = tabs.filter { it.first != "PLAYLISTS" }
+    val hiddenTabsChanged = reset.add(
+        tr(R.string.hl_library_tabs), s.library.hiddenTabs, d.library.hiddenTabs,
+        { hidden -> shownWords(hideableTabs.filter { it.first !in hidden }.map { it.second }) },
+    ) { prefs.setLibraryHiddenTabs(it) }
+    val buttons = libraryButtons
+    val hideButtonsChanged = reset.add(
+        tr(R.string.hl_library_buttons), s.library.hideButtons, d.library.hideButtons,
+        { hidden -> shownWords(buttons.filter { it.first !in hidden }.map { it.second }) },
+    ) { prefs.setLibraryHideButtons(it) }
+    val visibleTabs = tabs.filter { it.first == "PLAYLISTS" || it.first !in s.library.hiddenTabs }
+    val startChoices = visibleTabs + ("LAST" to tr(R.string.last_used))
     // "LOCAL" (On this phone) was a tab before Local files got its own page: Playlists stands in for it.
-    val startTab = s.library.startTab.takeIf { k -> tabs.any { it.first == k } } ?: "PLAYLISTS"
-    val tabName: (String) -> String = { k -> tabs.firstOrNull { it.first == k }?.second ?: k }
-    val startTabChanged = reset.add(tr(R.string.open_library_on), startTab, d.library.startTab, tabName) { prefs.setLibraryStartTab(it) }
+    // A hidden tab falls back to Playlists too (I167, #711).
+    val startTab = s.library.startTab.takeIf { k -> startChoices.any { it.first == k } } ?: "PLAYLISTS"
+    val tabName: (String) -> String = { k -> if (k == "LAST") tr(R.string.last_used) else tabs.firstOrNull { it.first == k }?.second ?: k }
+    // The stored tab is what Reset compares (a hidden one stays stored and shows as its fallback), so Reset puts it back too.
+    val startTabChanged = reset.add(tr(R.string.open_library_on), s.library.startTab, d.library.startTab, { k -> tabName(if (startChoices.any { it.first == k }) k else "PLAYLISTS") }) { prefs.setLibraryStartTab(it) }
     val songAndVideoChanged = reset.add(tr(R.string.a_song_and_its_video_as), s.mergeLikedVideos, d.mergeLikedVideos, onOff) { prefs.setMergeLikedVideos(it) }
+    val playlistLengthChanged = reset.add(tr(R.string.playlist_length_format), s.library.playlistLength, d.library.playlistLength, { it.label }) { prefs.setPlaylistLengthFormat(it) }
     // 1.8.7.5: the two rows of show-chips no longer share the name "Show".
     val listsShowTitle = tr(R.string.hl_show_in_lists)
     val artistShowTitle = tr(R.string.hl_show_on_artist_pages)
@@ -150,6 +175,11 @@ fun HomeLibraryPage(bottomPadding: Dp, find: String? = null, showBack: Boolean =
                 tr(R.string.buttons_at_the_top_of_home), TopButtons.entries, topButtons, { it.label },
                 info = tr(R.string.off_podcasts_opens_from_library_playlists), changed = topButtonsChanged,
             ) { HomeChoices.setTopButtons(prefs, it) }
+            // I196 (#730, 1.8.9.5): how many rows of tiles each Speed dial page shows (3, 5, or 6).
+            ChoiceRow(
+                tr(R.string.speed_dial_rows), listOf(3, 5, 6), s.home.speedDialRows, { it.toString() },
+                info = tr(R.string.speed_dial_rows_info), changed = speedDialRowsChanged,
+            ) { prefs.setSpeedDialRows(it) }
         }
         group(HlGroups.search) {
             SwitchRow(tr(R.string.open_the_keyboard), s.searchKeyboard, info = tr(R.string.ready_to_type_when_search_opens), changed = keyboardChanged) { prefs.setSearchKeyboard(it) }
@@ -180,14 +210,32 @@ fun HomeLibraryPage(bottomPadding: Dp, find: String? = null, showBack: Boolean =
                 info = tr(R.string.in_the_grid_auto_fits_as), changed = columnsChanged,
             ) { prefs.setLibraryColumns(it) }
             SwitchRow(tr(R.string.details_under_each_one), s.library.subtitles, info = tr(R.string.song_counts_owners_and_years), changed = detailsChanged) { prefs.setLibrarySubtitles(it) }
-            PickListRow(tr(R.string.open_library_on), tabs.map { it.first }, startTab, tabName, changed = startTabChanged, searchable = false) { prefs.setLibraryStartTab(it) }
+            ShowChipsRow(
+                tr(R.string.hl_library_tabs),
+                hideableTabs.map { (key, label) ->
+                    ShowOption(label, key !in s.library.hiddenTabs) { show ->
+                        prefs.setLibraryHiddenTabs(if (show) s.library.hiddenTabs - key else s.library.hiddenTabs + key)
+                    }
+                },
+                info = tr(R.string.hl_library_tabs_info), changed = hiddenTabsChanged,
+            )
+            ShowChipsRow(
+                tr(R.string.hl_library_buttons),
+                buttons.map { (key, label) ->
+                    ShowOption(label, key !in s.library.hideButtons) { show ->
+                        prefs.setLibraryHideButtons(if (show) s.library.hideButtons - key else s.library.hideButtons + key)
+                    }
+                },
+                info = tr(R.string.hl_library_buttons_info), changed = hideButtonsChanged,
+            )
+            PickListRow(tr(R.string.open_library_on), startChoices.map { it.first }, startTab, tabName, changed = startTabChanged, searchable = false) { prefs.setLibraryStartTab(it) }
+        }
+        group(HlGroups.lists) {
             // From Recommendations (plan §2.11): it is about what Liked songs lists.
             SwitchRow(
                 tr(R.string.a_song_and_its_video_as), s.mergeLikedVideos,
                 info = tr(R.string.liked_both_they_show_once_as) + ". " + tr(R.string.when_you_ve_liked_a_song), changed = songAndVideoChanged,
             ) { prefs.setMergeLikedVideos(it) }
-        }
-        group(HlGroups.lists) {
             // Two switches as chips (plan §2.6); each is also in its list's sort menu.
             ShowChipsRow(
                 listsShowTitle,
@@ -210,6 +258,11 @@ fun HomeLibraryPage(bottomPadding: Dp, find: String? = null, showBack: Boolean =
                 info = tr(R.string.rows_in_lists_info), changed = listRowsChanged, columns = 3,
                 onPick = { prefs.setListRows(it) },
             ) { ListRowsExample(it) }
+            // I318 (#659, #750): show long playlist lengths in hours and minutes instead of days.
+            PickListRow(
+                tr(R.string.playlist_length_format), PlaylistLengthFormat.entries, s.library.playlistLength, { it.label },
+                info = tr(R.string.playlist_length_format_info), changed = playlistLengthChanged, searchable = false,
+            ) { prefs.setPlaylistLengthFormat(it) }
         }
         // What artist pages show (their colors are Theme & colors' "Page colors").
         group(HlGroups.artistPages) {
@@ -364,8 +417,8 @@ val homeLibraryLookKeys: List<String> = listOf(
     "playlist_hero_cover", "album_hero_cover", "downloads_albums", "list_rows",
 )
 
-/** Old group titles → this page's groups: "Liked songs" (on Recommendations before 1.8.4) held what is in Library now. */
-val homeLibraryOldGroups: Map<String, String> by lazy { mapOf(tr(R.string.liked_songs) to HlGroups.library) }
+/** Old group titles → this page's groups: "Liked songs" (on Recommendations before 1.8.4) held what is in Lists now. */
+val homeLibraryOldGroups: Map<String, String> by lazy { mapOf(tr(R.string.liked_songs) to HlGroups.lists) }
 
 /** Customize Home's route, opened at one of its groups (the screen reads `find` from the route it was opened with). */
 internal fun customizeHomeRoute(group: String? = null): String = Routes.CATALOGUE + (group?.let { "?find=" + Uri.encode(it) } ?: "")
@@ -394,6 +447,7 @@ val homeLibraryIndex: List<SettingEntry> by lazy {
         SettingEntry(page, g.home, tr(R.string.continue_line), tr(R.string.continue_album_resume_greeting_hide_context)),
         SettingEntry(page, g.home, tr(R.string.recently_played_shows), tr(R.string.recently_played_albums_playlists_songs_home)),
         SettingEntry(page, g.home, tr(R.string.buttons_at_the_top_of_home), words(R.string.podcasts_button, R.string.customize_button_at_the_top)),
+        SettingEntry(page, g.home, tr(R.string.speed_dial_rows), tr(R.string.speed_dial_rows_keywords)),
         // Search
         SettingEntry(page, g.search, tr(R.string.search)),
         SettingEntry(page, g.search, tr(R.string.open_the_keyboard), tr(R.string.search_typing)),
@@ -406,14 +460,17 @@ val homeLibraryIndex: List<SettingEntry> by lazy {
         SettingEntry(page, g.library, tr(R.string.hl_view), words(R.string.playlists_as, R.string.albums_as, R.string.artists_as, R.string.grid_list_view, R.string.hl_view_keywords)),
         SettingEntry(page, g.library, tr(R.string.covers_across), tr(R.string.columns_grid_two_three_four)),
         SettingEntry(page, g.library, tr(R.string.details_under_each_one), tr(R.string.subtitles_counts_song_count_owner_year)),
-        SettingEntry(page, g.library, tr(R.string.open_library_on), tr(R.string.start_tab)),
-        SettingEntry(page, g.library, tr(R.string.a_song_and_its_video_as), words(R.string.merge_liked_music_video_duplicate_same, R.string.liked_songs)),
-        // Lists: the two chips of Show by their own names.
+        SettingEntry(page, g.library, tr(R.string.hl_library_tabs), tr(R.string.hl_library_tabs_keywords)),
+        SettingEntry(page, g.library, tr(R.string.hl_library_buttons), tr(R.string.hl_library_buttons_keywords)),
+        SettingEntry(page, g.library, tr(R.string.open_library_on), words(R.string.start_tab, R.string.last_used)),
+        // Lists: Liked songs merge, then the two chips of Show by their own names.
+        SettingEntry(page, g.lists, tr(R.string.a_song_and_its_video_as), words(R.string.merge_liked_music_video_duplicate_same, R.string.liked_songs)),
         SettingEntry(page, g.lists, tr(R.string.genres_on_playlists), tr(R.string.genres_on_playlists_keywords)),
         SettingEntry(page, g.lists, tr(R.string.album_names_in_downloads), tr(R.string.album_names_in_downloads_keywords)),
         SettingEntry(page, g.lists, tr(R.string.hl_full_width_pictures), words(R.string.full_width_playlist_pictures, R.string.full_width_albums_and_playlists, R.string.hl_full_width_keywords)),
         SettingEntry(page, g.lists, tr(R.string.hl_locate_button), words(R.string.go_to_the_playing_song, R.string.hl_locate_keywords)),
         SettingEntry(page, g.lists, tr(R.string.rows_in_lists), words(R.string.list_rows_lines, R.string.list_rows_alternating, R.string.rows_in_lists_keywords)),
+        SettingEntry(page, g.lists, tr(R.string.playlist_length_format), tr(R.string.playlist_length_format_keywords)),
         // Artist pages: the three chips of Show by their own names.
         SettingEntry(page, g.artistPages, tr(R.string.artist_you_title), tr(R.string.artist_you_detail)),
         SettingEntry(page, g.artistPages, tr(R.string.artist_essentials_title), tr(R.string.artist_essentials_detail)),
@@ -428,6 +485,8 @@ val homeLibraryIndex: List<SettingEntry> by lazy {
         onHome(top, tr(R.string.picture), tr(R.string.your_photo), needs = onlyPicture),
         // Customize Home → Sections
         onHome(sections, sections, words(R.string.sections_order_shortcuts_quick_picks_speed, R.string.add_a_section)),
+        // I316 (#826).
+        onHome(sections, tr(R.string.youtube_s_home_only), tr(R.string.youtube_s_home_only_keywords)),
         // Customize Home → Shortcut tiles
         onHome(tiles, tiles, tr(R.string.ch_tiles_keywords)),
         onHome(tiles, tr(R.string.pinned_playlists)),

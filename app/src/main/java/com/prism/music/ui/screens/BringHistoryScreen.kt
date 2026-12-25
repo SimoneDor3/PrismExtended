@@ -22,6 +22,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -31,7 +32,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.prism.music.R
-import com.prism.music.data.db.ImportMatchEntity
+import com.prism.music.data.db.ReviewRow
 import com.prism.music.data.imports.HistoryImporter
 import com.prism.music.data.imports.HistoryImports
 import com.prism.music.data.imports.ImportPreview
@@ -129,6 +130,7 @@ fun BringHistoryScreen(bottomPadding: Dp) {
     val reading by imports.reading.collectAsState()
     val mobile by imports.matchOnMobile.collectAsState()
     val lastFmUser by c.lastFm.user.collectAsState()
+    val lastFmHistoryUnavailable by c.lastFm.historyUnavailable.collectAsState()
     val lastImports by imports.lastImports.collectAsState()
     val remind by imports.remindMonths.collectAsState()
     val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
@@ -215,20 +217,27 @@ fun BringHistoryScreen(bottomPadding: Dp) {
                 Item(ImportSource.TAKEOUT.label, tr(R.string.imp_takeout_detail), onClick = { source = ImportSource.TAKEOUT; picker.launch(arrayOf("*/*")) }, icon = PrismIcons.History)
                 Item(
                     ImportSource.LASTFM.label,
-                    lastFmUser?.let { u ->
+                    when {
+                        lastFmUser == null -> tr(R.string.imp_lastfm_connect)
+                        lastFmHistoryUnavailable -> tr(R.string.lastfm_love_needs_pro)
                         // Again: only what was scrobbled since.
-                        lastImports[ImportSource.LASTFM]?.let { tr(R.string.imp_lastfm_detail_since, u, day(it)) } ?: tr(R.string.imp_lastfm_detail, u)
-                    } ?: tr(R.string.imp_lastfm_connect),
+                        else -> lastImports[ImportSource.LASTFM]?.let { tr(R.string.imp_lastfm_detail_since, lastFmUser!!, day(it)) } ?: tr(R.string.imp_lastfm_detail, lastFmUser!!)
+                    },
                     onClick = {
                         if (lastFmUser == null) nav.go(Routes.settings(SettingsSection.LASTFM.key))
+                        else if (lastFmHistoryUnavailable) {
+                            preview = null; lastFmPeek = null
+                            message = tr(R.string.imp_lastfm_err_pro)
+                        }
                         // 1.8.1: a look first (how many scrobbles, from when to when), then Bring them.
                         else if (reading == null && !looking) {
                             message = null; preview = null; lastFmPeek = null; looking = true
                             scope.launch {
-                                val peek = imports.previewLastFm()
+                                val result = imports.previewLastFm()
+                                val peek = result.peek
                                 looking = false
                                 when {
-                                    peek == null -> message = tr(R.string.imp_cant_read)
+                                    peek == null -> message = result.error ?: tr(R.string.imp_lastfm_err_unreadable)
                                     peek.isEmpty -> message = peek.since?.let { tr(R.string.imp_lastfm_nothing_new, day(it)) } ?: tr(R.string.imp_lastfm_none)
                                     else -> lastFmPeek = peek
                                 }
@@ -258,12 +267,26 @@ fun BringHistoryScreen(bottomPadding: Dp) {
             item(key = "lastfm") {
                 Group(tr(R.string.imp_whats_in_it)) {
                     Note(
-                        if (p.since != null) trp(R.plurals.imp_lastfm_new, p.total, count(p.total), day(p.since))
-                        else trp(R.plurals.imp_lastfm_range, p.total, count(p.total), day(p.oldestAt), day(p.newestAt)),
+                        when {
+                            p.since != null -> trp(R.plurals.imp_lastfm_new, p.total, count(p.total), day(p.since))
+                            p.oldestAt != null -> trp(R.plurals.imp_lastfm_range, p.total, count(p.total), day(p.oldestAt), day(p.newestAt))
+                            else -> trp(R.plurals.imp_lastfm_count, p.total, count(p.total))
+                        },
                     )
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         PrismButton(
-                            onClick = { lastFmPeek = null; c.scope.launch { done(imports.bringLastFm()) } },
+                            onClick = {
+                                lastFmPeek = null
+                                c.scope.launch {
+                                    val stats = try {
+                                        imports.bringLastFm()
+                                    } catch (e: com.prism.music.data.lastfm.LastFm.LastFmError) {
+                                        message = HistoryImports.lastFmPreviewError(e)
+                                        return@launch
+                                    }
+                                    done(stats)
+                                }
+                            },
                             enabled = reading == null,
                         ) { Text(tr(R.string.imp_bring_them)) }
                         PrismTextButton(onClick = { lastFmPeek = null }) { Text(tr(R.string.cancel)) }
@@ -447,6 +470,7 @@ private fun SpotifyLiveRow() {
 fun ImportReviewScreen(bottomPadding: Dp) {
     val c = LocalContainer.current
     val review by c.imports.review.collectAsState(null)
+    val withMatch by c.imports.reviewWithCandidates.collectAsState(0)
     val context = androidx.compose.ui.platform.LocalContext.current
     var confirming by remember { mutableStateOf<Int?>(null) }
     var taking by remember { mutableStateOf(false) }
@@ -455,7 +479,6 @@ fun ImportReviewScreen(bottomPadding: Dp) {
         if (list == null) { item { com.prism.music.ui.components.LoadingState() }; return@SubPage }
         if (list.isEmpty()) { item { EmptyState(PrismIcons.Check, tr(R.string.imp_all_sorted), tr(R.string.imp_all_sorted_body)) }; return@SubPage }
         // #541 (1.8.8.5): every song at once, each with its first match, after one confirm.
-        val withMatch = list.count { HistoryImporter.candidatesOf(it).isNotEmpty() }
         if (withMatch > 0) item(key = "takeAll") {
             PrismOutlinedButton(onClick = { confirming = withMatch }, modifier = Modifier.testTag(IMPORT_TAKE_ALL), enabled = !taking) {
                 Text(tr(R.string.imp_take_best_for_all))
@@ -492,10 +515,11 @@ internal const val IMPORT_TAKE_ALL_YES = "import:takeAll:yes"
 internal const val IMPORT_PLAYLISTS = "import:playlists"
 
 @Composable
-private fun ReviewCard(m: ImportMatchEntity) {
+private fun ReviewCard(m: ReviewRow) {
     val c = LocalContainer.current
     val ui = LocalUi.current
-    val candidates = remember(m.candidates) { HistoryImporter.candidatesOf(m) }
+    // Each row reads its own candidates when it shows (#743): the list itself carries none.
+    val candidates by produceState(emptyList<Song>(), m.songKey) { value = runCatching { c.imports.candidatesFor(m.songKey) }.getOrDefault(emptyList()) }
     val length = m.durationMs.takeIf { it > 0 }?.let { tr(R.string.imp_length, clock(it / 1000)) }
     Group("${m.title} · ${m.artist}") {
         listOfNotNull(m.album, length).joinToString(" · ").takeIf { it.isNotBlank() }?.let { Note(it) }

@@ -77,6 +77,12 @@ class Cast(private val app: Application, private val c: AppContainer) : Player.L
         fun afterCasting()
         /** The renderer's volume changed (the media session tells Android, so the volume keys follow it). */
         fun remoteChanged()
+        /**
+         * The phone's own sound went off ([here] false: casting) or came back. Audio focus isn't the phone's to hold
+         * while it's off; who holds it otherwise (ExoPlayer, or "Pause for navigation voice") is the service's one
+         * decision (I41), so casting no longer switches ExoPlayer's focus handling itself.
+         */
+        fun phoneSoundChanged(here: Boolean) {}
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -286,6 +292,8 @@ class Cast(private val app: Application, private val c: AppContainer) : Player.L
     fun attach(p: ExoPlayer, h: Hooks) {
         player = p
         hooks = h
+        // A new player starts with its sound here: what's told from now on is about it.
+        focusOff = false
         if (tv != null || session != null) h.beforeCasting()
         p.addListener(this)
         if (tv != null) applyLocalMode()
@@ -428,6 +436,7 @@ class Cast(private val app: Application, private val c: AppContainer) : Player.L
             _state.value = CastState.Casting(r, s.volume)
             Log.i(TAG, "casting to ${r.name} (${r.manufacturer} ${r.model}) from $host:${server.port}, plays ${sink.sorted()}")
             com.prism.music.playback.AudioDiagnostics.log("cast", "casting to ${r.manufacturer} ${r.model} from $host:${server.port}, plays ${sink.sorted()}")
+            groupLine(r, ProtocolInfo.choose(sink, null))?.let { com.prism.music.playback.AudioDiagnostics.log("cast", it) }
             holdNetwork()
             // Sing is the phone's own sound: switched on while casting, it goes back off.
             singJob = scope.launch {
@@ -450,10 +459,26 @@ class Cast(private val app: Application, private val c: AppContainer) : Player.L
     // ------------------------------------------------------------ A Prism TV (1.8.0)
 
     /** A TV with Prism on it playing along ([TvCast]), instead of a [session]. */
-    private var tv: TvCast? = null
+    @Volatile private var tv: TvCast? = null
 
     /** Whether it's a Prism TV that plays now (Stop then brings the music back here, playing). */
     val toPrismTv: Boolean get() = tv != null
+
+    /**
+     * 1.8.9.5 I250: while a Prism TV plays [songId], where it is, smooth between its reports ([TvCast.lyricPlace]): the
+     * lyrics' time. Null otherwise. Any thread.
+     */
+    internal fun lyricPlace(songId: String?): CastClock.Reading? = tv?.lyricPlace(songId)
+
+    /** Tests: plays along with [t] as [connectTv] does once connected (the phone's sound off, [t] told what plays). */
+    internal fun playAlongForTest(t: TvCast) {
+        casting = true
+        liveLocal = false
+        tv = t
+        applyLocalMode()
+        _state.value = CastState.Casting(t.renderer, null)
+        t.resync()
+    }
 
     /**
      * What's playing goes to the Prism TV [d] as to a speaker (the owner, 1.8.0: "the phone and TV were supposed to have
@@ -638,7 +663,7 @@ class Cast(private val app: Application, private val c: AppContainer) : Player.L
         if (remote != focusOff) {
             focusOff = remote
             // A muted player taking audio focus would pause other apps, and lose it to every notification sound.
-            p.setAudioAttributes(p.audioAttributes, !remote)
+            hooks?.phoneSoundChanged(here = !remote)
             p.setHandleAudioBecomingNoisy(!remote)
         }
     }
@@ -786,7 +811,8 @@ class Cast(private val app: Application, private val c: AppContainer) : Player.L
             s.current = loaded
             s.lastCommandAt = loaded.loadedAt
             Log.i(TAG, "sent ${song.id} as ${loaded.format} (${loaded.durationMs} ms), play=$play")
-            com.prism.music.playback.AudioDiagnostics.log("cast", "sent ${song.id} as ${loaded.format}, play=$play")
+            com.prism.music.playback.AudioDiagnostics.log("cast", "sent ${song.id} as ${loaded.format}, play=$play" +
+                if (s.renderer.isCastGroup) " (cast to a group: ${loaded.media.mime})" else "")
             // Paused when it was sent: it starts (and goes to the phone's place) when play is pressed.
             if (!play) publish(s, loading = false)
         }
@@ -1143,6 +1169,15 @@ class Cast(private val app: Application, private val c: AppContainer) : Player.L
         } catch (e: Exception) {
             false
         }
+
+        /**
+         * 1.8.9.6 I269 (#793): the playback log's line when [r] is a Google speaker group, with the format streamed songs
+         * go to it as ([streamed]: what [ProtocolInfo.choose] picks with no file, so decoded WAV or L16). Some groups
+         * play that on one speaker only, so a report's log shows it. Null for anything that isn't a group.
+         */
+        internal fun groupLine(r: Renderer, streamed: Pair<CastFormat, String>): String? =
+            if (!r.isCastGroup) null
+            else "cast to a group (${r.model}): streamed songs go as ${streamed.first} (${streamed.second}), own files as the original where it takes them"
 
         /** #641: prefer IPv4 for a discovered speaker, then non-link-local IPv6, and link-local only as a last resort. */
         internal fun pickSpeakerAddress(addresses: List<InetAddress>): String? =

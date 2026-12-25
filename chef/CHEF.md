@@ -1,0 +1,39 @@
+# Prism, the fork
+
+Upstream Prism (Yigder/Prism) for Android and Windows, plus this fork's podcasts: New episodes on Home and the
+Podcasts page, and shows to find by chart and genre. Beside it, Prism Desktop in Rust, the owner's own Windows app.
+
+## Milestone: Prism 1.9.0 with the fork's podcasts, on the phone and on Windows
+
+Proof:
+- The full Android and Windows suites pass; anything left out is named.
+- The owner has the fork's 1.9.0 on the phone and the Windows app on the PC, with New episodes and discovery on both.
+
+## After it: finish Prism Desktop in Rust
+
+It began before upstream had a Windows app. The owner is considering finishing it, to port the Android experience in
+Rust and to try this version of Chef. The plan is `product-desktop/build/mvp/plan.md` on `feat/desktop-app`: M0 and M1
+are done, M2 (Listen) is next. Upstream now uses `desktop/` too, so the Rust app needs another folder.
+
+## Out for now
+
+New features in the Kotlin Windows app beyond podcasts.
+
+## Run and test
+
+- JDK 17 for `:core` and the Windows app (Gradle toolchain), Android SDK 37.
+- Android: `./gradlew testDebugUnitTest`; a copy beside the real app: `./gradlew assembleDebug -PsideBySide`.
+- Windows: `./gradlew -p desktop :test`, `./gradlew -p desktop run`. `-Pprism.data=<folder>` keeps it off your real data.
+- On JDK 21.0.5 the Sing engine's tests crash the test JVM (its old `msvcp140.dll`); `SingEngineTest` and
+  `shippedFfmpegTest` need another JDK.
+
+## Deploy
+
+- Android: `.github/workflows/fork-release.yml` on `main`, daily or by hand: merges a new upstream release, tests, signs
+  and publishes. A conflict outside `strings.xml` stops it and opens an issue.
+- Windows: no fork release yet. Upstream's installer does not have the fork's podcasts.
+
+## What Chef does alone
+
+Branches, builds, tests, reviews, and this repository's issues. The owner decides on pushes, merges to `main`, releases
+and anything about the product.

@@ -43,11 +43,12 @@ data class VideoRetry(val forgetCachedSound: Boolean, val serverBusy: Boolean = 
  * Whether a music video that failed gets another go ([videoRetryAllowed]) and how; null: back to the song. Refused (403,
  * 410), its server busy (5xx, #514), unreadable or a network failure is worth one. [unreadable] (#411): its bytes couldn't
  * be read, so its sound's cached part goes too, as a song's does: asking afresh alone read the same cached bytes again and
- * failed at once.
+ * failed at once. [noWayLeft] (#558): its lookup found no way YouTube hadn't just refused it by, so it's back to the song
+ * at once (asked again, it would find none again).
  */
-fun videoRetry(httpCode: Int?, unreadable: Boolean, network: Boolean, lastRetryAt: Long?, now: Long): VideoRetry? {
+fun videoRetry(httpCode: Int?, unreadable: Boolean, network: Boolean, lastRetryAt: Long?, now: Long, noWayLeft: Boolean = false): VideoRetry? {
     val busy = com.prism.music.data.stream.serverBusy(httpCode)
-    return if (videoRetryAllowed(lastRetryAt, now) && (httpCode == 403 || httpCode == 410 || busy || unreadable || network)) {
+    return if (!noWayLeft && videoRetryAllowed(lastRetryAt, now) &&(httpCode == 403 || httpCode == 410 || busy || unreadable || network)) {
         VideoRetry(forgetCachedSound = unreadable, serverBusy = busy)
     } else null
 }

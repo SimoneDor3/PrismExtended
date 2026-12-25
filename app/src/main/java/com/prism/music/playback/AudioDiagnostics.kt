@@ -142,6 +142,31 @@ object AudioDiagnostics {
         return "$type '${d.productName}' $dir #${d.id}"
     }
 
+    /**
+     * I310 (#825): how much sound the last AudioTrack made holds, in ms (null: not known, or not PCM). Set as each track is
+     * made ([trackMade]); Android's own output latency (a Bluetooth codec's delay included) isn't public, so this is the
+     * part of the delay that can be read cheaply.
+     */
+    @Volatile var trackBufferMs: Long? = null
+        private set
+
+    /** A track was made holding [bufferBytes] of PCM at [sampleRate] Hz, [frameBytes] a frame (0: not PCM). */
+    fun trackMade(bufferBytes: Int, sampleRate: Int, frameBytes: Int) {
+        trackBufferMs = bufferMs(bufferBytes, sampleRate, frameBytes)
+    }
+
+    internal fun bufferMs(bufferBytes: Int, sampleRate: Int, frameBytes: Int): Long? =
+        if (bufferBytes <= 0 || sampleRate <= 0 || frameBytes <= 0) null else bufferBytes * 1000L / (sampleRate.toLong() * frameBytes)
+
+    /** I310: the output changed to [d]: its route (A2DP or not: a Bluetooth A2DP route adds its codec's delay) and the track's buffer. */
+    fun outputChanged(d: AudioDeviceInfo?) {
+        if (!enabled) return
+        log("output", routeLine(describe(d), d?.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, trackBufferMs))
+    }
+
+    internal fun routeLine(device: String, a2dp: Boolean, bufferMs: Long?): String =
+        "now $device; route ${if (a2dp) "A2DP" else "not A2DP"}; AudioTrack buffer ${bufferMs?.let { "$it ms" } ?: "unknown"} (output latency not readable)"
+
     fun devices(context: Context, which: Int = AudioManager.GET_DEVICES_OUTPUTS): String =
         context.getSystemService(AudioManager::class.java)?.getDevices(which)?.joinToString(", ") { describe(it) } ?: "?"
 
@@ -173,12 +198,31 @@ object AudioDiagnostics {
         return out
     }
 
+    /** D89/I153/I202 (1.8.9.5): PowerManager thermal status as a readable word for the diagnostics header. */
+    internal fun thermalStateName(status: Int): String = when (status) {
+        0 -> "none"
+        1 -> "light"
+        2 -> "moderate"
+        3 -> "severe"
+        4 -> "critical"
+        5 -> "emergency"
+        6 -> "shutdown"
+        else -> "$status"
+    }
+
+    /** D89/I153/I202 (1.8.9.5): battery saver and thermal state fragment for the diagnostics header. */
+    internal fun phoneStrainHeader(powerSave: Boolean, thermalStatus: Int?): String =
+        "battery saver $powerSave, thermal ${thermalStatus?.let(::thermalStateName) ?: "n/a"}"
+
     /** The phone, Prism and every setting that touches the audio path, as they are now. */
     fun about(c: com.prism.music.AppContainer): String {
         val s = c.settings.current
         val n = c.nerdStats.value
+        val power = c.app.getSystemService(android.os.PowerManager::class.java)
+        val powerSave = power?.isPowerSaveMode == true
+        val thermal = if (Build.VERSION.SDK_INT >= 29 && power != null) power.currentThermalStatus else null
         return buildString {
-            append("Phone: ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})\n")
+            append("Phone: ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT}), ${phoneStrainHeader(powerSave, thermal)}\n")
             append("Prism: ${com.prism.music.BuildConfig.VERSION_NAME} (${com.prism.music.BuildConfig.VERSION_CODE}) ${com.prism.music.BuildConfig.APPLICATION_ID}\n")
             val metered = c.app.getSystemService(android.net.ConnectivityManager::class.java)?.isActiveNetworkMetered
             // #372, #373, #377: with no secrets in it (cookie names, never their values).

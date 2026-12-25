@@ -36,6 +36,8 @@ private val libraries = listOf(
     Library(tr(R.string.meriyah_inside_ejs), tr(R.string.kflash_and_others), "ISC", "meriyah", "https://github.com/meriyah/meriyah"),
     Library(tr(R.string.astring_inside_ejs), tr(R.string.david_bonnet), "MIT", "astring", "https://github.com/davidbonnet/astring"),
     Library("jsoup", tr(R.string.jonathan_hedley), "MIT", "jsoup", "https://jsoup.org"),
+    // 1.8.9.5 (I85): plays Apple Lossless files when the phone's own decoder fails on them.
+    Library(tr(R.string.java_apple_lossless_decoder), tr(R.string.peter_mcquillan_david_hammerton), tr(R.string.bsd_3_clause), "alac-java", "https://github.com/soiaf/Java-Apple-Lossless-decoder"),
     Library(tr(R.string.androidx_compose_material_3_media3_room), tr(R.string.the_android_open_source_project), tr(R.string.apache_2_0), "apache-2.0", "https://developer.android.com/jetpack/androidx"),
     Library(tr(R.string.kotlin_kotlinx_coroutines_kotlinx_serialization), tr(R.string.jetbrains), tr(R.string.apache_2_0), "apache-2.0", "https://kotlinlang.org"),
     Library(tr(R.string.okhttp_okio), tr(R.string.licensor_square), tr(R.string.apache_2_0), "apache-2.0", "https://square.github.io/okhttp"),
@@ -67,6 +69,8 @@ private val libraries = listOf(
     Library(tr(R.string.geist_mono_the_mono_font), tr(R.string.the_geist_project_authors), tr(R.string.sil_open_font_license_1_1), "geist_mono", "https://github.com/vercel/geist-font"),
     Library(tr(R.string.atkinson_hyperlegible_next_the_legible_font), tr(R.string.the_atkinson_hyperlegible_next_project_authors), tr(R.string.sil_open_font_license_1_1), "atkinson_hyperlegible_next", "https://github.com/googlefonts/atkinson-hyperlegible-next"),
     Library(tr(R.string.opendyslexic_the_dyslexia_friendly_font), tr(R.string.abbie_gonzalez), tr(R.string.sil_open_font_license_1_1), "opendyslexic", "https://github.com/antijingoist/opendyslexic"),
+    // 1.9.0 (I335): the bundled list of AI artists' YouTube channels behind "Skip AI-made songs" (names are the project's own).
+    Library(tr(R.string.soul_over_ai), "xoundbyte", tr(R.string.cc_by_4_0), "soul_over_ai", "https://github.com/xoundbyte/soul-over-ai"),
 )
 
 /** Settings → About → Open-source licenses: Prism's own license, then everything it ships with. */

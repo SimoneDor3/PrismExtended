@@ -49,6 +49,7 @@ import kotlin.math.roundToInt
 data class LyricsLook(
     /** How the sung line moves, whether lines timed as a whole move word by word too, and Glow's halo (1.8.0's parts). */
     val motion: LyricsMotion = LyricsMotion.GROW,
+    val motionSpeed: Float = 1f,
     val wordByWord: Boolean = false,
     val halo: Boolean = false,
     /** The size the lines are drawn at against 1.7's (Bold card's lines are bigger). */
@@ -159,6 +160,7 @@ fun lyricsLookOf(p: com.prism.music.data.prefs.LyricsLookPrefs, sung: Brush?, ot
     val weight = p.weightNow.weight
     return LyricsLook(
         motion = motion,
+        motionSpeed = p.motionSpeed.coerceIn(0.5f, 2f),
         wordByWord = p.wordByWordNow,
         halo = p.haloNow,
         sizeScale = p.sizeScale,
@@ -273,8 +275,8 @@ fun SungLine(
     val drawn = @Composable { m: Modifier ->
         when (plan.kind) {
             SungKind.PLAIN -> PlainSung(line, set, look, m, maxLines)
-            SungKind.GROW -> WeightSweptLine(timed, clock, st, axis!!, m, look.weight, look.sungWeight, look.sung)
-            SungKind.SWEEP -> SweptLine(timed, clock, set, m, maxLines, litBrush = look.sung, dimColor = plan.dim)
+            SungKind.GROW -> WeightSweptLine(timed, clock, st, axis!!, m, look.weight, look.sungWeight, look.sung, motionSpeed = look.motionSpeed)
+            SungKind.SWEEP -> SweptLine(timed, clock, set, m, maxLines, litBrush = look.sung, dimColor = plan.dim, motionSpeed = look.motionSpeed)
             SungKind.TYPEWRITER -> TypewriterLine(timed, clock, set, look, m, maxLines)
         }
     }
@@ -297,7 +299,7 @@ fun SungLine(
     Box(modifier, propagateMinConstraints = true) {
         val soft = Modifier.matchParentSize().blur(GLOW_BLUR, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded)
         if (!timed.isWordSynced || plan.kind == SungKind.PLAIN) Text(timed.text, soft, style = glowStyle, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
-        else SweptLine(timed, clock, glowStyle, soft, maxLines, litBrush = glowFill, dimColor = Color.Transparent)
+        else SweptLine(timed, clock, glowStyle, soft, maxLines, litBrush = glowFill, dimColor = Color.Transparent, motionSpeed = look.motionSpeed)
         drawn(Modifier)
     }
 }
@@ -322,10 +324,11 @@ private fun PlainSung(line: LyricLine, style: TextStyle, look: LyricsLook, modif
 @Composable
 private fun TypewriterLine(line: LyricLine, clock: State<Long>, style: TextStyle, look: LyricsLook, modifier: Modifier, maxLines: Int) {
     // Each word's visibility in tenths, recomposing only when one changes.
-    val shown by remember(line) {
+    val speed = look.motionSpeed.coerceIn(0.5f, 2f)
+    val shown by remember(line, speed) {
         derivedStateOf {
             val now = clock.value
-            line.words.map { w -> ((now - w.startMs).toFloat() / TYPE_IN_MS).coerceIn(0f, 1f).let { (it * 10).roundToInt() } }
+            line.words.map { w -> ((now - w.startMs).toFloat() * speed / TYPE_IN_MS).coerceIn(0f, 1f).let { (it * 10).roundToInt() } }
         }
     }
     val text = buildAnnotatedString {

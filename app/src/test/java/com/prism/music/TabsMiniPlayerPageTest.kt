@@ -82,10 +82,11 @@ class TabsMiniPlayerPageTest : TextTabsPageHarness(SettingsPageId.TABS_MINI_PLAY
         show()
         fun type(group: String, title: String) = typeOf(rowNode(group, title))
         for ((g, t) in listOf(
-            bar to "Style", bar to "Height", bar to "Background", bar to "The tab you're on",
+            bar to "Style", bar to "Height", bar to "The tab you're on",
             tabs to "Open Prism on", mini to "Style", mini to "Mini player buttons", mini to "Progress", mini to "Mini player progress color",
             pages to "Spacing", pages to "Page titles", pages to "Album & playlist cards", pages to "Status bar",
         )) assertEquals("$g › $t", SettingsTags.ROW_CHOICE, type(g, t))
+        assertEquals(SettingsTags.ROW_LINK, type(bar, "Background"))
         // Four choices in words: a Pick with its list (as one capsule of chips, "Words only" was cut short at 360 dp).
         assertEquals(SettingsTags.ROW_PICK, type(bar, "Labels"))
         assertEquals("Always", valueOf(rowNode(bar, "Labels")))
@@ -114,8 +115,6 @@ class TabsMiniPlayerPageTest : TextTabsPageHarness(SettingsPageId.TABS_MINI_PLAY
         await("nav_labels") { stored.navLabels == NavLabels.NEVER }
         chip(bar, "Height", "Tall")
         await("nav_bar_size") { stored.navBarSize == NavBarSize.TALL }
-        chip(bar, "Background", "Solid")
-        await("nav_bar_fill") { stored.navBarFill == NavBarFill.SOLID }
         chip(bar, "The tab you're on", "Accent")
         await("tab_icon_tint") { stored.shapes.tabTint == TabTint.ACCENT }
         tap(bar, "Shrink while scrolling")
@@ -126,6 +125,11 @@ class TabsMiniPlayerPageTest : TextTabsPageHarness(SettingsPageId.TABS_MINI_PLAY
         assertTrue(rowNames().none { it == "Navigation bar › Labels" || it == "Mini player › Joined to the tab bar" })
         val labels = SettingsPageId.TABS_MINI_PLAYER.index.first { it.title == "Labels" }
         assertTrue("its search line says what to pick first", labels.needs != null && !labels.needs!!.on(stored))
+        tap(bar, "Background")
+        compose.onNodeWithText("Solid", useUnmergedTree = true).performClick()
+        await("nav_bar_fill") { stored.navBarFill == NavBarFill.SOLID }
+        compose.onNodeWithText("Match the accent", useUnmergedTree = true).performClick()
+        await("nav_bar_tint") { stored.view.navBarTint == com.prism.music.data.prefs.NavBarTint.ACCENT }
     }
 
     /**

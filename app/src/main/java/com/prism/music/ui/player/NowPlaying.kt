@@ -103,6 +103,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.constrain
@@ -132,6 +134,7 @@ import com.prism.music.data.model.hiRes
 import com.prism.music.ui.LocalNavigator
 import com.prism.music.ui.player.PlayerInk.inked
 import com.prism.music.ui.Routes
+import com.prism.music.ui.components.keepsTouchRoom
 import com.prism.music.ui.components.shareTarget
 import com.prism.music.ui.components.tickWhileShown
 import com.prism.music.ui.theme.LocalContainer
@@ -156,10 +159,20 @@ internal val ART_BOX_BOTTOM_PAD = 10.dp
 internal val ART_BOX_BOTTOM_PAD_ROOMY = 8.dp
 /** How far the title may drop below the cover toward the scrubber, when the screen has room to spare. */
 private val TITLE_DROP_MAX = 24.dp
-/** What the like and ⋯ buttons beside the title take up (a centred title is balanced against it). */
-private val TITLE_BUTTONS_WIDTH = 98.dp
-/** The heart beside the title and the space after it, left out when the buttons row has Like. */
-private val LIKE_GLYPH_ROOM = 48.dp
+/** Width of one circle button beside the title, the gap between buttons, and the gap after the title. */
+private val TITLE_GLYPH_SIZE = 40.dp
+private val TITLE_GLYPH_GAP = 8.dp
+private val TITLE_BUTTONS_LEAD = 10.dp
+/** Gap between the 36 dp [VideoChip]s: 36 + 12 = 48 dp pitch so every button keeps a full 48 dp touch width (C47). */
+internal val VIDEO_CHIP_GAP = 12.dp
+
+/** Lifts the collapsed player header above the lyrics/queue/stats panel below it so scrolled items don't clip its 48 dp touch targets (C47). */
+internal fun collapsedHeaderModifier(collapsed: Boolean): Modifier =
+    if (collapsed) Modifier.keepsTouchRoom() else Modifier
+
+/** Exact width taken by the header buttons shown beside the title, so a centred title balances against it. */
+internal fun titleHeaderButtonsWidth(count: Int): Dp =
+    if (count <= 0) 0.dp else TITLE_BUTTONS_LEAD + TITLE_GLYPH_SIZE * count + TITLE_GLYPH_GAP * (count - 1)
 /** The space under each part of the deck when another follows it (as the deck was laid out before it could be arranged). */
 private val DECK_GAP_AFTER = mapOf(
     com.prism.music.data.prefs.DeckPart.STRIP to 0.dp, com.prism.music.data.prefs.DeckPart.SCRUBBER to 8.dp,
@@ -214,6 +227,9 @@ private fun stripBalanced(parts: List<com.prism.music.data.prefs.DeckPart>, gaps
  * Whether the full-bleed cover is up: in full-bleed mode, once there's a picture to show, this song's or (#244) the
  * last one's while this one loads, or an animated cover.
  */
+/** I336 (#831): whether the loop gets the edge-to-edge banner though the cover isn't edge to edge: asked for, not Full screen, a loop at hand. */
+internal fun canvasEdgeBanner(edgeCover: Boolean, fills: Boolean, hasLoop: Boolean): Boolean = edgeCover && !fills && hasLoop
+
 internal fun heroTarget(heroMode: Boolean, picture: Boolean, canvas: Boolean): Boolean = heroMode && (picture || canvas)
 
 /**
@@ -268,11 +284,28 @@ internal fun playerTitleScrolls(open: Boolean, covered: Boolean, setting: Boolea
  * always meets the screen's sides (#276: on most phones the player is too short for a square that wide, so Full kept the
  * margins in the Standard layout, looking just like Large), its top and bottom then cropped a little instead.
  */
-internal fun coverBox(maxWidth: Dp, maxHeight: Dp, extra: Dp, full: Boolean, titleRoom: Dp = ART_TITLE_GAP + HEADER_HEIGHT, least: Dp = THUMB_SIZE): Pair<Dp, Dp> {
+internal fun coverBox(
+    maxWidth: Dp, maxHeight: Dp, extra: Dp, full: Boolean, titleRoom: Dp = ART_TITLE_GAP + HEADER_HEIGHT, least: Dp = THUMB_SIZE,
+    /** I291 (#809): in a [WindowLayout.compact] window the cover is at most this tall, and left out when what's left is under [COMPACT_COVER_LEAST]. */
+    compactMax: Dp? = null,
+): Pair<Dp, Dp> {
     val across = maxWidth + extra * 2
+    if (compactMax != null) {
+        val room = minOf(across, maxHeight - titleRoom, compactMax)
+        if (room < COMPACT_COVER_LEAST) return 0.dp to 0.dp
+        return (if (full) maxOf(room, across) else room) to room
+    }
     val side = minOf(across, maxHeight - titleRoom).coerceAtLeast(least)
     return (if (full) maxOf(side, across) else side) to side
 }
+
+/** The smallest cover worth drawing in a compact window; with less room than this the title keeps it and the cover steps aside. */
+internal val COMPACT_COVER_LEAST = 56.dp
+/** A compact window's cover takes at most this share of the window's height (I291). */
+internal const val COMPACT_COVER_SHARE = 0.45f
+private val COMPACT_DISMISS_STRIP = 24.dp
+private val COMPACT_ART_TITLE_GAP = 8.dp
+private val COMPACT_ART_BOX_PAD = 4.dp
 
 /**
  * [width] by [height] (a square when they're the same); it may be wider than the slot (a Large / Full width cover
@@ -388,7 +421,7 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
     val layout = if (wideNow) com.prism.music.data.prefs.PlayerLayout.STANDARD else settings.player.layout
     // Q0 (1.8.8.5): the lyrics of the song shown, asked for at a skip-blend's press, so the lyric line never shows the
     // song fading out under the chosen one's cover; the time they follow is the shown song's too ([rememberPositionState]).
-    val lyricsState = rememberLyricsState(song, opened = lyricsOpen || settings.immersivePlayer || showProviders || layout == com.prism.music.data.prefs.PlayerLayout.LYRICS)
+    val lyricsState = rememberLyricsState(song, opened = lyricsOpen || settings.immersivePlayer || (settings.lyrics.onVideos && videoMode) || showProviders || layout == com.prism.music.data.prefs.PlayerLayout.LYRICS)
     // With the lyrics in, the best part can start where a line does (or come from the chorus, without a heat curve).
     LaunchedEffect(song.id, lyricsState.lyrics) { if (lyricsState.lyrics?.synced == true) c.bestParts.refine(song) }
     // The playhead is read only where it's shown (the scrubber), so the player isn't recomposed as the song plays.
@@ -399,6 +432,11 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
     // A wide window (tablet, foldable, phone on its side) shows the cover and controls beside lyrics / the queue.
     val window = com.prism.music.ui.theme.LocalWindowLayout.current
     val wide = window.twoPanePlayer || window.shortLandscape || window.tabletop
+    // I291 (#809): a small upright window (a Razr's cover screen): the same column in less room, see [WindowLayout.compact].
+    val compact = window.compact && !wide
+    val compactTight = compact && window.compactTight
+    val dismissStrip = if (compact) COMPACT_DISMISS_STRIP else DISMISS_STRIP
+    val artTitleGap = if (compact) COMPACT_ART_TITLE_GAP else ART_TITLE_GAP
     // A wide player has its own panes, always showing one of them: only a phone's page is remembered.
     LaunchedEffect(lyricsOpen, queueOpen, pageMemory, wide) { if (!wide) pageMemory?.keep(PlayerPage.of(lyricsOpen, queueOpen)) }
 
@@ -468,8 +506,12 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
     // Sing's button held as a slider (1.7.8, V): the deck stays up while it's in use.
     val singControls = singing && SingUi.holding
     LaunchedEffect(singControls) { if (singControls) lyricsControlsOpen = true }
-    LaunchedEffect(lyricsOpen, lyricsControlsOpen, volume.dragging, singControls, controlsStay) {
-        if (lyricsOpen && lyricsControlsOpen && !volume.dragging && !singControls && !controlsStay) { delay(5000); lyricsControlsOpen = false }
+    // 1.9.0 Karaoke (preview): Sing's score is part of the deck, and the microphone only listens while it's on screen, so
+    // the deck stays up while the score runs (else it went after 5 s and the scoring with it).
+    // Read only with "Score my singing" on, so the score's machinery isn't made for everyone else.
+    val karaokeScoring = settings.lyrics.singScore && c.karaoke.state.collectAsState().value is com.prism.music.playback.karaoke.Karaoke.State.Scoring
+    LaunchedEffect(lyricsOpen, lyricsControlsOpen, volume.dragging, singControls, controlsStay, karaokeScoring) {
+        if (lyricsDeckHides(lyricsOpen, lyricsControlsOpen, volume.dragging, singControls, controlsStay, karaokeScoring)) { delay(5000); lyricsControlsOpen = false }
     }
     // Cover layout: a tap on the cover brings the controls up; they go again after a few seconds of music.
     var coverDeck by remember { mutableStateOf(false) }
@@ -560,12 +602,15 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
         onDispose { activity?.setPipEligible(false) }
     }
     if (videoMode && (fullscreenVideo || sidewaysFull || inPip)) {
-        FullscreenVideo(playing, forceLandscape = fullscreenVideo && !inPip, pip = inPip, onExit = { leaveFullscreenVideo() })
+        FullscreenVideo(
+            playing, forceLandscape = fullscreenVideo && !inPip, pip = inPip, onExit = { leaveFullscreenVideo() },
+            lyricsState = lyricsState, onOpenLyrics = { leaveFullscreenVideo(); openLyrics() },
+        )
         return
     }
 
     // ---------------------------------------------------------------- Motion
-    val collapse = animateFloatAsState(if (lyricsOpen || queueOpen || statsOpen) 1f else 0f, tween(420, easing = FastOutSlowInEasing), label = "collapse")
+    val collapse = animateFloatAsState(if (lyricsOpen || queueOpen || statsOpen) 1f else 0f, tween(UpNextPillMotion.SIZE_MS, easing = FastOutSlowInEasing), label = "collapse")
     val p: () -> Float = { collapse.value }
     val collapsePastHalf = collapse.value >= 0.5f
     // Settings → Player → What's on the player (1.8.0): a hidden part leaves the player; the cover, title and buttons come
@@ -584,7 +629,8 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
     val swipe = remember { Animatable(0f) }
     val haptics = com.prism.music.ui.theme.rememberHaptics()
     var seekFlash by remember { mutableStateOf<SeekFlash?>(null) }
-    LaunchedEffect(seekFlash?.at) { if (seekFlash != null) { delay(750); seekFlash = null } }
+    // The label outlasts the chain window by a double tap's wait: a third tap lands that much after its press (I37).
+    LaunchedEffect(seekFlash?.at) { if (seekFlash != null) { delay(SEEK_LABEL_MS); seekFlash = null } }
 
     // ---------------------------------------------------------------- Canvas
     val metered = remember { context.getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered == true }
@@ -677,7 +723,8 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
     val vinyl = layout == com.prism.music.data.prefs.PlayerLayout.VINYL && !videoMode
     // Cassette (1.7.4): the cover on a tape, its reels turning.
     val cassette = layout == com.prism.music.data.prefs.PlayerLayout.CASSETTE && !videoMode
-    val heroMode = settings.fullBleedArtwork && !videoMode && !wide && !vinyl && !cassette
+    // I336 (#831): "Canvas on the cover, edge to edge": with the cover itself not edge to edge, a loop that is up gets the banner.
+    val heroMode = (settings.fullBleedArtwork || canvasEdgeBanner(settings.behavior.canvas.edgeCover, settings.behavior.canvas.fillsBackground, canvas != null)) && !videoMode && !wide && !vinyl && !cassette
     // Canvas, Full screen: the loop plays behind the whole player instead of in the cover, over the edge-to-edge
     // banner too (which stays as the cover until the loop is up).
     val canvasBehind = canvasFullScreen(settings.behavior.canvas.fillsBackground, videoMode, wide, loop = canvasFillsPlayer(canvas, settings.behavior.canvas.enabled))
@@ -740,15 +787,20 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
     LaunchedEffect(heroMode) { if (!heroMode) heroPicture = null }
     val heroT = animateFloatAsState(if (heroTarget(heroMode, artLoaded || heroPicture != null, canvasCover > 0f)) 1f else 0f, tween(420, easing = FastOutSlowInEasing), label = "hero")
     val heroVisible: () -> Float = { heroT.value * (1f - p()) }
-    // #232, #338: only one of the two is worked out, for the background that's up.
-    val onGradient = settings.player.background == com.prism.music.data.prefs.PlayerBackground.GRADIENT
+    // #232, #338, I125 (#682): only one of the two is worked out, for the background that's up.
+    // I272 (#797): "Follow the phone" is Black or White by the phone's mode; everything below reads the resolved pick.
+    val playerBg = settings.player.background.resolve(androidx.compose.foundation.isSystemInDarkTheme())
+    val onGradient = playerBg == com.prism.music.data.prefs.PlayerBackground.GRADIENT ||
+        playerBg == com.prism.music.data.prefs.PlayerBackground.ONE_COLOR
     val mesh = rememberArtworkMesh(songArt.takeUnless { onGradient })
     val coverGradient = rememberCoverGradient(songArt.takeIf { onGradient })
     val blurImage = rememberFullArtworkBlur(songArt, settings.player.blur)
+    // I302 (#815): the Blurred cover background as the cover itself (made only when picked); the lyrics and queue keep the blur.
+    val sharpImage = rememberFullArtworkBlur(songArt.takeIf { settings.player.coverSharp && playerBg == com.prism.music.data.prefs.PlayerBackground.BLUR }, sharp = true)
     val fullBlur by animateFloatAsState(if (lyricsOpen || queueOpen || statsOpen) 1f else 0f, tween(360, easing = FastOutSlowInEasing), label = "fullBlur")
     // #320: over the White background the type and controls are dark ([PlayerInk]); over the lyrics and the queue (their
     // dark blurred cover), a canvas or a video behind, a wide player or immersive mode they're white as ever.
-    val inkLight = settings.player.background == com.prism.music.data.prefs.PlayerBackground.WHITE && !wide && !canvasBehind && !videoBehind &&
+    val inkLight = playerBg == com.prism.music.data.prefs.PlayerBackground.WHITE && !wide && !canvasBehind && !videoBehind &&
         fullBlur < 0.5f && !(settings.immersivePlayer && (!videoMode || settings.view.immersiveVideo))
     PlayerInk.light = inkLight
     DisposableEffect(Unit) { onDispose { PlayerInk.light = false } }
@@ -798,6 +850,8 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
 
     // Only ever the song's album (tapping it opens the album); nothing for songs without one.
     val originAlbum = song.album?.takeIf { it.id != null && it.title.isNotBlank() }
+    val queueSource by c.queue.source.collectAsState()
+    val playlistOrigin = if (settings.player.showPlayingFromPlaylist) playingFromPlaylist(queueSource) else null
 
     // The bottom row's buttons that open something over the player (Settings → Player → Buttons).
     val onButton: (com.prism.music.data.prefs.PlayerButton) -> Unit = { b ->
@@ -948,7 +1002,7 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
             .onPreviewKeyEvent { canvasTouches.tryEmit(Unit); false },
     ) {
         // ------------------------------------------------ Backdrop
-        when (settings.player.background) {
+        when (playerBg) {
             com.prism.music.data.prefs.PlayerBackground.MESH -> {
                 if (fullBlur < 1f) ArtworkMeshBackdrop(
                     mesh, Modifier.graphicsLayer { alpha = 1f - fullBlur }, seam = if (heroMode) heroHeight else 0.dp,
@@ -959,7 +1013,7 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
             }
             // "Show background" lifts the darkening: about as before at its default, down to a light veil at full.
             com.prism.music.data.prefs.PlayerBackground.BLUR -> {
-                FullArtworkBlurBackdrop(blurImage, scrim = 1.3f - 0.95f * settings.player.backdropShow.coerceAtLeast(0f))
+                FullArtworkBlurBackdrop(sharpImage ?: blurImage, scrim = 1.3f - 0.95f * settings.player.backdropShow.coerceAtLeast(0f))
                 // #309: below 0 the slider darkens on, to black at its start.
                 backdropBlackout(settings.player.backdropShow).takeIf { it > 0f }?.let { Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = it))) }
             }
@@ -981,6 +1035,12 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
                 CoverGradientBackdrop(coverGradient, settings.view.gradientDepth)
                 if (fullBlur > 0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f * fullBlur)))
             }
+            // I125 (#682): the cover's main color in lighter and darker shades, nothing blurred.
+            com.prism.music.data.prefs.PlayerBackground.ONE_COLOR -> {
+                CoverGradientBackdrop(coverGradient?.oneColor(), settings.view.gradientDepth)
+                if (fullBlur > 0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f * fullBlur)))
+            }
+            com.prism.music.data.prefs.PlayerBackground.FOLLOW_PHONE -> {} // resolved to Black or White above
         }
         // Settings → Lyrics → Background (1.7.5): while the lyrics are open, their own background over the player's.
         val lyricsGround = settings.lyricsPageBackground()
@@ -1012,7 +1072,7 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
             // Darkened under the type: lighter while the controls are away, stronger under the lyrics and the queue.
             val video = clip.clip != null || clip.spotify
             Box(Modifier.fillMaxSize().testTag("canvasScrim").drawBehind {
-                val s = canvasScrim(ctl(), fullBlur, video)
+                val s = canvasScrim(ctl(), fullBlur, video, settings.behavior.canvas.brightness)
                 drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = s[0]), 0.5f to Color.Black.copy(alpha = s[1]), 1f to Color.Black.copy(alpha = s[2])))
             })
         }
@@ -1099,6 +1159,9 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
                 com.prism.music.data.prefs.PlayerGesture.LIKE -> c.library.toggleLike(song)
                 com.prism.music.data.prefs.PlayerGesture.QUEUE -> toggleQueue()
                 com.prism.music.data.prefs.PlayerGesture.LYRICS -> if (lyricsOpen) closeLyrics() else openLyrics()
+                // Full bleed only shows in layouts that read it (not Vinyl, Cassette or the wide player): elsewhere it'd flip a setting that shows nothing.
+                com.prism.music.data.prefs.PlayerGesture.FULL_BLEED -> if (fullBleedShowsIn(layout, wide)) c.settings.setFullBleedArtwork(!c.settings.current.fullBleedArtwork)
+                com.prism.music.data.prefs.PlayerGesture.IMMERSIVE -> c.settings.setImmersivePlayer(!c.settings.current.immersivePlayer)
                 com.prism.music.data.prefs.PlayerGesture.SLEEP -> showSleep = true
                 com.prism.music.data.prefs.PlayerGesture.VIDEO -> if (videoAvailable || videoMode) pc.setVideoMode(!videoMode)
                 com.prism.music.data.prefs.PlayerGesture.SING -> onButton(com.prism.music.data.prefs.PlayerButton.SING)
@@ -1144,28 +1207,32 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
         // Double-tap the cover: by default its left or right half seeks back or ahead (#79, as on YouTube Music); long
         // press: nothing unless one's set. A double tap set to nothing leaves single taps instant.
         val seekStep = settings.doubleTapSeekSeconds
+        val coverTap = settings.gestures.coverTap
         val doubleTap = settings.gestures.coverDoubleTap.takeUnless { it == com.prism.music.data.prefs.PlayerGesture.SEEK_SIDES && seekStep <= 0 }
             ?: com.prism.music.data.prefs.PlayerGesture.NONE
         val longPress = settings.gestures.coverLongPress
         val tapForDeck = deckOnTap
-        fun tapsAndHolds(panelOpen: Boolean, tapShowsDeck: Boolean) = Modifier.pointerInput(panelOpen, seekStep, doubleTap, longPress, tapShowsDeck) {
-            if (panelOpen) return@pointerInput
-            if (doubleTap == com.prism.music.data.prefs.PlayerGesture.NONE && longPress == com.prism.music.data.prefs.PlayerGesture.NONE && !tapShowsDeck) return@pointerInput
-            detectTapGestures(
-                onTap = if (!tapShowsDeck) null else { _ -> coverDeck = !coverDeck },
-                onDoubleTap = if (doubleTap == com.prism.music.data.prefs.PlayerGesture.NONE) null else { at ->
-                    haptics.gestureEnd()
-                    if (doubleTap == com.prism.music.data.prefs.PlayerGesture.SEEK_SIDES) {
-                        val ahead = at.x > size.width / 2
-                        pc.seekBy(if (ahead) seekStep * 1000L else -seekStep * 1000L)
-                        // Taps in a row add up on the label, as YouTube's does.
-                        seekFlash = SeekFlash(ahead, if (seekFlash?.ahead == ahead) seekFlash!!.steps + 1 else 1, System.nanoTime(), seekStep)
-                    } else runGesture(doubleTap)
-                },
-                onLongPress = if (longPress == com.prism.music.data.prefs.PlayerGesture.NONE) null else { _ -> haptics.click(); runGesture(longPress) },
-            )
-        }
-        val doubleTapSeek = tapsAndHolds(lyricsOpen || queueOpen || statsOpen, tapForDeck)
+        fun tapsAndHolds(panelOpen: Boolean, tapShowsDeck: Boolean, onCover: Boolean = false) = Modifier.coverTapsAndHolds(
+            panelOpen = panelOpen,
+            tapShowsDeck = tapShowsDeck,
+            // The single-tap choice is for the cover only; the controls deck (Gestures work: anywhere) and the space under the lyrics don't run it.
+            coverTap = if (onCover) coverTap else com.prism.music.data.prefs.PlayerGesture.NONE,
+            doubleTap = doubleTap,
+            longPress = longPress,
+            seekStep = seekStep,
+            onToggleDeck = { coverDeck = !coverDeck },
+            onTapGesture = { g -> haptics.click(); runGesture(g) },
+            onSeekSide = { ahead ->
+                haptics.gestureEnd()
+                pc.seekBy(if (ahead) seekStep * 1000L else -seekStep * 1000L)
+                // Taps in a row add up on the label, as YouTube's does.
+                seekFlash = SeekFlash(ahead, if (seekFlash?.ahead == ahead) seekFlash!!.steps + 1 else 1, System.nanoTime(), seekStep)
+            },
+            onDoubleTapGesture = { g -> haptics.gestureEnd(); runGesture(g) },
+            onLongPressGesture = { g -> haptics.click(); runGesture(g) },
+        )
+        val doubleTapSeek = tapsAndHolds(lyricsOpen || queueOpen || statsOpen, tapForDeck, onCover = true)
+        val deckTapsAndHolds = tapsAndHolds(lyricsOpen || queueOpen || statsOpen, tapForDeck)
         fun sideSwipe(panelOpen: Boolean) = Modifier.sideSwipeGesture(
             enabled = !panelOpen,
             gesture = { toLeft -> c.settings.current.gestures.let { if (toLeft) it.coverSwipeLeft else it.coverSwipeRight } },
@@ -1198,22 +1265,29 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
         ) else
         Column(Modifier.fillMaxSize().windowInsetsPadding(statusBarRoom()).navigationBarsPadding().then(skipGesture), horizontalAlignment = Alignment.CenterHorizontally) {
             // ------------------------------------------------ Handle + caption
-            Box(Modifier.fillMaxWidth().height(DISMISS_STRIP).then(dismissGesture).graphicsLayer { alpha = ctl() }.inked()) {
+            Box(Modifier.fillMaxWidth().height(dismissStrip).then(dismissGesture).graphicsLayer { alpha = ctl() }.inked()) {
                 // Settings → Player → Show on the player → Handle at the top (Reddit, 1.7.9.1): off, the strip still
                 // takes the swipe down.
                 if (settings.player.handle) Box(
                     Modifier.align(Alignment.TopCenter).testTag("playerHandle")
-                        .offset { IntOffset(0, lerp(6.dp, (DISMISS_STRIP - 5.dp) / 2, p()).roundToPx()) }
+                        .offset { IntOffset(0, lerp(6.dp, (dismissStrip - 5.dp) / 2, p()).roundToPx()) }
                         .size(36.dp, 4.dp)
                         .clip(RoundedCornerShape(2.dp))
                         .background(Color.White.copy(alpha = 0.6f)),
                 )
-                if (collapse.value < 0.999f && settings.showPlayingFrom && originAlbum != null) PlaybackOriginCaption(
-                    // The song's own album, which needn't be what's playing (a playlist, a radio): not "Playing from".
-                    tr(R.string.from_the_album_2, originAlbum.title),
-                    Modifier.align(Alignment.BottomCenter).graphicsLayer { alpha = 1f - p() },
-                ) {
-                    onCollapse(); nav.go(Routes.album(originAlbum.id!!))
+                if (collapse.value < 0.999f) {
+                    if (playlistOrigin != null) PlaybackOriginCaption(
+                        tr(R.string.tv_playing_from, playlistOrigin.title),
+                        Modifier.align(Alignment.BottomCenter).graphicsLayer { alpha = 1f - p() }.testTag("playerPlayingFromPlaylist"),
+                    ) {
+                        onCollapse(); nav.go(playlistOrigin.route)
+                    } else if (settings.showPlayingFrom && originAlbum != null) PlaybackOriginCaption(
+                        // The song's own album, which needn't be what's playing (a playlist, a radio): not "Playing from".
+                        tr(R.string.from_the_album_2, originAlbum.title),
+                        Modifier.align(Alignment.BottomCenter).graphicsLayer { alpha = 1f - p() },
+                    ) {
+                        onCollapse(); nav.go(Routes.album(originAlbum.id!!))
+                    }
                 }
             }
 
@@ -1225,7 +1299,7 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
                         // on it (the cover, the title's buttons) takes its own drags first.
                         .then(if (lyricsOpen || queueOpen || statsOpen) Modifier else dismissGesture)
                         .testTag("playerArtBox")
-                        .padding(top = ART_BOX_TOP_PAD, bottom = if (roomyCover) ART_BOX_BOTTOM_PAD_ROOMY else ART_BOX_BOTTOM_PAD),
+                        .padding(top = if (compact) COMPACT_ART_BOX_PAD else ART_BOX_TOP_PAD, bottom = if (compact) COMPACT_ART_BOX_PAD else if (roomyCover) ART_BOX_BOTTOM_PAD_ROOMY else ART_BOX_BOTTOM_PAD),
                 ) {
                     // Settings → Player → Cover size: Large and Full width reach into the side margins (still square).
                     // The Cover layout's cover is at least Large (its controls are out of the way).
@@ -1239,23 +1313,28 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
                     val titleStyle = playerTitleStyle(MaterialTheme.typography, settings)
                     val artistStyle = playerArtistStyle(MaterialTheme.typography, settings)
                     val headerHeight = playerHeaderHeight(shownSong.title, titleStyle, shownSong.artistText, artistStyle)
-                    val (artWidth, fullArt) = coverBox(maxWidth, maxHeight, extra.dp, fullWidth, titleRoom = ART_TITLE_GAP + headerHeight)
+                    val (artWidth, fullArt) = coverBox(
+                        maxWidth, maxHeight, extra.dp, fullWidth, titleRoom = artTitleGap + headerHeight,
+                        compactMax = if (compact) (window.heightDp * COMPACT_COVER_SHARE).dp else null,
+                    )
+                    // I291: too little room for a cover worth drawing: the title keeps its place, the cover steps aside.
+                    val roomHidden = compact && fullArt == 0.dp && !collapsePastHalf
                     // Room the cover can't use (a tall screen) is shared above and below it, as before 1.6.4 (all of it
                     // above pushed the whole player down). The title drops into part of the room below, so no blank
                     // band opens up between the artist and the scrubber (issue #9).
-                    val slack = (maxHeight - fullArt - ART_TITLE_GAP - headerHeight).coerceAtLeast(0.dp)
+                    val slack = (maxHeight - fullArt - artTitleGap - headerHeight).coerceAtLeast(0.dp)
                     val groupTop = slack / 2
                     // #293: the title sits right above the controls, and the picture runs down to it.
-                    val titleDrop = if (bleedRoomy) slack - groupTop else minOf(slack / 2, TITLE_DROP_MAX)
-                    val bannerBottom = statusTop + DISMISS_STRIP + ART_BOX_TOP_PAD + groupTop + fullArt + ART_TITLE_GAP / 2 +
-                        if (bleedRoomy) titleDrop + ART_TITLE_GAP / 2 else 0.dp
+                    val titleDrop = if (bleedRoomy) slack - groupTop else if (compact) 0.dp else minOf(slack / 2, TITLE_DROP_MAX)
+                    val bannerBottom = statusTop + dismissStrip + (if (compact) COMPACT_ART_BOX_PAD else ART_BOX_TOP_PAD) + groupTop + fullArt + artTitleGap / 2 +
+                        if (bleedRoomy) titleDrop + artTitleGap / 2 else 0.dp
                     if (!lyricsOpen && !queueOpen && !statsOpen && bannerBottom != heroHeight) SideEffect { heroHeight = bannerBottom }
                     val sleeveMaxWidth = maxWidth
                     fun artSize(): Dp = lerp(fullArt, THUMB_SIZE, p())
                     fun artWidthNow(): Dp = lerp(artWidth, THUMB_SIZE, p())
                     fun artTop(): Dp = lerp(groupTop, 0.dp, p())
                     fun artStart(): Dp = lerp((maxWidth - artWidth) / 2, 0.dp, p())
-                    fun titleTop(): Dp = lerp(groupTop + fullArt + ART_TITLE_GAP + titleDrop, 0.dp, p())
+                    fun titleTop(): Dp = lerp(groupTop + fullArt + artTitleGap + titleDrop, 0.dp, p())
                     fun titleStart(): Dp = lerp(0.dp, THUMB_SIZE + 12.dp, p())
 
                     // ---- Music video: spans the full screen width, filling the artwork slot.
@@ -1266,7 +1345,7 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
                                 // both sides, so this already reaches both screen edges.
                                 .offset { IntOffset(0, artTop().roundToPx()) }
                                 .requiredWidth(sleeveMaxWidth + PLAYER_GUTTER * 2)
-                                .height(fullArt + ART_TITLE_GAP / 2)
+                                .height(fullArt + artTitleGap / 2)
                                 .graphicsLayer { alpha = 1f - 2f * p() }
                                 .then(sleeveGesture)
                                 // Controls hidden over the video (#166): a tap on it brings them, another sends them away.
@@ -1278,10 +1357,13 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
                                 ),
                         ) {
                             // One video view at a time: full-bleed, it's drawn behind the player (see videoBehind).
-                            if (!videoBehind) MusicVideoSurface(Modifier.fillMaxSize(), fill = videoFill)
+                            if (!videoBehind) MusicVideoSurface(Modifier.fillMaxSize(), fill = videoFill, edgeFade = VIDEO_EDGE_FADE)
                             val chipsShown = !settings.view.videoButtonsHide || (if (videoHidesDeck) coverDeck else videoChips)
                             val chipsAlpha by animateFloatAsState(if (chipsShown) 1f else 0f, tween(180), label = "videoChips")
-                            if (chipsShown || chipsAlpha > 0f) Row(Modifier.align(Alignment.BottomEnd).graphicsLayer { alpha = chipsAlpha }.padding(10.dp).testTag("videoChips"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            // 1.8.9.5 (L1, I193): "Lyrics on music videos": the sung line along the video's foot, above the buttons
+                            // while they show; a tap opens the lyrics.
+                            VideoCaption(lyricsState, isPlaying && !covered, controlsShown = chipsShown || chipsAlpha > 0f, onOpenLyrics = { openLyrics() }, modifier = Modifier.align(Alignment.BottomCenter))
+                            if (chipsShown || chipsAlpha > 0f) Row(Modifier.align(Alignment.BottomEnd).graphicsLayer { alpha = chipsAlpha }.padding(10.dp).testTag("videoChips"), horizontalArrangement = Arrangement.spacedBy(VIDEO_CHIP_GAP)) {
                                 if (!videoBehind) VideoChip(PrismIcons.AspectRatio, if (videoFill) tr(R.string.fit_video) else tr(R.string.fill)) { videoFill = !videoFill }
                                 if (!wide) VideoChip(PrismIcons.FillIn, if (videoBehind) tr(R.string.video_in_a_box) else tr(R.string.full_bleed_video)) {
                                     c.settings.setVideoFullBleed(!settings.videoFullBleed)
@@ -1301,8 +1383,10 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
                     var playFlash by remember { mutableStateOf<PlayFlash?>(null) }
                     Box(
                         Modifier
+                            .then(collapsedHeaderModifier(collapsePastHalf))
                             .offset { IntOffset(artStart().roundToPx(), artTop().roundToPx()) }
                             .measuredBox(::artWidthNow, ::artSize)
+                            .testTag("playerCover")
                             .then(if (!videoMode) sleeveGesture.then(doubleTapSeek) else Modifier)
                             .graphicsLayer {
                                 val idle = artScale + (1f - artScale) * p()
@@ -1315,12 +1399,13 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
                                 lyricsOpen, queueOpen || statsOpen, settings.behavior.lyricsCoverPlays, isPlaying,
                                 onPlayPause = { playFlash = playFlashAfterTap(isPlaying); pc.togglePlay() },
                                 onClose = { queueOpen = false; statsOpen = false; closeLyrics() },
+                                name = song.title,
                             ),
                         contentAlignment = Alignment.Center,
                     ) {
                         // A hidden cover (What's on the player, 1.8.0) isn't drawn at all until it shrinks into the header:
                         // no animated cover decoding, no record or tape turning, no blend or ring around nothing.
-                        val coverAway = !settings.drawsCover(collapsePastHalf)
+                        val coverAway = !settings.drawsCover(collapsePastHalf) || roomHidden
                         // The visualizer's Ring, behind the cover (it reaches out past the edge).
                         if (viz != null && vizStyle == com.prism.music.data.prefs.VisualizerStyle.RING && !collapsePastHalf && !heroMode && !coverAway) {
                             // A tape is wider than tall, with its own corners (Cassette.kt).
@@ -1355,7 +1440,7 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
                             contentAlignment = Alignment.Center,
                         ) {
                             // Vinyl: the cover as a record's label, turning while it plays (the animated cover isn't used).
-                            if (vinyl) VinylRecord(
+                            if (roomHidden) Unit else if (vinyl) VinylRecord(
                                 artRequest, isPlaying, settings.vinylTonearm, Modifier.fillMaxSize(), hold = covered || coverAway,
                                 collapsed = p, onArtLoaded = { artLoaded = true },
                                 turntable = settings.player.tonearm == com.prism.music.data.prefs.TonearmStyle.TURNTABLE,
@@ -1368,11 +1453,7 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
                                 if (song.isLocal) com.prism.music.ui.components.LocalCoverFill(song)
                                 else Icon(PrismIcons.Song, null, tint = Color.White.copy(alpha = 0.35f), modifier = Modifier.size(40.dp))
                             }
-                            AsyncImage(
-                                artRequest, null, contentScale = ContentScale.Crop,
-                                onState = { if (it is AsyncImagePainter.State.Success) artLoaded = true },
-                                modifier = Modifier.fillMaxSize(),
-                            )
+                            PlayerCoverImage(artUrl, artRequest, onLoaded = { artLoaded = true }, modifier = Modifier.fillMaxSize())
                             if (!videoMode && !coverAway) BlendingCover(song.id, Modifier.fillMaxSize())
                             }
                             if (!heroMode && !videoMode && !canvasBehind && !vinyl && !cassette && !coverAway) canvas?.takeIf { !collapsePastHalf }?.let { clip ->
@@ -1396,6 +1477,7 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
                     // ---- Credits: title, artist, like, menu
                     Row(
                         Modifier
+                            .then(collapsedHeaderModifier(collapsePastHalf))
                             .fillMaxWidth()
                             .offset { IntOffset(0, (titleTop() - lerp(0.dp, (headerHeight - THUMB_SIZE) / 2, p())).roundToPx()) }
                             .layout { measurable, constraints ->
@@ -1423,7 +1505,13 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
                             settings.shows(PlayerPart.BUTTONS) &&
                             layout != com.prism.music.data.prefs.PlayerLayout.MINIMAL && layout != com.prism.music.data.prefs.PlayerLayout.COVER &&
                             !lyricsOpen && !queueOpen && !statsOpen
-                        if (centred) Spacer(Modifier.width(if (heartBelow) TITLE_BUTTONS_WIDTH - LIKE_GLYPH_ROOM else TITLE_BUTTONS_WIDTH))
+                        val smartPicks by c.queue.smartPicks.collectAsState()
+                        val showSmartPick = song.id in smartPicks
+                        val showHeaderLike = !heartBelow && inHeader(PlayerPart.LIKE) && !song.isRss
+                        val showHeaderMenu = settings.showsMenuButton() || collapsePastHalf
+                        val headerButtonCount = (if (showSmartPick) 1 else 0) + (if (showHeaderLike) 1 else 0) + (if (showHeaderMenu) 1 else 0)
+                        val balanceWidth = titleHeaderButtonsWidth(headerButtonCount)
+                        if (centred && balanceWidth > 0.dp) Spacer(Modifier.width(balanceWidth))
                         val scrolls = playerTitleScrolls(collapse.value < 0.01f, covered, settings.player.titleScroll, isPlaying)
                         // "Cover and title blend too" (1.8.8): the song before's title and artist fade out over the new ones.
                         val titleFrom = blendingFrom(song.id)
@@ -1476,22 +1564,21 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
                             }
                         }
                         // The title's buttons go with the controls over a full-screen canvas; the title and the artist stay.
-                        Row(Modifier.graphicsLayer { alpha = ctl() }, verticalAlignment = Alignment.CenterVertically) {
-                        Spacer(Modifier.width(10.dp))
+                        if (headerButtonCount > 0) Row(Modifier.graphicsLayer { alpha = ctl() }, verticalAlignment = Alignment.CenterVertically) {
+                        Spacer(Modifier.width(TITLE_BUTTONS_LEAD))
                         // A Smart Shuffle pick: keep it in the playlist, or turn it down.
-                        val smartPicks by c.queue.smartPicks.collectAsState()
-                        if (song.id in smartPicks) {
+                        if (showSmartPick) {
                             SmartPickButton(song)
-                            Spacer(Modifier.width(8.dp))
+                            if (showHeaderLike || showHeaderMenu) Spacer(Modifier.width(TITLE_GLYPH_GAP))
                         }
                         val isLiked = song.id in liked
-                        if (!heartBelow && inHeader(PlayerPart.LIKE) && !song.isRss) {
+                        if (showHeaderLike) {
                             CircleGlyph(if (isLiked) PrismIcons.HeartFilled else PrismIcons.Heart, if (isLiked) tr(R.string.remove_from_liked) else tr(R.string.widget_like), isLiked, com.prism.music.ui.tour.TourAnchor.PLAYER_LIKE.mark) {
                                 c.library.toggleLike(song)
                             }
-                            Spacer(Modifier.width(8.dp))
+                            if (showHeaderMenu) Spacer(Modifier.width(TITLE_GLYPH_GAP))
                         }
-                        if (settings.showsMenuButton() || collapsePastHalf) CircleGlyph(PrismIcons.More, tr(R.string.song_options)) { showActions = true }
+                        if (showHeaderMenu) CircleGlyph(PrismIcons.More, tr(R.string.song_options)) { showActions = true }
                         }
                     }
                     // The thin progress line kept under the title while the controls are away.
@@ -1543,6 +1630,7 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
                             onRevealPlayer = { queueControlsOpen = true },
                             onHidePlayer = { if (!controlsStay) queueControlsOpen = false },
                             onClose = { haptics.gestureEnd(); toggleQueue() },
+                            onCollapse = onCollapse,
                             modifier = Modifier.fillMaxSize().padding(top = HEADER_HEIGHT + 8.dp).graphicsLayer {
                                 alpha = panelFade
                                 translationY = (1f - panelFade) * 26.dp.toPx()
@@ -1588,7 +1676,7 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
                                 .then(tapsAndHolds(panelOpen = false, tapShowsDeck = false))
                                 .then(sideSwipe(panelOpen = false))
                         !settings.behavior.gesturesEverywhere || lyricsOpen || queueOpen || statsOpen -> Modifier
-                        else -> sleeveGesture.then(doubleTapSeek)
+                        else -> sleeveGesture.then(deckTapsAndHolds)
                     }
                     Column(
                         swipes.then(coverGestures).testTag("playerDeck").onSizeChanged { deckHeightPx = it.height }.graphicsLayer { alpha = ctl() }.inked(),
@@ -1596,10 +1684,12 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
                     ) {
                         // #293: closer together over a full-bleed picture ("More room for the picture").
                         val tightDeck = bleedRoomy && !lyricsOpen && !queueOpen && !statsOpen
-                        val deckGap = if (tightDeck) 8.dp else if (roomyCover) 12.dp else 18.dp
+                        val deckGap = if (compact) 6.dp else if (tightDeck) 8.dp else if (roomyCover) 12.dp else 18.dp
                         // With the lyrics open: Sing's one button at their lower right (1.7.8, V; their source is a line
                         // at their end), and the source as a button at the lower left when asked for (1.7.9).
-                        if (lyricsOpen) LyricsButtonsRow(song, lyricsState, onChangeSource = { showProviders = true }, onNeedsDownload = { showSing = true }, modifier = Modifier.padding(bottom = 6.dp))
+                        // 1.9.0 Karaoke (preview): Sing's score, with "Score my singing" on.
+                        if (lyricsOpen && !compactTight) KaraokePanel(song, Modifier.padding(bottom = 6.dp))
+                        if (lyricsOpen && !compactTight) LyricsButtonsRow(song, lyricsState, onChangeSource = { showProviders = true }, onNeedsDownload = { showSing = true }, modifier = Modifier.padding(bottom = 6.dp))
                         // Minimal: play, and gestures for the rest (the lyrics and queue still have the whole deck).
                         if (layout == com.prism.music.data.prefs.PlayerLayout.MINIMAL && !lyricsOpen && !queueOpen && !statsOpen) {
                             MinimalPlay(isPlaying, buffering)
@@ -1609,17 +1699,24 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
                             // elsewhere stays off.
                             // Small (#230): over the lyrics or the queue, only the progress, a smaller transport and the
                             // buttons (they switch between lyrics and queue), so the list keeps most of the screen.
-                            val small = (lyricsOpen || queueOpen) && panelPlayer == com.prism.music.data.prefs.PanelPlayer.SMALL
+                            // I291: in a compact window a panel open gets the room: the progress and the transport stay, the rest goes.
+                            val compactPanel = compact && (lyricsOpen || queueOpen || statsOpen)
+                            val small = ((lyricsOpen || queueOpen) && panelPlayer == com.prism.music.data.prefs.PanelPlayer.SMALL) || compactPanel
                             val parts = settings.player.deck.filter { it != com.prism.music.data.prefs.DeckPart.STRIP || (!lyricsOpen && settings.lyrics.onPlayer) }
                                 .filter { !small || it == com.prism.music.data.prefs.DeckPart.SCRUBBER || it == com.prism.music.data.prefs.DeckPart.TRANSPORT || it == com.prism.music.data.prefs.DeckPart.BUTTONS }
                                 // What's on the player (1.8.0): the progress bar and the buttons row can go too.
                                 .filter { it != com.prism.music.data.prefs.DeckPart.SCRUBBER || settings.shows(PlayerPart.PROGRESS) }
                                 .filter { it != com.prism.music.data.prefs.DeckPart.BUTTONS || settings.shows(PlayerPart.BUTTONS) }
+                                // I291 (#809), a compact window: the volume bar and, with a panel up, the buttons row go; the
+                                // current lyric stays one line, and in the very shortest windows goes too. What the listener hid stays hidden.
+                                .filter { !compact || it != com.prism.music.data.prefs.DeckPart.VOLUME }
+                                .filter { !compactTight || it != com.prism.music.data.prefs.DeckPart.STRIP }
+                                .filter { !compactPanel || it != com.prism.music.data.prefs.DeckPart.BUTTONS }
                             // #329: what's hidden leaves no hole; the hidden volume bar's room is shared between the gaps.
-                            val spacing = deckSpacing(parts, settings.shows(PlayerPart.VOLUME), small, tight = tightDeck)
+                            val spacing = deckSpacing(parts, settings.shows(PlayerPart.VOLUME), small, tight = tightDeck || compact)
                             spacing.parts.forEachIndexed { i, part ->
                                 when (part) {
-                                    com.prism.music.data.prefs.DeckPart.STRIP -> CurrentLyricStrip(lyricsState, isPlaying && !covered && !controlsGone, overScrubber = stripOverScrubber(spacing.parts, i), onClick = openLyrics)
+                                    com.prism.music.data.prefs.DeckPart.STRIP -> CurrentLyricStrip(lyricsState, isPlaying && !covered && !controlsGone, overScrubber = stripOverScrubber(spacing.parts, i), singleLine = compact, onClick = openLyrics)
                                     com.prism.music.data.prefs.DeckPart.SCRUBBER -> PlayheadScrubber(position, pc.shownDuration) {
                                         // Settings → Player → "Stream quality" hides it (the full stats stay in the ⋯ menu).
                                         // In a song's opening seconds the middle offers its best part instead, while it's still ahead.
@@ -1628,7 +1725,7 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
                                     }
                                     com.prism.music.data.prefs.DeckPart.TRANSPORT ->
                                         TransportRow(
-                                            isPlaying, buffering, previousEnabled = hasPrevious || pastStart, nextEnabled = hasNext, compact = small || tightDeck, episode = song.isEpisode,
+                                            isPlaying, buffering, previousEnabled = hasPrevious || pastStart, nextEnabled = hasNext, compact = small || tightDeck || compact, snug = compact, episode = song.isEpisode,
                                             skips = settings.shows(PlayerPart.PREV_NEXT),
                                         )
                                     com.prism.music.data.prefs.DeckPart.VOLUME -> VolumeRow(volume)
@@ -1648,7 +1745,7 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
                         }
                         val smallDeck = (lyricsOpen || queueOpen) && panelPlayer == com.prism.music.data.prefs.PanelPlayer.SMALL
                         // The device line, with the sleep timer beside it while one is set (on its own when the line is hidden).
-                        if (smallDeck) SleepBadge()
+                        if (smallDeck || compact) SleepBadge()
                         else if (settings.showOutputDevice) Row(verticalAlignment = Alignment.CenterVertically) {
                             OutputCaption()
                             SleepBadge(Modifier.padding(start = 8.dp))
@@ -1731,7 +1828,7 @@ internal fun AppearanceBackdrop(show: Float) {
 }
 
 @Composable
-private fun VideoChip(icon: androidx.compose.ui.graphics.vector.ImageVector, description: String, onClick: () -> Unit) {
+internal fun VideoChip(icon: androidx.compose.ui.graphics.vector.ImageVector, description: String, onClick: () -> Unit) {
     Box(
         Modifier.size(36.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.45f)).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -1744,11 +1841,13 @@ private fun VideoChip(icon: androidx.compose.ui.graphics.vector.ImageVector, des
  */
 @OptIn(UnstableApi::class)
 @Composable
-fun MusicVideoSurface(modifier: Modifier, fill: Boolean, bottomFade: Float = 0f, alpha: () -> Float = { 1f }) {
+fun MusicVideoSurface(modifier: Modifier, fill: Boolean, bottomFade: Float = 0f, alpha: () -> Float = { 1f }, edgeFade: Float = 0f) {
     val pc = LocalContainer.current.player
     AndroidView(
         factory = { ctx ->
             FadingFrame(ctx).apply {
+                refit = { (tag as? VideoEdgeFader)?.apply() }
+                tag = VideoEdgeFader(this)
                 addView((LayoutInflater.from(ctx).inflate(R.layout.texture_player, this, false) as PlayerView).apply {
                     useController = false
                     setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
@@ -1756,23 +1855,77 @@ fun MusicVideoSurface(modifier: Modifier, fill: Boolean, bottomFade: Float = 0f,
                     player = pc.player
                 })
                 // The fade's gradient is as tall as the view: laid out again, it's made again.
-                if (android.os.Build.VERSION.SDK_INT >= 31) addOnLayoutChangeListener { v, _, top, _, bottom, _, oldTop, _, oldBottom ->
-                    if (bottom - top != oldBottom - oldTop) v.bottomFade((v as FadingFrame).wanted)
+                addOnLayoutChangeListener { v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
+                    if (bottom - top != oldBottom - oldTop || right - left != oldRight - oldLeft) (v as FadingFrame).refit?.invoke()
                 }
             }
         },
         update = { frame ->
             val view = frame.getChildAt(0) as PlayerView
-            view.resizeMode = if (fill) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT
+            view.resizeMode = resizeModeFor(fill)
             if (view.player !== pc.player) view.player = pc.player
             frame.alpha = alpha()
-            frame.wanted = bottomFade
-            if (android.os.Build.VERSION.SDK_INT >= 31) frame.bottomFade(bottomFade) else frame.fade = bottomFade
+            (frame.tag as VideoEdgeFader).set(pc.player, fill, bottomFade, edgeFade)
         },
-        onRelease = { (it.getChildAt(0) as PlayerView).player = null },
+        onRelease = { (it.tag as VideoEdgeFader).set(null, false, 0f, 0f); (it.getChildAt(0) as PlayerView).player = null },
         modifier = modifier,
     )
 }
+
+/** The share of the video's own height, from its bottom, that dissolves into the player's background (I267). */
+internal const val VIDEO_EDGE_FADE = 0.15f
+
+/** [videoEdgeFade]'s answer: the fade's [share] of the area's height, ending [inset] (a share of the height) above its bottom. */
+internal data class EdgeFade(val share: Float, val inset: Float)
+
+/**
+ * I267: no hard line where the music video's bottom edge meets the player's gradient. A video that reaches the bottom of
+ * its area (cropped to fill it, or as wide as the area is tall) fades over its last [fade] of the area. One that is
+ * shorter (fitted, with the player's background above and below it) fades over its own last [fade], ending at its
+ * own bottom, which is [EdgeFade.inset] above the area's. [videoAspect] 0 = not known yet: taken as filling.
+ */
+internal fun videoEdgeFade(fill: Boolean, videoAspect: Float, areaW: Float, areaH: Float, fade: Float = VIDEO_EDGE_FADE): EdgeFade {
+    if (fade <= 0f || areaH <= 0f) return EdgeFade(0f, 0f)
+    val videoH = if (fill || videoAspect <= 0f || areaW <= 0f) areaH else minOf(areaH, areaW / videoAspect)
+    if (videoH >= areaH - 0.5f) return EdgeFade(fade, 0f)
+    return EdgeFade(fade * videoH / areaH, (areaH - videoH) / 2f / areaH)
+}
+
+/** Works the video surface's bottom fade out as the video, the area and the settings change (and applies it). */
+private class VideoEdgeFader(private val frame: FadingFrame) : androidx.media3.common.Player.Listener {
+    private var player: androidx.media3.common.Player? = null
+    private var aspect = 0f
+    private var fill = false
+    private var bottomFade = 0f
+    private var edgeFade = 0f
+
+    fun set(player: androidx.media3.common.Player?, fill: Boolean, bottomFade: Float, edgeFade: Float) {
+        if (player !== this.player) {
+            this.player?.removeListener(this)
+            this.player = player
+            player?.addListener(this)
+            aspect = player?.videoSize?.let(::aspectOf) ?: 0f
+        }
+        this.fill = fill; this.bottomFade = bottomFade; this.edgeFade = edgeFade
+        apply()
+    }
+
+    override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) { aspect = aspectOf(videoSize); apply() }
+
+    private fun aspectOf(v: androidx.media3.common.VideoSize): Float = if (v.height > 0) v.width * v.pixelWidthHeightRatio / v.height else 0f
+
+    fun apply() {
+        val e = if (bottomFade > 0f) EdgeFade(bottomFade, 0f)
+        else videoEdgeFade(fill, aspect, frame.width.toFloat(), frame.height.toFloat(), edgeFade)
+        frame.wanted = e.share; frame.wantedInset = e.inset
+        if (android.os.Build.VERSION.SDK_INT >= 31) frame.bottomFade(e.share, e.inset) else { frame.inset = e.inset; frame.fade = e.share }
+    }
+}
+
+/** How a video is laid in its view: [fill] crops it to cover the view (zoom), else the whole picture fits (#805). */
+@OptIn(UnstableApi::class)
+internal fun resizeModeFor(fill: Boolean): Int =
+    if (fill) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT
 
 /** True while Prism is a picture-in-picture window (provided by MainActivity). */
 val LocalPip = androidx.compose.runtime.compositionLocalOf { false }
@@ -1782,7 +1935,7 @@ val LocalPip = androidx.compose.runtime.compositionLocalOf { false }
  * video alone: Android draws the window's own controls (from the media session) over it.
  */
 @Composable
-private fun FullscreenVideo(song: Song, forceLandscape: Boolean, pip: Boolean = false, onExit: () -> Unit) {
+private fun FullscreenVideo(song: Song, forceLandscape: Boolean, pip: Boolean = false, onExit: () -> Unit, lyricsState: LyricsState? = null, onOpenLyrics: () -> Unit = {}) {
     val pc = LocalContainer.current.player
     val view = LocalView.current
     val activity = view.context as? Activity
@@ -1790,6 +1943,7 @@ private fun FullscreenVideo(song: Song, forceLandscape: Boolean, pip: Boolean = 
     var controls by remember { mutableStateOf(true) }
     val position = rememberPositionState(fast = false)
     val prefs = LocalContainer.current.settings
+    val fillSetting = com.prism.music.ui.theme.LocalAppSettings.current.player.videoFillFullscreen
     DisposableEffect(forceLandscape) {
         val window = activity?.window
         val ctl = window?.let { WindowCompat.getInsetsController(it, view) }
@@ -1818,7 +1972,9 @@ private fun FullscreenVideo(song: Song, forceLandscape: Boolean, pip: Boolean = 
                 ) { change, dy -> pulled += dy; change.consume() }
             }),
     ) {
-        MusicVideoSurface(Modifier.fillMaxSize(), fill = false)
+        MusicVideoSurface(Modifier.fillMaxSize(), fill = fillSetting)
+        // 1.8.9.5 (L1): the captions, above the scrubber while the controls show; none in picture-in-picture (too small).
+        if (lyricsState != null && !pip) VideoCaption(lyricsState, isPlaying, controlsShown = controls, onOpenLyrics, Modifier.align(Alignment.BottomCenter))
         AnimatedVisibility(controls && !pip, enter = fadeIn(), exit = fadeOut()) {
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f))) {
                 Column(Modifier.align(Alignment.TopStart).padding(24.dp)) {
@@ -1829,6 +1985,10 @@ private fun FullscreenVideo(song: Song, forceLandscape: Boolean, pip: Boolean = 
                     Modifier.align(Alignment.TopEnd).padding(16.dp).size(44.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.4f)).clickable(onClick = onExit),
                     contentAlignment = Alignment.Center,
                 ) { Icon(PrismIcons.FullscreenExit, tr(R.string.exit_full_screen), tint = Color.White) }
+                // #805: Fill / Fit, the same choice as the setting (Settings, Player, Screen).
+                Box(Modifier.align(Alignment.TopEnd).padding(top = 16.dp, end = 72.dp).testTag("fullscreenFill")) {
+                    VideoChip(PrismIcons.AspectRatio, if (fillSetting) tr(R.string.fit_video) else tr(R.string.fill)) { prefs.setVideoFillFullscreen(!fillSetting) }
+                }
                 Box(
                     Modifier.align(Alignment.Center).size(72.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.4f))
                         .clickable(remember { MutableInteractionSource() }, indication = null) { pc.togglePlay() },
@@ -1903,11 +2063,75 @@ internal fun playerTitleStyle(type: androidx.compose.material3.Typography, setti
 internal fun Modifier.smallCoverTaps(
     lyricsOpen: Boolean, otherPanelOpen: Boolean, tapPlays: Boolean, isPlaying: Boolean,
     onPlayPause: () -> Unit, onClose: () -> Unit,
+    /** The song's title, which a screen reader reads for the cover (1.8.9.5, C47: it was a tap target with no name). */
+    name: String? = null,
 ): Modifier = when {
-    lyricsOpen && !otherPanelOpen && tapPlays -> lyricsCoverTaps(isPlaying, onPlayPause, onClose)
-    lyricsOpen || otherPanelOpen -> clickable { onClose() }
+    lyricsOpen && !otherPanelOpen && tapPlays -> lyricsCoverTaps(isPlaying, onPlayPause, onClose).named(name)
+    lyricsOpen || otherPanelOpen -> clickable { onClose() }.named(name)
     else -> this
 }
+
+private fun Modifier.named(name: String?): Modifier = if (name == null) this else semantics { contentDescription = name }
+
+/**
+ * Single tap, double tap and long press on the player's cover (1.8.9.5, I37 #624):
+ * - When [tapShowsDeck] is true (Cover layout or full-screen video hiding the deck), a single tap still shows/hides
+ *   the controls so they remain reachable.
+ * - Otherwise, a single tap runs [coverTap] (when not [PlayerGesture.NONE]).
+ * - Double tap and long press behave as before.
+ */
+internal fun Modifier.coverTapsAndHolds(
+    panelOpen: Boolean,
+    tapShowsDeck: Boolean,
+    coverTap: com.prism.music.data.prefs.PlayerGesture,
+    doubleTap: com.prism.music.data.prefs.PlayerGesture,
+    longPress: com.prism.music.data.prefs.PlayerGesture,
+    seekStep: Int,
+    onToggleDeck: () -> Unit,
+    onTapGesture: (com.prism.music.data.prefs.PlayerGesture) -> Unit,
+    onSeekSide: (ahead: Boolean) -> Unit,
+    onDoubleTapGesture: (com.prism.music.data.prefs.PlayerGesture) -> Unit,
+    onLongPressGesture: (com.prism.music.data.prefs.PlayerGesture) -> Unit,
+    nowMs: () -> Long = { android.os.SystemClock.uptimeMillis() },
+): Modifier = pointerInput(panelOpen, seekStep, coverTap, doubleTap, longPress, tapShowsDeck) {
+    if (panelOpen) return@pointerInput
+    val none = com.prism.music.data.prefs.PlayerGesture.NONE
+    val seekSides = doubleTap == com.prism.music.data.prefs.PlayerGesture.SEEK_SIDES
+    val tapActive = tapShowsDeck || coverTap != none
+    if (!tapActive && doubleTap == none && longPress == none) return@pointerInput
+    // A quick third tap after a seeking double tap seeks again in its own half (as YouTube's does), not the cover tap.
+    var lastSeekAt = Long.MIN_VALUE
+    var pressedAt = 0L
+    fun chained() = seekSides && lastSeekAt != Long.MIN_VALUE && pressedAt - lastSeekAt <= SEEK_CHAIN_MS
+    detectTapGestures(
+        onPress = { pressedAt = nowMs() },
+        // Taps in a row seek too, so a tap that follows the chain is wanted even with the cover tap off.
+        onTap = if (!tapActive && !seekSides) null else { at ->
+            if (chained()) {
+                lastSeekAt = nowMs()
+                onSeekSide(at.x > size.width / 2)
+            } else if (tapShowsDeck) onToggleDeck()
+            else if (coverTap != none) onTapGesture(coverTap)
+        },
+        onDoubleTap = if (doubleTap == none) null else { at ->
+            if (seekSides) {
+                lastSeekAt = nowMs()
+                onSeekSide(at.x > size.width / 2)
+            } else onDoubleTapGesture(doubleTap)
+        },
+        onLongPress = if (longPress == none) null else { _ -> onLongPressGesture(longPress) },
+    )
+}
+
+/** How long after a seeking double tap another single tap still seeks (the seek label's window). */
+internal const val SEEK_CHAIN_MS = 750L
+
+/** How long the seek label stays: the chain window plus a double tap's wait, so a third tap adds to it (I37, A16 check). */
+internal const val SEEK_LABEL_MS = SEEK_CHAIN_MS + 400L
+
+/** Full bleed artwork is drawn only in layouts that read it: not Vinyl, not Cassette, not the wide player. */
+internal fun fullBleedShowsIn(layout: com.prism.music.data.prefs.PlayerLayout, wide: Boolean): Boolean =
+    !wide && layout != com.prism.music.data.prefs.PlayerLayout.VINYL && layout != com.prism.music.data.prefs.PlayerLayout.CASSETTE
 
 /**
  * #464 (1.8.5): the small cover beside the title while the lyrics are open, with "Tap the small cover to play or pause"
@@ -2050,3 +2274,37 @@ internal fun rememberSongCanvas(
     }
     return if (produced.first == songId) produced.second else cached.takeIf { onScreen }
 }
+
+/**
+ * C13: keys the player's cover [AsyncImage] on [artUrl] so a song change to a different cover immediately drops the
+ * previous song's loaded painter instead of showing the old cover under the new title until Coil transitions to
+ * Loading. Consecutive songs sharing the same [artUrl] (same album) keep the same [AsyncImage] with no flicker.
+ */
+@Composable
+internal fun PlayerCoverImage(
+    artUrl: String?,
+    artRequest: coil3.request.ImageRequest,
+    onLoaded: () -> Unit,
+    modifier: Modifier = Modifier,
+    imageLoader: coil3.ImageLoader = coil3.SingletonImageLoader.get(coil3.compose.LocalPlatformContext.current),
+) {
+    androidx.compose.runtime.key(artUrl) {
+        AsyncImage(
+            model = artRequest,
+            contentDescription = null,
+            imageLoader = imageLoader,
+            contentScale = ContentScale.Crop,
+            onState = { if (it is AsyncImagePainter.State.Success) onLoaded() },
+            modifier = modifier,
+        )
+    }
+}
+
+/**
+ * Whether the deck over the lyrics goes by itself after a few seconds: not while the volume or Sing's slider is held, the
+ * controls are set to stay, or Sing's score is running (1.9.0 Karaoke: the score is in the deck, and the microphone only
+ * listens while it's on screen).
+ */
+internal fun lyricsDeckHides(
+    lyricsOpen: Boolean, controlsOpen: Boolean, volumeDragging: Boolean, singControls: Boolean, controlsStay: Boolean, karaokeScoring: Boolean,
+): Boolean = lyricsOpen && controlsOpen && !volumeDragging && !singControls && !controlsStay && !karaokeScoring

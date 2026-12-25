@@ -21,6 +21,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.gestures.scrollBy
@@ -436,8 +437,8 @@ fun rememberLyricClock(active: Boolean = true, everyMs: Long = 0): State<Long> {
     val view = LocalView.current
     // Only while they move: paused, a 120 Hz screen goes back to its own rate (it stayed at 120 under paused lyrics).
     val playing by pc.isPlaying.collectAsState()
-    DisposableEffect(active && playing) {
-        // A calm clock ([everyMs]) asks for nothing: one line on the player isn't worth the whole screen's top rate.
+    DisposableEffect(active && playing && everyMs <= 0) {
+        // A calm clock ([everyMs]) asks for nothing: one line on the player (or Performance mode) isn't worth 120 Hz.
         if (active && playing && everyMs <= 0 && Build.VERSION.SDK_INT >= 35) {
             val before = view.requestedFrameRate
             view.requestedFrameRate = 120f
@@ -448,20 +449,21 @@ fun rememberLyricClock(active: Boolean = true, everyMs: Long = 0): State<Long> {
     // Every seek starts it again from the new place: a paused song's clock isn't running ([active] is false), so a line
     // tapped while paused moved the music but not the lyrics (#308; the TV had the same, fixed in 1.8.0).
     val jumps by pc.jumps.collectAsState()
-    LaunchedEffect(active, shift, jumps) {
+    LaunchedEffect(active, shift, jumps, everyMs) {
+        val smooth = SmoothLyricClock()
         var shown = pc.lyricPosition.toDouble()
-        clock.longValue = shown.toLong()
+        clock.longValue = smooth.reset(pc.lyricPosition)
         if (!active) return@LaunchedEffect
         var last = -1L
         while (true) {
             // Paused or buffering, the playhead stands still: so do the lyrics (they used to creep up to 250 ms ahead
             // of the audio and then jump back). It's then looked at a few times a second (a seek still moves them),
             // rather than on every frame of the screen.
-            if (pc.player?.isPlaying != true) {
+            if (!pc.lyricMoving) {
                 withFrameNanos { }
                 last = -1L
                 shown = pc.lyricPosition.toDouble()
-                clock.longValue = shown.toLong()
+                clock.longValue = smooth.reset(pc.lyricPosition)
                 delay(PAUSED_CLOCK_MS)
                 continue
             }
@@ -470,28 +472,75 @@ fun rememberLyricClock(active: Boolean = true, everyMs: Long = 0): State<Long> {
             // progress bar kept the player at 87 frames a second and a full core for the whole song.
             if (everyMs > 0) {
                 delay(everyMs)
-                if (pc.player?.isPlaying != true) continue
+                if (!pc.lyricMoving) continue
                 val now = System.nanoTime()
-                shown = calmClock(shown, pc.lyricPosition, if (last < 0) -1.0 else (now - last) / 1_000_000.0, pc.player?.playbackParameters?.speed ?: 1f)
+                shown = calmClock(shown, pc.lyricPosition, if (last < 0) -1.0 else (now - last) / 1_000_000.0, pc.lyricSpeed)
                 last = now
                 clock.longValue = shown.toLong()
                 continue
             }
             withFrameNanos { now ->
-            val actual = pc.lyricPosition
-            if (last < 0 || pc.player?.isPlaying != true) shown = actual.toDouble() else {
-                val speed = pc.player?.playbackParameters?.speed ?: 1f
-                shown += (now - last) / 1_000_000.0 * speed
-                val err = actual - shown
-                shown = if (abs(err) > 250) actual.toDouble() else shown + err * 0.06
-            }
-            last = now
-            clock.longValue = shown.toLong()
+                val actual = pc.lyricPosition
+                clock.longValue = if (last < 0 || !pc.lyricMoving) smooth.reset(actual)
+                else smooth.step(actual, (now - last) / 1_000_000.0, pc.lyricSpeed)
+                last = now
             }
         }
     }
     return clock
 }
+
+/**
+ * Smooth playhead for the lyrics screen (I334): advances steadily by frame time ([dtMs] * [speed]) between
+ * [PlayerConnection.lyricPosition] updates instead of pulling back toward a stale reading on every frame (which
+ * caused a sawtooth brake/surge across Media3's audio-buffer steps, especially at 120 Hz, while CastClock's
+ * continuous ticks stayed smooth). Real drift when [actual] updates is absorbed gently via a bounded rate slew
+ * (never stepping or moving backward); large jumps (seeks) snap at once.
+ */
+internal class SmoothLyricClock {
+    private var shown = 0.0
+    private var lastActual = Long.MIN_VALUE
+    private var pendingErr = 0.0
+    private var initialized = false
+
+    fun reset(actual: Long): Long {
+        shown = actual.toDouble()
+        lastActual = actual
+        pendingErr = 0.0
+        initialized = true
+        return actual
+    }
+
+    fun step(actual: Long, dtMs: Double, speed: Float): Long {
+        if (!initialized || dtMs < 0.0) return reset(actual)
+        val advance = dtMs * speed
+        shown += advance
+        if (actual != lastActual) {
+            lastActual = actual
+            val err = actual - shown
+            if (abs(err) > SNAP_MS) return reset(actual)
+            pendingErr = err
+        } else if (abs(actual - shown) > STALL_SNAP_MS) {
+            return reset(actual)
+        }
+        if (pendingErr != 0.0 && advance > 0.0) {
+            val maxCorr = advance * MAX_SLEW_FRACTION
+            val corr = pendingErr.coerceIn(-maxCorr, maxCorr)
+            shown += corr
+            pendingErr -= corr
+        }
+        return shown.toLong()
+    }
+
+    companion object {
+        const val SNAP_MS = 500.0
+        const val STALL_SNAP_MS = 1_000.0
+        const val MAX_SLEW_FRACTION = 0.15
+    }
+}
+
+/** Frame interval for the full lyrics screen's clock (I334): per-frame normally, calm 33 ms tick in Performance mode. */
+internal fun lyricsClockIntervalMs(performanceMode: Boolean): Long = if (performanceMode) CALM_LYRIC_MS else 0L
 
 /**
  * A calm clock's next reading: [shown] moved on by the time since the last one ([sinceMs], under 0 for the first) at the
@@ -566,63 +615,43 @@ internal fun CurrentLyricStripBox(
  * the line is centred vertically in its box with balanced padding (#651).
  */
 @Composable
-fun CurrentLyricStrip(state: LyricsState, isPlaying: Boolean, overScrubber: Boolean = true, onClick: () -> Unit) {
+fun CurrentLyricStrip(state: LyricsState, isPlaying: Boolean, overScrubber: Boolean = true, singleLine: Boolean = false, onClick: () -> Unit) {
     // Romanized "instead": the strip sings the Latin spelling too (same timings).
     val roman = rememberRomanized(state)
     val instead = romanizeMode(state.song.id) == com.prism.music.data.prefs.RomanizeMode.INSTEAD
     // As the lyrics page draws them (1.8.0: always; "Same look everywhere" is gone).
     val settings = LocalAppSettings.current
+    val translateOnly = settings.lyrics.translate && settings.lyrics.translateOnly
+    val translation = if (translateOnly) rememberLyricTranslation(state) else null
     val look = rememberLyricsLook(settings, com.prism.music.data.PlaylistCovers.artOf(state.song))
-    val lines = remember(state.lines, roman, instead, look.uppercase) {
-        (if (instead && roman != null) state.lines.mapIndexed { i, l -> roman.getOrNull(i) ?: l } else state.lines).map(look::shown)
-    }
-    val synced = lines.any { it.timeMs >= 0 }
+    val synced = remember(state.lines) { state.lines.any { it.timeMs >= 0 } }
     // Centered and up to two lines (#121), as the listener picks. Two lines keep their room all the time, so the
     // player doesn't move up and down as lines change length; the line sits centred vertically in its box (#651).
     val centered = settings.lyrics.stripAlign == com.prism.music.data.prefs.LyricsAlign.CENTER
-    val rows = if (settings.lyrics.stripTwoLines) 2 else 1
+    // I291 (#809): one line in a compact window, whatever the listener's two-line choice.
+    val rows = if (settings.lyrics.stripTwoLines && !singleLine) 2 else 1
     val baseStyle = MaterialTheme.typography.titleMedium.let { if (centered) it.copy(textAlign = TextAlign.Center) else it }
     CurrentLyricStripBox(centered = centered, twoLines = rows > 1, baseStyle = baseStyle) {
         when {
             // A podcast episode has no lyrics to look for: the line keeps its room, empty.
             state.song.isEpisode -> Text(" ", style = baseStyle, modifier = Modifier.padding(vertical = STRIP_ROW_PAD))
-            lines.isNotEmpty() && !synced -> StripRow(onClick, note = true, centered = centered) {
+            state.lines.isNotEmpty() && !synced -> StripRow(onClick, note = true, centered = centered) {
                 Text(tr(R.string.open_lyrics), style = baseStyle, color = Color.White, maxLines = 1)
             }
-            lines.isNotEmpty() -> {
+            state.lines.isNotEmpty() -> {
                 val clock = rememberLyricClock(isPlaying, CALM_LYRIC_MS)
-                val index by remember(lines) { derivedStateOf { lines.indexAt(clock.value) } }
-                val current = lines.getOrNull(index)
-                val firstSung = remember(lines) { lines.indexOfFirst { !it.isGap } }
-                val instrumental = current == null || current.isGap
-                val text = when {
-                    instrumental && index < firstSung -> tr(R.string.intro)
-                    instrumental -> tr(R.string.instrumental)
-                    else -> current!!.text
-                }
-                // A right-to-left line (Arabic, Hebrew…) runs from the right of the strip, its arrow at its end on the left.
-                val rtl = !instrumental && isRtl(text)
-                val stripStyle = baseStyle.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content).withLyricsFont()
-                StripRow(onClick, note = instrumental, rtl = rtl, centered = centered) {
-                    AnimatedContent(
-                        index to text,
-                        transitionSpec = {
-                            (fadeIn(tween(340, easing = FastOutSlowInEasing)) + slideInVertically(tween(340, easing = FastOutSlowInEasing)) { (it * 0.35f).toInt() }) togetherWith
-                                (fadeOut(tween(340, easing = FastOutSlowInEasing)) + slideOutVertically(tween(340, easing = FastOutSlowInEasing)) { -(it * 0.35f).toInt() }) using
-                                SizeTransform(clip = false)
-                        },
-                        label = "strip",
-                    ) { (i, t) ->
-                        val line = lines.getOrNull(i)
-                        if (line != null && !line.isGap && (line.isWordSynced || !look.plainWhenLineTimed)) {
-                            SungLine(line, clock, stripStyle.copy(shadow = look.shadow), look, null, maxLines = rows, strip = true)
-                        } else {
-                            Text(
-                                t, style = stripStyle, color = if (instrumental) Color.White.copy(alpha = 0.5f) else Color.White, maxLines = rows, overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                }
+                CurrentLyricStripSynced(
+                    rawLines = state.lines,
+                    roman = roman,
+                    romanInstead = instead,
+                    translation = translation,
+                    clock = clock,
+                    look = look,
+                    centered = centered,
+                    rows = rows,
+                    baseStyle = baseStyle,
+                    onClick = onClick,
+                )
             }
             // On mobile data with "Lyrics on mobile data" off (#95): opening them looks them up.
             state.waiting -> StripRow(onClick, note = false, centered = centered) {
@@ -639,6 +668,61 @@ fun CurrentLyricStrip(state: LyricsState, isPlaying: Boolean, overScrubber: Bool
                 tr(R.string.looking_for_lyrics), style = baseStyle, color = Color.White.copy(alpha = 0.55f), maxLines = 1, textAlign = if (centered) TextAlign.Center else null,
                 modifier = Modifier.fillMaxWidth().padding(vertical = STRIP_ROW_PAD),
             )
+        }
+    }
+}
+
+@Composable
+internal fun CurrentLyricStripSynced(
+    rawLines: List<LyricLine>,
+    roman: List<LyricLine?>?,
+    romanInstead: Boolean,
+    translation: com.prism.music.data.lyrics.LyricsTranslator.Translation?,
+    clock: State<Long>,
+    look: LyricsLook,
+    centered: Boolean,
+    rows: Int,
+    baseStyle: TextStyle,
+    onClick: () -> Unit,
+) {
+    val settings = LocalAppSettings.current
+    val translateOnly = settings.lyrics.translate && settings.lyrics.translateOnly
+    val displayed = remember(rawLines, roman, romanInstead, translation, translateOnly, look.uppercase) {
+        displayedLyricLines(rawLines, roman, romanInstead, translation, translateOnly, look)
+    }
+    val lines = remember(displayed) { displayed.map { it.line } }
+    val index by remember(lines) { derivedStateOf { lines.indexAt(clock.value) } }
+    val current = lines.getOrNull(index)
+    val firstSung = remember(lines) { lines.indexOfFirst { !it.isGap } }
+    val instrumental = current == null || current.isGap
+    val text = when {
+        instrumental && index < firstSung -> tr(R.string.intro)
+        instrumental -> tr(R.string.instrumental)
+        else -> current.text
+    }
+    // A right-to-left line (Arabic, Hebrew…) runs from the right of the strip, its arrow at its end on the left.
+    val rtl = !instrumental && isRtl(text)
+    val stripStyle = baseStyle.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content).withLyricsFont()
+    StripRow(onClick, note = instrumental, rtl = rtl, centered = centered) {
+        AnimatedContent(
+            index to text,
+            transitionSpec = {
+                (fadeIn(tween(340, easing = FastOutSlowInEasing)) + slideInVertically(tween(340, easing = FastOutSlowInEasing)) { (it * 0.35f).toInt() }) togetherWith
+                    (fadeOut(tween(340, easing = FastOutSlowInEasing)) + slideOutVertically(tween(340, easing = FastOutSlowInEasing)) { -(it * 0.35f).toInt() }) using
+                    SizeTransform(clip = false)
+            },
+            label = "strip",
+        ) { (i, t) ->
+            val item = displayed.getOrNull(i)
+            val line = item?.line
+            val lineLook = if (item?.showsTranslationOnly == true) look.copy(wordByWord = false) else look
+            if (line != null && !line.isGap && (line.isWordSynced || !lineLook.plainWhenLineTimed)) {
+                SungLine(line, clock, stripStyle.copy(shadow = lineLook.shadow), lineLook, null, maxLines = rows, strip = true)
+            } else {
+                Text(
+                    t, style = stripStyle, color = if (instrumental) Color.White.copy(alpha = 0.5f) else Color.White, maxLines = rows, overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
@@ -747,6 +831,8 @@ fun SweptLine(
     litBrush: Brush? = null,
     dimColor: Color? = null,
     glow: androidx.compose.ui.graphics.Shadow? = null,
+    /** L5 (1.8.9.5, I174): how fast each word's sweep runs (0.5× … 2×; 1 = as timed). */
+    motionSpeed: Float = 1f,
 ) {
     var layout by remember(line) { mutableStateOf<TextLayoutResult?>(null) }
     val offsets = remember(line) {
@@ -758,7 +844,7 @@ fun SweptLine(
     // 1.8.7: the line is drawn again only when its singing point has moved, not on every frame of the clock. A line
     // sung through, one still to come and the rests between words stand still (the strip on the player drew ~87
     // frames a second for a whole song on the A16).
-    val sungNow = remember(line, clock) { derivedStateOf { sweepStep(sungChars(line, offsets, clock.value)) } }
+    val sungNow = remember(line, clock, motionSpeed) { derivedStateOf { sweepStep(sungChars(line, offsets, clock.value, motionSpeed)) } }
     // In a right-to-left layout a right-to-left line already starts at the right, so it can keep its own width.
     val ltrLayout = LocalLayoutDirection.current == LayoutDirection.Ltr
     // Full width, so centred and right-aligned lines (and right-to-left ones) sit where their plain copies do.
@@ -850,14 +936,24 @@ fun SweptLine(
     }
 }
 
+/**
+ * How far through a word ([startMs]..[endMs]) the animation is at [now], scaled by [speed] (0.5× … 2×; 1 = as timed).
+ * At 2× a word reaches 1 in half its time; once [now] reaches [endMs] the word is complete so the next word stays on time.
+ */
+internal fun wordProgress(now: Long, startMs: Long, endMs: Long, speed: Float = 1f): Float = when {
+    now >= endMs -> 1f
+    now < startMs -> 0f
+    else -> ((now - startMs).toFloat() * speed.coerceIn(0.5f, 2f) / (endMs - startMs).coerceAtLeast(1)).coerceIn(0f, 1f)
+}
+
 /** Characters of [line] sung by [now], with a fractional part inside the word being sung ([offsets]: each word's span). */
-internal fun sungChars(line: LyricLine, offsets: List<Pair<Int, Int>>, now: Long): Float {
+internal fun sungChars(line: LyricLine, offsets: List<Pair<Int, Int>>, now: Long, speed: Float = 1f): Float {
     var sung = 0f
     for ((i, w) in line.words.withIndex()) {
         val (s, e) = offsets[i]
         if (now >= w.endMs) sung = e.toFloat()
         else if (now >= w.startMs) {
-            val f = ((now - w.startMs).toFloat() / (w.endMs - w.startMs).coerceAtLeast(1)).coerceIn(0f, 1f)
+            val f = wordProgress(now, w.startMs, w.endMs, speed)
             return s + (w.text.trimEnd().length) * f
         } else break
     }
@@ -1091,6 +1187,8 @@ fun WeightSweptLine(
     /** The sung words' fill (null: white). */
     litBrush: Brush? = null,
     dimAlpha: Float = UNSUNG_ALPHA,
+    /** L5 (1.8.9.5, I174): how fast each word grows (0.5× … 2×; 1 = as timed). */
+    motionSpeed: Float = 1f,
 ) {
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     val steps = ((sungWeight - lightWeight) / WEIGHT_STEP).coerceAtLeast(0)
@@ -1099,15 +1197,11 @@ fun WeightSweptLine(
     // For each word, at each weight step: the letter spacing (em) that brings it back to its light width.
     val spacing = remember(line, axisStyle, fontPx, steps) { line.words.map { w -> weightSpacing(measurer, w.text.trimEnd(), axisStyle, fontPx, lightWeight, steps) } }
     // Each word's weight step and brightness (0–10), recomposing only when one of them changes.
-    val marks by remember(line, steps) {
+    val marks by remember(line, steps, motionSpeed) {
         derivedStateOf {
             val now = clock.value
             line.words.map { w ->
-                val f = when {
-                    now >= w.endMs -> 1f
-                    now < w.startMs -> 0f
-                    else -> ((now - w.startMs).toFloat() / (w.endMs - w.startMs).coerceAtLeast(1)).coerceIn(0f, 1f)
-                }
+                val f = wordProgress(now, w.startMs, w.endMs, motionSpeed)
                 (f * steps).roundToInt() to (f * 10).roundToInt()
             }
         }
@@ -1284,6 +1378,23 @@ internal fun displayedLyricLine(
     return DisplayedLyricLine(base, showsTranslationOnly = false)
 }
 
+/**
+ * Resolves every line in [lines] through [displayedLyricLine] and [LyricsLook.shown] (#816: shared by the
+ * one-line strip and Immersive mode so "Show only the translation" behaves the same as [LyricsPanel]).
+ */
+internal fun displayedLyricLines(
+    lines: List<LyricLine>,
+    roman: List<LyricLine?>?,
+    romanInstead: Boolean,
+    translation: com.prism.music.data.lyrics.LyricsTranslator.Translation?,
+    translateOnly: Boolean,
+    look: LyricsLook,
+): List<DisplayedLyricLine> = lines.mapIndexed { i, l ->
+    val translated = if (l.isGap) null else translatedLine(translation, i, l.text)
+    val displayed = displayedLyricLine(l, roman?.getOrNull(i), romanInstead, translated, translateOnly)
+    displayed.copy(line = look.shown(displayed.line))
+}
+
 /** Full lyrics inside the player: big tight type, the sung line crisp, the rest falling out of focus. */
 @Composable
 fun LyricsPanel(
@@ -1304,7 +1415,7 @@ fun LyricsPanel(
     val look = rememberLyricsLook(settings, com.prism.music.data.PlaylistCovers.artOf(state.song)).let { if (lyricsGround) it else it.withoutCard(settings.lyricsOthersAlpha) }
     val lines = state.lines
     val synced = remember(lines) { lines.any { it.timeMs >= 0 } }
-    val clock = rememberLyricClock(isPlaying)
+    val clock = rememberLyricClock(isPlaying, everyMs = lyricsClockIntervalMs(settings.performanceMode))
     val active by remember(lines) { derivedStateOf { if (!synced) -1 else lines.indexAt(clock.value) } }
     // Lines sung at the same time as [active] (two voices overlapping) stay lit with it (#65).
     val alsoActive by remember(lines) { derivedStateOf { if (!synced) emptyList() else lines.activeAt(clock.value) } }
@@ -1374,6 +1485,24 @@ fun LyricsPanel(
     val roman = rememberRomanized(state)
     val romanInstead = romanizeMode(state.song.id) == com.prism.music.data.prefs.RomanizeMode.INSTEAD
     val translateOnly = settings.lyrics.translate && settings.lyrics.translateOnly
+
+    // L4: hold a line to pick up to five, then share them as a picture (nothing is made until Share is tapped).
+    var picked by remember(state.song.id, lines) { mutableStateOf(emptyList<Int>()) }
+    var shareShape by remember { mutableStateOf(LyricCardShape.STORY) }
+    var shareGround by remember { mutableStateOf(LyricCardGround.COLORS) }
+    // One picture at a time: a second tap on Share while one is being made does nothing.
+    var sharing by remember { mutableStateOf(false) }
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val pickLine: (Int) -> Unit = { i ->
+        if (lines.getOrNull(i)?.let { LyricShare.canPick(it, synced) } == true) {
+            val next = LyricShare.toggle(picked, i)
+            if (next == null) android.widget.Toast.makeText(context, tr(R.string.lyric_share_max, LyricShare.MAX_LINES), android.widget.Toast.LENGTH_SHORT).show()
+            else {
+                if (picked.isEmpty()) haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                picked = next
+            }
+        }
+    }
 
     if (lines.isEmpty()) {
         Box(modifier.pointerInput(Unit) { detectTapGestures { onRevealControls() } }, contentAlignment = Alignment.Center) {
@@ -1494,7 +1623,18 @@ fun LyricsPanel(
                     .blur(blur, BlurredEdgeTreatment.Unbounded)
                     // The line being sung reads as selected (TalkBack, and the tests: #308).
                     .semantics { selected = isActive }
-                    .clickable(press, indication = null, enabled = synced && !hidden) { c.player.seekToLyric(line.timeMs); browsing = false },
+                    .then(
+                        if (synced) Modifier.combinedClickable(press, indication = null, enabled = !hidden, onLongClickLabel = tr(R.string.lyric_share_pick), onLongClick = { pickLine(index) }) {
+                            if (picked.isNotEmpty()) pickLine(index) else { c.player.seekToLyric(line.timeMs); browsing = false }
+                        }
+                        // Plain lyrics don't seek; a tap there still brings the controls back, as before. A clickable
+                        // (not a bare gesture) so TalkBack can pick a line too.
+                        else Modifier.combinedClickable(press, indication = null, onLongClickLabel = tr(R.string.lyric_share_pick), onLongClick = { pickLine(index) }) {
+                            if (picked.isNotEmpty()) pickLine(index) else onRevealControls()
+                        },
+                    )
+                    // A picked line is marked by a soft light behind it.
+                    .then(if (index in picked) Modifier.background(Color.White.copy(alpha = 0.16f), RoundedCornerShape(10.dp)) else Modifier),
             ) {
                 // #399: the tap's ripple keeps its rounded box, behind the words: clipped to it, the words lost a glow
                 // and the edges of wide sung letters.
@@ -1522,7 +1662,7 @@ fun LyricsPanel(
                         )
                         val pad = Modifier.fillMaxWidth().padding(top = if (padTop) 4.dp else 0.dp, bottom = if (padTop) 0.dp else 4.dp)
                         val r = look.shown(romanLine)
-                        if (isActive && r.isWordSynced) SweptLine(r, clock, romanStyle, pad, dimAlpha = UNSUNG_ALPHA * 0.9f, litBrush = look.sung)
+                        if (isActive && r.isWordSynced) SweptLine(r, clock, romanStyle, pad, dimAlpha = UNSUNG_ALPHA * 0.9f, litBrush = look.sung, motionSpeed = look.motionSpeed)
                         else Text(r.text, style = romanStyle, color = (if (onCard) Color.Black else look.extraColor).copy(alpha = if (isActive) 0.85f else lineAlpha * 0.8f), modifier = pad)
                     }
                 }
@@ -1536,7 +1676,7 @@ fun LyricsPanel(
                     // Background vocals, smaller under the line, lighting up word by word in their own time (#66).
                     shown.backgroundLine?.let { bg ->
                         val bgStyle = style.copy(fontSize = style.fontSize * look.backingSize, lineHeight = style.lineHeight * look.backingSize * 1.07f, fontWeight = FontWeight.Normal, shadow = look.shadow)
-                        if (isActive) SweptLine(bg, clock, bgStyle, Modifier.fillMaxWidth().padding(top = 3.dp), dimAlpha = UNSUNG_ALPHA * 0.8f, litBrush = look.sung)
+                        if (isActive) SweptLine(bg, clock, bgStyle, Modifier.fillMaxWidth().padding(top = 3.dp), dimAlpha = UNSUNG_ALPHA * 0.8f, litBrush = look.sung, motionSpeed = look.motionSpeed)
                         else Text(bg.text, style = bgStyle, color = look.others.copy(alpha = lineAlpha * 0.75f), modifier = Modifier.fillMaxWidth().padding(top = 3.dp))
                     }
                     if (!look.extraAbove) translationLine(true)
@@ -1580,7 +1720,28 @@ fun LyricsPanel(
         }
     }
     // Full-screen lyrics: the bottom of the screen brings the controls back (tap or swipe up).
-    if (!controlsOpen) ControlsReveal(Modifier.align(Alignment.BottomCenter), onRevealControls)
+    if (!controlsOpen && picked.isEmpty()) ControlsReveal(Modifier.align(Alignment.BottomCenter), onRevealControls)
+    if (picked.isNotEmpty()) LyricShareBar(
+        count = picked.size, shape = shareShape, onShape = { shareShape = it }, ground = shareGround, onGround = { shareGround = it },
+        onShare = share@{
+            if (sharing) return@share
+            // What the page shows: the translation with "Show only the translation", the romanized line with "Instead".
+            val texts = picked.sorted().mapNotNull { i ->
+                lines.getOrNull(i)?.let { l ->
+                    displayedLyricLine(l, roman?.getOrNull(i), romanInstead, translatedLine(translation, i, l.text), translateOnly).line.text.trim().takeIf { it.isNotEmpty() }
+                }
+            }
+            val song = state.song
+            val art = com.prism.music.data.PlaylistCovers.artOf(song)
+            sharing = true
+            scope.launch {
+                val ok = try { LyricShare.share(context, texts, song.title, song.artistText, art, shareShape, shareGround, tr(R.string.lyric_share_chooser)) } finally { sharing = false }
+                if (ok) picked = emptyList() else android.widget.Toast.makeText(context, tr(R.string.lyric_share_failed), android.widget.Toast.LENGTH_SHORT).show()
+            }
+        },
+        onCancel = { picked = emptyList() },
+        modifier = Modifier.align(Alignment.BottomCenter),
+    )
     }
 }
 

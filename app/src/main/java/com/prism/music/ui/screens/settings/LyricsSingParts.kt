@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.prism.music.R
@@ -137,7 +138,15 @@ internal fun LsStyleRows(d: AppSettings) {
 
     PickCardsRow(
         tr(R.string.animation), LyricsMotion.entries, p.motionNow, { it.label }, info = tr(R.string.animation_info),
-        changed = p.motionNow != q.motionNow, onPick = { prefs.setLyricsMotion(it) },
+        changed = p.motionNow != q.motionNow || p.motionSpeed != q.motionSpeed,
+        value = if (p.motionNow != LyricsMotion.NONE && p.motionSpeed != q.motionSpeed) p.motionNow.label + " · " + lsMotionSpeedText(p.motionSpeed) else null,
+        footer = if (p.motionNow == LyricsMotion.NONE) null else ({
+            SliderRow(
+                tr(R.string.lyrics_motion_speed), p.motionSpeed, 0.5f..2f, ::lsMotionSpeedText,
+                steps = 14, info = tr(R.string.lyrics_motion_speed_info), changed = p.motionSpeed != q.motionSpeed,
+            ) { prefs.setLyricsMotionSpeed((it * 10).roundToInt() / 10f) }
+        }),
+        onPick = { prefs.setLyricsMotion(it) },
     ) { motion -> LyricsSample(lookFor(p.copy(motion = motion)), Modifier.fillMaxWidth(), size = 0.7f, lines = 2) }
 
     if (p.motionNow != LyricsMotion.NONE) SwitchRow(
@@ -448,6 +457,64 @@ internal fun LsSourceRows(d: AppSettings) {
         tr(R.string.ls_offset), offset.toFloat(), LS_OFFSET_RANGE, { lyricsOffsetText(lyricsOffsetSnap(it)) }, steps = LS_OFFSET_STEPS,
         info = tr(R.string.ls_offset_info), changed = offset != d.behavior.lyricsOffsetMs,
     ) { prefs.setLyricsOffsetMs(lyricsOffsetSnap(it)) }
+    LsWhereLyricsShow(d)
+    LsLyricsTools()
+}
+
+/**
+ * B3 (1.8.9.6): the by-hand tools (Sync these lyrics, Lyrics timing, Lyrics source) only exist per song, in the player's
+ * ⋯ menu under Lyrics: there's no screen of their own to open. This row says where they are (its ⓘ has the steps) and
+ * takes the listener to the player when a song is playing.
+ */
+@Composable
+internal fun LsLyricsTools() {
+    val c = LocalContainer.current
+    val nav = com.prism.music.ui.LocalNavigator.current
+    val context = LocalContext.current
+    val playing by c.player.currentSong.collectAsState()
+    LinkRow(
+        tr(R.string.ls_tools), value = tr(R.string.ls_tools_value), icon = PrismIcons.Lyrics, info = tr(R.string.ls_tools_info),
+    ) {
+        if (playing != null) nav.openPlayer()
+        else android.widget.Toast.makeText(context, tr(R.string.ls_tools_play_first), android.widget.Toast.LENGTH_SHORT).show()
+    }
+}
+
+/** The "Where lyrics show" sheet's value in words: the places it has on, else "Only on the player". */
+internal fun lsWhereValue(s: AppSettings): String =
+    listOfNotNull(
+        if (s.lyrics.onVideos) tr(R.string.ls_where_value_videos) else null,
+        if (s.lyrics.floating) tr(R.string.floating_lyrics) else null,
+    ).joinToString(" · ").ifBlank { tr(R.string.ls_where_value_none) }
+
+/**
+ * 1.8.9.5 (plan §12.1): one sheet for the places lyrics can show besides the lyrics page, so the page's six groups stay
+ * within their room. It takes more rows (floating lyrics adds its own); "Lyrics on music videos" (L1) and "Floating lyrics" (L2).
+ */
+@Composable
+internal fun LsWhereLyricsShow(d: AppSettings) {
+    val s = LocalAppSettings.current
+    val prefs = LocalContainer.current.settings
+    val context = LocalContext.current
+    val isTv = remember { com.prism.music.ui.tv.TvDevice.isTv(context) }
+    SheetRow(
+        tr(R.string.ls_where_lyrics_show), lsWhereValue(s),
+        modifier = com.prism.music.ui.tour.TourAnchor.WHERE_LYRICS_SHOW.mark,
+        info = tr(R.string.ls_where_lyrics_show_info),
+        changed = s.lyrics.onVideos != d.lyrics.onVideos || s.lyrics.floating != d.lyrics.floating || s.lyrics.floatingSize != d.lyrics.floatingSize,
+    ) {
+        SwitchRow(
+            tr(R.string.look_lyrics_on_videos), s.lyrics.onVideos, info = tr(R.string.lyrics_on_videos_info),
+            changed = s.lyrics.onVideos != d.lyrics.onVideos,
+        ) { prefs.setLyricsOnVideos(it) }
+        // L2: explains first, then asks for "Display over other apps"; no row on a TV (FloatingLyricsRow.kt).
+        FloatingLyricsRow(s.lyrics.floating, changed = s.lyrics.floating != d.lyrics.floating) { prefs.setFloatingLyrics(it) }
+        if (!isTv) SliderRow(
+            tr(R.string.floating_lyrics_size), s.lyrics.floatingSize, 0.8f..1.6f, ::lsPercent, steps = 7,
+            info = tr(R.string.floating_lyrics_size_info),
+            changed = s.lyrics.floatingSize != d.lyrics.floatingSize,
+        ) { prefs.setFloatingLyricsSize((it * 10).roundToInt() / 10f) }
+    }
 }
 
 /**
@@ -494,7 +561,9 @@ private fun LsSourceOrder(d: AppSettings) {
                 PrismSwitch(
                     on, { v -> if (src == LyricsSource.EMBEDDED) prefs.setEmbeddedLyrics(v) else prefs.setLyricsOff(if (v) s.lyrics.off - src else s.lyrics.off + src) },
                     enabled = !on || s.lyrics.order.count(s::lyricsSourceOn) > 1,
-                    drawnAt = 0.8f, modifier = Modifier.testTag("lyricsSing:source:" + src.name),
+                    drawnAt = 0.8f,
+                    // The name is in the sibling text, which a screen reader doesn't join to the switch (C47, 1.8.9.5).
+                    modifier = Modifier.semantics { contentDescription = src.label }.testTag("lyricsSing:source:" + src.name),
                 )
                 DragGrip(Modifier.dragHandle().padding(start = 2.dp), tr(R.string.drag, src.label))
             }
@@ -542,11 +611,20 @@ internal fun LsSingRows(d: AppSettings) {
             tr(R.string.get_songs_ready_while_sing_is), s.singAlwaysReady, info = tr(R.string.the_playing_song_and_the_next),
             changed = s.singAlwaysReady != d.singAlwaysReady,
         ) { prefs.setSingAlwaysReady(it) }
-        SliderRow(
-            tr(R.string.room_for_sung_songs), s.singCacheMb.toFloat().coerceAtMost(LS_SING_ROOM_TOP), 256f..LS_SING_ROOM_TOP, ::lsSingRoomText, steps = 15,
+        LsSingScoreRow(d)
+        // 1.9.0: the room and its clearing share one row and its sheet, so the group stays within its seven rows with
+        // "Score my singing" in it.
+        val room = s.singCacheMb.toFloat().coerceAtMost(LS_SING_ROOM_TOP)
+        SheetRow(
+            tr(R.string.room_for_sung_songs), lsSingRoomText(room) + " · " + tr(R.string.using, formatMb(used)),
             changed = s.singCacheMb != d.singCacheMb,
-        ) { prefs.setSingCacheMb(if (it >= LS_SING_ROOM_TOP - 1f) SING_ROOM_UNLIMITED else it.roundToInt()) }
-        LinkRow(tr(R.string.clear_sung_songs), value = tr(R.string.using, formatMb(used)), info = tr(R.string.songs_are_worked_out_again_the), action = true) { c.sing.store.clear(); used = 0 }
+        ) {
+            SliderRow(
+                tr(R.string.room_for_sung_songs), room, 256f..LS_SING_ROOM_TOP, ::lsSingRoomText, steps = 15,
+                changed = s.singCacheMb != d.singCacheMb,
+            ) { prefs.setSingCacheMb(if (it >= LS_SING_ROOM_TOP - 1f) SING_ROOM_UNLIMITED else it.roundToInt()) }
+            LinkRow(tr(R.string.clear_sung_songs), value = tr(R.string.using, formatMb(used)), info = tr(R.string.songs_are_worked_out_again_the), action = true) { c.sing.store.clear(); c.karaoke.clearCache(); used = 0 }
+        }
     }
     LinkRow(
         tr(R.string.save_lyrics_into_your_music_files), value = tr(R.string.so_other_players_show_them_too), info = tr(R.string.synced_lyrics_go_into_your_flac), action = true,
@@ -565,4 +643,35 @@ internal fun LsSingRows(d: AppSettings) {
         info = tr(R.string.ls_when_saving_info),
         changed = with != savedWithToMerged(d.lyrics.fileWords, d.lyrics.fileTranslation),
     )
+}
+
+/**
+ * 1.9.0 Karaoke: "Score my singing (preview)". Turning it on asks for the microphone first when it isn't allowed yet; a
+ * no leaves it off and the row says why. Turning it off lets go of the microphone at once.
+ */
+@Composable
+private fun LsSingScoreRow(d: AppSettings) {
+    val c = LocalContainer.current
+    val s = LocalAppSettings.current
+    val context = LocalContext.current
+    var refused by rememberSaveable { mutableStateOf(false) }
+    fun apply(step: com.prism.music.playback.karaoke.KaraokeSwitch.Step) = when (step) {
+        com.prism.music.playback.karaoke.KaraokeSwitch.Step.ON -> { refused = false; c.settings.setLyricsSingScore(true) }
+        com.prism.music.playback.karaoke.KaraokeSwitch.Step.OFF -> { refused = false; c.settings.setLyricsSingScore(false); c.karaoke.off() }
+        com.prism.music.playback.karaoke.KaraokeSwitch.Step.REFUSED -> refused = true
+        com.prism.music.playback.karaoke.KaraokeSwitch.Step.ASK -> Unit
+    }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        apply(com.prism.music.playback.karaoke.KaraokeSwitch.answered(ok))
+    }
+    SwitchRow(
+        tr(R.string.sing_score), s.lyrics.singScore,
+        value = if (refused && !s.lyrics.singScore) tr(R.string.sing_score_refused) else null,
+        info = tr(R.string.sing_score_info), changed = s.lyrics.singScore != d.lyrics.singScore,
+    ) { want ->
+        val granted = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        val step = com.prism.music.playback.karaoke.KaraokeSwitch.toggle(want, granted)
+        if (step == com.prism.music.playback.karaoke.KaraokeSwitch.Step.ASK) ask.launch(android.Manifest.permission.RECORD_AUDIO) else apply(step)
+    }
 }

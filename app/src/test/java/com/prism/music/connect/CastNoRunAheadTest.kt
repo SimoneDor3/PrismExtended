@@ -34,6 +34,7 @@ import org.robolectric.Shadows.shadowOf
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
 
 /**
  * 1.8.9 (I84): while casting, the phone's own player turns its audio track off ([Cast.soundHere]) so it decodes
@@ -50,28 +51,40 @@ class CastNoRunAheadTest {
     private var player: ExoPlayer? = null
     private lateinit var fake: FakeRenderer
 
+    /** I41: what Cast told the service about the phone's own sound (who holds audio focus is decided there). */
+    private val soundHere = mutableListOf<Boolean>()
+
     private val hooks = object : Cast.Hooks {
         override fun beforeCasting() = Unit
         override fun afterCasting() = Unit
         override fun remoteChanged() = Unit
+        override fun phoneSoundChanged(here: Boolean) { soundHere += here }
     }
 
     private fun audioOff(p: Player) = C.TRACK_TYPE_AUDIO in p.trackSelectionParameters.disabledTrackTypes
+
+    /**
+     * Lets the app run for one step with the test's clock moving too. Robolectric's clock stands still otherwise, and the
+     * player's next bit of work, set for 10 ms later, never comes: a song that finished loading at the wrong moment then
+     * left the player waiting for good (3 of 60 starts on a busy PC, 1.9.0 check, T1).
+     */
+    private fun step() {
+        shadowOf(Looper.getMainLooper()).idleFor(STEP_MS, TimeUnit.MILLISECONDS)
+        Thread.sleep(STEP_MS)
+    }
 
     private fun waitFor(what: String, timeoutMs: Long = 15_000, ok: () -> Boolean) {
         val until = System.currentTimeMillis() + timeoutMs
         while (!ok()) {
             assertTrue("timed out waiting for $what (opened=$opened)", System.currentTimeMillis() < until)
-            shadowOf(Looper.getMainLooper()).idle()
-            Thread.sleep(20)
+            step()
         }
     }
 
     private fun idleFor(ms: Long) {
         val until = System.currentTimeMillis() + ms
         while (System.currentTimeMillis() < until) {
-            shadowOf(Looper.getMainLooper()).idle()
-            Thread.sleep(20)
+            step()
         }
     }
 
@@ -97,6 +110,7 @@ class CastNoRunAheadTest {
 
     @Before fun setUp() {
         opened.clear()
+        soundHere.clear()
         fake = FakeRenderer()
     }
 
@@ -129,6 +143,7 @@ class CastNoRunAheadTest {
         waitFor("casting") { c.cast.state.value is CastState.Casting }
 
         assertTrue("phone audio track must be disabled while casting", audioOff(p))
+        assertEquals("the service is told the phone's sound is off (audio focus let go)", listOf(false), soundHere)
         assertEquals(0f, p.volume)
         assertTrue("prepare gate must be engaged while casting", c.cast.prepareGate.isGated)
         assertTrue(C.TRACK_TYPE_VIDEO in p.trackSelectionParameters.disabledTrackTypes)
@@ -156,6 +171,7 @@ class CastNoRunAheadTest {
         c.cast.disconnect(keepPlaying = true)
         assertEquals(CastState.Idle, c.cast.state.value)
         assertFalse("phone audio track must come back on disconnect", audioOff(p))
+        assertEquals("and that it's back", listOf(false, true), soundHere)
         assertEquals(1f, p.volume)
         assertFalse("prepare gate must disengage on disconnect", c.cast.prepareGate.isGated)
         assertTrue(C.TRACK_TYPE_VIDEO in p.trackSelectionParameters.disabledTrackTypes)
@@ -292,6 +308,8 @@ class CastNoRunAheadTest {
     }
 
     companion object {
+        private const val STEP_MS = 20L
+
         /** Shared 60 s silent 8 kHz 16-bit mono WAV (~960 KB). */
         private val SILENT_WAV_60S: ByteArray by lazy {
             val sampleRate = 8_000

@@ -37,6 +37,7 @@ class OfflineLibrary(context: Context) {
         val playlistId: String? = null, val isMix: Boolean = false, val seedVideoId: String? = null, val params: String? = null,
         /** On an artist's page, a shelf can hold songs and videos. */
         val song: Song? = null, val plays: Long? = null,
+        val owned: Boolean = false,
     )
 
     @Serializable
@@ -68,7 +69,7 @@ class OfflineLibrary(context: Context) {
     data class Library(val playlists: List<BrowseItem>, val albums: List<BrowseItem>, val artists: List<BrowseItem>)
 
     private fun BrowseItem.toItem(): Item? = when (this) {
-        is PlaylistItem -> Item("playlist", id, title, subtitle, thumbnail, isMix = isMix, seedVideoId = seedVideoId, params = params)
+        is PlaylistItem -> Item("playlist", id, title, subtitle, thumbnail, isMix = isMix, seedVideoId = seedVideoId, params = params, owned = owned)
         is AlbumItem -> Item("album", id, title, subtitle, thumbnail, playlistId = playlistId)
         is ArtistItem -> Item("artist", id, title, subtitle, thumbnail)
         is PodcastItem -> Item("podcast", id, title, subtitle, thumbnail)
@@ -77,7 +78,7 @@ class OfflineLibrary(context: Context) {
     }
 
     private fun Item.toBrowse(): BrowseItem? = when (kind) {
-        "playlist" -> PlaylistItem(id, title, subtitle, thumbnail, isMix, seedVideoId, params)
+        "playlist" -> PlaylistItem(id, title, subtitle, thumbnail, isMix, seedVideoId, params, owned = owned)
         "album" -> AlbumItem(id, title, subtitle, thumbnail, playlistId)
         "artist" -> ArtistItem(id, title, subtitle, thumbnail)
         "podcast" -> PodcastItem(id, title, subtitle, thumbnail)
@@ -106,6 +107,8 @@ class OfflineLibrary(context: Context) {
             page.songs, page.playlistId, page.artists, page.owned, page.privacy, page.explicit, page.artistThumbnail,
         )
         runCatching { atomicWrite(pageFile(id), InnerTube.json.encodeToString(Page.serializer(), p)) }
+        // A fresh read: the copy is the truth now (what was taken out here is no longer subtracted from it).
+        PlaylistMembership.refreshed(id)
         trimPages()
     }
 

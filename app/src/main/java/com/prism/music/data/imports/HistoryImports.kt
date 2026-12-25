@@ -143,7 +143,13 @@ class HistoryImports(private val c: AppContainer) {
 
     val summaries: Flow<List<com.prism.music.data.db.ImportSummary>> = c.db.imports().summariesFlow()
     val statuses: Flow<List<com.prism.music.data.db.StatusCount>> = c.db.imports().statusFlow()
-    val review: Flow<List<com.prism.music.data.db.ImportMatchEntity>> = c.db.imports().reviewFlow()
+    val review: Flow<List<com.prism.music.data.db.ReviewRow>> = c.db.imports().reviewRowsFlow()
+    val reviewWithCandidates: Flow<Int> = c.db.imports().reviewWithCandidatesFlow()
+
+    /** One waiting song's candidates (read when its row shows, not with the list). */
+    suspend fun candidatesFor(key: String): List<Song> = withContext(Dispatchers.IO) {
+        HistoryImporter.candidatesOf(c.db.imports().candidatesOf(key))
+    }
 
     /** Reading files or Last.fm now: what's read so far (null when nothing is). */
     val reading = MutableStateFlow<Reading?>(null)
@@ -160,6 +166,9 @@ class HistoryImports(private val c: AppContainer) {
     /** Files the listener picked, waiting for the page to look at them ([preview]); the page takes them off. */
     val picked = MutableStateFlow<Picked?>(null)
     data class Picked(val source: ImportSource, val uris: List<Uri>)
+
+    /** A Spotify playlist link shared to Prism, waiting for Import playlist to load it; the page takes it off. */
+    val pendingLink = MutableStateFlow<String?>(null)
 
     private val _lastImports = MutableStateFlow(lastImportsNow())
     /** When each source was last brought in (a repeat import adds only what's new since). */
@@ -296,14 +305,44 @@ class HistoryImports(private val c: AppContainer) {
         }
     }
 
+    /** Result of [previewLastFm]: either [peek] with the scrobble count, or [error] in plain words. */
+    data class LastFmPreview(val peek: LastFmPeek.Peek? = null, val error: String? = null)
+
     /**
      * What [bringLastFm] would bring, from two small requests ([LastFmPeek]): how many scrobbles (only the new ones
-     * after an earlier import) and their dates. Null: not connected, or Last.fm didn't answer.
+     * after an earlier import) and their dates. On failure, logs the cause to diagnostics and returns a plain-words
+     * message in [LastFmPreview.error].
      */
-    suspend fun previewLastFm(): LastFmPeek.Peek? = withContext(Dispatchers.IO) {
-        if (c.lastFm.user.value == null) return@withContext null
+    suspend fun previewLastFm(): LastFmPreview = withContext(Dispatchers.IO) {
+        if (c.lastFm.user.value == null) {
+            AudioDiagnostics.log("imports", "lastfm peek: not connected")
+            return@withContext LastFmPreview(error = com.prism.music.tr(com.prism.music.R.string.imp_lastfm_err_user))
+        }
+        if (c.lastFm.historyUnavailable.value) {
+            return@withContext LastFmPreview(error = com.prism.music.tr(com.prism.music.R.string.imp_lastfm_err_pro))
+        }
         val from = LastFmHistory.fromSeconds(c.db.imports().newest(ImportSource.LASTFM.key), lastFmFinished())
-        runCatching { LastFmPeek.peek({ page, per -> c.lastFm.recentTracksPage(page, per, from) }, from) }.getOrNull()
+        try {
+            val peek = LastFmPeek.peek(
+                fetch = { page, per -> c.lastFm.recentTracksPage(page, per, from) },
+                fromSec = from,
+                onOldestError = { cause -> AudioDiagnostics.log("imports", "lastfm peek oldest: $cause") },
+            )
+            if (peek == null) {
+                AudioDiagnostics.log("imports", "lastfm peek: unreadable response")
+                LastFmPreview(error = com.prism.music.tr(com.prism.music.R.string.imp_lastfm_err_unreadable))
+            } else {
+                LastFmPreview(peek = peek)
+            }
+        } catch (e: com.prism.music.data.lastfm.LastFm.LastFmError) {
+            AudioDiagnostics.log("imports", "lastfm peek failed: code=${e.code} ${e.message}")
+            LastFmPreview(error = lastFmPreviewError(e))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AudioDiagnostics.log("imports", "lastfm peek failed: ${e::class.java.simpleName}: ${e.message}")
+            LastFmPreview(error = lastFmPreviewError(e))
+        }
     }
 
     private fun lastFmFinished() = !prefs.getBoolean(LASTFM_UNFINISHED, false)
@@ -341,6 +380,60 @@ class HistoryImports(private val c: AppContainer) {
             } finally {
                 reading.value = null
             }
+        }
+    }
+
+    /**
+     * Reads a public Spotify playlist from its link (no sign-in needed: the link page's first 100 songs). Signed in to
+     * Spotify in Prism, the listener's own session reads the whole playlist instead.
+     */
+    suspend fun fetchSpotifyLink(raw: String): SpotifyLink.Outcome =
+        SpotifyLink.fetch(
+            rawInput = raw,
+            http = c.http,
+            fullRead = if (signedInToSpotify()) { id -> runCatching { ownSessionPlaylist(id) }.getOrNull() } else null,
+        )
+
+    private fun signedInToSpotify(): Boolean = com.prism.music.data.spotify.SpotifyStore.sessionIn(
+        c.app.getSharedPreferences(com.prism.music.data.spotify.SpotifyStore.AUTH_PREFS, Context.MODE_PRIVATE),
+    )
+
+    /** The whole playlist, read with the listener's own Spotify session (read only, the same reads Library uses). */
+    private suspend fun ownSessionPlaylist(id: String): List<com.prism.music.data.spotify.SpotifyTrack> {
+        val out = ArrayList<com.prism.music.data.spotify.SpotifyTrack>()
+        var offset = 0
+        val page = com.prism.music.data.spotify.WebLibrary.PAGE
+        repeat(200) {
+            val read = com.prism.music.data.spotify.SpotifyWebParse.playlistItems(
+                c.spotify.web.read("fetchPlaylist", com.prism.music.data.spotify.WebLibrary.playlistVars(id, page, offset)),
+            )
+            out += read.items.filterNotNull()
+            offset += page
+            if (read.items.isEmpty() || offset >= read.total) return out
+        }
+        return out
+    }
+
+    /** What bringing [playlist] would add (a new playlist, or new songs on one brought earlier). */
+    suspend fun previewPlaylistLink(playlist: LibraryPlaylist): LibraryNews = withContext(Dispatchers.IO) {
+        LibraryJob.load(jobFile).news(ParsedLibrary(playlists = listOf(playlist)))
+    }
+
+    /**
+     * Brings a playlist loaded from a public Spotify link into Prism's local library: records each track's duration
+     * for matching, queues the playlist in [LibraryJob], starts matching, and places any tracks already matched.
+     */
+    suspend fun bringPlaylistLink(loaded: SpotifyLink.Outcome.Loaded): LibraryNews = lock.withLock {
+        withContext(Dispatchers.IO) {
+            com.prism.music.data.spotify.SpotifyQueue.remember(c.db, loaded.tracks)
+            val news = addLibrary(
+                ParsedLibrary(playlists = listOf(loaded.playlist)),
+                LibraryJob.LibraryChoice(liked = false, playlists = true, albums = false, artists = false),
+            )
+            ImportMatchWorker.enqueue(c.app, _matchOnMobile.value)
+            runCatching { applyLibrary() }
+            AudioDiagnostics.log("imports", "spotify_link: ${loaded.playlist.name} (${loaded.tracks.size}) -> $news")
+            news
         }
     }
 
@@ -396,7 +489,7 @@ class HistoryImports(private val c: AppContainer) {
      * listed for it ([HistoryImporter.takeBest]), then the library follows once. Returns how many were taken.
      */
     suspend fun takeBestForAll(): Int = withContext(Dispatchers.IO) {
-        val n = importer.takeBest(c.db.imports().reviewFlow().first())
+        val n = importer.takeBestPaged()
         if (n > 0) applyLibrary()
         n
     }
@@ -461,14 +554,14 @@ class HistoryImports(private val c: AppContainer) {
 
     private val hands = object : LibraryJob.Hands {
         override suspend fun matched(keys: Collection<String>): Map<String, Song> {
-            val ids = keys.chunked(500).flatMap { c.db.imports().matches(it) }
+            val ids = keys.chunked(500).flatMap { c.db.imports().statesOf(it) }
                 .filter { MatchStatus.of(it.status).matched && it.matchedId != null }.associate { it.songKey to it.matchedId!! }
             val songs = ids.values.distinct().chunked(500).flatMap { c.db.songs().getAll(it) }.associateBy { it.id }
             return ids.mapNotNull { (k, id) -> songs[id]?.let { k to it.toSong() } }.toMap()
         }
 
         override suspend fun pending(keys: Collection<String>): Set<String> =
-            keys.chunked(500).flatMap { c.db.imports().matches(it) }.filter { MatchStatus.of(it.status) == MatchStatus.PENDING }.map { it.songKey }.toSet()
+            keys.chunked(500).flatMap { c.db.imports().statesOf(it) }.filter { MatchStatus.of(it.status) == MatchStatus.PENDING }.map { it.songKey }.toSet()
 
         override suspend fun like(songs: List<Song>) {
             val now = System.currentTimeMillis()
@@ -527,6 +620,19 @@ class HistoryImports(private val c: AppContainer) {
         const val AT_ONCE = 3
         const val PAUSE_MS = 1_200L
         const val WEEK_MS = 7 * 86_400_000L
+
+        /** Plain-words reason a Last.fm history preview failed, for Bring your history. */
+        internal fun lastFmPreviewError(e: Throwable): String = when (e) {
+            is com.prism.music.data.lastfm.LastFm.LastFmError -> when (e.code) {
+                com.prism.music.data.lastfm.LastFm.ERROR_PRO_REQUIRED -> com.prism.music.tr(com.prism.music.R.string.imp_lastfm_err_pro)
+                17 -> com.prism.music.tr(com.prism.music.R.string.imp_lastfm_err_private)
+                6 -> com.prism.music.tr(com.prism.music.R.string.imp_lastfm_err_user)
+                8, 11, 16, 29 -> com.prism.music.tr(com.prism.music.R.string.imp_lastfm_err_busy)
+                else -> com.prism.music.tr(com.prism.music.R.string.imp_lastfm_err_api, e.code, e.apiMessage)
+            }
+            is java.io.IOException -> com.prism.music.tr(com.prism.music.R.string.imp_lastfm_err_network)
+            else -> com.prism.music.tr(com.prism.music.R.string.imp_lastfm_err_unreadable)
+        }
 
         /**
          * Imported likes: each liked here ([likeHere]: false when it already was), then kept in Prism ([keep]) before

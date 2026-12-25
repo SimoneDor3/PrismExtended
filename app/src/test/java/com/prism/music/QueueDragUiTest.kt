@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.test.core.app.ApplicationProvider
@@ -114,7 +115,11 @@ class QueueDragUiTest {
         dragHandle(0, toY = { it - 4f }, frames = 400)
         assertEquals("carried to the last place", "s1", ids().last())
         // Now from the bottom of the list back to the top.
-        val last = handles().fetchSemanticsNodes().lastIndex
+        // Let go with the finger at the foot, the song sits in its last place just below the screen: scroll to it.
+        repeat(2) { compose.onRoot().performTouchInput { swipeUp(startY = height * 0.7f, endY = height * 0.2f) } }
+        compose.waitForIdle()
+        val shown = compose.onRoot().fetchSemanticsNode().size.height
+        val last = handles().fetchSemanticsNodes().indexOfLast { it.boundsInRoot.center.y in 1f..(shown - 20f) }
         dragHandle(last, toY = { 60f }, frames = 400)
         assertEquals("s1", ids()[1])
     }
@@ -136,5 +141,35 @@ class QueueDragUiTest {
         dragHandle(0, toY = { second + (second - first) * 0.2f }, frames = 5)
         assertEquals(listOf("s0", "s1", "x"), ids().take(3))
         assertTrue("x is no longer queued", "x" !in c.queue.userQueued.value)
+    }
+
+    /**
+     * I199 (#734): the dragged row follows the finger. At every frame of a slow drag down (rows trade places on the way),
+     * the grabbed song (the fourth handle: Song 4) keeps the offset to the pointer it had at the start, within 4 dp.
+     */
+    @Test fun i199TheDraggedRowFollowsTheFingerWithin4dp() {
+        show()
+        val density = compose.density.density
+        val grab = handles()[3].fetchSemanticsNode().boundsInRoot.center
+        val rowPx = handles()[4].fetchSemanticsNode().boundsInRoot.center.y - grab.y
+        fun songY() = compose.onNode(androidx.compose.ui.test.hasText("Song 4")).fetchSemanticsNode().boundsInRoot.center.y
+        val held = songY() - grab.y
+        val strays = ArrayList<Float>()
+        compose.mainClock.autoAdvance = false
+        compose.onRoot().performTouchInput { down(grab) }
+        var y = grab.y
+        while (y < grab.y + rowPx * 2.4f) {
+            y += 3f
+            val at = y
+            compose.onRoot().performTouchInput { moveTo(androidx.compose.ui.geometry.Offset(grab.x, at)) }
+            compose.mainClock.advanceTimeByFrame()
+            compose.mainClock.advanceTimeByFrame()
+            strays.add(kotlin.math.abs(songY() - at - held))
+        }
+        compose.onRoot().performTouchInput { up() }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        val worst = strays.max() / density
+        assertTrue("the row strayed $worst dp from the finger; per step (dp): " + strays.map { (it / density).toInt() }, worst <= 4f)
     }
 }

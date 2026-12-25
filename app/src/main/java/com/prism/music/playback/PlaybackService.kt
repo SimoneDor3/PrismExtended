@@ -84,18 +84,23 @@ internal data class SavedQueue(
     // I147 (#699): where Autoplay's songs begin and which the listener added ([marked]: the added copies' indices,
     // [queued]: their ids). Without these a restart listed them all as "Next from", and the next add went in front.
     val autoplayStart: Int = -1, val marked: List<Int> = emptyList(), val queued: List<String> = emptyList(),
+    // I257 (#787): Smart Shuffle and the songs it added (✦), so they outlast a restart. With it on, also the kind of
+    // queue and the list's id ([smartKind], [smartOrigin]): Smart Shuffle only adds to some kinds ([QueueState.smartAllowed]).
+    val smart: Boolean = false, val smartPicks: List<String> = emptyList(), val smartKind: String = "", val smartOrigin: String? = null,
 )
 
 /**
  * queue.json's text from what the player holds: each lined-up item's stored song ([songJson], as [toMediaItem] put it in
  * the item; null or unreadable ones are left out), where playback is, and shuffle ([order]: the play order by index,
  * kept only when every item made it into the list) and repeat; [autoplayStart], [marked] (item indices) and [queued]
- * as [SavedQueue] holds them. 1.8.7: the songs are read and written again here, off the
+ * as [SavedQueue] holds them; [smart] is the queue's source while Smart Shuffle is on (null when off) and [smartPicks]
+ * the songs it added. 1.8.7: the songs are read and written again here, off the
  * main thread (with 1,100 songs lined up it held the main thread for up to 200 ms after every song change on the A16).
  */
 internal fun savedQueueText(
     songJson: List<String?>, index: Int, positionMs: Long, title: String, shuffle: Boolean, order: List<Int>, repeat: Int,
     autoplayStart: Int = -1, marked: Set<Int> = emptySet(), queued: Collection<String> = emptyList(),
+    smart: QueueSource? = null, smartPicks: Set<String> = emptySet(),
 ): String {
     val read = songJson.map { s -> s?.let { runCatching { InnerTube.json.decodeFromString(Song.serializer(), it) }.getOrNull() } }
     val songs = read.filterNotNull()
@@ -105,6 +110,8 @@ internal fun savedQueueText(
         songs, index, positionMs, title, shuffle = shuffle, shuffleOrder = if (shuffle && songs.size == songJson.size) order else emptyList(), repeat = repeat,
         autoplayStart = if (autoplayStart < 0) -1 else kept.count { it < autoplayStart },
         marked = kept.indices.filter { kept[it] in marked }, queued = queued.toList(),
+        smart = smart != null, smartPicks = if (smartPicks.isEmpty()) emptyList() else songs.mapNotNull { s -> s.id.takeIf { it in smartPicks } }.distinct(),
+        smartKind = smart?.kind?.name.orEmpty(), smartOrigin = smart?.originId,
     )
     return InnerTube.json.encodeToString(SavedQueue.serializer(), q)
 }
@@ -123,6 +130,12 @@ internal fun resumptionOf(queueText: String?, place: QueuePlace?): Resumption? {
     val (index, position) = PlaceKeeper.start(q.songs.map { it.id }, q.index, q.positionMs, place, placeIsNewer = true)
     return Resumption(q.songs, index.coerceIn(0, q.songs.lastIndex), position.coerceAtLeast(0), q.title, q.marked.toSet())
 }
+
+private val MUSIC_AUDIO_ATTRIBUTES: AudioAttributes = AudioAttributes.Builder()
+    .setUsage(C.USAGE_MEDIA)
+    .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+    .setSpatializationBehavior(C.SPATIALIZATION_BEHAVIOR_AUTO)
+    .build()
 
 @OptIn(UnstableApi::class)
 open class PlaybackService : MediaLibraryService(), Player.Listener {
@@ -149,9 +162,20 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
     private val muteWatch by lazy { MuteWatch(this, player) { c.settings.current.behavior.pauseOnMute } }
     /** "Pause when face down" (1.8.5): made only while the setting is on ([faceDownSetting]); null otherwise. */
     private var faceDown: FaceDown? = null
+    /** "Pause for navigation voice" (1.8.9.5, I41 #627): made only while it holds focus ([focusRoute]); null otherwise. */
+    private var pauseOnDuck: PauseOnDuckFocus? = null
+    /** I41: who holds audio focus, ExoPlayer or [pauseOnDuck] (or nobody while casting); made right after the player. */
+    private lateinit var focusRoute: FocusRoute
     private val normalizer = NormalizerProcessor()
     /** 1.8.8.5: how loud the main player's sound is now, and the skip-blend head's ([SkipFade]'s level match). */
     private val mainLevel = LevelMeter()
+    /**
+     * #761: the main player's sound as it comes from the decoder (first in its chain), compared with a blend's second
+     * player's to find what their positions can't show. Only kept while a blend's second player is around ([mixTail]).
+     */
+    private val soundProbe = SoundProbe()
+    private val soundAligner by lazy { SoundAligner(soundProbe.ring, scope) }
+    private val soundWatch by lazy { SoundWatch(soundProbe.ring, soundAligner) }
     @Volatile private var headLevel: LevelMeter? = null
     private var songLoudness: Float? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -171,6 +195,22 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
     private lateinit var carLyrics: CarLyrics
     /** Android Auto's connections to Prism. */
     private val carControllers = HashSet<MediaSession.ControllerInfo>()
+    /** I203: the song [id] can play with no connection: a download (lossless files count), a file on the phone, or fully cached. */
+    private fun canPlayHere(id: String?): Boolean {
+        if (c.network.isOnline()) return true
+        if (id.isNullOrBlank()) return false
+        // Downloaded or a file on the phone or fully cached; or a music video kept under its song's download.
+        return c.availableOffline(id) || c.downloadStandIns.value[id]?.let { c.downloads.isDownloaded(it) } == true
+    }
+
+
+    /**
+     * #741: the restored queue was got ready for a car that connected ([prepareForCar]) and hasn't been ready or played
+     * since. An error now leaves it where it is, paused ([onPlayerError]): nothing skips or starts by itself.
+     */
+    private var carQuietPrepare = false
+    /** The queue came back with this service ([restoreQueue]) and hasn't been got ready, played or closed since. */
+    private var restoredIdle = false
     private var playStartedAt = 0L
     private var accumulatedMs = 0L
     private var trackedSong: Song? = null
@@ -190,6 +230,8 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
     private var extrasJob: Job? = null
 
     private lateinit var lockScreen: com.prism.music.ui.lockscreen.LockScreenGate
+    /** L2's bubble: stopped by hand in [onDestroy], before the player goes, not left to the scope's end. */
+    private var floatingLyrics: com.prism.music.ui.floating.FloatingLyrics? = null
 
     /**
      * #569: another of the per-icon services ([PlaybackServices]) was already running in this process when this one was
@@ -245,9 +287,11 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
         val mainTap = OutputTap.recorder?.processor("main") { edges.skippedMs }
         // Lossless mode keeps hi-res files (24-bit FLAC) at full resolution instead of rounding to 16-bit.
         val renderers = object : DefaultRenderersFactory(this) {
-            override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): AudioSink =
-                DefaultAudioSink.Builder(context)
-                    .setEnableFloatOutput(enableFloatOutput || c.settings.current.lossless)
+            override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): AudioSink {
+                val floatOutput = enableFloatOutput || c.settings.current.lossless
+                // I106: hi-res PCM skips the chain below on float output, tee included, so the sink taps it itself.
+                return VisualizerSink(DefaultAudioSink.Builder(context)
+                    .setEnableFloatOutput(floatOutput)
                     .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
                     // The visualizer's tap last (1.7.4): what you hear; it passes the sound through untouched and
                     // only copies it while a visualizer is on screen. Songs' silence is trimmed after Sing (which
@@ -255,10 +299,11 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
                     // was left out (#210).
                     .setAudioProcessorChain(
                         EdgeSilenceProcessor.Chain(
-                            edges, listOfNotNull(vocals, edges, transitionFx, headphoneEq, spatial, normalizer, mainLevel, mainTap, androidx.media3.exoplayer.audio.TeeAudioProcessor(VisualizerTap)).toTypedArray(),
+                            edges, listOfNotNull(soundProbe, vocals, edges, transitionFx, headphoneEq, spatial, normalizer, mainLevel, mainTap, androidx.media3.exoplayer.audio.TeeAudioProcessor(VisualizerTap)).toTypedArray(),
                         )
                     )
-                    .build()
+                    .build(), floatOutput)
+            }
 
             override fun buildAudioRenderers(
                 context: Context, extensionRendererMode: Int, mediaCodecSelector: androidx.media3.exoplayer.mediacodec.MediaCodecSelector,
@@ -269,6 +314,8 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
                 FlacFloatGuardRenderer.install(out, context, mediaCodecSelector, enableDecoderFallback, audioSink, eventHandler, eventListener)
             }
         }
+        // One reading of "Pause for navigation voice" for both the builder and [focusRoute], so they can't disagree (I41).
+        val pauseOnDuckAtStart = c.settings.current.behavior.pauseOnDuck
         player = ExoPlayer.Builder(this, renderers)
             // Start (and resume after a switch to video) once 1 s is buffered rather than 2.5 s. Ahead of that, the whole
             // song: it used to keep only 30–60 s, so a signal drop longer than that (a tunnel, a lift, a weak spot) stalled
@@ -283,15 +330,14 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
                     localAudio = { item -> losslessFileFor(item) },
                     liveDsf = c.liveDataSourceFactory(),
                     prepareGate = c.cast.prepareGate,
+                    // C27: offline past the grace, a stream that can't be had is reported at once (not after 3 s of retries);
+                    // a moment's loss (a handover, a flap) still gets Media3's retries.
+                    offline = { c.network.offlineForMs() >= com.prism.music.data.NetworkState.OFFLINE_GRACE_MS },
                 )
             )
             .setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(C.USAGE_MEDIA)
-                    .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
-                    .setSpatializationBehavior(C.SPATIALIZATION_BEHAVIOR_AUTO)
-                    .build(),
-                true,
+                MUSIC_AUDIO_ATTRIBUTES,
+                focusHolder(local = true, pauseOnDuck = pauseOnDuckAtStart) == FocusHolder.PLAYER,
             )
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
@@ -304,6 +350,9 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
         // Shuffled, Previous goes back to the song played last (see HistoryShuffleOrder).
         player.setShuffleOrder(HistoryShuffleOrder(IntArray(0)) { player.currentMediaItemIndex })
         player.addListener(this)
+        // Attached now, not from the settings collector later: with the setting on, ExoPlayer was built without focus,
+        // so [PauseOnDuckFocus] must hold it from the first play (I41).
+        focusRoute = FocusRoute(pauseOnDuckPort, pauseOnDuck = pauseOnDuckAtStart)
         player.addAnalyticsListener(StatsListener())
         player.addAnalyticsListener(DiagnosticsListener())
         if (com.prism.music.BuildConfig.DEBUG) PlaybackServices.playerForTest = player
@@ -311,6 +360,8 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
         mainTap?.let { OutputTap.recorder?.watch(it, player) { 0L } }
         applySkipSilence()
         lockScreen = com.prism.music.ui.lockscreen.LockScreenGate(this, c.settings.flow, player, scope).also { it.start() }
+        // L2 floating lyrics (off by default): taken down with [scope] as the service ends.
+        floatingLyrics = com.prism.music.ui.floating.FloatingLyrics.startFor(this, c, player, scope)
 
         sessionPlayer = LyricsOverlayPlayer(player)
         carLyrics = CarLyrics(this, c, player, sessionPlayer, scope)
@@ -384,8 +435,11 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
         scope.launch { c.settings.flow.map { it.skipSilence to it.sound.skipSilenceEpisodes }.distinctUntilChanged().collect { applySkipSilence() } }
         scope.launch { c.settings.flow.map { it.sound.normalizeTarget to it.sound.normalizeAlbums }.distinctUntilChanged().drop(1).collect { applyNormalization() } }
         sessionPlayer.gentle = ::gentle
+        // I41: a pause asked while "Pause for navigation voice" holds the music paused cancels the resume.
+        sessionPlayer.pauseAsked = { pauseOnDuck?.listenerPaused() }
         scope.launch { c.settings.flow.map { it.behavior.pauseOnMute }.distinctUntilChanged().collect { muteWatch.update() } }
         scope.launch { c.settings.flow.map { it.behavior.faceDownPause }.distinctUntilChanged().collect { faceDownSetting(it) } }
+        scope.launch { c.settings.flow.map { it.behavior.pauseOnDuck }.distinctUntilChanged().collect { focusRoute.update(pauseOnDuck = it) } }
         scope.launch { c.settings.flow.map { it.audioDiagnostics }.distinctUntilChanged().collect { on -> AudioDiagnostics.setEnabled(on) { AudioDiagnostics.about(c) } } }
         // The buttons beside play follow Settings → Player → Buttons as soon as they're changed.
         scope.launch { c.settings.flow.map { it.sessionButtons }.distinctUntilChanged().drop(1).collect { updateButtons() } }
@@ -423,6 +477,9 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
             }
         }
         scope.launch { c.library.likedIds.collect { updateButtons() } }
+        // I203: the download list loads in the background; a car that connected before it arrived gets the restored song when it does.
+        // Only that restored queue: one the listener stopped (Prism swiped away, I330) stays stopped (1.9.0 check, P3).
+        scope.launch { c.downloads.downloads.collect { if (carControllers.isNotEmpty() && restoredIdle) prepareForCar() } }
         // Sing: getting the playing and next songs ready, and the key moved for the singer.
         scope.launch {
             kotlinx.coroutines.flow.combine(c.sing.on, c.sing.semitones) { on, st -> on to st }.collect { (on, _) ->
@@ -435,6 +492,8 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
         scope.launch { c.settings.flow.map { it.singAlwaysReady }.distinctUntilChanged().collect { if (it) singAhead() } }
         // Smart Shuffle: picks go in when it's turned on, and leave when it's turned off.
         scope.launch { c.queue.smartOn.collect { on -> if (on) smartAhead() else dropSmartPicks() } }
+        // I257: saved with the queue, also when nothing in the queue moves (no pick found, or one kept).
+        scope.launch { kotlinx.coroutines.flow.merge(c.queue.smartShuffle.drop(1), c.queue.smartPicks.drop(1)).collect { scheduleSave() } }
         // DJ mode: the set is worked out when it's turned on, and again when its energy curve changes.
         scope.launch { c.dj.on.collect { on -> if (on) djAhead() else { djJob?.cancel(); djSoon?.cancel() } } }
         scope.launch { c.dj.rescan.drop(1).collect { if (c.dj.onNow) djAhead() } }
@@ -494,6 +553,8 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
             // 1.8.8.5: the chosen song comes in at the level of the one it leaves.
             mainDb = { mainLevel.db },
             headDb = { headLevel?.db ?: Float.NaN },
+            mainPeak = { mainLevel.peak },
+            headPeak = { headLevel?.peak ?: Float.NaN },
             firstSoundMs = { id -> c.mixTempo.cached(id)?.firstSoundMs ?: 0L },
             on = { c.settings.current.sound.skipBlend },
             light = { c.settings.current.performanceMode || (getSystemService(POWER_SERVICE) as? android.os.PowerManager)?.isPowerSaveMode == true },
@@ -534,7 +595,7 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
             whyNot = { from, to -> mixWhyNot(from, to, mixWhyHeld(c.sing.onNow, c.cast.casting, togetherNow())) },
             // Its song's end is waiting for it: no scan makes way for the listener's touches meanwhile (#343).
             scanFromPhone = { id -> scope.launch { MixTempo.urgently { c.mixTempo.measure(id, network = false) } } },
-            buildTail = ::buildTailPlayer,
+            buildTail = { shift -> mixTail(shift, buildTailPlayer(shift)) },
             onSettled = ::restoreMusicSpeed,
             pitch = ::pitchNow,
             curve = { c.settings.current.sound.crossfadeCurve },
@@ -548,8 +609,9 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
             // Crossfade's fourth choice (Settings → Playback → Crossfade → Automix).
             automix = { c.settings.current.mix.let { it.on && it.automix } },
             mainFx = transitionFx,
-            buildFxTail = { shift, fx -> buildTailPlayer(shift, normalizeGainDb, fx) },
+            buildFxTail = { shift, fx -> mixTail(shift, buildTailPlayer(shift, normalizeGainDb, fx)) },
             shapeOf = { id -> c.waves.shape(id) },
+            soundApart = { shift -> soundAligner.apart(shift.heard) },
         ).also { it.start() }
         if (com.prism.music.BuildConfig.DEBUG) PlaybackServices.mixForTest = mix
         // Prism Connect: the speaker or TV being cast to plays what this player plays, and its volume is the session's.
@@ -577,6 +639,9 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
             }
 
             override fun remoteChanged() = sessionPlayer.remoteChanged()
+
+            // I41: casting decides who holds audio focus together with "Pause for navigation voice" ([focusRoute]).
+            override fun phoneSoundChanged(here: Boolean) = focusRoute.update(local = here)
         })
         restoreQueue()
         c.player.attach(this)
@@ -668,6 +733,15 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
      */
     private fun buildTailPlayer(shift: ShiftProcessor): ExoPlayer = buildTailPlayer(shift, normalizeGainDb)
 
+    /** #761: a blend's second player: its sound and the main player's are kept ([SoundAligner]) until it's released. */
+    private fun mixTail(shift: ShiftProcessor, t: ExoPlayer): ExoPlayer {
+        soundWatch.made(shift)
+        t.addAnalyticsListener(object : AnalyticsListener {
+            override fun onPlayerReleased(eventTime: AnalyticsListener.EventTime) = soundWatch.released(shift)
+        })
+        return t
+    }
+
     /**
      * 1.8.8 Mix it yourself: one of the transition editor's two small players ([MixPreview]) for [item]: the queue's
      * second player's sources and sound at the song's own normalization, with [fx] (Automix's effects) after the shift.
@@ -731,6 +805,12 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
                     override fun onAudioUnderrun(eventTime: AnalyticsListener.EventTime, bufferSize: Int, bufferSizeMs: Long, elapsedSinceLastFeedMs: Long) {
                         AudioDiagnostics.session.underrun()
                         AudioDiagnostics.log("underrun", "the ending song's player ran dry: buffer $bufferSizeMs ms, last fed $elapsedSinceLastFeedMs ms before")
+                    }
+
+                    // I85: it has the same renderers, Prism's ALAC decoder after the phone's. If the phone's fails here
+                    // first (a skip-blend's head), the blend gives up as on any error and the fallback is on from then.
+                    override fun onPlayerError(eventTime: AnalyticsListener.EventTime, error: PlaybackException) {
+                        if (AlacFallback.takeOver(error)) AudioDiagnostics.log("error", "the second player's ALAC decoder failed (${error.errorCodeName}): Prism's own decoder plays ALAC from now on")
                     }
                 })
                 // The ending song in the key it was playing in (Sing): the blend used to drop back to the original key.
@@ -826,9 +906,14 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
         // Settings → Playback → "Stop when swiped away" (#45): closing Prism from Recents ends the music too (some
         // phones, Samsung's among them, otherwise keep it playing with no app on screen).
         if (c.settings.current.stopOnSwipeAway) {
+            // I330 (Reddit, Xiaomi HyperOS): the music stopped but its notification stayed while anything was still
+            // connected (here Prism's own screen), and its Play started the music again. As with a paused swipe below:
+            // marked closed, then stopped, since Media3 keeps a merely paused (ready) player's notification either way.
+            setNotificationClosed(true)
             flushPlayTime()
             saveEpisodePosition()
             pauseAllPlayersAndStopSelf()
+            player.stop()
             return
         }
         // Paused (#274): the notification goes too. stopSelf alone left it, and the service, while anything else was
@@ -853,6 +938,9 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
         // (each session has its own id now, so the two can't collide, #569).
         if (PlaybackServices.running == this::class.java) PlaybackServices.running = null
         lockScreen.stop()
+        // Before player.release() and the scope's end: the window and the receiver go now, whatever a busy child still does.
+        floatingLyrics?.stop()
+        floatingLyrics = null
         PlaybackServices.failForTest = null
         PlaybackServices.taskRemovedForTest = null
         if (PlaybackServices.playerForTest === player) PlaybackServices.playerForTest = null
@@ -866,6 +954,7 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
         mix.release()
         muteWatch.release()
         faceDown?.release()
+        focusRoute.release()
         c.cast.detach(player)
         c.player.detach()
         carLyrics.stop()
@@ -888,6 +977,9 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
         swappingInPlace = item.mediaId
         try { player.replaceKeepingOrder(idx, item) } finally { swappingInPlace = null }
     }
+
+    /** The queue place the last song change landed on, to tell Next from Previous ([OfflineQueue.passOver]). */
+    private var lastWindow = C.INDEX_UNSET
 
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
         // Song ↔ video and the like swap the item but it's still the same listen: the play time
@@ -913,6 +1005,25 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
             player.seekToNextMediaItem()
             return
         }
+        // I335 ("Skip AI-made songs"): a song Prism picked (it came on by itself in a radio or autoplay) is checked once for
+        // YouTube's own "AI" label as it starts, and passed over when it has one. Never a song the listener tapped or lined up.
+        // A crossfade's or Mix's hand-over counts as coming on by itself, though it arrives as a seek (1.9.0 check, P1).
+        val afterAiSkip = aiSkipped && reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK
+        aiSkipped = false
+        val cameOnByItself = reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO || afterAiSkip || (::mix.isInitialized && mix.handingOver)
+        if (picked && song.id !in c.queue.userQueued.value && cameOnByItself && !c.queue.followingHost && c.exclusions.aiSongs?.on == true) {
+            scope.launch {
+                val ai = c.exclusions.aiSongs ?: return@launch
+                if (!ai.labelled(song)) return@launch
+                // A blend isn't cut short for it: passed over once it has ended and the tempo has settled.
+                while (mixing() && player.currentMediaItem?.mediaId == song.id) delay(200)
+                if (player.currentMediaItem?.mediaId == song.id && player.hasNextMediaItem()) {
+                    aiSkipped = true
+                    untrack()
+                    player.seekToNextMediaItem()
+                }
+            }
+        }
         // #216: with the explicit filter on, an explicit song that got into the queue anyway (a mix, the DJ, a Look's
         // shuffle) is passed over for the next one that may play; with none left, the music stops there.
         val explicitMode = c.settings.current.behavior.explicitContent
@@ -932,16 +1043,19 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
             return
         }
         // Offline, songs that aren't on the phone are passed over too (#55): they'd play as far as any cached start
-        // goes and then cut to the next song.
-        if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && !song.isLive && !c.network.online.value && !c.availableOffline(song.id)) {
+        // goes and then cut to the next song. C5 (I124, I177): on Next and Previous too, each the way it was going.
+        val before = lastWindow
+        lastWindow = player.currentMediaItemIndex
+        val skipping = reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO || reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK
+        if (skipping && !song.isLive && !c.network.online.value && !c.availableOffline(song.id)) {
             // Straight to the next one that is (in play order), not just the next: that one may not be here either.
             val tl = player.currentTimeline
-            var i = tl.getNextWindowIndex(player.currentMediaItemIndex, Player.REPEAT_MODE_OFF, player.shuffleModeEnabled)
-            while (i != C.INDEX_UNSET) {
-                val next = player.getMediaItemAt(i)
-                if (next.toSong()?.isLive == true || c.availableOffline(next.mediaId)) { untrack(); player.seekTo(i, 0); return }
-                i = tl.getNextWindowIndex(i, Player.REPEAT_MODE_OFF, player.shuffleModeEnabled)
-            }
+            val shuffled = player.shuffleModeEnabled
+            val back = reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK && before >= 0 && before < tl.windowCount &&
+                tl.getPreviousWindowIndex(before, Player.REPEAT_MODE_OFF, shuffled) == player.currentMediaItemIndex
+            val step = { i: Int -> (if (back) tl.getPreviousWindowIndex(i, Player.REPEAT_MODE_OFF, shuffled) else tl.getNextWindowIndex(i, Player.REPEAT_MODE_OFF, shuffled)).let { if (it == C.INDEX_UNSET) -1 else it } }
+            val to = OfflineQueue.passOver(player.currentMediaItemIndex, step) { i -> player.getMediaItemAt(i).let { it.toSong()?.isLive == true || c.availableOffline(it.mediaId) } }
+            if (to != null) { untrack(); player.seekTo(to, 0); return }
         }
         trackedSong = song
         // For "No repeats this session": heard, however briefly (a quick skip never reaches the history).
@@ -1005,7 +1119,14 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
         continueVideo()
         maybeAutoplay()
         prefetchNext()
-        songCoverForVideo(song)
+        val curIdx = player.currentMediaItemIndex
+        if (shouldSwapVideo(curIdx, mediaItem) && !togetherNow() && !mixing() &&
+            com.prism.music.data.meta.PlaysAsRules.canSwap(song) && !c.plays.picked(song.id)
+        ) {
+            songForCurrentVideo(song)
+        } else {
+            songCoverForVideo(song)
+        }
         albumForSong(song)
         updateButtons()
         PlayTileService.update(this)
@@ -1070,6 +1191,12 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
      * silent and comes up. Through the player's own volume (heard at once). Not mid-crossfade (the blend owns the volume)
      * or while casting. Returns false when the change should simply be made.
      */
+    /**
+     * I41: the listener paused outside the media session (the app's own button, the sleep timer, the web remote): a
+     * resume "Pause for navigation voice" had waiting is called off, as a pause through the session does ([LyricsOverlayPlayer.pauseAsked]).
+     */
+    internal fun listenerPaused() { pauseOnDuck?.listenerPaused() }
+
     internal fun gentle(play: Boolean): Boolean {
         if (!c.settings.current.sound.pauseFade || mixing() || c.cast.casting) return false
         if (play == player.playWhenReady && fadeJob?.isActive != true) return false
@@ -1082,6 +1209,8 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
                     delay(PAUSE_FADE_STEP_MS)
                 }
                 player.pause()
+                // I41: a fade-out the navigation voice cut into is still the listener's pause.
+                pauseOnDuck?.listenerPaused()
                 player.volume = 1f
             } else {
                 val from = if (player.playWhenReady) player.volume else 0f
@@ -1137,6 +1266,7 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
     private fun notificationClosed() = getSharedPreferences("playback_service", MODE_PRIVATE).getBoolean("notification_closed", false)
 
     private fun setNotificationClosed(closed: Boolean) {
+        restoredIdle = false
         if (notificationClosed() == closed) return
         getSharedPreferences("playback_service", MODE_PRIVATE).edit().putBoolean("notification_closed", closed).apply()
         setShowNotificationForIdlePlayer(
@@ -1162,7 +1292,7 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
     }
 
     override fun onIsPlayingChanged(isPlaying: Boolean) {
-        if (isPlaying) setNotificationClosed(false)
+        if (isPlaying) { setNotificationClosed(false); if (::mix.isInitialized) mix.wake() }
         PlayTileService.update(this)
         val now = SystemClock.elapsedRealtime()
         if (isPlaying) startedLoading?.let { (id, at) ->
@@ -1183,6 +1313,7 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
     }
 
     override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+        if (playWhenReady) carQuietPrepare = false
         // #216: the explicit song left current when none that may play came after it stays paused, whatever presses Play.
         if (!playWhenReady || c.queue.followingHost) return
         val song = player.currentMediaItem?.toSong() ?: return
@@ -1204,6 +1335,8 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
         // The processors that follow songs across gapless moves count by the timeline as it is now (a queue change
         // doesn't flush them), and learn a song's length once it's known.
         edges.timelineChanged(timeline)
+        // C3 (#741): this player has held songs, so emptying it later is the listener's and gets saved.
+        if (!timeline.isEmpty) heldSongs = true
         vocals.timelineChanged(timeline)
         if (reason != Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) return
         // A spoken request's songs are in: they play (the phone's VoicePlayActivity leaves that to here, so a request
@@ -1241,7 +1374,7 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
             android.util.Log.i("PrismStream", "${player.currentMediaItem?.mediaId} stalled ${now - stalledAt} ms at ${player.currentPosition} ms")
             stalledAt = 0
         }
-        if (playbackState == Player.STATE_READY) checkLength()
+        if (playbackState == Player.STATE_READY) { carQuietPrepare = false; checkLength() }
     }
 
     /** The song whose length was last checked against what's playing ([checkLength]). */
@@ -1313,6 +1446,13 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
             generateSequence(error as Throwable) { it.cause }.filterIsInstance<HttpDataSource.InvalidResponseCodeException>().firstOrNull()?.responseCode,
         )
         val id = player.currentMediaItem?.mediaId ?: return
+        // #741: the song got ready for a car failed before anything played (offline, a stream refused): it stays where it
+        // is, paused, as the car found it. Play gets it ready again (Media3 prepares an idle player on play).
+        if (carQuietPrepare && !player.playWhenReady) {
+            carQuietPrepare = false
+            AudioDiagnostics.log("song", "$id couldn't be got ready for the car (${error.errorCodeName}): left paused where it was")
+            return
+        }
         // The next song couldn't be had, found as the playing one's last sound is read: the player reports that as the
         // playing song's failure, which would then have its music video looked up and be retried for what isn't its fault.
         // On to the song it's about, whose failure this then is.
@@ -1341,11 +1481,23 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
             }
             return
         }
-        // An Apple Lossless file this phone has no decoder for (#135): the lossless add-on's file is set aside and the
-        // song's stream plays; a file of your own says so and stays put rather than being skipped.
+        // An Apple Lossless file this phone has no decoder for (#135) and Prism's own (I85) can't play either: the lossless
+        // add-on's file is set aside and the song's stream plays; a file of your own says so and stays put rather than
+        // being skipped.
         val format = (error as? androidx.media3.exoplayer.ExoPlaybackException)?.takeIf { it.type == androidx.media3.exoplayer.ExoPlaybackException.TYPE_RENDERER }?.rendererFormat
         if (format?.sampleMimeType?.contains("alac", true) == true) {
             val idx = player.currentMediaItemIndex
+            // I85 (#657): the phone's decoder failed on it (a vivo's starts, then throws on the first frame). Prism's
+            // own decoder takes ALAC from now on and the song plays on from where it stopped, once per song: a file
+            // Prism's decoder can't play either goes on below. Lossless add-on files too: they're the listener's own
+            // files, chosen for their sound, and the stream below is the lesser copy.
+            val alacKey = "alac:$id"
+            if (alacKey !in retries && AlacFallback.takeOver(error)) {
+                retries[alacKey] = 1
+                AudioDiagnostics.log("error", "$id: this phone's ALAC decoder failed (${error.errorCodeName}): Prism's own decoder plays it")
+                playOnFrom(idx, id, player.currentPosition)
+                return
+            }
             if (id.startsWith(Song.LOCAL_PREFIX)) {
                 AudioDiagnostics.log("error", "$id is ALAC and this phone can't decode it (${error.errorCodeName})")
                 c.player.reportError(tr(R.string.this_phone_can_t_play_apple))
@@ -1390,7 +1542,9 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
             // #411: which part failed (the picture or the sound) and what it was read from, and what the picture streams as.
             val about = "${VideoLegs.lastFor(videoId, at)?.describe() ?: "which part failed isn't known"}; picture ${c.streams.pictureOf(videoId) ?: "not looked up"}" +
                 (runCatching { c.downloadCache.getCachedBytes("video:$videoId", 0, Long.MAX_VALUE) }.getOrDefault(0L).takeIf { it > 0 }?.let { "; Downloads hold $it bytes of it" } ?: "")
-            val retry = videoRetry(httpCode, parse, network, videoRetriedAt[videoId], at)
+            // #558: no way left that YouTube hadn't just refused it by: back to the song at once.
+            val noWayLeft = generateSequence(error as Throwable) { it.cause }.any { it is com.prism.music.data.stream.VideoNoWayLeftException }
+            val retry = if (!com.prism.music.data.podcast.videoRetries(videoId)) null else videoRetry(httpCode, parse, network, videoRetriedAt[videoId], at, noWayLeft)
             if (retry != null) {
                 videoRetriedAt[videoId] = at
                 AudioDiagnostics.log("video", "video $videoId failed (${httpCode ?: if (parse) "unreadable" else error.errorCodeName}; $about): trying its streams afresh")
@@ -1407,9 +1561,11 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
                     }
                     return
                 }
+                // Paused, it stays paused (C27: offline the failure now comes at once, while paused too).
+                val wasPlaying = player.playWhenReady
                 player.prepare()
                 player.seekTo(pos)
-                player.play()
+                if (wasPlaying) player.play()
                 return
             }
             AudioDiagnostics.log("video", "video $videoId failed (${httpCode ?: error.errorCodeName}: ${(error.cause ?: error).message?.take(80)}; $about): back to the song")
@@ -1435,6 +1591,19 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
                 // network. A fixed 0.6 s wasn't always enough (the owner's phone, 1.7.9's check): the broken file was
                 // read again and the song skipped.
                 withTimeoutOrNull(8_000) { while (withContext(Dispatchers.IO) { c.downloadedWhole(id) }) delay(100) }
+                playOnFrom(index, id, pos)
+            }
+            return
+        }
+        // I299 (#817): a feed episode whose cached spans belong to another version of the file (the host serves a different
+        // one each time): its cached spans go and it plays on from here, once; a second failure is the normal error.
+        var evicting: kotlinx.coroutines.Job? = null // the cache's lock blocks: off the main thread, and the retry waits for it
+        if (RssCacheRecovery.onError(id, error, error.errorCode, retries) { evicting = scope.launch(Dispatchers.IO) { c.forgetRssAudio(it) } }) {
+            AudioDiagnostics.log("song", "$id: its cached part is from another version of the file (${error.errorCodeName}); playing it afresh from ${player.currentPosition / 1000} s")
+            val pos = player.currentPosition
+            val index = player.currentMediaItemIndex
+            scope.launch {
+                evicting?.join()
                 playOnFrom(index, id, pos)
             }
             return
@@ -1493,7 +1662,27 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
                 is NetworkRetry.Step.WaitForNetwork -> {
                     AudioDiagnostics.log("song", "$id: $what at ${pos / 1000} s while offline: waiting for the network (${step.wait} of ${NetworkRetry.MAX_WAITS})")
                     if (step.wait == 1) c.player.reportError(tr(R.string.you_re_offline_check_your_connection))
+                    // C27 (1.8.9.6; 1.8.9.5's night hunt: a streamed song lost the network at 6:24 and sat stopped 73 s,
+                    // until the Wi-Fi came back, with songs on the phone further on): playing, a streamed song that can't
+                    // go on offline gives way to the next song on the phone, in play order. Only once the network has been
+                    // gone for the grace ([NetworkState.OFFLINE_GRACE_MS]: a handover or a flap comes back within it, and
+                    // the song plays on), and only if it's still gone then. Paused, following a host, casting, on Repeat
+                    // one, or with no song on the phone ahead, nothing moves: it waits for the network as before.
+                    val moveOn = player.playWhenReady && offlineMoveAllowed() && !c.availableOffline(id) && nextOnPhone() != null
                     netJob = scope.launch {
+                        if (moveOn) {
+                            val graceLeft = com.prism.music.data.NetworkState.OFFLINE_GRACE_MS - c.network.offlineForMs()
+                            val back = graceLeft > 0 && withTimeoutOrNull(graceLeft) { awaitOnline(c.network.online, { c.network.isOnline() }) } != null
+                            val stillThere = player.playbackState == Player.STATE_IDLE && player.currentMediaItemIndex == index && player.currentMediaItem?.mediaId == id
+                            val to = if (!back && stillThere && player.playWhenReady && offlineMoveAllowed() && !c.network.isOnline()) nextOnPhone() else null
+                            if (to != null) {
+                                AudioDiagnostics.log("song", "$id: still offline: on to ${player.getMediaItemAt(to).mediaId}, which is on the phone")
+                                player.seekTo(to, 0)
+                                player.prepare()
+                                player.play()
+                                return@launch
+                            }
+                        }
                         awaitOnline(c.network.online, { c.network.isOnline() })
                         delay(NetworkRetry.BACK_ONLINE_MS)
                         AudioDiagnostics.log("song", "$id: back online: playing on from ${step.positionMs / 1000} s")
@@ -1558,6 +1747,32 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
         player.prepare()
         player.seekTo(pos)
         if (!paused) player.play()
+    }
+
+    /**
+     * C27: whether Prism may leave a song that lost its network for one on the phone. Not for a Listen together guest (the
+     * host's queue leads), not while casting (the TV or speaker plays what it plays), not on Repeat one (the listener
+     * asked for this song).
+     */
+    private fun offlineMoveAllowed(): Boolean =
+        !togetherNow() && !c.cast.casting && player.repeatMode != Player.REPEAT_MODE_ONE
+
+    /**
+     * C27: the next song after the current one, in play order (round to the start on Repeat all), that plays without a
+     * network and that the explicit filter lets play; null when there's none.
+     */
+    private fun nextOnPhone(): Int? {
+        val tl = player.currentTimeline
+        val from = player.currentMediaItemIndex
+        if (tl.isEmpty || from !in 0 until tl.windowCount) return null
+        val shuffled = player.shuffleModeEnabled
+        val repeat = if (player.repeatMode == Player.REPEAT_MODE_ALL) Player.REPEAT_MODE_ALL else Player.REPEAT_MODE_OFF
+        val explicit = c.settings.current.behavior.explicitContent
+        return OfflineQueue.passOver(from, { i -> tl.getNextWindowIndex(i, repeat, shuffled).let { if (it == C.INDEX_UNSET || it == from) -1 else it } }) { i ->
+            val item = player.getMediaItemAt(i)
+            val song = item.toSong()
+            song?.isLive != true && c.availableOffline(item.mediaId) && (song == null || com.prism.music.data.ExplicitFilter.plays(explicit, song))
+        }
     }
 
     /** The move to the next song after one that wouldn't play, while it's waiting. */
@@ -1925,8 +2140,9 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
      * couldn't be reached (worth trying again); otherwise there simply isn't one.
      */
     suspend fun videoIdFor(song: Song): VideoLookup {
-        // An episode from a feed is only sound.
-        if (song.isRss) return VideoLookup(null)
+        // An episode from a feed has a picture only when its feed publishes a video file for it (I307b): its video is
+        // that file, kept under the episode's own id.
+        if (song.isRss) return VideoLookup(song.id.takeIf { c.hasRssVideo(song) })
         // An episode is a YouTube video already: its video is itself.
         if (song.isVideo || song.isEpisode) return VideoLookup(song.id)
         // A file on the phone has no music video, and neither has the listener's own upload (#101: the lookup found the
@@ -1949,7 +2165,8 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
      * offset is measured, so the video button switches straight away.
      */
     fun prefetchVideo(song: Song, videoId: String) {
-        if (song.isLocal || videoId in prefetched) return
+        // A feed's video file is a plain link: there are no streams to resolve ahead.
+        if (song.isLocal || song.isRss || videoId in prefetched) return
         // Nobody taps Video on a screen that isn't showing, unless videos are what they watch.
         val watches = videoWanted || c.videoSync.watchesVideos()
         if (!watches && !c.visible.value) return
@@ -2051,6 +2268,63 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
     /** Music videos whose song is being looked up for [songForNextVideo]. */
     private val findingSongs = HashSet<String>()
 
+    private fun shouldSwapVideo(at: Int, item: MediaItem): Boolean {
+        if (item.videoModeId != null) return false
+        if (c.player.songsEverywhere()) return true
+        // A radio or mix's videos too, with just "Songs, not videos" on (#138): YouTube stopped pairing them with their songs
+        // when the queue is made (2026-10), so a Discovery Mix came through as videos. Each is matched as it comes up next.
+        if (!c.settings.current.radioSongsOnly) return false
+        val auto = c.queue.autoplayStart.value
+        return c.queue.source.value.kind == QueueKind.RADIO || (auto in 0..at)
+    }
+
+    /** Whether [video], the current item, may swap for [found] now (every rule re-checked after any wait, [CurrentSwap]). */
+    private fun currentSwapOk(video: Song, found: Song): Boolean {
+        val now = player.currentMediaItem ?: return false
+        if (now.mediaId != video.id || now.videoModeId != null) return false
+        if (c.plays.picked(video.id)) return false
+        return CurrentSwap.allowed(
+            applies = shouldSwapVideo(player.currentMediaItemIndex, now),
+            together = togetherNow(), mixing = mixing(),
+            positionMs = player.currentPosition, online = c.network.isOnline(),
+            videoOffline = c.availableOffline(video.id), songOffline = c.availableOffline(found.id),
+        )
+    }
+
+    /** Swaps the current music video for its song when [currentSwapOk]; its stream is warmed first so the swap doesn't stall. */
+    private suspend fun swapCurrentFor(video: Song, found: Song) {
+        if (!currentSwapOk(video, found)) return
+        if (!c.availableOffline(found.id)) {
+            val warm = scope.launch(Dispatchers.IO) { c.warmUp(found.id, cellular = c.settings.current.preloadCellular) }
+            // On a background thread: the wait is real time whatever the main loop is doing.
+            withContext(Dispatchers.Default) { kotlinx.coroutines.withTimeoutOrNull(CURRENT_WARM_MAX_MS) { warm.join() } }
+            if (!currentSwapOk(video, found)) return
+        }
+        val wasIdle = player.playbackState == Player.STATE_IDLE
+        swapForSong(player.currentMediaItemIndex, found)
+        // The swap can drop a playing player to idle; one that was stopped (a sleep timer, a stop) stays so.
+        if (!wasIdle && player.playbackState == Player.STATE_IDLE) player.prepare()
+    }
+
+    /**
+     * I320 (#588): a music video that became the current item before [songForNextVideo] could swap it (a fast skip,
+     * a jump in the queue, "Plays it now, keeps your queue", or a timed-out playlist lookup) still swaps for its
+     * studio song while "Songs, not videos" applies, and falls back to the song's cover when no studio song exists.
+     * One lookup per video: one already running for [songForNextVideo] finishes the job itself.
+     */
+    private fun songForCurrentVideo(video: Song) {
+        if (!findingSongs.add(video.id)) return
+        scope.launch {
+            try {
+                val found = c.player.songFor(video)
+                if (found == null) { songCoverForVideo(video, songKnownMissing = true); return@launch }
+                swapCurrentFor(video, found)
+            } finally {
+                findingSongs.remove(video.id)
+            }
+        }
+    }
+
     /**
      * "Songs, not videos" everywhere (#80): a music video coming up next (a liked video, an album or playlist's video
      * track) is swapped for its song before it plays, the song's title, album and cover with it; the video stays the
@@ -2059,15 +2333,8 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
      * changes the timeline, so [prefetchNext] then gets the song ready.)
      */
     private fun songForNextVideo(item: MediaItem) {
-        if (item.videoModeId != null) return
-        // A radio or mix's videos too, with just "Songs, not videos" on (#138): YouTube stopped pairing them with their songs
-        // when the queue is made (2026-10), so a Discovery Mix came through as videos. Each is matched as it comes up next.
-        val fromRadio = c.settings.current.radioSongsOnly && run {
-            val at = (0 until player.mediaItemCount).firstOrNull { player.getMediaItemAt(it).mediaId == item.mediaId } ?: -1
-            val auto = c.queue.autoplayStart.value
-            c.queue.source.value.kind == QueueKind.RADIO || (auto in 0..at)
-        }
-        if (!c.player.songsEverywhere() && !fromRadio) return
+        val nextAt = (0 until player.mediaItemCount).firstOrNull { player.getMediaItemAt(it).mediaId == item.mediaId } ?: -1
+        if (!shouldSwapVideo(nextAt, item)) return
         val video = item.toSong()?.takeIf { it.isVideo && !it.isLive && !it.isEpisode && !it.isLocal } ?: return
         // A version the listener picked for the video plays in its place, and shows as that one already (#328, 1.8.7 §3.2).
         if (c.plays.picked(video.id)) return
@@ -2082,13 +2349,13 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
                     // the start, not seconds after it begins ([songCoverForVideo]). Same address: nothing reloads.
                     val found = coverSongFor(video) ?: return@launch
                     val cover = found.thumbnail?.takeIf { it != video.thumbnail } ?: return@launch
-                    val at = queued() ?: return@launch
+                    val at = queued() ?: return@launch songCoverForVideo(video, songKnownMissing = true)
                     val now = player.getMediaItemAt(at).toSong() ?: return@launch
                     player.replaceKeepingOrder(at, VideoCover.withSong(now, found, cover).toMediaItem())
                     return@launch
                 }
                 if (!c.network.online.value && !c.availableOffline(song.id)) return@launch
-                val at = queued() ?: return@launch
+                val at = queued() ?: return@launch swapCurrentFor(video, song)
                 swapForSong(at, song)
             } finally {
                 findingSongs.remove(video.id)
@@ -2338,7 +2605,7 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
         c.plays.coverSong(video.id) ?: runCatching { withContext(Dispatchers.IO) { c.ytm.songForVideo(video, anyLength = true) } }.getOrNull()
             ?.also { c.plays.learn(video.id, it, com.prism.music.data.meta.PairSource.COVER) }
 
-    private fun songCoverForVideo(song: Song) {
+    private fun songCoverForVideo(song: Song, songKnownMissing: Boolean = false) {
         if (!song.isVideo || song.isLive || song.isLocal || song.isEpisode || song.isUpload) return
         // A version picked to play in its place shows as that one already (#328).
         if (c.plays.picked(song.id)) return
@@ -2349,7 +2616,7 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
         scope.launch {
             // Its song if one was found to play, else the same title by the same artist at any length: only for the
             // cover, so it's never kept as the song to play in its place ([coverSongFor]).
-            val found = c.player.songFor(song) ?: coverSongFor(song)
+            val found = (if (songKnownMissing) null else c.player.songFor(song)) ?: coverSongFor(song)
             android.util.Log.i("PrismVideo", "cover for video ${song.id} \"${song.title}\": song ${found?.id} ${found?.thumbnail}")
             if (found == null) return@launch
             val cover = found.thumbnail?.takeIf { it != song.thumbnail } ?: return@launch
@@ -2394,7 +2661,8 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
      */
     private fun applyLiveVideo() {
         val item = player.currentMediaItem
-        val off = item != null && item.toSong()?.isLive == true && item.videoModeId == null
+        // A feed's video file played for its sound (I307b) has its picture turned off the same way.
+        val off = item != null && item.videoModeId == null && item.toSong()?.let { it.isLive || (it.isRss && c.hasRssVideo(it)) } == true
         val params = player.trackSelectionParameters
         if ((C.TRACK_TYPE_VIDEO in params.disabledTrackTypes) != off) {
             player.trackSelectionParameters = params.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, off).build()
@@ -2412,7 +2680,7 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
         if (song.isLive) {
             swapInPlace(idx, song.toMediaItem(null))
             applyLiveVideo()
-            if (player.playbackState == Player.STATE_IDLE) { player.prepare(); player.play() }
+            if (player.playbackState == Player.STATE_IDLE) { val wasPlaying = player.playWhenReady; player.prepare(); if (wasPlaying) player.play() }
             c.player.onVideoFailed(songId)
             c.player.reportError(tr(R.string.the_live_video_didn_t_load))
             return
@@ -2428,18 +2696,21 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
             outroRetried += vid
             AudioDiagnostics.log("video", "video $vid for $songId failed at $videoPos ms, past its song's end (${song.durationSec} s): one more go, not on to the next song")
             c.streams.invalidate(vid)
+            val wasPlaying = player.playWhenReady
             player.prepare()
             player.seekTo(idx, videoPos)
-            player.play()
+            if (wasPlaying) player.play()
             return
         }
         current.videoModeId?.let { failedVideos += it; prefetched -= it }
         android.util.Log.w("PrismVideo", "video ${current.videoModeId} for $songId didn't load (${player.playerError?.errorCodeName ?: "no picture in time"}); back to the song")
         val pos = (takeOver as? VideoTakeOver.Song)?.atMs ?: (videoPos - lag).coerceAtLeast(0)
+        // Paused, the song comes back paused (C27).
+        val wasPlaying = player.playWhenReady
         swapInPlace(idx, song.toMediaItem(null))
         player.seekTo(idx, pos)
         player.prepare()
-        player.play()
+        if (wasPlaying) player.play()
         c.player.onVideoFailed(songId)
         c.player.reportError(tr(R.string.the_music_video_didn_t_load))
     }
@@ -2449,6 +2720,9 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
 
     /** How long the song being tracked has been heard so far (what [flushPlayTime] would count now). */
     private fun heardMs(): Long = accumulatedMs + (if (playStartedAt > 0) SystemClock.elapsedRealtime() - playStartedAt else 0L)
+
+    /** I335: the last transition was this service passing over an AI-labelled song (so the next song is checked too). */
+    private var aiSkipped = false
 
     /** Nothing is being heard as a play: a song passed over at once ([onMediaItemTransition]) isn't tracked. */
     private fun untrack() {
@@ -2482,7 +2756,10 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
         // (#263: ten seconds unless the listener picked otherwise), and not while history is paused (#296).
         if (song != null && com.prism.music.data.HistoryPause.keepsPlay(c.settings.current.behavior, ms, song.isEpisode)) {
             scope.launch(Dispatchers.IO) {
-                c.db.plays().insert(PlayEventEntity(songId = song.id, timestamp = System.currentTimeMillis(), playedMs = ms, source = source, excluded = excluded))
+                val event = PlayEventEntity(songId = song.id, timestamp = System.currentTimeMillis(), playedMs = ms, source = source, excluded = excluded)
+                c.db.plays().insert(event)
+                // Phone/desktop sync: the play goes to the other devices too (one item per play, songId@time).
+                com.prism.music.sync.PhoneSync.current?.let { sync -> runCatching { sync.recordPlay(event, c.db.songs().get(song.id)) } }
                 c.milestones.afterPlay()
             }
         }
@@ -2751,8 +3028,49 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
             override val blocked get() = c.cast.casting || carControllers.isNotEmpty() || inCall()
             override fun pause() = player.pause()
             override fun play() = player.play()
-        }).also { faceDown = it; player.addListener(it) }
+        }, stayPaused = { c.settings.current.behavior.faceDownStayPaused }, sensitivity = { c.settings.current.behavior.faceDownSensitivity })
+            .also { faceDown = it; player.addListener(it) }
         f.update()
+    }
+
+    /**
+     * "Pause for navigation voice" (1.8.9.5, I41 #627): what [focusRoute] does to the player. While [PauseOnDuckFocus]
+     * holds focus (the setting on, the phone playing its own sound) ExoPlayer's own handling is off, keeping
+     * `AUDIO_CONTENT_TYPE_MUSIC`; otherwise [PauseOnDuckFocus] is let go.
+     */
+    private val pauseOnDuckPort = object : FocusRoute.Port {
+        override fun setPlayerHandlesFocus(on: Boolean) = player.setAudioAttributes(MUSIC_AUDIO_ATTRIBUTES, on)
+
+        // A player message runs after the player's playback thread has worked through what it was asked before it
+        // (the focus hand-back included), then comes back to the main thread.
+        override fun afterPlayer(block: () -> Unit) {
+            player.createMessage { _, _ -> block() }.setLooper(player.applicationLooper).send()
+        }
+
+        override fun startOurs() {
+            if (pauseOnDuck != null) return
+            val focus = PauseOnDuckFocus(
+                PauseOnDuckFocus.PlatformFocus(this@PlaybackService),
+                object : PauseOnDuckFocus.Controls {
+                    override val playWhenReady get() = player.playWhenReady
+                    override val playbackState get() = player.playbackState
+                    override fun pause() = player.pause()
+                    override fun play() = player.play()
+                },
+            )
+            pauseOnDuck = focus
+            player.addListener(focus)
+            focus.sync()
+        }
+
+        override fun stopOurs(): Boolean {
+            val waiting = pauseOnDuck?.waitingToResume == true
+            pauseOnDuck?.let { player.removeListener(it); it.release() }
+            pauseOnDuck = null
+            return waiting
+        }
+
+        override fun resume() = player.play()
     }
 
     private val audioManager by lazy { getSystemService(android.media.AudioManager::class.java) }
@@ -2877,6 +3195,76 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
         }
     }
 
+    /** I297 (1.8.9.6, #812): which presses of the car's next / previous are a hold ([CarHoldSeek]). */
+    private val carHold = CarHoldSeek()
+
+    /**
+     * I297: a hold seeks [deltaMs] in the song shown (the chosen one during a skip-blend), kept inside it ([CarHoldSeek.target]).
+     * A song still loading (the hold's first press has just skipped to it) has no length in the player yet: the song's own
+     * is used, and with neither a forward hold stays put. Playing or paused stays as it was. Returns where it landed.
+     */
+    private fun holdSeek(deltaMs: Long): Long {
+        val songMs = (songShown()?.toSong()?.durationSec ?: 0) * 1000L
+        var landed = 0L
+        if (blendSeek { pos, length -> CarHoldSeek.target(pos, deltaMs, CarHoldSeek.lengthMs(length, songMs)).also { landed = it } }) return landed
+        return CarHoldSeek.target(player.currentPosition, deltaMs, CarHoldSeek.lengthMs(player.duration, songMs)).also { player.seekTo(it) }
+    }
+
+    /** I297: the diagnostics log's line for one press of next / previous, held or not, so a log shows what a car sends. */
+    private fun logHold(what: String, from: String, press: CarHoldSeek.Press, on: Boolean, landedMs: Long?) {
+        if (!AudioDiagnostics.enabled) return
+        val gap = press.gapMs?.let { "$it ms after the last" } ?: "the first"
+        val seek = press.seekMs ?: 0L
+        val outcome = when {
+            landedMs != null -> "a hold: seek ${if (seek > 0) "+" else ""}${seek / 1000} s to ${landedMs / 1000} s, kept ${player.currentMediaItem?.mediaId}"
+            !on && press.hold ->"would be a hold, but \"Hold next or previous in the car to seek\" is off: a skip"
+            else -> "a skip"
+        }
+        AudioDiagnostics.log("control", "hold check: $what from $from, $gap (${press.why}): $outcome")
+    }
+
+    /**
+     * I297: a next / previous from a car controller (Android Auto's wheel and screen buttons arrive this way, as repeated
+     * commands with no repeat count). The same one again within [CarHoldSeek.WINDOW_MS] is a hold: with the switch on it
+     * seeks instead, and Media3 is told the command was skipped. Null: the command goes ahead as always.
+     */
+    private fun carHoldCommand(controller: MediaSession.ControllerInfo, playerCommand: Int): Int? {
+        val forward = when (playerCommand) {
+            Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM -> true
+            Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM -> false
+            else -> return null
+        }
+        val s = c.settings.current
+        val on = s.behavior.carHoldSeeks
+        val press = carHold.command("${controller.packageName}/${controller.uid}", forward, SystemClock.uptimeMillis(), on, s.holdSeekSeconds)
+        val landed = press.seekMs?.let { holdSeek(it) }
+        logHold(if (forward) "next" else "previous", controller.packageName, press, on, landed)
+        return if (landed != null) SessionResult.RESULT_INFO_SKIPPED else null
+    }
+
+    /**
+     * I297: a media key (Bluetooth, wired, a car without Android Auto). A held next / previous (repeat count, pressed
+     * again while still down, or again within [CarHoldSeek.WINDOW_MS]) seeks with the switch on; true when it did.
+     *
+     * Never for the notification's own buttons (or Prism's own screens): Media3 1.11 sends each tap there as a lone
+     * ACTION_DOWN key event, no release (PlaybackPendingIntentBuilder), through the service's start, from the media
+     * notification controller, or with that not connected yet, a stand-in caller named after Prism's own package or
+     * [MEDIA3_SERVICE_CALLER]. Those taps always skip.
+     */
+    private fun carHoldKey(session: MediaSession, controller: MediaSession.ControllerInfo, key: android.view.KeyEvent): Boolean {
+        val notification = runCatching { session.isMediaNotificationController(controller) }.getOrDefault(false)
+        if (notification || controller.packageName == packageName || controller.packageName == MEDIA3_SERVICE_CALLER) return false
+        val down = key.action == android.view.KeyEvent.ACTION_DOWN
+        if (!down && key.action != android.view.KeyEvent.ACTION_UP) return false
+        val s = c.settings.current
+        val on = s.behavior.carHoldSeeks
+        val press = carHold.key("${controller.packageName}/${controller.uid}", key.keyCode, down, key.repeatCount, SystemClock.uptimeMillis(), on, s.holdSeekSeconds)
+            ?: return false
+        val landed = press.seekMs?.let { holdSeek(it) }
+        logHold(android.view.KeyEvent.keyCodeToString(key.keyCode), controller.packageName, press, on, landed)
+        return landed != null
+    }
+
     private fun isCar(session: MediaSession, controller: MediaSession.ControllerInfo) =
         controller.packageName == "com.google.android.projection.gearhead" ||
             runCatching { session.isAutoCompanionController(controller) || session.isAutomotiveController(controller) }.getOrDefault(false)
@@ -2989,6 +3377,11 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
         // On this thread only what the player has to be asked for: each item's stored song as it is (not read), the
         // place, and the play order while shuffled, walked from its first song. The file is put together by the writer.
         val count = player.mediaItemCount
+        // 1.8.9.5 (I203, #741): the car disconnecting ends a service that came up empty (the car started it, nothing was
+        // restored or played yet). No save of it (the last one, or a delayed one after the car changes shuffle or repeat)
+        // may replace the queue on disk with an empty one: the next reconnect's resume would find nothing. A queue the
+        // listener cleared is still saved: the player held songs before (see [heldSongs], also set as the timeline fills).
+        if (count > 0) heldSongs = true else if (!heldSongs) return
         val songJson = List(count) { player.getMediaItemAt(it).mediaMetadata.extras?.getString(EXTRA_SONG) }
         val shuffle = player.shuffleModeEnabled
         val order = if (shuffle) player.shuffleOrder.let { so ->
@@ -2999,10 +3392,16 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
         val title = c.queue.source.value.title; val repeat = player.repeatMode
         val autoplayStart = c.queue.autoplayStart.value; val queued = c.queue.userQueued.value
         val marked = (0 until count).filterTo(HashSet()) { player.getMediaItemAt(it).queuedMark }
-        val text = { savedQueueText(songJson, index, position, title, shuffle, order, repeat, autoplayStart, marked, queued) }
+        // I257: Smart Shuffle only while it's really on for this queue.
+        val smart = c.queue.source.value.takeIf { shuffle && c.queue.smartShuffle.value && c.queue.smartAllowed() }
+        val smartPicks = c.queue.smartPicks.value
+        val text = { savedQueueText(songJson, index, position, title, shuffle, order, repeat, autoplayStart, marked, queued, smart, smartPicks) }
         placeKeeper.saved(currentPlace())
         if (now) writeQueue(text()) else scope.launch(queueWriter) { writeQueue(text()) }
     }
+
+    /** Whether this service's player has held songs yet (see [saveQueue]). */
+    private var heldSongs = false
 
     private val queueWriter = Dispatchers.IO.limitedParallelism(1)
 
@@ -3024,10 +3423,20 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
             return
         }
         // A queue started while the player was still coming up has set its own bookkeeping already: that stays.
-        val untouched = c.queue.source.value == QueueSource(QueueKind.OTHER, "")
-        c.queue.source.value = QueueSource(QueueKind.OTHER, q.title)
+        val before = c.queue.source.value
+        val untouched = before == QueueSource(QueueKind.OTHER, "")
+        // I257: a queue saved in Smart Shuffle keeps its kind, or no more picks would be added to it. [still]: only the
+        // service ended, and the app still holds this queue (a list just started has Smart Shuffle off at this point).
+        val smartKind = QueueKind.entries.firstOrNull { q.smart && q.shuffle && it.name == q.smartKind }
+        val still = smartKind != null && c.queue.smartShuffle.value && before.kind == smartKind && before.title == q.title
+        c.queue.source.value = when {
+            still -> before
+            smartKind != null && untouched -> QueueSource(smartKind, q.title, originId = q.smartOrigin)
+            else -> QueueSource(QueueKind.OTHER, q.title)
+        }
         val (index, position) = PlaceKeeper.start(q.songs.map { it.id }, q.index, q.positionMs, keptPlace(), placeIsNewer = true)
         player.setMediaItems(queueItems(q.songs, q.marked.toSet()), index.coerceIn(0, q.songs.lastIndex), position)
+        restoredIdle = true
         // Shuffle and repeat as they were, in the same order.
         if (q.shuffle) {
             if (q.shuffleOrder.size == q.songs.size && q.shuffleOrder.sorted() == q.songs.indices.toList()) {
@@ -3043,11 +3452,32 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
             c.queue.userQueued.value = q.queued.toSet()
             // As on that transition: the song playing isn't "next in queue" unless an added copy of it is still to come.
             player.currentMediaItem?.mediaId?.let { if (!player.addedCopyComing(it)) c.queue.userQueued.value -= it }
+            // I257: after shuffle is back on. The [QueueState.smartOn] collector starts after onCreate, so this isn't
+            // heard as Smart Shuffle being turned on: no new picks until the songs move on, as usual.
+            c.queue.smartPicks.value = q.smartPicks.toSet()
+            c.queue.smartShuffle.value = smartKind != null
         }
         // The mini player shows this song: get it ready, so Play starts it straight away.
         player.currentMediaItem?.mediaId?.takeIf { it.isNotBlank() }?.let { id -> scope.launch(Dispatchers.IO) { c.warmUp(id) } }
         // And the one after it (otherwise only a song coming up warms its successor).
         prefetchNext()
+    }
+
+    /**
+     * #741: a queue restored after a restart sits idle ([restoreQueue] doesn't prepare it), and Android Auto reads an idle
+     * session as "nothing playing" (Media3 maps STATE_IDLE to the legacy STATE_NONE): the car showed nothing to resume.
+     * When a car connects, the restored song is got ready at its place, paused, as on every good reconnect: the car shows
+     * it and one tap resumes it. Offline it is only got ready when the song plays from here (downloaded, or a file on the phone: I203); otherwise it
+     * stays as it was (its stream couldn't be had). An error while getting it
+     * ready leaves it paused on the same song ([carQuietPrepare]).
+     */
+    private fun prepareForCar() {
+        if (player.playbackState != Player.STATE_IDLE || player.mediaItemCount == 0 || player.playerError != null) return
+        if (player.playWhenReady || !canPlayHere(player.currentMediaItem?.mediaId)) return
+        carQuietPrepare = true
+        restoredIdle = false
+        AudioDiagnostics.log("control", "a car connected to the restored queue: getting ${player.currentMediaItem?.mediaId} ready at ${player.currentPosition / 1000} s, paused")
+        player.prepare()
     }
 
     // ------------------------------------------------------------ Session
@@ -3057,6 +3487,7 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
             if (isCar(session, controller)) {
                 carControllers += controller
                 carLyrics.carConnected = true
+                prepareForCar()
             }
             if (controller.packageName != packageName) {
                 AudioDiagnostics.log("control", "connected: ${controller.packageName} (${if (controller.isTrusted) "trusted" else "not trusted"})")
@@ -3099,6 +3530,8 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
                     )
                 }
             }
+            // I297 (#812): a car's held next / previous seeks instead of skipping song after song (switch on).
+            if (controller.packageName != packageName && isCar(session, controller)) carHoldCommand(controller, playerCommand)?.let { return it }
             return super.onPlayerCommandRequest(session, controller, playerCommand)
         }
 
@@ -3117,6 +3550,9 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
                 scope.launch { closedFromNotification() }
                 return handled
             }
+            // I297 (#812): a held next / previous seeks instead of skipping song after song (switch on). Media3 itself
+            // drops a key's repeats and skips on every fresh press, which is what a car's hold sends over Bluetooth.
+            if (key != null && carHoldKey(session, controllerInfo, key)) return true
             return super.onMediaButtonEvent(session, controllerInfo, intent)
         }
 
@@ -3468,8 +3904,14 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
             "${AudioEffects.encodingName(cfg.encoding)} ${cfg.sampleRate} Hz, channel mask ${cfg.channelConfig}, buffer ${cfg.bufferSize} bytes" +
                 (if (cfg.offload) ", offload" else "") + (if (cfg.tunneling) ", tunneling" else "")
 
-        override fun onAudioTrackInitialized(eventTime: AnalyticsListener.EventTime, audioTrackConfig: AudioSink.AudioTrackConfig) =
-            AudioDiagnostics.log("track", "made: ${track(audioTrackConfig)} ${at(eventTime)}; outputs ${AudioDiagnostics.devices(this@PlaybackService)}")
+        override fun onAudioTrackInitialized(eventTime: AnalyticsListener.EventTime, audioTrackConfig: AudioSink.AudioTrackConfig) {
+            // I310: the track's buffer in ms, for the next output change's line.
+            val cfg = audioTrackConfig
+            val frameBytes = if (androidx.media3.common.util.Util.isEncodingLinearPcm(cfg.encoding))
+                androidx.media3.common.util.Util.getPcmFrameSize(cfg.encoding, Integer.bitCount(cfg.channelConfig)) else 0
+            AudioDiagnostics.trackMade(cfg.bufferSize, cfg.sampleRate, frameBytes)
+            AudioDiagnostics.log("track", "made: ${track(cfg)} ${at(eventTime)}; outputs ${AudioDiagnostics.devices(this@PlaybackService)}")
+        }
 
         override fun onAudioTrackReleased(eventTime: AnalyticsListener.EventTime, audioTrackConfig: AudioSink.AudioTrackConfig) =
             AudioDiagnostics.log("track", "released: ${track(audioTrackConfig)} ${at(eventTime)}")
@@ -3600,12 +4042,16 @@ internal fun decoderLost(error: PlaybackException): Boolean =
 private const val TARGET_LUFS = -14f
 /** The extra Media3 puts on the media button it sends when its notification is swiped away. */
 private const val NOTIFICATION_DISMISSED = "androidx.media3.session.NOTIFICATION_DISMISSED_EVENT_KEY"
+/** I297: the name Media3 1.11 gives a media button's caller when the intent names no component (MediaSessionService). */
+private const val MEDIA3_SERVICE_CALLER = "androidx.media3.session.MediaSessionService"
 /** "Fade on pause and play" (A5): 8 steps of 30 ms. */
 private const val PAUSE_FADE_STEPS = 8
 private const val PAUSE_FADE_STEP_MS = 30L
 
 /** How far a music video's length may be from its song's for its sound to play in the song's place (#93, Reddit R1). */
 private const val SOUND_FROM_SLACK_SEC = 8
+/** How long a swap of the current music video waits for its song's stream to be warm (I320, #588). */
+private const val CURRENT_WARM_MAX_MS = 1_500L
 
 /** A song's volume (normalization) can still be set this far into it; after that it stays put for the song. */
 private const val SETTLE_MS = 2_000L

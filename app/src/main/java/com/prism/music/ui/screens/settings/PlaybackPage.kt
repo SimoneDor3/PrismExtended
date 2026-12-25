@@ -82,9 +82,12 @@ fun PlaybackPage(bottomPadding: Dp, find: String? = null, showBack: Boolean = tr
     val videosChanged = reset.add(tr(R.string.music_videos_label), videos, SoundChoices.videoPolicy(d), { it.label }) { SoundChoices.setVideoPolicy(prefs, it) }
     val keepVideosChanged = reset.add(tr(R.string.keep_playing_videos), s.videoContinues, d.videoContinues, onOff) { prefs.setVideoContinues(it) }
     val explicitChanged = reset.add(tr(R.string.explicit_songs), s.behavior.explicitContent, d.behavior.explicitContent, { it.label }) { prefs.setExplicitContent(it) }
-    val addToQueueChanged = reset.add(tr(R.string.add_to_queue_puts), s.behavior.addToQueue, d.behavior.addToQueue, { it.label }) { prefs.setAddToQueue(it) }
+    val preferExplicitChanged = reset.add(tr(R.string.prefer_explicit_title), s.behavior.preferExplicit, d.behavior.preferExplicit, onOff) { prefs.setPreferExplicit(it) }
+    val videoAsSongChanged = reset.add(tr(R.string.video_as_song_title), s.behavior.videoAsSong, d.behavior.videoAsSong, onOff) { prefs.setVideoAsSong(it) }
+    val addToQueueChanged =reset.add(tr(R.string.add_to_queue_puts), s.behavior.addToQueue, d.behavior.addToQueue, { it.label }) { prefs.setAddToQueue(it) }
     val tapSongChanged = reset.add(tr(R.string.tap_song_title), s.behavior.tapSong, d.behavior.tapSong, { it.label }) { prefs.setTapSong(it) }
     val playedTapChanged = reset.add(tr(R.string.played_tap_title), s.behavior.playedTap, d.behavior.playedTap, { it.label }) { prefs.setPlayedTap(it) }
+    val queueTapSkipsChanged = reset.add(tr(R.string.queue_tap_skips_title), s.behavior.queueTapSkips, d.behavior.queueTapSkips, onOff) { prefs.setQueueTapSkips(it) }
     val shuffleButtonChanged = reset.add(tr(R.string.playback_shuffle_button), s.behavior.shuffleButton, d.behavior.shuffleButton, { it.label }) { prefs.setShuffleButton(it) }
     val keepShuffleChanged = reset.add(tr(R.string.playback_keep_shuffle), s.behavior.keepShuffle, d.behavior.keepShuffle, onOff) { prefs.setKeepShuffle(it) }
     val crossfadeChanged = reset.add(tr(R.string.crossfade), crossfade, SoundChoices.crossfade(d), { it.label }) {
@@ -116,15 +119,19 @@ fun PlaybackPage(bottomPadding: Dp, find: String? = null, showBack: Boolean = tr
     val pauseFadeChanged = reset.add(tr(R.string.fade_on_pause_and_play), s.sound.pauseFade, d.sound.pauseFade, onOff) { prefs.setPauseFade(it) }
     val stopOnSwipeChanged = reset.add(tr(R.string.stop_when_swiped_away), s.stopOnSwipeAway, d.stopOnSwipeAway, onOff) { prefs.setStopOnSwipeAway(it) }
     val pauseOnMuteChanged = reset.add(tr(R.string.pause_when_muted), s.behavior.pauseOnMute, d.behavior.pauseOnMute, onOff) { prefs.setPauseOnMute(it) }
+    val pauseOnDuckChanged = reset.add(tr(R.string.playback_pause_on_duck), s.behavior.pauseOnDuck, d.behavior.pauseOnDuck, onOff) { prefs.setPauseOnDuck(it) }
     val faceDownChanged = reset.add(tr(R.string.playback_face_down_pause), s.behavior.faceDownPause, d.behavior.faceDownPause, onOff) { prefs.setFaceDownPause(it) }
+    val faceDownStayChanged = reset.add(tr(R.string.playback_face_down_stay), s.behavior.faceDownStayPaused, d.behavior.faceDownStayPaused, onOff) { prefs.setFaceDownStayPaused(it) }
+    val faceDownSensChanged = reset.add(tr(R.string.playback_face_down_sensitivity), s.behavior.faceDownSensitivity, d.behavior.faceDownSensitivity, { faceDownSensLabel(it) }) { prefs.setFaceDownSensitivity(it) }
 
     SettingsPageScaffold(page.title, bottomPadding, showBack = showBack, onSearch = onSearch, find = find, reset = reset.pageReset()) {
         group(tr(R.string.what_plays_next)) {
-            // A list in a sheet, not chips: its four names don't fit one capsule on a 360 dp phone ("Your music" broke in two).
-            PickListRow(
+            // Example cards in a sheet (1.9.0, B1), not chips: its four names don't fit one capsule on a 360 dp phone.
+            PickCardsRow(
                 tr(R.string.when_the_queue_ends), QueueEnd.entries, queueEnd, { it.label },
-                info = tr(R.string.when_the_queue_ends_info), changed = queueEndChanged,
-            ) { SoundChoices.setQueueEnd(prefs, it) }
+                info = tr(R.string.when_the_queue_ends_info), changed = queueEndChanged, exampleScale = 1f,
+                onPick = { SoundChoices.setQueueEnd(prefs, it) },
+            ) { QueueEndSample(it) }
             // #461 (1.8.8.5): with Both, fewer of your own songs if you like. Some as Prism comes.
             if (queueEnd == QueueEnd.MIXED) ChoiceRow(
                 tr(R.string.own_in_mix), OwnInMix.entries, s.behavior.ownInMix, { it.label },
@@ -138,16 +145,23 @@ fun PlaybackPage(bottomPadding: Dp, find: String? = null, showBack: Boolean = tr
                 { minutes(it.roundToInt()) }, steps = AutoplayLength.MAX_MINUTES / AutoplayLength.STEP_MINUTES - 1,
                 info = tr(R.string.longest_song_for_autoplay_info), changed = longestChanged,
             ) { prefs.setAutoplayMaxMinutes(it.roundToInt()) }
+        }
+        // I294 (1.8.9.6): which songs and videos play, and as what (the first group would pass the seven-row budget with it).
+        group(tr(R.string.playback_songs_and_videos)) {
             ChoiceRow(
                 tr(R.string.music_videos_label), VideoPolicy.entries, videos, { it.label },
                 info = tr(R.string.music_videos_label_info), changed = videosChanged,
             ) { SoundChoices.setVideoPolicy(prefs, it) }
             SwitchRow(tr(R.string.keep_playing_videos), s.videoContinues, info = tr(R.string.after_a_video_the_next_song), changed = keepVideosChanged) { prefs.setVideoContinues(it) }
+            // I296 (#810): a video tapped in search or Home opens as its song, without its picture, when YouTube Music has the song.
+            SwitchRow(tr(R.string.video_as_song_title), s.behavior.videoAsSong, info = tr(R.string.video_as_song_info), changed = videoAsSongChanged) { prefs.setVideoAsSong(it) }
             // #216 (1.8.1): explicit songs as before, never played, or not shown either.
             ChoiceRow(
                 tr(R.string.explicit_songs), ExplicitContent.entries, s.behavior.explicitContent, { it.label },
                 info = tr(R.string.explicit_songs_info), changed = explicitChanged,
             ) { prefs.setExplicitContent(it) }
+            // I294 (#810): at play time, a clean song plays as its explicit copy; never with Skip or Hide, never offline.
+            SwitchRow(tr(R.string.prefer_explicit_title), s.behavior.preferExplicit, info = tr(R.string.prefer_explicit_info), changed = preferExplicitChanged) { prefs.setPreferExplicit(it) }
         }
         // D57, #416 (1.8.4); Q1, Q2 (1.8.8.5): what the listener's own taps and adds do to the queue.
         group(tr(R.string.playback_queue_and_shuffle)) {
@@ -165,18 +179,21 @@ fun PlaybackPage(bottomPadding: Dp, find: String? = null, showBack: Boolean = tr
                 onPick = { prefs.setTapSong(it) },
             ) { TapSongSample(it) }
             // I96 (1.8.9, #668 #671): shuffled, a tap on a song already played.
-            PickListRow(
+            PickCardsRow(
                 tr(R.string.played_tap_title), PlayedTap.entries, s.behavior.playedTap, { it.label },
-                info = tr(R.string.played_tap_info), changed = playedTapChanged,
-            ) { prefs.setPlayedTap(it) }
+                info = tr(R.string.played_tap_info), changed = playedTapChanged, exampleScale = 1f,
+                onPick = { prefs.setPlayedTap(it) },
+            ) { PlayedTapSample(it) }
+            // I231 (1.8.9.5, #767): shuffled, a tap down "Next from" skips the songs above it.
+            SwitchRow(tr(R.string.queue_tap_skips_title), s.behavior.queueTapSkips, info = tr(R.string.queue_tap_skips_info), changed = queueTapSkipsChanged) { prefs.setQueueTapSkips(it) }
             ChoiceRow(
                 tr(R.string.playback_shuffle_button), ShuffleButton.entries, s.behavior.shuffleButton, { it.label },
                 info = tr(R.string.playback_shuffle_button_info), changed = shuffleButtonChanged,
             ) { prefs.setShuffleButton(it) }
             SwitchRow(tr(R.string.playback_keep_shuffle), s.behavior.keepShuffle, info = tr(R.string.playback_keep_shuffle_info), changed = keepShuffleChanged) { prefs.setKeepShuffle(it) }
         }
-        // Not "Crossfade": that is its first row's name (§2.7).
-        group(tr(R.string.playback_song_to_song)) {
+        // Not "Crossfade": that is its first row's name (§2.7). 1.9.0 (B4): "Transitions", with the pause/play fade too.
+        group(tr(R.string.playback_transitions)) {
             // 1.8.8: four choices with Automix, so example cards in a sheet (each draws the two volumes over the change).
             PickCardsRow(
                 tr(R.string.crossfade), Crossfade.entries, crossfade, { it.label },
@@ -226,8 +243,10 @@ fun PlaybackPage(bottomPadding: Dp, find: String? = null, showBack: Boolean = tr
                     Text(curve.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
+            SwitchRow(tr(R.string.fade_on_pause_and_play), s.sound.pauseFade, info = tr(R.string.pausing_fades_the_sound_out_over), changed = pauseFadeChanged) { prefs.setPauseFade(it) }
         }
-        group(tr(R.string.playback_speed_and_pitch)) {
+        // One group for the two sliders and the stopping rows (I294: the page was at six groups).
+        group(tr(R.string.speed_pitch_and_fades)) {
             SliderRow(
                 tr(R.string.speed_when_prism_starts), s.sound.musicSpeed, 0.5f..2f, { speedText(it) }, steps = 29,
                 info = tr(R.string.songs_start_at_this_speed_each), changed = speedChanged,
@@ -236,17 +255,27 @@ fun PlaybackPage(bottomPadding: Dp, find: String? = null, showBack: Boolean = tr
                 tr(R.string.pitch_when_prism_starts), s.sound.musicPitch.toFloat(), -12f..12f, { pitchText(it.roundToInt()) }, steps = 23,
                 info = tr(R.string.moves_every_song_up_or_down), changed = pitchChanged,
             ) { prefs.setMusicDefaults(s.sound.musicSpeed, it.roundToInt()); c.player.setMusicPitch(it.roundToInt()) }
-        }
-        group(tr(R.string.stopping_and_pausing)) {
             SliderRow(
                 tr(R.string.sleep_timer_fades_out), s.sound.sleepFadeSeconds.toFloat(), 0f..60f, { fade(it.roundToInt()) }, steps = 11,
                 info = tr(R.string.the_music_fades_out_over_the), changed = sleepFadeChanged,
             ) { prefs.setSleepFade(it.roundToInt()) }
-            SwitchRow(tr(R.string.fade_on_pause_and_play), s.sound.pauseFade, info = tr(R.string.pausing_fades_the_sound_out_over), changed = pauseFadeChanged) { prefs.setPauseFade(it) }
             SwitchRow(tr(R.string.stop_when_swiped_away), s.stopOnSwipeAway, info = tr(R.string.swiping_prism_out_of_recent_apps), changed = stopOnSwipeChanged) { prefs.setStopOnSwipeAway(it) }
             SwitchRow(tr(R.string.pause_when_muted), s.behavior.pauseOnMute, info = tr(R.string.only_the_phone_s_media_volume), changed = pauseOnMuteChanged) { prefs.setPauseOnMute(it) }
+            // I41 (1.8.9.5, #627): pause instead of lowering volume when navigation speaks (playback/PauseOnDuckFocus.kt).
+            SwitchRow(tr(R.string.playback_pause_on_duck), s.behavior.pauseOnDuck, info = tr(R.string.playback_pause_on_duck_info), changed = pauseOnDuckChanged) { prefs.setPauseOnDuck(it) }
+        }
+        // A group of its own (I287, 1.8.9.6): with its two rows the stopping group would pass the page's seven-row budget.
+        group(tr(R.string.playback_face_down_group)) {
             // 1.8.5: the accelerometer, only while this is on and music plays (playback/FaceDown.kt).
             SwitchRow(tr(R.string.playback_face_down_pause), s.behavior.faceDownPause, info = tr(R.string.playback_face_down_pause_info), changed = faceDownChanged) { prefs.setFaceDownPause(it) }
+            // I287 (1.8.9.6): only while the switch above is on.
+            if (s.behavior.faceDownPause) {
+                SwitchRow(tr(R.string.playback_face_down_stay), s.behavior.faceDownStayPaused, info = tr(R.string.playback_face_down_stay_info), changed = faceDownStayChanged) { prefs.setFaceDownStayPaused(it) }
+                ChoiceRow(
+                    tr(R.string.playback_face_down_sensitivity), listOf(0, 1, 2), s.behavior.faceDownSensitivity, { faceDownSensLabel(it) },
+                    info = tr(R.string.playback_face_down_sensitivity_info), changed = faceDownSensChanged,
+                ) { prefs.setFaceDownSensitivity(it) }
+            }
         }
     }
 }
@@ -256,7 +285,8 @@ fun PlaybackPage(bottomPadding: Dp, find: String? = null, showBack: Boolean = tr
  * "Last time: …" when the last blend didn't happen.
  */
 fun crossfadeInfo(last: MixRefusal?): String {
-    val base = tr(R.string.crossfade_choice_info) + "\n\n" + tr(R.string.automix_info)
+    // I208: where the per-song transition editor is, behind the ⓘ (settings show no visible notes).
+    val base = tr(R.string.crossfade_choice_info) + "\n\n" + tr(R.string.automix_info) + "\n\n" + tr(R.string.crossfade_transition_editor_hint)
     return if (last == null) base else base + "\n\n" + mixWhyLine(last.why)
 }
 
@@ -318,6 +348,9 @@ internal class ListeningResets {
     }
 }
 
+/** Face-down sensitivity 0..2 as Low / Medium / High. */
+internal fun faceDownSensLabel(v: Int): String = tr(when (v) { 0 -> R.string.low; 2 -> R.string.high; else -> R.string.medium })
+
 /** The root's line for Playback: the crossfade, and "No repeats" when it's on ("Crossfade 6 s · No repeats this session"). */
 fun playbackValue(s: AppSettings, dark: Boolean): String = listOfNotNull(
     when {
@@ -339,9 +372,12 @@ val playbackLookKeys: List<String> = emptyList()
  */
 val playbackOldGroups: Map<String, String> by lazy {
     mapOf(
-        tr(R.string.crossfade) to tr(R.string.playback_song_to_song),
-        tr(R.string.how_they_cross) to tr(R.string.playback_song_to_song),
-        tr(R.string.speed_pitch_and_fades) to tr(R.string.playback_speed_and_pitch),
+        tr(R.string.crossfade) to tr(R.string.playback_transitions),
+        tr(R.string.how_they_cross) to tr(R.string.playback_transitions),
+        tr(R.string.playback_song_to_song) to tr(R.string.playback_transitions),
+        tr(R.string.speed_pitch_and_fades) to tr(R.string.speed_pitch_and_fades),
+        tr(R.string.playback_speed_and_pitch) to tr(R.string.speed_pitch_and_fades),
+        tr(R.string.stopping_and_pausing) to tr(R.string.speed_pitch_and_fades),
     )
 }
 
@@ -349,9 +385,11 @@ val playbackOldGroups: Map<String, String> by lazy {
 val playbackIndex: List<SettingEntry> by lazy {
     val next = tr(R.string.what_plays_next)
     val shuffle = tr(R.string.playback_queue_and_shuffle)
-    val between = tr(R.string.playback_song_to_song)
-    val speed = tr(R.string.playback_speed_and_pitch)
-    val stopping = tr(R.string.stopping_and_pausing)
+    val between = tr(R.string.playback_transitions)
+    val songsVideos = tr(R.string.playback_songs_and_videos)
+    val speed = tr(R.string.speed_pitch_and_fades)
+    val stopping = speed
+    val faceDownGroup = tr(R.string.playback_face_down_group)
     with(SettingNeeds) {
         listOf(
             // 1.8.0 (#210): merged choices; the old titles stay as search words.
@@ -362,14 +400,21 @@ val playbackIndex: List<SettingEntry> by lazy {
                 needs = com.prism.music.ui.screens.Needs(tr(R.string.own_in_mix_needs)) { com.prism.music.ui.screens.SoundChoices.queueEnd(it) == QueueEnd.MIXED }),
             SettingEntry(page, next, tr(R.string.no_repeats_title), tr(R.string.no_repeats_detail)),
             SettingEntry(page, next, tr(R.string.longest_song_for_autoplay), tr(R.string.longest_song_for_autoplay_keywords), needs = turnOn(tr(R.string.autoplay)) { it.autoplay }),
-            SettingEntry(page, next, tr(R.string.music_videos_label), tr(R.string.music_videos_audio) + " " + tr(R.string.songs_not_videos) + " " + tr(R.string.songs_not_videos_everywhere)),
-            SettingEntry(page, next, tr(R.string.keep_playing_videos), tr(R.string.music_video_2)),
-            SettingEntry(page, next, tr(R.string.explicit_songs), tr(R.string.explicit_songs_keywords)),
+            SettingEntry(page, songsVideos, tr(R.string.music_videos_label), tr(R.string.music_videos_audio) + " " + tr(R.string.songs_not_videos) + " " + tr(R.string.songs_not_videos_everywhere)),
+            SettingEntry(page, songsVideos, tr(R.string.keep_playing_videos), tr(R.string.music_video_2)),
+            // 1.8.9.6: I296.
+            SettingEntry(page, songsVideos, tr(R.string.video_as_song_title), tr(R.string.video_as_song_keywords)),
+            SettingEntry(page, songsVideos, songsVideos),
+            SettingEntry(page, songsVideos, tr(R.string.explicit_songs), tr(R.string.explicit_songs_keywords)),
+            // 1.8.9.6: I294.
+            SettingEntry(page, songsVideos, tr(R.string.prefer_explicit_title), tr(R.string.prefer_explicit_keywords)),
             // 1.8.8.5: Q1, Q2.
             SettingEntry(page, shuffle, tr(R.string.add_to_queue_puts), tr(R.string.add_to_queue_keywords) + " " + tr(R.string.add_to_queue_at_the_end) + " " + tr(R.string.add_to_queue_next_in_order)),
             SettingEntry(page, shuffle, tr(R.string.tap_song_title), tr(R.string.tap_song_keywords) + " " + tr(R.string.tap_song_plays_the_list) + " " + tr(R.string.tap_song_keeps_the_queue)),
             // 1.8.9: I96.
             SettingEntry(page, shuffle, tr(R.string.played_tap_title), tr(R.string.played_tap_keywords) + " " + tr(R.string.played_tap_new_shuffle) + " " + tr(R.string.played_tap_keep_order)),
+            // 1.8.9.5: I231.
+            SettingEntry(page, shuffle, tr(R.string.queue_tap_skips_title), tr(R.string.queue_tap_skips_keywords)),
             // 1.8.4: D57, #416.
             SettingEntry(page, shuffle, tr(R.string.playback_shuffle_button), tr(R.string.playback_shuffle_keywords) + " " + tr(R.string.shuffle_button_both) + " " + tr(R.string.shuffle_button_only)),
             SettingEntry(page, shuffle, tr(R.string.playback_keep_shuffle), tr(R.string.playback_shuffle_keywords)),
@@ -381,14 +426,18 @@ val playbackIndex: List<SettingEntry> by lazy {
             SettingEntry(page, between, tr(R.string.match_tempo_and_beats_dj_style), tr(R.string.bpm_beatmatch), needs = crossfade),
             SettingEntry(page, between, tr(R.string.keep_an_album_s_songs_whole), tr(R.string.keep_albums_keywords), needs = crossfade),
             SettingEntry(page, between, tr(R.string.how_they_cross), tr(R.string.curve_equal_power_linear_s_curve)),
+            SettingEntry(page, between, tr(R.string.fade_on_pause_and_play), tr(R.string.pause_fade_gentle_soft)),
+            SettingEntry(page, speed, speed),
             SettingEntry(page, speed, tr(R.string.speed_when_prism_starts), tr(R.string.playback_speed_default_tempo_faster_slower)),
             SettingEntry(page, speed, tr(R.string.pitch_when_prism_starts), tr(R.string.key_semitones_transpose_higher_lower_slowed)),
-            SettingEntry(page, stopping, stopping),
             SettingEntry(page, stopping, tr(R.string.sleep_timer_fades_out), tr(R.string.sleep_fade_out_bedtime)),
-            SettingEntry(page, stopping, tr(R.string.fade_on_pause_and_play), tr(R.string.pause_fade_gentle_soft)),
             SettingEntry(page, stopping, tr(R.string.stop_when_swiped_away), tr(R.string.recents_background)),
             SettingEntry(page, stopping, tr(R.string.pause_when_muted), tr(R.string.volume_zero_mute_pause_resume)),
-            SettingEntry(page, stopping, tr(R.string.playback_face_down_pause), tr(R.string.playback_face_down_keywords)),
+            SettingEntry(page, stopping, tr(R.string.playback_pause_on_duck), tr(R.string.playback_pause_on_duck_keywords)),
+            SettingEntry(page, faceDownGroup, faceDownGroup),
+            SettingEntry(page, faceDownGroup, tr(R.string.playback_face_down_pause), tr(R.string.playback_face_down_keywords)),
+            SettingEntry(page, faceDownGroup, tr(R.string.playback_face_down_stay), tr(R.string.playback_face_down_stay_keywords), needs = SettingNeeds.turnOn(tr(R.string.playback_face_down_pause)) { it.behavior.faceDownPause }),
+            SettingEntry(page, faceDownGroup, tr(R.string.playback_face_down_sensitivity), tr(R.string.playback_face_down_sensitivity_keywords), needs = SettingNeeds.turnOn(tr(R.string.playback_face_down_pause)) { it.behavior.faceDownPause }),
         )
     }
 }

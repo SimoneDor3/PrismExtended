@@ -73,6 +73,11 @@ class PodcastDirectory(private val client: OkHttpClient) {
 
     companion object {
         private const val TOP = 25
+
+        /** What [ask] finds, or nothing when the directory can't be reached. A question given up on stays so: it has no answer to show. */
+        suspend fun <T> orNone(ask: suspend () -> List<T>): List<T> =
+            try { ask() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { emptyList() }
+
         /** Apple's id for podcasts as a whole: the genres are what's inside it. */
         private const val PODCASTS = "26"
 

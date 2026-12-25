@@ -59,6 +59,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -99,6 +100,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
@@ -377,7 +379,12 @@ internal fun ReplayContent(
     val open: (Period) -> Unit = { p ->
         if (!storyLoading) scope.launch {
             storyLoading = true
+            val t0 = android.os.SystemClock.elapsedRealtime()
             story = runCatching { loadReplayStory(c, p) }.onFailure { android.util.Log.w("PrismRewind", "story failed", it) }.getOrNull()
+            // I83: how long a story takes to open (the A16 timings in the release check read this line).
+            android.util.Log.i("PrismRewind", "story ${p.key} ready in ${android.os.SystemClock.elapsedRealtime() - t0} ms")
+            // I83: what a year's story takes after it opened (the #1 song's line, a slow top artist's photo).
+            story?.let { opened -> launch { fillRewindLater(c, opened) } }
             if (story == null) Toast.makeText(context, if (p.isYear) tr(R.string.couldn_t_build_your_rewind) else tr(R.string.couldn_t_build_your_replay), Toast.LENGTH_SHORT).show()
             storyLoading = false
         }
@@ -522,23 +529,11 @@ internal fun ReplayContent(
         if (d.genres.isNotEmpty()) item {
             SectionHeader(tr(R.string.top_genres))
             val max = d.genres.maxOf { it.second }.coerceAtLeast(1)
-            // The bar runs primary → tertiary; with a pale accent (white) its labels go dark.
-            val barInk = inkOn(MaterialTheme.colorScheme.primary)
-            val endInk = inkOn(MaterialTheme.colorScheme.tertiary)
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 d.genres.forEachIndexed { i, (g, ms) ->
                     val anim = remember(g, period) { Animatable(0f) }
                     LaunchedEffect(g, period) { anim.animateTo(ms / max.toFloat(), tween(900, delayMillis = i * 90)) }
-                    Box(Modifier.fillMaxWidth().height(40.dp).clip(com.prism.music.ui.theme.LocalUi.current.shape(12.dp)).background(com.prism.music.ui.components.quietFill())) {
-                        Box(Modifier.fillMaxWidth(anim.value).height(40.dp).background(Brush.horizontalGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary))))
-                        // The labels twice: in the page's ink, then in the bar's ink clipped to the bar, so a name
-                        // that runs past the end of a short bar changes color where the bar stops.
-                        GenreLabels(com.prism.music.data.meta.Genres.shown(g), listenTime(ms), Color.Unspecified, Color.Unspecified, Modifier)
-                        GenreLabels(
-                            com.prism.music.data.meta.Genres.shown(g), listenTime(ms), barInk, endInk,
-                            Modifier.drawWithContent { clipRect(right = size.width * anim.value) { this@drawWithContent.drawContent() } },
-                        )
-                    }
+                    GenreBarRow(com.prism.music.data.meta.Genres.shown(g), listenTime(ms), anim.value)
                 }
             }
         }
@@ -663,9 +658,9 @@ fun listenTime(ms: Long, hours: Boolean): String {
     }
 }
 
-/** "8h 20m", or "8h" on the hour. */
+/** "8h 20m", or "8h" on the hour, each in the listener's language (1.8.9.5 check: Arabic showed a Latin "h" on the hour). */
 fun hoursAndMinutes(totalMinutes: Long): String =
-    if (totalMinutes % 60 == 0L) "%,dh".format(totalMinutes / 60) else tr(R.string.dh_dm).format(totalMinutes / 60, totalMinutes % 60)
+    if (totalMinutes % 60 == 0L) tr(R.string.d_h).format(totalMinutes / 60) else tr(R.string.dh_dm).format(totalMinutes / 60, totalMinutes % 60)
 
 @Composable
 @ReadOnlyComposable
@@ -713,7 +708,68 @@ fun replayGradient(): List<Color> {
  * White text on [bg], or near-black when that reads better. 0.18 is where the two contrasts cross; the
  * old 0.5 cut put white on mid greys (the white accent's tertiary, g 0.70), which was hard to read.
  */
-private fun inkOn(bg: Color): Color = if (bg.luminance() > 0.18f) Color(0xFF111111) else Color.White
+internal fun inkOn(bg: Color): Color = if (bg.luminance() > 0.18f) Color(0xFF111111) else Color.White
+
+/**
+ * One bar in Replay's "Top genres" list: [fraction] filled with [fillStart] → [fillEnd] over the
+ * card's [trackBg]. Both label copies are cleanly partitioned at the fill edge (outside, the page's
+ * own [outsideInk], which follows the look's backdrop; over the fill, ink chosen from the fill's
+ * luminance) and cleared from semantics so TalkBack reads each genre once.
+ */
+@Composable
+internal fun GenreBarRow(
+    name: String,
+    time: String,
+    fraction: Float,
+    modifier: Modifier = Modifier,
+    fillStart: Color = MaterialTheme.colorScheme.primary,
+    fillEnd: Color = MaterialTheme.colorScheme.tertiary,
+    trackBg: Color = com.prism.music.ui.components.quietFill(),
+    surfaceBg: Color = MaterialTheme.colorScheme.surface,
+    outsideInk: Color = androidx.compose.material3.LocalContentColor.current,
+) {
+    val clamped = fraction.coerceIn(0f, 1f)
+    val cardBg = trackBg.compositeOver(surfaceBg)
+    val barInk = inkOn(fillStart.compositeOver(cardBg))
+    val endInk = inkOn(fillEnd.compositeOver(cardBg))
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    Box(
+        modifier
+            .fillMaxWidth()
+            .height(40.dp)
+            .clip(com.prism.music.ui.theme.LocalUi.current.shape(12.dp))
+            .background(trackBg)
+            .semantics { contentDescription = "$name, $time" },
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth(clamped)
+                .height(40.dp)
+                .background(Brush.horizontalGradient(if (rtl) listOf(fillEnd, fillStart) else listOf(fillStart, fillEnd))),
+        )
+        // Partitioned at the fill edge: outside ink only over the card, bar ink only over the fill.
+        GenreLabels(
+            name, time, outsideInk, outsideInk,
+            Modifier
+                .clearAndSetSemantics {}
+                .drawWithContent {
+                    val split = size.width * clamped
+                    if (rtl) clipRect(right = size.width - split) { this@drawWithContent.drawContent() }
+                    else clipRect(left = split) { this@drawWithContent.drawContent() }
+                },
+        )
+        GenreLabels(
+            name, time, barInk, endInk,
+            Modifier
+                .clearAndSetSemantics {}
+                .drawWithContent {
+                    val split = size.width * clamped
+                    if (rtl) clipRect(left = size.width - split) { this@drawWithContent.drawContent() }
+                    else clipRect(right = split) { this@drawWithContent.drawContent() }
+                },
+        )
+    }
+}
 
 /** Darkens a color towards black by [amount] (0 = as is), so white sits on it comfortably. */
 private fun Color.compositeDark(amount: Float = 0.7f): Color = Color(red * (1 - amount), green * (1 - amount), blue * (1 - amount), 1f)
@@ -1325,7 +1381,7 @@ internal fun monthBarLabel(ms: Long, hours: Boolean): String {
     if (ms <= 0) return ""
     val m = ms / 60_000
     // Whole hours, never rounded up: a bar must not say more than the "Busiest month" line under it (19h 36m is "19h").
-    if (hours) return if (m < 60) "<1h" else "%,dh".format(m / 60)
+    if (hours) return if (m < 60) "<" + tr(R.string.d_h).format(1) else tr(R.string.d_h).format(m / 60)
     return when {
         m < 1 -> "<1"
         m < 1_000 -> m.toString()

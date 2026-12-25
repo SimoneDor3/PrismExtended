@@ -212,7 +212,7 @@ class PlayerPageTest {
         "scrubber_style", "scrubber_color", "scrubber_thickness", "scrubber_thumb", "crossfade_shape", "volume_matches_progress", "player_times", "show_track_length",
         "player_title_align", "player_title_size", "player_title_weight", "player_title_scroll", "player_artist_links",
         "cover_size", "player_art_corners", "cover_shape_player", "full_bleed_artwork", "video_full_bleed", "bleed_fit", "bleed_roomy", "art_shrink_on_pause",
-        "cover_flight", "cover_flight_back", "canvas_enabled", "canvas_fills_background",
+        "cover_flight", "cover_flight_back", "canvas_enabled", "canvas_fills_background", "canvas_brightness",
         "player_hidden_parts", "player_handle", "show_playing_from", "lyrics_on_player", "show_quality", "best_part_button", "player_shuffle_repeat", "hide_volume_bar",
         "show_output_device", "player_nav_band", "crossfade_mark", "blend_covers", "player_deck", "player_buttons", "show_video_switch", "volume_control",
         "player_menu_hidden", "player_menu_tiles", "panel_player", "scroll_shows_controls", "player_remembers_page", "lyrics_steady",
@@ -236,6 +236,14 @@ class PlayerPageTest {
         "canvas_immersive_source",
         // 1.8.8.5 (#422): whether a sideways video fills the screen by itself, in Modes.
         "sideways_video_full",
+        // 1.8.9.6 (#805): whether a full-screen video fills or fits, in the Screen sheet.
+        "video_fill_fullscreen",
+        // 1.8.9.6 (I321, #622): "Playing from <playlist>" on the player and in the queue, in the "What's on the player" sheet.
+        "show_playing_from_playlist",
+        // 1.9.0 (I336, #831): the loop in the edge-to-edge banner with the cover not edge to edge, in Canvas's sheet.
+        "canvas_edge_cover",
+        // 1.9.0 (I302, #815): the blurred cover background drawn sharp, in the Layout group's Background rows.
+        "player_cover_sharp",
     )
 
     /** Signed in to Spotify with the session sign-in (its mark in the connection's own file), or not. */
@@ -301,7 +309,7 @@ class PlayerPageTest {
             inSheet[sheet] = rowsIn(compose.onNodeWithTag(SettingsTags.SHEET, useUnmergedTree = true).fetchSemanticsNode()).mapNotNull { firstText(it) }.toSet()
             closeSheet()
         }
-        assertEquals(setOf("Immersive options", "Lock screen options", "Canvas", "Screen"), inSheet.keys)
+        assertEquals(setOf("Immersive options", "Lock screen options", "Canvas", "Screen", "What's on the player"), inSheet.keys)
         val missing = playerSettings.filter { p -> if (p.sheet == null) p.row !in onPage else p.row !in inSheet.getValue(p.sheet!!) }
         assertTrue("no row for: ${missing.map { it.keys to it.row }}", missing.isEmpty())
         assertTrue("the sheet's rows open from a row of the page", inSheet.keys.all { it in onPage })
@@ -477,7 +485,7 @@ class PlayerPageTest {
         // Canvas on: the loops' rows come, and "When a song has both" (both are on).
         tapInSheet("Loops from music videos")
         until("canvas on") { it.behavior.canvas.enabled && it.behavior.canvas.covers && it.behavior.canvas.useVideos }
-        assertEquals(listOf("Loops from music videos", "Use mobile data", "When a song has both", "Lighter loops", "Where it shows", "Move in battery saver"), sheetRows().keys.toList())
+        assertEquals(listOf("Loops from music videos", "Use mobile data", "When a song has both", "Lighter loops", "Where it shows", "Canvas edge to edge", "Move in battery saver"), sheetRows().keys.toList())
         assertEquals("On the cover", sheetRows().getValue("Where it shows").config[SettingsRowValue])
         // Two choices, no Off: the two switches are what turn things off.
         val inWhere = androidx.compose.ui.test.hasAnyAncestor(SettingsTags.rowTypes.map { hasTestTag(it) }.reduce { a, b -> a or b } and hasAnyDescendant(hasText("Where it shows")))
