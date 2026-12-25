@@ -50,12 +50,10 @@ fn serve(replies: Vec<Vec<u8>>) -> Srv {
     let seen = Arc::new(Mutex::new(Vec::new()));
     let log = seen.clone();
     thread::spawn(move || {
-        let mut n = 0;
-        for stream in listener.incoming() {
+        for (n, stream) in listener.incoming().enumerate() {
             let Ok(mut s) = stream else { break };
             let log = log.clone();
             let reply = replies[n.min(replies.len() - 1)].clone();
-            n += 1;
             thread::spawn(move || {
                 let mut head = Vec::new();
                 let mut b = [0u8; 1];
