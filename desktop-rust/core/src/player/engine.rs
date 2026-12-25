@@ -21,6 +21,8 @@ const TICK: Duration = Duration::from_millis(50);
 const PREVIOUS_RESTARTS: f64 = 3.0;
 /// A sound that ends this far from the song's end was cut: mpv calls a lost connection an end.
 const CUT_BEFORE_END: f64 = 2.0;
+/// Sound that ends again where it was loaded, this close to the end: the file is shorter than it says.
+const SHORTER_BY: f64 = 10.0;
 /// How [AudioEvent::Failed] begins when the server answered, and said no.
 const HTTP_ERROR: &str = "HTTP error ";
 /// How often a waiting song looks whether the network is back.
@@ -64,6 +66,10 @@ pub trait Audio {
     fn duration(&self) -> Option<f64>;
     /// The next thing that happened to the last [Audio::load], if any.
     fn poll(&mut self) -> Option<AudioEvent>;
+    /// The server's no ("HTTP error 403") since the last [Audio::load], if it said one.
+    fn refused(&mut self) -> Option<String> {
+        None
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -111,6 +117,8 @@ pub struct State {
 
 enum Ask {
     Edit(Box<dyn FnOnce(&mut Queue) + Send>),
+    /// Next, pressed during the queue's turn `.0`.
+    Next(u64),
     Previous,
     Pause(bool),
     Seek(f64),
@@ -163,6 +171,7 @@ impl Engine {
                     answers,
                     state: State::default(),
                     turn: 0,
+                    ended: None,
                     retry: Retry::default(),
                     loaded_at: 0.0,
                     lookup: 0,
@@ -195,6 +204,11 @@ impl Engine {
     /// Changes the queue: `engine.edit(|q| q.play_next(songs))`. What is playing follows it.
     pub fn edit(&self, change: impl FnOnce(&mut Queue) + Send + 'static) {
         self.ask(Ask::Edit(Box::new(change)));
+    }
+
+    /// The Next button: on from the song the listener sees, even if it ends by itself meanwhile.
+    pub fn next(&self) {
+        self.ask(Ask::Next(self.state().queue.turn));
     }
 
     /// The Previous button: the song before, or this one again once it is under way or first.
@@ -237,6 +251,8 @@ struct Running<A> {
     state: State,
     /// The queue's turn that is playing.
     turn: u64,
+    /// The turn that ended by itself and gave way to another song.
+    ended: Option<u64>,
     /// The tries this turn has had.
     retry: Retry,
     /// Where in the song the sound was last loaded.
@@ -277,6 +293,12 @@ impl<A: Audio> Running<A> {
                     self.ask_radio();
                 }
             }
+            // That song has already given way: once, this press is done.
+            Ask::Next(turn) if self.ended == Some(turn) => self.ended = None,
+            Ask::Next(_) => {
+                self.queue().next();
+                self.follow();
+            }
             Ask::Previous => {
                 let restart = self.state.position > PREVIOUS_RESTARTS;
                 if restart || !self.queue().previous() {
@@ -314,7 +336,9 @@ impl<A: Audio> Running<A> {
                 Err(e) => {
                     // These two say something about the song, whatever the network does.
                     let songs_own = matches!(e, StreamError::NotAnId | StreamError::Live);
-                    if e == StreamError::Offline || !songs_own && !(self.online)() {
+                    // A song that has played, or could not be asked for, has its tries; for a new one YouTube's no is a no.
+                    let again = self.state.phase != Phase::Loading || !(self.online)();
+                    if e == StreamError::Offline || !songs_own && again {
                         self.dropped(PlayError::Stream(e), false);
                     } else {
                         self.state.phase = Phase::Failed(PlayError::Stream(e));
@@ -327,16 +351,12 @@ impl<A: Audio> Running<A> {
                 self.follow();
             }
             Ask::Pause(false) if matches!(self.state.phase, Phase::Failed(_)) => {
-                self.retry = Retry::default();
                 self.state.paused = false;
                 self.state.phase = match self.state.position > 0.0 {
                     true => Phase::Reconnecting,
                     false => Phase::Loading,
                 };
-                self.look_up(Step::Retry {
-                    after: Duration::ZERO,
-                    last: false,
-                });
+                self.look_up_now();
             }
             Ask::Pause(paused) => {
                 if self.state.phase == Phase::Loading || self.under_way() {
@@ -345,14 +365,18 @@ impl<A: Audio> Running<A> {
                 }
             }
             Ask::Seek(to) => {
-                if self.under_way() && to.is_finite() {
+                if self.state.phase != Phase::Idle && to.is_finite() {
                     let end = self.state.duration.unwrap_or(f64::MAX);
-                    let to = to.min(end).max(0.0);
-                    // While it reconnects, it plays on from there instead.
-                    if self.state.phase == Phase::Playing {
-                        self.audio.seek(to);
+                    self.state.position = to.min(end).max(0.0);
+                    match self.state.phase {
+                        Phase::Playing => self.audio.seek(self.state.position),
+                        Phase::Ended => {
+                            self.state.phase = Phase::Loading;
+                            self.look_up_now();
+                        }
+                        // It plays from there once it plays.
+                        _ => {}
                     }
-                    self.state.position = to;
                 }
             }
         }
@@ -375,7 +399,9 @@ impl<A: Audio> Running<A> {
         let resume = std::mem::take(&mut self.queue().resume);
         let turn = self.state.queue.turn;
         if turn == self.turn {
-            if resume && self.state.paused {
+            if resume && matches!(self.state.phase, Phase::Failed(_)) {
+                self.take(Ask::Pause(false));
+            } else if resume && self.state.paused {
                 self.state.paused = false;
                 self.audio.set_paused(false);
             }
@@ -391,12 +417,17 @@ impl<A: Audio> Running<A> {
             song,
             ..State::default()
         };
+        self.look_up_now();
+        self.ask_radio();
+    }
+
+    /// Finds the song's stream, with all its tries.
+    fn look_up_now(&mut self) {
         self.retry = Retry::default();
         self.look_up(Step::Retry {
             after: Duration::ZERO,
             last: false,
         });
-        self.ask_radio();
     }
 
     /// Finds the song's stream, once `step`'s wait is over.
@@ -508,6 +539,8 @@ impl<A: Audio> Running<A> {
             match (e, &self.state.phase) {
                 (AudioEvent::Started, Phase::Loading | Phase::Reconnecting | Phase::Waiting) => {
                     self.state.phase = Phase::Playing;
+                    // Its end may be the next event.
+                    self.state.duration = self.audio.duration().or(self.state.duration);
                     // Sought while it was on its way.
                     if self.state.position != self.loaded_at {
                         self.audio.seek(self.state.position);
@@ -520,12 +553,25 @@ impl<A: Audio> Running<A> {
                     if let Some(at) = self.audio.position() {
                         self.state.position = at;
                     }
-                    let end = self.state.duration.unwrap_or(0.0);
-                    if self.state.position < end - CUT_BEFORE_END {
-                        self.dropped(PlayError::Audio("the stream was cut".into()), false);
+                    // Without a length, not even the file's beginning arrived.
+                    let left = self.state.duration.map(|d| d - self.state.position);
+                    let on = self.state.position - self.loaded_at;
+                    let shorter = self.loaded_at > 0.0 && on < 1.0;
+                    let end = if shorter { SHORTER_BY } else { CUT_BEFORE_END };
+                    if left.is_none_or(|left| left > end) {
+                        let no = self.audio.refused();
+                        let refused = no.is_some();
+                        let why = no.unwrap_or_else(|| "the stream was cut".into());
+                        self.dropped(PlayError::Audio(why), refused);
                         continue;
                     }
+                    let song = |q: &Queue| q.current().map(|i| i.key);
+                    let was = song(&self.state.queue);
                     if self.queue().ended() {
+                        // Repeat One's same song again is not what a Next pressed meanwhile asked for.
+                        if song(&self.state.queue) != was {
+                            self.ended = Some(self.turn);
+                        }
                         self.follow();
                         continue;
                     }
@@ -563,6 +609,8 @@ pub struct MpvAudio {
     waiting: bool,
     /// Where it was last sent, until it plays from there: mpv still tells the old place meanwhile.
     sought: Option<(f64, Instant)>,
+    /// The server's no since the last load.
+    no: Option<String>,
 }
 
 impl MpvAudio {
@@ -580,20 +628,8 @@ impl MpvAudio {
             mpv,
             waiting: false,
             sought: None,
+            no: None,
         })
-    }
-
-    /// The server's own no ("HTTP error 403"), which mpv logs just after it says "loading failed". Only this much of
-    /// the log is kept: other lines have the song's link in them.
-    fn refusal(&self) -> Option<String> {
-        while let Some(e) = self.mpv.wait(0.05) {
-            if let Event::Log { text, .. } = e
-                && let Some(at) = text.find(HTTP_ERROR)
-            {
-                return Some(text[at..].to_owned());
-            }
-        }
-        None
     }
 
     fn number(&self, name: &str) -> Option<f64> {
@@ -605,6 +641,9 @@ impl Audio for MpvAudio {
     fn load(&mut self, url: &str, from: f64) -> Result<(), String> {
         self.waiting = true;
         self.sought = None;
+        self.no = None;
+        // Nor may the start of the file before, still unread, pass for this one's.
+        while self.mpv.wait(0.0).is_some() {}
         self.mpv
             .set("start", &format!("{from:.3}"))
             .map_err(|e| e.0)?;
@@ -624,6 +663,8 @@ impl Audio for MpvAudio {
     }
 
     fn stop(&mut self) {
+        // The song may have ended just before.
+        self.waiting = true;
         let _ = self.mpv.command(&["stop"]);
     }
 
@@ -656,13 +697,31 @@ impl Audio for MpvAudio {
                 Event::EndFile { reason, error } => match reason {
                     EndReason::Eof => return Some(AudioEvent::Ended),
                     EndReason::Error => {
-                        return Some(AudioEvent::Failed(self.refusal().unwrap_or(error)));
+                        return Some(AudioEvent::Failed(self.refused().unwrap_or(error)));
                     }
                     _ => {}
                 },
+                Event::Log { text, .. } => self.no = refusal(&text).or(self.no.take()),
                 _ => {}
             }
         }
         None
     }
+
+    /// mpv may log it just after it says that the file ended.
+    fn refused(&mut self) -> Option<String> {
+        while self.no.is_none()
+            && let Some(e) = self.mpv.wait(0.05)
+        {
+            if let Event::Log { text, .. } = e {
+                self.no = refusal(&text);
+            }
+        }
+        self.no.take()
+    }
+}
+
+/// Only this much of mpv's log is kept: other lines have the song's link in them.
+fn refusal(log: &str) -> Option<String> {
+    log.find(HTTP_ERROR).map(|at| log[at..].to_owned())
 }

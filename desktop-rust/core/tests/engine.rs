@@ -25,6 +25,8 @@ const B: &str = "bbbbbbbbbbb";
 #[derive(Default)]
 struct Streams {
     songs: HashMap<String, (Duration, Result<String, StreamError>)>,
+    /// What the next lookups say instead.
+    errors: Mutex<Vec<StreamError>>,
     asked: Mutex<Vec<String>>,
     forgotten: Mutex<Vec<(String, Forget)>>,
 }
@@ -48,7 +50,10 @@ impl Resolve for Streams {
     fn resolve<'a>(&'a self, id: &'a str) -> Resolving<'a> {
         self.asked.lock().unwrap().push(id.to_owned());
         let any = (Duration::ZERO, Ok(id.to_owned()));
-        let (wait, url) = self.songs.get(id).cloned().unwrap_or(any);
+        let (wait, mut url) = self.songs.get(id).cloned().unwrap_or(any);
+        if let Some(e) = self.errors.lock().unwrap().pop() {
+            url = Err(e);
+        }
         Box::pin(async move {
             tokio::time::sleep(wait).await;
             url.map(|url| Stream {
@@ -69,6 +74,9 @@ struct Sound {
     events: Vec<AudioEvent>,
     /// Where it is, once a test says so.
     at: Option<f64>,
+    /// How long an end takes to be told, as mpv's does while the last sound goes out.
+    hold: Duration,
+    ending: bool,
 }
 
 struct FakeAudio(Arc<Mutex<Sound>>);
@@ -107,7 +115,14 @@ impl Audio for FakeAudio {
     }
     fn poll(&mut self) -> Option<AudioEvent> {
         let mut s = self.0.lock().unwrap();
-        (!s.events.is_empty()).then(|| s.events.remove(0))
+        let event = (!s.events.is_empty()).then(|| s.events.remove(0));
+        if event == Some(AudioEvent::Ended) {
+            s.ending = true;
+            let hold = s.hold;
+            drop(s);
+            std::thread::sleep(hold);
+        }
+        event
     }
 }
 
@@ -368,7 +383,7 @@ fn f005_ac009_without_a_network_it_waits_and_the_listener_still_decides() {
     up.store(false, SeqCst);
     stop_at(&sound, 60.0, AudioEvent::Ended);
     wait(&e, "it waits again", |s| s.phase == Phase::Waiting);
-    e.edit(Queue::next);
+    e.next();
     wait(&e, "b plays", playing(B));
     up.store(true, SeqCst);
     std::thread::sleep(Duration::from_millis(2500));
@@ -395,6 +410,110 @@ fn f005_ac009_out_of_tries_it_stops_on_the_song_and_play_tries_again() {
     wait(&e, "asked again", |s| {
         s.phase == Phase::Reconnecting && streams.asked.lock().unwrap().len() == 5
     });
+}
+
+/// The network is there but silent: yt-dlp has no answer either, and a try is still a try.
+#[test]
+fn f005_ac009_a_lookup_that_fails_while_it_reconnects_is_tried_again() {
+    let streams = Streams::with(&[]);
+    let (e, sound) = fake(&streams);
+    play(&e, A);
+    wait(&e, "a's length", |s| s.duration == Some(200.0));
+    let gone = StreamError::YtDlp("no answer".into());
+    streams.errors.lock().unwrap().push(gone);
+    stop_at(&sound, 40.0, AudioEvent::Ended);
+    wait(&e, "it reconnects", |s| s.phase == Phase::Reconnecting);
+    let s = wait(&e, "it is over", |s| s.phase != Phase::Reconnecting);
+    assert!(playing(A)(&s) && s.position == 40.0, "{s:?}");
+}
+
+/// A song shorter than its file says ends; one cut twice in its middle does not.
+#[test]
+fn f005_ac009_a_song_that_ends_twice_near_its_end_has_ended() {
+    let (e, sound) = fake(&Streams::with(&[]));
+    play_all(&e, &[A, B]);
+    for at in [40.0, 40.0, 195.0] {
+        wait(&e, "a plays", |s| playing(A)(s) && s.duration.is_some());
+        stop_at(&sound, at, AudioEvent::Ended);
+        wait(&e, "it reconnects", |s| {
+            s.phase == Phase::Reconnecting && s.position == at
+        });
+    }
+    wait(&e, "a plays on", playing(A));
+    stop_at(&sound, 195.0, AudioEvent::Ended);
+    wait(&e, "b", playing(B));
+}
+
+#[test]
+fn f005_ac001_a_seek_counts_before_the_sound_and_after_it() {
+    let streams = Streams::with(&[(A, 200, Ok("a"))]);
+    let (e, sound) = fake(&streams);
+    e.edit(|q| q.set_autoplay(false));
+    play(&e, A);
+    e.seek(30.0);
+    assert_eq!(wait(&e, "a plays", playing(A)).position, 30.0);
+    assert!(sound.lock().unwrap().did.contains(&"load a at 30".into()));
+    wait(&e, "a's length", |s| s.duration.is_some());
+    end(&sound);
+    wait(&e, "the end", |s| s.phase == Phase::Ended);
+    e.seek(50.0);
+    assert_eq!(wait(&e, "a again", playing(A)).position, 50.0);
+
+    let gone = StreamError::YtDlp("gone".into());
+    streams.errors.lock().unwrap().push(gone);
+    play(&e, A);
+    wait(&e, "it fails", |s| matches!(s.phase, Phase::Failed(_)));
+    e.seek(20.0);
+    e.set_paused(false);
+    assert_eq!(wait(&e, "from there", playing(A)).position, 20.0);
+}
+
+#[test]
+fn f005_ac005_the_radio_of_a_failed_song_plays_it() {
+    let streams = Streams::with(&[]);
+    let gone = StreamError::YtDlp("gone".into());
+    streams.errors.lock().unwrap().push(gone);
+    let (e, _) = fake(&streams);
+    play(&e, A);
+    wait(&e, "it fails", |s| matches!(s.phase, Phase::Failed(_)));
+    e.edit(|q| q.play_radio(song(A)));
+    wait(&e, "it plays", playing(A));
+}
+
+/// Next pressed while the song is ending: the listener still sees the old one, and means to leave that.
+#[test]
+fn f005_ac004_next_as_a_song_ends_skips_one_song() {
+    let (e, sound) = fake(&Streams::with(&[]));
+    play_all(&e, &[A, B, "c", "d"]);
+    wait(&e, "a plays", playing(A));
+    let ending = |sound: &Mutex<Sound>| {
+        sound.lock().unwrap().ending = false;
+        sound.lock().unwrap().hold = Duration::from_millis(300);
+        end(sound);
+        while !sound.lock().unwrap().ending {
+            std::thread::sleep(Duration::from_millis(2));
+        }
+    };
+    ending(&sound);
+    e.next();
+    wait(&e, "b plays", playing(B));
+    std::thread::sleep(Duration::from_millis(200));
+    assert!(playing(B)(&e.state()), "{:?}", e.state());
+    // Pressed twice, it means two.
+    ending(&sound);
+    e.next();
+    e.next();
+    wait(&e, "d plays", playing("d"));
+    // The same song over again is not the one the listener asked for.
+    play_all(&e, &[A, B, "c"]);
+    e.edit(|q| {
+        q.cycle_repeat();
+        q.cycle_repeat();
+    });
+    wait(&e, "a plays", playing(A));
+    ending(&sound);
+    e.next();
+    wait(&e, "b, not a again", playing(B));
 }
 
 #[test]
@@ -451,7 +570,7 @@ fn f005_ac004_next_and_previous_keep_a_pause_and_a_pick_ends_it() {
     play_all(&e, &[A, B]);
     wait(&e, "a plays", playing(A));
     e.set_paused(true);
-    e.edit(Queue::next);
+    e.next();
     assert!(wait(&e, "b", playing(B)).paused);
     e.previous();
     assert!(wait(&e, "a", playing(A)).paused);
@@ -687,7 +806,8 @@ fn tone(name: &str, seconds: u32) -> Vec<u8> {
     std::fs::read(&file).unwrap()
 }
 
-/// Serves `body` at any path, in ranges as googlevideo does; `/gone` is a 403.
+/// Serves `body` at any path, in ranges as googlevideo does; `/gone` is a 403, `/partly` is one past the first 30 %,
+/// and at `/start` nothing past the first 2000 bytes arrives.
 fn serve(body: Vec<u8>) -> String {
     serve_while(body, Arc::new(AtomicBool::new(true)))
 }
@@ -713,13 +833,14 @@ fn serve_while(body: Vec<u8>, up: Arc<AtomicBool>) -> String {
                         from = v.split('-').next().and_then(|n| n.parse::<usize>().ok());
                     }
                 }
-                if first.contains("/gone") {
+                let (at, all) = (from.unwrap_or(0).min(body.len()), body.len());
+                let partly = first.contains("/partly");
+                if first.contains("/gone") || partly && at >= all * 3 / 10 {
                     let _ = s.write_all(
                         b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
                     );
                     return;
                 }
-                let (at, all) = (from.unwrap_or(0).min(body.len()), body.len());
                 let head = match from {
                     Some(_) => format!(
                         "206 Partial Content\r\nContent-Range: bytes {at}-{}/{all}",
@@ -727,7 +848,11 @@ fn serve_while(body: Vec<u8>, up: Arc<AtomicBool>) -> String {
                     ),
                     None => "200 OK".into(),
                 };
-                let sent = if up.load(SeqCst) { all } else { all * 3 / 10 };
+                let sent = match up.load(SeqCst) && !partly {
+                    true if first.contains("/start") => 2000,
+                    true => all,
+                    false => all * 3 / 10,
+                };
                 if at >= sent && at < all {
                     return;
                 }
@@ -858,4 +983,52 @@ fn f005_ac009_mpv_plays_on_after_a_cut_stream() {
     let last = wait(&e, "near a's end", |s| s.position > 9.0);
     assert_eq!(last.song.as_deref(), Some(A));
     wait(&e, "then b", playing(B));
+}
+
+#[test]
+fn f005_ac009_mpv_cut_at_the_very_start_is_not_an_end() {
+    let base = serve(tone("start.webm", 10));
+    let (a, b) = (format!("{base}/start"), format!("{base}/b"));
+    let e = mpv_engine(Streams::with(&[(A, 0, Ok(&a)), (B, 0, Ok(&b))]));
+    play_all(&e, &[A, B]);
+    let s = wait(&e, "it stops", |s| {
+        !matches!(s.phase, Phase::Idle | Phase::Loading) || s.song.as_deref() == Some(B)
+    });
+    assert_eq!(s.phase, Phase::Reconnecting);
+    assert_eq!(s.song.as_deref(), Some(A), "not skipped");
+}
+
+#[test]
+fn f005_ac009_mpv_refused_in_the_middle_asks_for_another_link() {
+    let base = serve(tone("partly.webm", 10));
+    let streams = Streams::with(&[(A, 0, Ok(&format!("{base}/partly")))]);
+    let e = mpv_engine(streams.clone());
+    play_all(&e, &[A, B]);
+    wait(&e, "a plays", playing(A));
+    let s = wait(&e, "it stops", |s| s.phase != Phase::Playing);
+    assert_eq!(s.phase, Phase::Reconnecting);
+    let first = streams.forgotten.lock().unwrap().first().cloned();
+    assert_eq!(first, Some((A.to_owned(), Forget::Refused)));
+}
+
+/// The song ends in mpv while the listener's Next is being done: its end is not the next song's.
+#[test]
+fn f005_ac004_mpv_an_old_songs_end_is_not_the_next_ones() {
+    let base = serve(tone("late.webm", 2));
+    let url = format!("{base}/a");
+    let e = mpv_engine(Streams::with(&[
+        (A, 0, Ok(&url)),
+        (B, 300, Ok(&url)),
+        ("c", 0, Ok(&url)),
+    ]));
+    play_all(&e, &[A, B, "c"]);
+    wait(&e, "a plays", playing(A));
+    e.edit(|q| {
+        std::thread::sleep(Duration::from_secs(3));
+        q.next();
+    });
+    let s = wait(&e, "the next plays", |s| {
+        !playing(A)(s) && s.phase == Phase::Playing
+    });
+    assert_eq!(s.song.as_deref(), Some(B));
 }

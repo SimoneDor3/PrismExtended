@@ -149,8 +149,9 @@ fn text(p: *const c_char) -> String {
 
 impl Mpv {
     /// A new player from `dll` with `options` set before start. Always: no yt-dlp (Prism resolves streams itself,
-    /// D-021), no config files, scripts or key bindings, and ffmpeg limited to local files and HTTPS, so a stream
-    /// that turns out to be a playlist can't point mpv anywhere else.
+    /// D-021), no config files, scripts or key bindings. A stream that turns out to be a playlist can't point mpv to
+    /// a file, a Windows share or plain HTTP: only ffmpeg reads what is loaded, and it opens nothing but HTTPS itself.
+    /// A server's redirect is still followed.
     pub fn new(dll: &Path, options: &[(&str, &str)]) -> Result<Mpv> {
         let api = load(dll)?;
         let h = unsafe { (api.create)() };
@@ -163,9 +164,12 @@ impl Mpv {
             ("config", "no"),
             ("load-scripts", "no"),
             ("input-default-bindings", "no"),
+            ("tls-verify", "yes"),
+            // Not mpv's own playlists and EDL, which open other links.
+            ("demuxer", "lavf"),
             (
                 "demuxer-lavf-o",
-                "protocol_whitelist=[file,https,tls,tcp,crypto]",
+                "protocol_whitelist=[https,tls,tcp,crypto]",
             ),
         ];
         for (k, v) in locked.iter().chain(options) {

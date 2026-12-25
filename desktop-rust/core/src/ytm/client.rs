@@ -45,8 +45,8 @@ impl fmt::Debug for Session {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Session")
             .field("cookie", &"<hidden>")
-            .field("visitor_data", &self.visitor_data)
-            .field("data_sync_id", &self.data_sync_id)
+            .field("visitor_data", &"<hidden>")
+            .field("data_sync_id", &"<hidden>")
             .field("auth_user", &self.auth_user)
             .finish()
     }

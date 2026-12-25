@@ -39,11 +39,17 @@ pub fn is_video_id(id: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
-/// An `https://` URL on YouTube's stream servers (`*.googlevideo.com`), the only place mpv is sent to.
+/// An `https://` URL on YouTube's stream servers (`*.googlevideo.com`), the only place mpv is sent to. The server's
+/// name has only a name's characters, so that mpv can't read another one in it (`https://a.googlevideo.com:x@other/`).
 pub fn is_stream_url(url: &str) -> bool {
     url.strip_prefix("https://")
-        .and_then(|rest| rest.split(['/', '?', ':']).next())
-        .is_some_and(|host| host.ends_with(".googlevideo.com"))
+        .and_then(|rest| rest.split('/').next())
+        .is_some_and(|host| {
+            host.ends_with(".googlevideo.com")
+                && host
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'.')
+        })
 }
 
 #[derive(Debug, Clone)]
@@ -539,6 +545,10 @@ mod tests {
             "https://evil.example/?u=.googlevideo.com",
             "https://127.0.0.1/videoplayback",
             "file:///C:/x.googlevideo.com",
+            // Other readers of a URL see another server in these.
+            "https://a.googlevideo.com:x@evil.example/x",
+            "https://evil.example#.googlevideo.com/x",
+            r"https://evil.example\.googlevideo.com/x",
         ] {
             assert!(!is_stream_url(bad), "{bad}");
         }
