@@ -5,7 +5,7 @@
 use crate::ytm::client::{Locale, base_allowed, read_body};
 use crate::ytm::{YtError, json, read::read_json};
 use serde_json::{Value, json};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
 use std::fmt;
 use std::future::Future;
@@ -161,7 +161,19 @@ pub type Resolving<'a> = Pin<Box<dyn Future<Output = Result<Stream, StreamError>
 pub trait Resolve: Send + Sync {
     fn resolve<'a>(&'a self, id: &'a str) -> Resolving<'a>;
     /// `id`'s link did not play: the next [Resolve::resolve] asks again.
-    fn forget(&self, id: &str);
+    fn forget(&self, id: &str, why: Forget);
+}
+
+/// Why a link is not used again.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Forget {
+    /// It may have ended, or the connection failed.
+    Stale,
+    /// YouTube's server said no. It does so to every link of some visitor ids (2026-12-25: about one new id in four,
+    /// past the first 512 KB of a song), so the next link is asked for with a new one.
+    Refused,
+    /// Again: yt-dlp is asked first.
+    RefusedAgain,
 }
 
 /// What the quick request came to.
@@ -184,6 +196,8 @@ pub struct Resolver {
     direct_off_until: Mutex<Option<Instant>>,
     // ponytail: never emptied; about 1 KB a song, for as long as the app runs.
     links: Mutex<HashMap<String, Slot>>,
+    /// Songs whose next link comes from yt-dlp, if it has one.
+    other_way: Mutex<HashSet<String>>,
 }
 
 impl Resolver {
@@ -205,6 +219,7 @@ impl Resolver {
             visitor: tokio::sync::Mutex::default(),
             direct_off_until: Mutex::default(),
             links: Mutex::default(),
+            other_way: Mutex::default(),
         }
     }
 
@@ -222,15 +237,28 @@ impl Resolver {
         if let Some(s) = kept.as_ref().filter(|s| s.expires_at_ms > now_ms()) {
             return Ok(s.clone());
         }
-        let found = match self.direct(id).await? {
-            Direct::Plain(s) => s,
-            Direct::No => {
-                let url = self.yt_dlp.audio_url(id, YT_DLP_LIMIT).await?;
-                Stream {
-                    expires_at_ms: expiry_of(&url),
-                    url,
-                }
-            }
+        let by_yt_dlp = async || {
+            let url = self.yt_dlp.audio_url(id, YT_DLP_LIMIT).await?;
+            Ok(Stream {
+                expires_at_ms: expiry_of(&url),
+                url,
+            })
+        };
+        let other_way = self
+            .other_way
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .remove(id);
+        let other = match other_way {
+            true => by_yt_dlp().await.ok(),
+            false => None,
+        };
+        let found = match other {
+            Some(s) => s,
+            None => match self.direct(id).await? {
+                Direct::Plain(s) => s,
+                Direct::No => by_yt_dlp().await?,
+            },
         };
         *kept = Some(found.clone());
         Ok(found)
@@ -341,9 +369,26 @@ impl Resolve for Resolver {
         Box::pin(self.find(id))
     }
 
-    fn forget(&self, id: &str) {
+    fn forget(&self, id: &str, why: Forget) {
+        let other_way = why == Forget::RefusedAgain;
+        if other_way {
+            let mut ids = self
+                .other_way
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            ids.insert(id.to_owned());
+        }
         let mut links = self.links.lock().unwrap_or_else(PoisonError::into_inner);
-        links.remove(id);
+        if why == Forget::Stale {
+            links.remove(id);
+            return;
+        }
+        // The links kept for other songs came with the same visitor id.
+        links.clear();
+        // Locked, it is being asked for: a new one already.
+        if let Ok(mut visitor) = self.visitor.try_lock() {
+            *visitor = None;
+        }
     }
 }
 

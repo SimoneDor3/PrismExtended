@@ -14,7 +14,9 @@ pub mod player {
     pub mod engine;
     pub mod mpv;
     pub mod queue;
+    mod retry;
 }
+pub mod net;
 pub mod secrets;
 pub mod stream;
 pub mod sync {

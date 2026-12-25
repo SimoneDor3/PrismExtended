@@ -3,7 +3,7 @@
 
 use prism_core::player::engine::{Audio, AudioEvent, Engine};
 use prism_core::player::queue::Source;
-use prism_core::stream::{Resolve, Resolver, StreamError, YtDlp};
+use prism_core::stream::{Forget, Resolve, Resolver, StreamError, YtDlp};
 use prism_core::ytm::client::{InnerTube, Locale};
 use prism_core::ytm::model::Song;
 use serde_json::{Value, json};
@@ -230,9 +230,52 @@ async fn f005_ac001_a_link_is_kept_until_it_is_forgotten() {
     assert_eq!(a, b);
     r.resolve(ID).await.unwrap();
     assert_eq!(yt.players().len(), 1);
-    r.forget(ID);
+    r.forget(ID, Forget::Stale);
     r.resolve(ID).await.unwrap();
     assert_eq!(yt.players().len(), 2);
+}
+
+/// The live failure of 2026-12-25: every link of one visitor id was refused, however often it was asked for again.
+#[tokio::test]
+async fn f005_ac009_after_a_refused_link_the_next_has_a_new_visitor() {
+    let (yt, s) = (youtube(vec![(200, song())]), fallback("new-visitor"));
+    let r = resolver(&yt, &s);
+    let other = "kJQP7kiw5Fk";
+    r.resolve(ID).await.unwrap();
+    r.resolve(other).await.unwrap();
+    r.forget(ID, Forget::Stale);
+    r.resolve(ID).await.unwrap();
+    r.forget(ID, Forget::Refused);
+    r.resolve(ID).await.unwrap();
+    // Kept from the refused visitor's time, the other song's link is asked for again too.
+    r.resolve(other).await.unwrap();
+    let visitors: Vec<Value> = yt
+        .players()
+        .iter()
+        .map(|p| p.body["context"]["client"]["visitorData"].clone())
+        .collect();
+    assert_eq!(visitors, ["v1", "v1", "v1", "v2", "v2"]);
+    assert_eq!(s.runs(), 0);
+}
+
+#[tokio::test]
+async fn f005_ac009_a_song_refused_again_is_asked_for_another_way() {
+    let (yt, s) = (youtube(vec![(200, song())]), fallback("other-way"));
+    let r = resolver(&yt, &s);
+    r.forget(ID, Forget::RefusedAgain);
+    assert_eq!(r.resolve(ID).await.unwrap().url, FROM_YT_DLP);
+    assert!(yt.players().is_empty());
+    // Once: the next link comes the quick way again.
+    r.forget(ID, Forget::Stale);
+    assert_eq!(r.resolve(ID).await.unwrap().url, link(251));
+    assert_eq!(s.runs(), 1);
+
+    // yt-dlp has none: the quick way is still there.
+    let s = script("no-other-way", "exit /b 1");
+    let r = resolver(&yt, &s);
+    r.forget(ID, Forget::RefusedAgain);
+    assert_eq!(r.resolve(ID).await.unwrap().url, link(251));
+    assert_eq!(s.runs(), 1);
 }
 
 #[tokio::test]
@@ -381,7 +424,7 @@ async fn f005_ac001_a_stuck_yt_dlp_is_given_up() {
 struct Silent;
 
 impl Audio for Silent {
-    fn load(&mut self, _: &str) -> Result<(), String> {
+    fn load(&mut self, _: &str, _: f64) -> Result<(), String> {
         Ok(())
     }
     fn set_paused(&mut self, _: bool) {}
@@ -407,6 +450,7 @@ fn f005_ac001_closing_prism_does_not_wait_for_yt_dlp() {
         || Ok(Silent),
         Arc::new(resolver(&yt, &s)),
         Arc::new(InnerTube::with_base_url(None, Locale::new("en", "US"), "")),
+        Arc::new(|| true),
     )
     .unwrap();
     let song = Song::new(ID.to_owned(), String::new());

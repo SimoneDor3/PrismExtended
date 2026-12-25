@@ -57,6 +57,7 @@ fn engine(base: &str) -> Engine {
         || MpvAudio::new(&vendor("mpv/libmpv-2.dll"), &[("mute", "yes")]).map_err(|e| e.0),
         streams,
         Arc::new(InnerTube::new(None, Locale::new("en", "US"))),
+        Arc::new(prism_core::net::online),
     )
     .unwrap()
 }
@@ -118,7 +119,18 @@ fn the_radio_follows_a_song() {
         if s.song.as_ref() == Some(&next) && s.phase == Phase::Playing && s.position > 1.0 {
             break println!("plays on with {next}");
         }
-        assert!(Instant::now() < end, "it stopped: {s:?}");
+        let failed = matches!(s.phase, Phase::Failed(_));
+        assert!(
+            Instant::now() < end && !failed,
+            "it stopped: {:?} {:?} at {}",
+            s.song,
+            s.phase,
+            s.position
+        );
+        if s.phase == Phase::Reconnecting {
+            println!("reconnecting {:?} at {}", s.song, s.position);
+            std::thread::sleep(Duration::from_millis(400));
+        }
         std::thread::sleep(Duration::from_millis(20));
     }
 }

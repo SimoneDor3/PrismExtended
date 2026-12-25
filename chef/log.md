@@ -5,6 +5,7 @@
 - 2026-12-25: merge 1.9.0 into the Rust app's branch and move it to `desktop-rust/`. Agreed.
 - 2026-12-25: start M2 (Listen) with one Prism per data folder, then the stream and the engine. Agreed.
 - 2026-12-25: the queue and its radio (S2.2), before the player and search. Agreed.
+- 2026-12-25: the stream retry (S2.3), then one review of engine, queue and retry. Agreed.
 
 ## Friction
 - 2026-12-24: the daily fork release stopped for five days on one conflict (Settings.kt) and opened an issue each day while the run said "success".
@@ -14,3 +15,4 @@
 - 2026-12-24: the Android emulator crashes on this PC shortly after Prism opens, so the phone pages need a real phone.
 - 2026-12-25: `HardeningTest.clipReadingStopsWhenCancelled` (upstream's, a 100 ms limit) fails in full Windows runs beside the Android suite and passes alone.
 - 2026-12-25: the Rust checks on GitHub failed on a test race that never showed here: two tests used the same port one after the other.
+- 2026-12-25: one live run in about ten stopped on a refused link while every local test passed; running the live test many times found why.
