@@ -8,6 +8,7 @@ import com.prism.music.data.innertube.str
 import com.prism.music.data.model.AlbumItem
 import com.prism.music.data.model.ArtistItem
 import com.prism.music.data.model.BrowseItem
+import com.prism.music.data.model.NextResult
 import com.prism.music.data.model.PlaylistItem
 import com.prism.music.data.model.PodcastItem
 import com.prism.music.data.model.Song
@@ -108,6 +109,17 @@ class InnerTubeParityTest {
 
     private fun searching(page: String) = FakeYouTube { endpoint, _ -> if (endpoint == "search") 200 to page else 404 to "{}" }
 
+    private fun nexting(page: (JsonObject) -> String) = FakeYouTube { endpoint, body -> if (endpoint == "next") 200 to page(body) else 404 to "{}" }
+
+    /** A [NextResult] as the desktop's `NextPage`, and the songs left of it with "Songs, not videos" on. */
+    private fun nextPage(r: NextResult) = obj(
+        "page" to obj(
+            "songs" to songs(r.songs), "next" to r.continuation, "lyrics_id" to r.lyricsBrowseId, "related_id" to r.relatedBrowseId,
+            "counterparts" to r.counterpartSongs.mapValues { song(it.value) },
+        ),
+        "songs_only" to songs(r.songsOnly().songs),
+    )
+
     // ---------------------------------------------------------------- the committed set
 
     @Test fun s04WritesTheCommittedSet() = runBlocking {
@@ -130,6 +142,11 @@ class InnerTubeParityTest {
         val sug = FakeYouTube { endpoint, _ -> if (endpoint == "music/get_search_suggestions") 200 to input("suggestions") else 404 to "{}" }
         val (texts, sugItems) = sug.ytm.searchSuggestionsWithItems("test query")
         expected("suggestions", obj("texts" to texts, "items" to items(sugItems)))
+
+        val radio = nexting { input("next_radio") }.ytm.next("seedseed001", "RDAMVMseedseed001")
+        expected("next_radio", nextPage(radio))
+        val single = nexting { if (it.str("continuation") == "RELOAD") input("next_reload") else input("next_bare") }
+        expected("next_reload", nextPage(single.ytm.next("seedseed001")))
 
         for (name in listOf("uploads-tracks", "uploads-tracks-next", "uploads-no-uploads", "uploads-other-shape")) {
             val body = File(uploads, name.removePrefix("uploads-") + ".json").readText()
@@ -170,6 +187,8 @@ class InnerTubeParityTest {
         run("search_continuation", page = "{}", answerContinuation = true) { it.ytm.search("test query", SearchFilter.SONGS, "TOKEN") }
         run("suggestions", page = "{}") { it.ytm.searchSuggestionsWithItems("test query") }
         run("next_radio", page = "{}") { it.ytm.next("dQw4w9WgXcQ", "RDAMVMdQw4w9WgXcQ") }
+        run("next_single", "next_reload", page = input("next_bare"), answerContinuation = true) { it.ytm.next("dQw4w9WgXcQ") }
+        run("next_more", page = "{}", answerContinuation = true) { it.ytm.next("dQw4w9WgXcQ", "RDAMVMdQw4w9WgXcQ", continuation = "MORE") }
 
         write(
             File(dir, "requests.json"),

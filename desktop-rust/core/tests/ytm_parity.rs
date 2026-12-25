@@ -117,6 +117,27 @@ fn s0_4_parity_suggestions() {
     check_hand("suggestions", |v| to_json(&read::suggestions(v)));
 }
 
+fn next_page(res: &Value, songs: &Value) -> Value {
+    let page = read::next(res, songs);
+    json!({ "page": page.clone(), "songs_only": page.songs_only() })
+}
+
+#[test]
+fn f005_ac005_parity_next_radio() {
+    check_hand("next_radio", |v| {
+        assert_eq!(read::reload_token(v), None);
+        next_page(v, v)
+    });
+}
+
+#[test]
+fn f005_ac005_parity_next_reload() {
+    // A single song's answer has no songs, only the token of the answer that has them.
+    let bare = read_value(&parity_dir().join("next_bare.json"));
+    assert_eq!(read::reload_token(&bare).as_deref(), Some("RELOAD"));
+    check_hand("next_reload", |v| next_page(&bare, v));
+}
+
 #[test]
 fn s0_4_parity_uploads_tracks() {
     check_upload("uploads-tracks", "tracks");
@@ -163,11 +184,22 @@ fn builder(name: &str) -> (req::Request, &'static str) {
             req::next(Some("dQw4w9WgXcQ"), Some("RDAMVMdQw4w9WgXcQ"), None, None),
             "",
         ),
+        "next_single" => (req::next(Some("dQw4w9WgXcQ"), None, None, None), ""),
+        "next_reload" => (req::next(None, None, None, Some("RELOAD")), ""),
+        "next_more" => (
+            req::next(
+                Some("dQw4w9WgXcQ"),
+                Some("RDAMVMdQw4w9WgXcQ"),
+                None,
+                Some("MORE"),
+            ),
+            "",
+        ),
         other => panic!("requests.json has a name the test does not know: {other}"),
     }
 }
 
-const REQUEST_NAMES: [&str; 15] = [
+const REQUEST_NAMES: [&str; 18] = [
     "browse_library",
     "browse_liked",
     "browse_continuation",
@@ -183,6 +215,9 @@ const REQUEST_NAMES: [&str; 15] = [
     "search_continuation",
     "suggestions",
     "next_radio",
+    "next_single",
+    "next_reload",
+    "next_more",
 ];
 
 fn requests() -> Value {

@@ -1,0 +1,51 @@
+{
+  "contents": {
+    "singleColumnMusicWatchNextResultsRenderer": {
+      "tabbedRenderer": {
+        "watchNextTabbedResultsRenderer": {
+          "tabs": [
+            {
+              "tabRenderer": {
+                "title": "Up next",
+                "content": {
+                  "musicQueueRenderer": {
+                    "content": {
+                      "playlistPanelPlaceholder": {}
+                    },
+                    "continuations": [
+                      {
+                        "reloadContinuationData": {
+                          "continuation": "RELOAD"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "tabRenderer": {
+                "title": "Lyrics",
+                "endpoint": {
+                  "browseEndpoint": {
+                    "browseId": "MPLYt_made-1"
+                  }
+                }
+              }
+            },
+            {
+              "tabRenderer": {
+                "title": "Related",
+                "endpoint": {
+                  "browseEndpoint": {
+                    "browseId": "MPTRt_made-1"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

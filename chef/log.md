@@ -4,6 +4,7 @@
 - 2026-12-24: bring the fork to 1.9.0 with the podcasts kept, then decide on the Rust desktop. Changed to: also bring the podcasts to upstream's Windows app, and keep finishing the Rust one in view, as a trial of Chef.
 - 2026-12-25: merge 1.9.0 into the Rust app's branch and move it to `desktop-rust/`. Agreed.
 - 2026-12-25: start M2 (Listen) with one Prism per data folder, then the stream and the engine. Agreed.
+- 2026-12-25: the queue and its radio (S2.2), before the player and search. Agreed.
 
 ## Friction
 - 2026-12-24: the daily fork release stopped for five days on one conflict (Settings.kt) and opened an issue each day while the run said "success".

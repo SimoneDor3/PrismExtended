@@ -1,0 +1,607 @@
+{
+  "contents": {
+    "singleColumnMusicWatchNextResultsRenderer": {
+      "tabbedRenderer": {
+        "watchNextTabbedResultsRenderer": {
+          "tabs": [
+            {
+              "tabRenderer": {
+                "title": "Up next",
+                "content": {
+                  "musicQueueRenderer": {
+                    "content": {
+                      "playlistPanelRenderer": {
+                        "title": "Radio",
+                        "contents": [
+                          {
+                            "playlistPanelVideoRenderer": {
+                              "title": {
+                                "runs": [
+                                  {
+                                    "text": "Slow Lamp"
+                                  }
+                                ]
+                              },
+                              "longBylineText": {
+                                "runs": [
+                                  {
+                                    "text": "North Pier",
+                                    "navigationEndpoint": {
+                                      "browseEndpoint": {
+                                        "browseId": "UCnorth",
+                                        "browseEndpointContextSupportedConfigs": {
+                                          "browseEndpointContextMusicConfig": {
+                                            "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+                                          }
+                                        }
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "text": " • "
+                                  },
+                                  {
+                                    "text": "Harbour",
+                                    "navigationEndpoint": {
+                                      "browseEndpoint": {
+                                        "browseId": "MPREharbour",
+                                        "browseEndpointContextSupportedConfigs": {
+                                          "browseEndpointContextMusicConfig": {
+                                            "pageType": "MUSIC_PAGE_TYPE_ALBUM"
+                                          }
+                                        }
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "text": " • "
+                                  },
+                                  {
+                                    "text": "2021"
+                                  }
+                                ]
+                              },
+                              "lengthText": {
+                                "runs": [
+                                  {
+                                    "text": "3:20"
+                                  }
+                                ]
+                              },
+                              "thumbnail": {
+                                "thumbnails": [
+                                  {
+                                    "url": "https://example.test/seedseed001/60",
+                                    "width": 60,
+                                    "height": 60
+                                  },
+                                  {
+                                    "url": "https://example.test/seedseed001/544",
+                                    "width": 544,
+                                    "height": 544
+                                  }
+                                ]
+                              },
+                              "videoId": "seedseed001",
+                              "navigationEndpoint": {
+                                "watchEndpoint": {
+                                  "videoId": "seedseed001",
+                                  "watchEndpointMusicSupportedConfigs": {
+                                    "watchEndpointMusicConfig": {
+                                      "musicVideoType": "MUSIC_VIDEO_TYPE_ATV"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "playlistPanelVideoWrapperRenderer": {
+                              "primaryRenderer": {
+                                "playlistPanelVideoRenderer": {
+                                  "title": {
+                                    "runs": [
+                                      {
+                                        "text": "Tide Table (Official Video)"
+                                      }
+                                    ]
+                                  },
+                                  "longBylineText": {
+                                    "runs": [
+                                      {
+                                        "text": "North Pier",
+                                        "navigationEndpoint": {
+                                          "browseEndpoint": {
+                                            "browseId": "UCnorth",
+                                            "browseEndpointContextSupportedConfigs": {
+                                              "browseEndpointContextMusicConfig": {
+                                                "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+                                              }
+                                            }
+                                          }
+                                        }
+                                      },
+                                      {
+                                        "text": " • "
+                                      },
+                                      {
+                                        "text": "12M views"
+                                      },
+                                      {
+                                        "text": " • "
+                                      },
+                                      {
+                                        "text": "90K likes"
+                                      }
+                                    ]
+                                  },
+                                  "lengthText": {
+                                    "runs": [
+                                      {
+                                        "text": "4:10"
+                                      }
+                                    ]
+                                  },
+                                  "thumbnail": {
+                                    "thumbnails": [
+                                      {
+                                        "url": "https://example.test/videovideo1/60",
+                                        "width": 60,
+                                        "height": 60
+                                      },
+                                      {
+                                        "url": "https://example.test/videovideo1/544",
+                                        "width": 544,
+                                        "height": 544
+                                      }
+                                    ]
+                                  },
+                                  "videoId": "videovideo1",
+                                  "navigationEndpoint": {
+                                    "watchEndpoint": {
+                                      "videoId": "videovideo1",
+                                      "watchEndpointMusicSupportedConfigs": {
+                                        "watchEndpointMusicConfig": {
+                                          "musicVideoType": "MUSIC_VIDEO_TYPE_OMV"
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              "counterpart": [
+                                {
+                                  "counterpartRenderer": {
+                                    "playlistPanelVideoRenderer": {
+                                      "title": {
+                                        "runs": [
+                                          {
+                                            "text": "Tide Table"
+                                          }
+                                        ]
+                                      },
+                                      "longBylineText": {
+                                        "runs": [
+                                          {
+                                            "text": "North Pier",
+                                            "navigationEndpoint": {
+                                              "browseEndpoint": {
+                                                "browseId": "UCnorth",
+                                                "browseEndpointContextSupportedConfigs": {
+                                                  "browseEndpointContextMusicConfig": {
+                                                    "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          },
+                                          {
+                                            "text": " • "
+                                          },
+                                          {
+                                            "text": "Harbour",
+                                            "navigationEndpoint": {
+                                              "browseEndpoint": {
+                                                "browseId": "MPREharbour",
+                                                "browseEndpointContextSupportedConfigs": {
+                                                  "browseEndpointContextMusicConfig": {
+                                                    "pageType": "MUSIC_PAGE_TYPE_ALBUM"
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          },
+                                          {
+                                            "text": " • "
+                                          },
+                                          {
+                                            "text": "2021"
+                                          }
+                                        ]
+                                      },
+                                      "lengthText": {
+                                        "runs": [
+                                          {
+                                            "text": "3:58"
+                                          }
+                                        ]
+                                      },
+                                      "thumbnail": {
+                                        "thumbnails": [
+                                          {
+                                            "url": "https://example.test/songsong001/60",
+                                            "width": 60,
+                                            "height": 60
+                                          },
+                                          {
+                                            "url": "https://example.test/songsong001/544",
+                                            "width": 544,
+                                            "height": 544
+                                          }
+                                        ]
+                                      },
+                                      "videoId": "songsong001",
+                                      "navigationEndpoint": {
+                                        "watchEndpoint": {
+                                          "videoId": "songsong001",
+                                          "watchEndpointMusicSupportedConfigs": {
+                                            "watchEndpointMusicConfig": {
+                                              "musicVideoType": "MUSIC_VIDEO_TYPE_ATV"
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "playlistPanelVideoWrapperRenderer": {
+                              "primaryRenderer": {
+                                "playlistPanelVideoRenderer": {
+                                  "title": {
+                                    "runs": [
+                                      {
+                                        "text": "Paper Boats"
+                                      }
+                                    ]
+                                  },
+                                  "longBylineText": {
+                                    "runs": [
+                                      {
+                                        "text": "Ida Vale",
+                                        "navigationEndpoint": {
+                                          "browseEndpoint": {
+                                            "browseId": "UCida",
+                                            "browseEndpointContextSupportedConfigs": {
+                                              "browseEndpointContextMusicConfig": {
+                                                "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+                                              }
+                                            }
+                                          }
+                                        }
+                                      },
+                                      {
+                                        "text": " & "
+                                      },
+                                      {
+                                        "text": "Marrow",
+                                        "navigationEndpoint": {
+                                          "browseEndpoint": {
+                                            "browseId": "UCmarrow",
+                                            "browseEndpointContextSupportedConfigs": {
+                                              "browseEndpointContextMusicConfig": {
+                                                "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+                                              }
+                                            }
+                                          }
+                                        }
+                                      },
+                                      {
+                                        "text": " • "
+                                      },
+                                      {
+                                        "text": "Lanterns",
+                                        "navigationEndpoint": {
+                                          "browseEndpoint": {
+                                            "browseId": "MPRElanterns",
+                                            "browseEndpointContextSupportedConfigs": {
+                                              "browseEndpointContextMusicConfig": {
+                                                "pageType": "MUSIC_PAGE_TYPE_ALBUM"
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  "lengthText": {
+                                    "runs": [
+                                      {
+                                        "text": "1:02:03"
+                                      }
+                                    ]
+                                  },
+                                  "thumbnail": {
+                                    "thumbnails": [
+                                      {
+                                        "url": "https://example.test/songsong002/60",
+                                        "width": 60,
+                                        "height": 60
+                                      },
+                                      {
+                                        "url": "https://example.test/songsong002/544",
+                                        "width": 544,
+                                        "height": 544
+                                      }
+                                    ]
+                                  },
+                                  "videoId": "songsong002",
+                                  "navigationEndpoint": {
+                                    "watchEndpoint": {
+                                      "videoId": "songsong002",
+                                      "watchEndpointMusicSupportedConfigs": {
+                                        "watchEndpointMusicConfig": {
+                                          "musicVideoType": "MUSIC_VIDEO_TYPE_ATV"
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              "counterpart": [
+                                {
+                                  "counterpartRenderer": {
+                                    "playlistPanelVideoRenderer": {
+                                      "title": {
+                                        "runs": [
+                                          {
+                                            "text": "Paper Boats (Video)"
+                                          }
+                                        ]
+                                      },
+                                      "longBylineText": {
+                                        "runs": [
+                                          {
+                                            "text": "North Pier",
+                                            "navigationEndpoint": {
+                                              "browseEndpoint": {
+                                                "browseId": "UCnorth",
+                                                "browseEndpointContextSupportedConfigs": {
+                                                  "browseEndpointContextMusicConfig": {
+                                                    "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          },
+                                          {
+                                            "text": " • "
+                                          },
+                                          {
+                                            "text": "12M views"
+                                          },
+                                          {
+                                            "text": " • "
+                                          },
+                                          {
+                                            "text": "90K likes"
+                                          }
+                                        ]
+                                      },
+                                      "lengthText": {
+                                        "runs": [
+                                          {
+                                            "text": "3:59"
+                                          }
+                                        ]
+                                      },
+                                      "thumbnail": {
+                                        "thumbnails": [
+                                          {
+                                            "url": "https://example.test/videovideo2/60",
+                                            "width": 60,
+                                            "height": 60
+                                          },
+                                          {
+                                            "url": "https://example.test/videovideo2/544",
+                                            "width": 544,
+                                            "height": 544
+                                          }
+                                        ]
+                                      },
+                                      "videoId": "videovideo2",
+                                      "navigationEndpoint": {
+                                        "watchEndpoint": {
+                                          "videoId": "videovideo2",
+                                          "watchEndpointMusicSupportedConfigs": {
+                                            "watchEndpointMusicConfig": {
+                                              "musicVideoType": "MUSIC_VIDEO_TYPE_OMV"
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "playlistPanelVideoRenderer": {
+                              "title": {
+                                "runs": [
+                                  {
+                                    "text": "Live in a kitchen"
+                                  }
+                                ]
+                              },
+                              "longBylineText": {
+                                "runs": [
+                                  {
+                                    "text": "some channel"
+                                  },
+                                  {
+                                    "text": " • "
+                                  },
+                                  {
+                                    "text": "1K views"
+                                  }
+                                ]
+                              },
+                              "lengthText": {
+                                "runs": [
+                                  {
+                                    "text": "9:59"
+                                  }
+                                ]
+                              },
+                              "thumbnail": {
+                                "thumbnails": [
+                                  {
+                                    "url": "https://example.test/videovideo3/60",
+                                    "width": 60,
+                                    "height": 60
+                                  },
+                                  {
+                                    "url": "https://example.test/videovideo3/544",
+                                    "width": 544,
+                                    "height": 544
+                                  }
+                                ]
+                              },
+                              "videoId": "videovideo3",
+                              "navigationEndpoint": {
+                                "watchEndpoint": {
+                                  "videoId": "videovideo3",
+                                  "watchEndpointMusicSupportedConfigs": {
+                                    "watchEndpointMusicConfig": {
+                                      "musicVideoType": "MUSIC_VIDEO_TYPE_UGC"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "playlistPanelVideoRenderer": {
+                              "title": {
+                                "runs": [
+                                  {
+                                    "text": "No Album"
+                                  }
+                                ]
+                              },
+                              "longBylineText": {
+                                "runs": [
+                                  {
+                                    "text": "Ida Vale",
+                                    "navigationEndpoint": {
+                                      "browseEndpoint": {
+                                        "browseId": "UCida",
+                                        "browseEndpointContextSupportedConfigs": {
+                                          "browseEndpointContextMusicConfig": {
+                                            "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                ]
+                              },
+                              "lengthText": {
+                                "runs": [
+                                  {
+                                    "text": "0:45"
+                                  }
+                                ]
+                              },
+                              "thumbnail": {
+                                "thumbnails": [
+                                  {
+                                    "url": "https://example.test/songsong003/60",
+                                    "width": 60,
+                                    "height": 60
+                                  },
+                                  {
+                                    "url": "https://example.test/songsong003/544",
+                                    "width": 544,
+                                    "height": 544
+                                  }
+                                ]
+                              },
+                              "videoId": "songsong003",
+                              "navigationEndpoint": {
+                                "watchEndpoint": {
+                                  "videoId": "songsong003",
+                                  "watchEndpointMusicSupportedConfigs": {
+                                    "watchEndpointMusicConfig": {
+                                      "musicVideoType": "MUSIC_VIDEO_TYPE_ATV"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "playlistPanelVideoRenderer": {
+                              "videoId": "notitle0001"
+                            }
+                          },
+                          {
+                            "playlistPanelVideoRenderer": {
+                              "title": {
+                                "runs": [
+                                  {
+                                    "text": "no id"
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          {
+                            "automixPreviewVideoRenderer": {}
+                          }
+                        ],
+                        "continuations": [
+                          {
+                            "nextRadioContinuationData": {
+                              "continuation": "MORE"
+                            }
+                          }
+                        ],
+                        "isInfinite": true
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "tabRenderer": {
+                "title": "Lyrics",
+                "endpoint": {
+                  "browseEndpoint": {
+                    "browseId": "MPLYt_made-1"
+                  }
+                }
+              }
+            },
+            {
+              "tabRenderer": {
+                "title": "Related",
+                "endpoint": {
+                  "browseEndpoint": {
+                    "browseId": "MPTRt_made-1"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

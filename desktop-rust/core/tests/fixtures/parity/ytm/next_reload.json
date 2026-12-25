@@ -1,0 +1,279 @@
+{
+  "continuationContents": {
+    "playlistPanelContinuation": {
+      "contents": [
+        {
+          "playlistPanelVideoRenderer": {
+            "title": {
+              "runs": [
+                {
+                  "text": "Slow Lamp"
+                }
+              ]
+            },
+            "longBylineText": {
+              "runs": [
+                {
+                  "text": "North Pier",
+                  "navigationEndpoint": {
+                    "browseEndpoint": {
+                      "browseId": "UCnorth",
+                      "browseEndpointContextSupportedConfigs": {
+                        "browseEndpointContextMusicConfig": {
+                          "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "text": " • "
+                },
+                {
+                  "text": "Harbour",
+                  "navigationEndpoint": {
+                    "browseEndpoint": {
+                      "browseId": "MPREharbour",
+                      "browseEndpointContextSupportedConfigs": {
+                        "browseEndpointContextMusicConfig": {
+                          "pageType": "MUSIC_PAGE_TYPE_ALBUM"
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "text": " • "
+                },
+                {
+                  "text": "2021"
+                }
+              ]
+            },
+            "lengthText": {
+              "runs": [
+                {
+                  "text": "3:20"
+                }
+              ]
+            },
+            "thumbnail": {
+              "thumbnails": [
+                {
+                  "url": "https://example.test/seedseed001/60",
+                  "width": 60,
+                  "height": 60
+                },
+                {
+                  "url": "https://example.test/seedseed001/544",
+                  "width": 544,
+                  "height": 544
+                }
+              ]
+            },
+            "videoId": "seedseed001",
+            "navigationEndpoint": {
+              "watchEndpoint": {
+                "videoId": "seedseed001",
+                "watchEndpointMusicSupportedConfigs": {
+                  "watchEndpointMusicConfig": {
+                    "musicVideoType": "MUSIC_VIDEO_TYPE_ATV"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "playlistPanelVideoRenderer": {
+            "title": {
+              "runs": [
+                {
+                  "text": "Far Shore"
+                }
+              ]
+            },
+            "longBylineText": {
+              "runs": [
+                {
+                  "text": "Marrow",
+                  "navigationEndpoint": {
+                    "browseEndpoint": {
+                      "browseId": "UCmarrow",
+                      "browseEndpointContextSupportedConfigs": {
+                        "browseEndpointContextMusicConfig": {
+                          "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "text": " • "
+                },
+                {
+                  "text": "Ferry",
+                  "navigationEndpoint": {
+                    "browseEndpoint": {
+                      "browseId": "MPREferry",
+                      "browseEndpointContextSupportedConfigs": {
+                        "browseEndpointContextMusicConfig": {
+                          "pageType": "MUSIC_PAGE_TYPE_ALBUM"
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "text": " • "
+                },
+                {
+                  "text": "2021"
+                }
+              ]
+            },
+            "lengthText": {
+              "runs": [
+                {
+                  "text": "2:30"
+                }
+              ]
+            },
+            "thumbnail": {
+              "thumbnails": [
+                {
+                  "url": "https://example.test/songsong004/60",
+                  "width": 60,
+                  "height": 60
+                },
+                {
+                  "url": "https://example.test/songsong004/544",
+                  "width": 544,
+                  "height": 544
+                }
+              ]
+            },
+            "videoId": "songsong004",
+            "navigationEndpoint": {
+              "watchEndpoint": {
+                "videoId": "songsong004",
+                "watchEndpointMusicSupportedConfigs": {
+                  "watchEndpointMusicConfig": {
+                    "musicVideoType": "MUSIC_VIDEO_TYPE_ATV"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "playlistPanelVideoRenderer": {
+            "title": {
+              "runs": [
+                {
+                  "text": "Fan upload"
+                }
+              ]
+            },
+            "longBylineText": {
+              "runs": [
+                {
+                  "text": "a channel"
+                }
+              ]
+            },
+            "lengthText": {
+              "runs": [
+                {
+                  "text": "5:00"
+                }
+              ]
+            },
+            "thumbnail": {
+              "thumbnails": [
+                {
+                  "url": "https://example.test/videovideo4/60",
+                  "width": 60,
+                  "height": 60
+                },
+                {
+                  "url": "https://example.test/videovideo4/544",
+                  "width": 544,
+                  "height": 544
+                }
+              ]
+            },
+            "videoId": "videovideo4",
+            "navigationEndpoint": {
+              "watchEndpoint": {
+                "videoId": "videovideo4",
+                "watchEndpointMusicSupportedConfigs": {
+                  "watchEndpointMusicConfig": {
+                    "musicVideoType": "MUSIC_VIDEO_TYPE_UGC"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "playlistPanelVideoRenderer": {
+            "title": {
+              "runs": [
+                {
+                  "text": "Another upload"
+                }
+              ]
+            },
+            "longBylineText": {
+              "runs": [
+                {
+                  "text": "a channel"
+                }
+              ]
+            },
+            "lengthText": {
+              "runs": [
+                {
+                  "text": "5:01"
+                }
+              ]
+            },
+            "thumbnail": {
+              "thumbnails": [
+                {
+                  "url": "https://example.test/videovideo5/60",
+                  "width": 60,
+                  "height": 60
+                },
+                {
+                  "url": "https://example.test/videovideo5/544",
+                  "width": 544,
+                  "height": 544
+                }
+              ]
+            },
+            "videoId": "videovideo5",
+            "navigationEndpoint": {
+              "watchEndpoint": {
+                "videoId": "videovideo5",
+                "watchEndpointMusicSupportedConfigs": {
+                  "watchEndpointMusicConfig": {
+                    "musicVideoType": "MUSIC_VIDEO_TYPE_UGC"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "continuations": [
+        {
+          "nextRadioContinuationData": {
+            "continuation": "MORE"
+          }
+        }
+      ]
+    }
+  }
+}

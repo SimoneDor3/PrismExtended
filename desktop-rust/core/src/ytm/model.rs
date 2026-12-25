@@ -2,7 +2,7 @@
 //! field written, `None` as `null`).
 
 use serde::Serialize;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ArtistRef {
@@ -34,6 +34,26 @@ pub struct Song {
     pub is_upload: bool,
     /// Not out yet, or not available on YouTube Music: shown dimmed and skipped when queueing. The id stays real.
     pub unavailable: bool,
+}
+
+impl Song {
+    /// A song with only its id and title known.
+    pub fn new(id: String, title: String) -> Song {
+        Song {
+            id,
+            title,
+            artists: Vec::new(),
+            album: None,
+            duration_sec: 0,
+            thumbnail: None,
+            is_video: false,
+            explicit: false,
+            is_episode: false,
+            podcast_id: None,
+            is_upload: false,
+            unavailable: false,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -101,6 +121,41 @@ impl BrowseItem {
 pub struct Page<T> {
     pub items: Vec<T>,
     pub next: Option<String>,
+}
+
+/// What YouTube Music lines up behind a song, or the next page of it.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct NextPage {
+    pub songs: Vec<Song>,
+    pub next: Option<String>,
+    /// The lyrics tab ("MPLY…").
+    pub lyrics_id: Option<String>,
+    /// The Related tab ("MPTR…").
+    pub related_id: Option<String>,
+    /// The song of a music video, and the video of a song, by the id of the one in `songs`.
+    pub counterparts: BTreeMap<String, Song>,
+}
+
+impl NextPage {
+    /// Android's "Songs, not videos" (`NextResult.songsOnly`): a music video becomes its song, and one without a song
+    /// is left out. If that would leave almost nothing, the songs stay as they were.
+    pub fn songs_only(self) -> Vec<Song> {
+        let mut seen = HashSet::new();
+        let swapped: Vec<Song> = self
+            .songs
+            .iter()
+            .filter_map(|s| match s.is_video && !s.is_episode {
+                true => self.counterparts.get(&s.id).filter(|c| !c.is_video),
+                false => Some(s),
+            })
+            .filter(|s| seen.insert(s.id.as_str()))
+            .cloned()
+            .collect();
+        if swapped.len() < self.songs.len().min(3) {
+            return self.songs;
+        }
+        swapped
+    }
 }
 
 /// The unfiltered search's "Top result" card and the songs (not videos) on the same page.

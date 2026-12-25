@@ -3,8 +3,10 @@
 //! request), then yt-dlp alone. S0.3's numbers are in product-desktop/build/mvp/S0.3-review.md.
 
 use prism_core::player::engine::{Engine, MpvAudio, Phase};
+use prism_core::player::queue::{Queue, Source};
 use prism_core::stream::{Resolver, YtDlp};
-use prism_core::ytm::client::Locale;
+use prism_core::ytm::client::{InnerTube, Locale};
+use prism_core::ytm::model::Song;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -23,10 +25,15 @@ fn vendor(p: &str) -> PathBuf {
         .join(p)
 }
 
+fn start(engine: &Engine, id: &str) {
+    let song = Song::new(id.to_owned(), id.to_owned());
+    engine.edit(|q| q.start(vec![song], 0, Source::default(), false));
+}
+
 /// Seconds from the ask to the sound.
 fn to_sound(engine: &Engine, id: &str) -> Result<f64, String> {
     let t = Instant::now();
-    engine.play(id);
+    start(engine, id);
     while t.elapsed() < Duration::from_secs(60) {
         let s = engine.state();
         match s.phase {
@@ -49,6 +56,7 @@ fn engine(base: &str) -> Engine {
     Engine::start(
         || MpvAudio::new(&vendor("mpv/libmpv-2.dll"), &[("mute", "yes")]).map_err(|e| e.0),
         streams,
+        Arc::new(InnerTube::new(None, Locale::new("en", "US"))),
     )
     .unwrap()
 }
@@ -61,7 +69,7 @@ fn time_to_sound() {
         println!("quick   {id} {:.2?}", to_sound(&quick, id));
     }
     // Looked up ahead, as the next song in a queue is.
-    quick.stop();
+    quick.edit(Queue::clear);
     println!("kept    {} {:.2?}", SONGS[0], to_sound(&quick, SONGS[0]));
 }
 
@@ -84,5 +92,33 @@ fn time_to_sound_by_yt_dlp() {
     let slow = engine(&base);
     for id in &SONGS[..2] {
         println!("yt-dlp  {id} {:.2?}", to_sound(&slow, id));
+    }
+}
+
+/// F-005 AC-005 on YouTube itself, without an account: one song, near its end, then its radio by itself.
+#[test]
+#[ignore = "goes to YouTube; run by hand"]
+fn the_radio_follows_a_song() {
+    let e = engine(prism_core::stream::VISION_ORIGIN);
+    to_sound(&e, SONGS[0]).unwrap();
+    let end = Instant::now() + Duration::from_secs(50);
+    while e.state().queue.upcoming().is_empty() || e.state().duration.is_none() {
+        assert!(Instant::now() < end, "no radio");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let s = e.state();
+    for i in s.queue.upcoming() {
+        let artist = i.song.artists.first().map_or("", |a| &a.name);
+        println!("{} {} - {artist}", i.song.id, i.song.title);
+    }
+    e.seek(s.duration.unwrap() - 3.0);
+    let next = s.queue.upcoming()[0].song.id.clone();
+    loop {
+        let s = e.state();
+        if s.song.as_ref() == Some(&next) && s.phase == Phase::Playing && s.position > 1.0 {
+            break println!("plays on with {next}");
+        }
+        assert!(Instant::now() < end, "it stopped: {s:?}");
+        std::thread::sleep(Duration::from_millis(20));
     }
 }

@@ -13,6 +13,7 @@ pub mod link {
 pub mod player {
     pub mod engine;
     pub mod mpv;
+    pub mod queue;
 }
 pub mod secrets;
 pub mod stream;

@@ -4,10 +4,10 @@
 
 use crate::ytm::YtError;
 use crate::ytm::json::{self, find_all, find_first};
-use crate::ytm::model::{BrowseItem, Page, Song, Suggestions, TopPage, UploadRows};
+use crate::ytm::model::{BrowseItem, NextPage, Page, Song, Suggestions, TopPage, UploadRows};
 use crate::ytm::parser;
 use serde_json::{Map, Value};
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 
 /// A response body as JSON. serde_json's recursion limit stays on.
 pub fn read_json(body: &str) -> Result<Value, YtError> {
@@ -137,14 +137,65 @@ pub fn uploads(res: &Value) -> UploadRows {
     parser::upload_song_rows(res)
 }
 
+/// The panel a `next` answer lists its songs in.
+fn panel(res: &Value) -> Option<&Value> {
+    find_first(res, "playlistPanelRenderer")
+        .or_else(|| find_first(res, "playlistPanelContinuation"))
+}
+
+/// Since late 2026 a single song's `next` answer comes without its songs, only a token to load them with.
+pub fn reload_token(res: &Value) -> Option<String> {
+    if panel(res).is_some() {
+        return None;
+    }
+    json::str_at(find_first(res, "reloadContinuationData"), &["continuation"])
+}
+
+/// A `next` answer. `songs`: the answer that holds the songs, `res` itself unless [reload_token] was followed.
+pub fn next(res: &Value, songs: &Value) -> NextPage {
+    let mut page = NextPage {
+        songs: Vec::new(),
+        next: json::at(
+            find_first(songs, "playlistPanelRenderer"),
+            &["continuations"],
+        )
+        .and_then(|c| parser::continuation(Some(c)))
+        .or_else(|| parser::continuation(json::at(Some(songs), &["continuationContents"]))),
+        lyrics_id: tab_id(res, "MPLY"),
+        related_id: tab_id(res, "MPTR"),
+        counterparts: BTreeMap::new(),
+    };
+    let video = |v: Option<&Value>, keys: &[&str]| {
+        json::obj(v, &[keys, &["playlistPanelVideoRenderer"]].concat())
+            .and_then(parser::panel_video)
+    };
+    for row in json::arr(panel(songs), &["contents"]).into_iter().flatten() {
+        page.songs.extend(video(Some(row), &[]));
+        let both = json::at(Some(row), &["playlistPanelVideoWrapperRenderer"]);
+        let Some(first) = video(both, &["primaryRenderer"]) else {
+            continue;
+        };
+        let other = json::arr(both, &["counterpart"]).and_then(|c| c.first());
+        if let Some(other) = video(other, &["counterpartRenderer"]) {
+            page.counterparts.insert(first.id.clone(), other);
+        }
+        page.songs.push(first);
+    }
+    page
+}
+
 /// The lyrics tab's browse id ("MPLY…") of a `next` answer.
 pub fn lyrics_browse_id(res: &Value) -> Option<String> {
+    tab_id(res, "MPLY")
+}
+
+fn tab_id(res: &Value, prefix: &str) -> Option<String> {
     let tabs = json::arr(find_first(res, "watchNextTabbedResultsRenderer"), &["tabs"])?;
     tabs.iter().find_map(|t| {
         json::str_at(
             Some(t),
             &["tabRenderer", "endpoint", "browseEndpoint", "browseId"],
         )
-        .filter(|id| id.starts_with("MPLY"))
+        .filter(|id| id.starts_with(prefix))
     })
 }

@@ -256,6 +256,24 @@ fn s0_4_ids_json_holds_what_the_plan_names() {
     );
 }
 
+#[test]
+#[ignore = "needs local ytm recordings"]
+fn f005_ac005_recorded_radio() {
+    let v = value("watch_playlist");
+    let page = read::next(&v, &v);
+    assert_eq!(read::reload_token(&v), None);
+    assert_eq!(Some(page.songs[0].id.as_str()), ids()["video_id"].as_str());
+    assert!(page.next.is_some() && page.related_id.is_some());
+    assert!(
+        page.songs
+            .iter()
+            .all(|s| s.duration_sec > 0 && s.thumbnail.is_some() && !s.artists.is_empty())
+    );
+    let (all, songs) = (page.songs.len(), page.songs_only());
+    println!("{all} in the radio, {} as songs", songs.len());
+    assert!(songs.len() > 10 && songs.iter().all(|s| !s.is_video));
+}
+
 /// Every recording and `ids.json` is there, and no cookie value from `PRISM_YTM_COOKIE` (when set) appears in any
 /// recording (D-030).
 #[test]

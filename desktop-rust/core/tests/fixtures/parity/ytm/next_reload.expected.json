@@ -1,0 +1,176 @@
+{
+    "page": {
+        "songs": [
+            {
+                "id": "seedseed001",
+                "title": "Slow Lamp",
+                "artists": [
+                    {
+                        "name": "North Pier",
+                        "id": "UCnorth"
+                    }
+                ],
+                "album": {
+                    "title": "Harbour",
+                    "id": "MPREharbour"
+                },
+                "duration_sec": 200,
+                "thumbnail": "https://example.test/seedseed001/544",
+                "is_video": false,
+                "explicit": false,
+                "is_episode": false,
+                "podcast_id": null,
+                "is_upload": false,
+                "unavailable": false
+            },
+            {
+                "id": "songsong004",
+                "title": "Far Shore",
+                "artists": [
+                    {
+                        "name": "Marrow",
+                        "id": "UCmarrow"
+                    }
+                ],
+                "album": {
+                    "title": "Ferry",
+                    "id": "MPREferry"
+                },
+                "duration_sec": 150,
+                "thumbnail": "https://example.test/songsong004/544",
+                "is_video": false,
+                "explicit": false,
+                "is_episode": false,
+                "podcast_id": null,
+                "is_upload": false,
+                "unavailable": false
+            },
+            {
+                "id": "videovideo4",
+                "title": "Fan upload",
+                "artists": [
+                    {
+                        "name": "a channel",
+                        "id": null
+                    }
+                ],
+                "album": null,
+                "duration_sec": 300,
+                "thumbnail": "https://example.test/videovideo4/544",
+                "is_video": true,
+                "explicit": false,
+                "is_episode": false,
+                "podcast_id": null,
+                "is_upload": false,
+                "unavailable": false
+            },
+            {
+                "id": "videovideo5",
+                "title": "Another upload",
+                "artists": [
+                    {
+                        "name": "a channel",
+                        "id": null
+                    }
+                ],
+                "album": null,
+                "duration_sec": 301,
+                "thumbnail": "https://example.test/videovideo5/544",
+                "is_video": true,
+                "explicit": false,
+                "is_episode": false,
+                "podcast_id": null,
+                "is_upload": false,
+                "unavailable": false
+            }
+        ],
+        "next": "MORE",
+        "lyrics_id": "MPLYt_made-1",
+        "related_id": "MPTRt_made-1",
+        "counterparts": {}
+    },
+    "songs_only": [
+        {
+            "id": "seedseed001",
+            "title": "Slow Lamp",
+            "artists": [
+                {
+                    "name": "North Pier",
+                    "id": "UCnorth"
+                }
+            ],
+            "album": {
+                "title": "Harbour",
+                "id": "MPREharbour"
+            },
+            "duration_sec": 200,
+            "thumbnail": "https://example.test/seedseed001/544",
+            "is_video": false,
+            "explicit": false,
+            "is_episode": false,
+            "podcast_id": null,
+            "is_upload": false,
+            "unavailable": false
+        },
+        {
+            "id": "songsong004",
+            "title": "Far Shore",
+            "artists": [
+                {
+                    "name": "Marrow",
+                    "id": "UCmarrow"
+                }
+            ],
+            "album": {
+                "title": "Ferry",
+                "id": "MPREferry"
+            },
+            "duration_sec": 150,
+            "thumbnail": "https://example.test/songsong004/544",
+            "is_video": false,
+            "explicit": false,
+            "is_episode": false,
+            "podcast_id": null,
+            "is_upload": false,
+            "unavailable": false
+        },
+        {
+            "id": "videovideo4",
+            "title": "Fan upload",
+            "artists": [
+                {
+                    "name": "a channel",
+                    "id": null
+                }
+            ],
+            "album": null,
+            "duration_sec": 300,
+            "thumbnail": "https://example.test/videovideo4/544",
+            "is_video": true,
+            "explicit": false,
+            "is_episode": false,
+            "podcast_id": null,
+            "is_upload": false,
+            "unavailable": false
+        },
+        {
+            "id": "videovideo5",
+            "title": "Another upload",
+            "artists": [
+                {
+                    "name": "a channel",
+                    "id": null
+                }
+            ],
+            "album": null,
+            "duration_sec": 301,
+            "thumbnail": "https://example.test/videovideo5/544",
+            "is_video": true,
+            "explicit": false,
+            "is_episode": false,
+            "podcast_id": null,
+            "is_upload": false,
+            "unavailable": false
+        }
+    ]
+}

@@ -3,7 +3,8 @@
 //! `Debug` output or log line holds it.
 
 use crate::ytm::json;
-use crate::ytm::read::read_json;
+use crate::ytm::model::NextPage;
+use crate::ytm::read::{self, read_json};
 use crate::ytm::req::{self, Request};
 use regex::Regex;
 use serde_json::{Map, Value};
@@ -529,6 +530,25 @@ impl InnerTube {
             }
             other => other,
         }
+    }
+
+    /// What YouTube Music lines up behind a song or in a playlist (`YouTubeMusic.next`), or its next page. An answer
+    /// without the songs is asked for them once more; that failing gives a page without songs, as on Android.
+    pub async fn next(
+        &self,
+        video_id: Option<&str>,
+        playlist_id: Option<&str>,
+        params: Option<&str>,
+        continuation: Option<&str>,
+    ) -> Result<NextPage, YtError> {
+        let res = self
+            .post(&req::next(video_id, playlist_id, params, continuation))
+            .await?;
+        let songs = match read::reload_token(&res) {
+            Some(t) => self.post(&req::next(None, None, None, Some(&t))).await.ok(),
+            None => None,
+        };
+        Ok(read::next(&res, songs.as_ref().unwrap_or(&res)))
     }
 
     pub async fn continue_browse(&self, token: &str) -> Result<Value, YtError> {

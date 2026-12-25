@@ -127,6 +127,38 @@
                 "enablePersistentPlaylistPanel": true,
                 "tunerSettingValue": "AUTOMIX_SETTING_NORMAL"
             }
+        },
+        {
+            "name": "next_single",
+            "endpoint": "next",
+            "body": {
+                "videoId": "dQw4w9WgXcQ",
+                "isAudioOnly": true,
+                "enablePersistentPlaylistPanel": true,
+                "tunerSettingValue": "AUTOMIX_SETTING_NORMAL"
+            }
+        },
+        {
+            "name": "next_reload",
+            "endpoint": "next",
+            "body": {
+                "continuation": "RELOAD",
+                "isAudioOnly": true,
+                "enablePersistentPlaylistPanel": true,
+                "tunerSettingValue": "AUTOMIX_SETTING_NORMAL"
+            }
+        },
+        {
+            "name": "next_more",
+            "endpoint": "next",
+            "body": {
+                "videoId": "dQw4w9WgXcQ",
+                "playlistId": "RDAMVMdQw4w9WgXcQ",
+                "continuation": "MORE",
+                "isAudioOnly": true,
+                "enablePersistentPlaylistPanel": true,
+                "tunerSettingValue": "AUTOMIX_SETTING_NORMAL"
+            }
         }
     ]
 }

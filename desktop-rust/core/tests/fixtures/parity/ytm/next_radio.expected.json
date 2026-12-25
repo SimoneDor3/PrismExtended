@@ -1,0 +1,248 @@
+{
+    "page": {
+        "songs": [
+            {
+                "id": "seedseed001",
+                "title": "Slow Lamp",
+                "artists": [
+                    {
+                        "name": "North Pier",
+                        "id": "UCnorth"
+                    }
+                ],
+                "album": {
+                    "title": "Harbour",
+                    "id": "MPREharbour"
+                },
+                "duration_sec": 200,
+                "thumbnail": "https://example.test/seedseed001/544",
+                "is_video": false,
+                "explicit": false,
+                "is_episode": false,
+                "podcast_id": null,
+                "is_upload": false,
+                "unavailable": false
+            },
+            {
+                "id": "videovideo1",
+                "title": "Tide Table (Official Video)",
+                "artists": [
+                    {
+                        "name": "North Pier",
+                        "id": "UCnorth"
+                    }
+                ],
+                "album": null,
+                "duration_sec": 250,
+                "thumbnail": "https://example.test/videovideo1/544",
+                "is_video": true,
+                "explicit": false,
+                "is_episode": false,
+                "podcast_id": null,
+                "is_upload": false,
+                "unavailable": false
+            },
+            {
+                "id": "songsong002",
+                "title": "Paper Boats",
+                "artists": [
+                    {
+                        "name": "Ida Vale",
+                        "id": "UCida"
+                    },
+                    {
+                        "name": "Marrow",
+                        "id": "UCmarrow"
+                    }
+                ],
+                "album": {
+                    "title": "Lanterns",
+                    "id": "MPRElanterns"
+                },
+                "duration_sec": 3723,
+                "thumbnail": "https://example.test/songsong002/544",
+                "is_video": false,
+                "explicit": false,
+                "is_episode": false,
+                "podcast_id": null,
+                "is_upload": false,
+                "unavailable": false
+            },
+            {
+                "id": "videovideo3",
+                "title": "Live in a kitchen",
+                "artists": [
+                    {
+                        "name": "some channel",
+                        "id": null
+                    }
+                ],
+                "album": null,
+                "duration_sec": 599,
+                "thumbnail": "https://example.test/videovideo3/544",
+                "is_video": true,
+                "explicit": false,
+                "is_episode": false,
+                "podcast_id": null,
+                "is_upload": false,
+                "unavailable": false
+            },
+            {
+                "id": "songsong003",
+                "title": "No Album",
+                "artists": [
+                    {
+                        "name": "Ida Vale",
+                        "id": "UCida"
+                    }
+                ],
+                "album": null,
+                "duration_sec": 45,
+                "thumbnail": "https://example.test/songsong003/544",
+                "is_video": false,
+                "explicit": false,
+                "is_episode": false,
+                "podcast_id": null,
+                "is_upload": false,
+                "unavailable": false
+            }
+        ],
+        "next": "MORE",
+        "lyrics_id": "MPLYt_made-1",
+        "related_id": "MPTRt_made-1",
+        "counterparts": {
+            "videovideo1": {
+                "id": "songsong001",
+                "title": "Tide Table",
+                "artists": [
+                    {
+                        "name": "North Pier",
+                        "id": "UCnorth"
+                    }
+                ],
+                "album": {
+                    "title": "Harbour",
+                    "id": "MPREharbour"
+                },
+                "duration_sec": 238,
+                "thumbnail": "https://example.test/songsong001/544",
+                "is_video": false,
+                "explicit": false,
+                "is_episode": false,
+                "podcast_id": null,
+                "is_upload": false,
+                "unavailable": false
+            },
+            "songsong002": {
+                "id": "videovideo2",
+                "title": "Paper Boats (Video)",
+                "artists": [
+                    {
+                        "name": "North Pier",
+                        "id": "UCnorth"
+                    }
+                ],
+                "album": null,
+                "duration_sec": 239,
+                "thumbnail": "https://example.test/videovideo2/544",
+                "is_video": true,
+                "explicit": false,
+                "is_episode": false,
+                "podcast_id": null,
+                "is_upload": false,
+                "unavailable": false
+            }
+        }
+    },
+    "songs_only": [
+        {
+            "id": "seedseed001",
+            "title": "Slow Lamp",
+            "artists": [
+                {
+                    "name": "North Pier",
+                    "id": "UCnorth"
+                }
+            ],
+            "album": {
+                "title": "Harbour",
+                "id": "MPREharbour"
+            },
+            "duration_sec": 200,
+            "thumbnail": "https://example.test/seedseed001/544",
+            "is_video": false,
+            "explicit": false,
+            "is_episode": false,
+            "podcast_id": null,
+            "is_upload": false,
+            "unavailable": false
+        },
+        {
+            "id": "songsong001",
+            "title": "Tide Table",
+            "artists": [
+                {
+                    "name": "North Pier",
+                    "id": "UCnorth"
+                }
+            ],
+            "album": {
+                "title": "Harbour",
+                "id": "MPREharbour"
+            },
+            "duration_sec": 238,
+            "thumbnail": "https://example.test/songsong001/544",
+            "is_video": false,
+            "explicit": false,
+            "is_episode": false,
+            "podcast_id": null,
+            "is_upload": false,
+            "unavailable": false
+        },
+        {
+            "id": "songsong002",
+            "title": "Paper Boats",
+            "artists": [
+                {
+                    "name": "Ida Vale",
+                    "id": "UCida"
+                },
+                {
+                    "name": "Marrow",
+                    "id": "UCmarrow"
+                }
+            ],
+            "album": {
+                "title": "Lanterns",
+                "id": "MPRElanterns"
+            },
+            "duration_sec": 3723,
+            "thumbnail": "https://example.test/songsong002/544",
+            "is_video": false,
+            "explicit": false,
+            "is_episode": false,
+            "podcast_id": null,
+            "is_upload": false,
+            "unavailable": false
+        },
+        {
+            "id": "songsong003",
+            "title": "No Album",
+            "artists": [
+                {
+                    "name": "Ida Vale",
+                    "id": "UCida"
+                }
+            ],
+            "album": null,
+            "duration_sec": 45,
+            "thumbnail": "https://example.test/songsong003/544",
+            "is_video": false,
+            "explicit": false,
+            "is_episode": false,
+            "podcast_id": null,
+            "is_upload": false,
+            "unavailable": false
+        }
+    ]
+}

@@ -349,23 +349,6 @@ fn is_explicit(r: &Obj) -> bool {
     })
 }
 
-fn song(id: String, title: String) -> Song {
-    Song {
-        id,
-        title,
-        artists: Vec::new(),
-        album: None,
-        duration_sec: 0,
-        thumbnail: None,
-        is_video: false,
-        explicit: false,
-        is_episode: false,
-        podcast_id: None,
-        is_upload: false,
-        unavailable: false,
-    }
-}
-
 /// An episode with its show (linked in its subtitle) as the one artist.
 fn episode_song(
     id: String,
@@ -373,7 +356,7 @@ fn episode_song(
     show: Option<&Obj>,
     thumbnail: Option<String>,
 ) -> BrowseItem {
-    let mut song = song(id, title);
+    let mut song = Song::new(id, title);
     song.artists = show
         .and_then(|r| s(r, &["text"]))
         .map(|name| ArtistRef { name, id: None })
@@ -534,6 +517,21 @@ pub fn album_from_runs(runs: &[&Obj]) -> Option<AlbumRef> {
 
 // ---------------------------------------------------------------- rows
 
+/// A row of the player's queue (`playlistPanelVideoRenderer`).
+pub fn panel_video(r: &Obj) -> Option<Song> {
+    let byline = json::runs(obj_at(r, &["longBylineText"]));
+    let vt = video_type(obj_at(r, &["navigationEndpoint", "watchEndpoint"]));
+    Some(Song {
+        artists: artists_from_runs(&byline),
+        album: album_from_runs(&byline),
+        duration_sec: parse_duration(json::text(obj_at(r, &["lengthText"])).as_deref()),
+        thumbnail: json::best_thumbnail(obj_at(r, &["thumbnail"])),
+        is_video: is_video_type(vt.as_deref()),
+        is_upload: vt.as_deref() == Some(UPLOAD),
+        ..Song::new(s(r, &["videoId"])?, json::text(obj_at(r, &["title"]))?)
+    })
+}
+
 /// A list row (`musicResponsiveListItemRenderer`): a song, video or episode, or an album, artist, playlist or show.
 pub fn responsive(r: &Obj) -> Option<BrowseItem> {
     let cols: Vec<Vec<&Obj>> = arr(r, &["flexColumns"])?
@@ -615,7 +613,7 @@ pub fn responsive(r: &Obj) -> Option<BrowseItem> {
             }
             None => None,
         };
-        let mut song = song(id, title);
+        let mut song = Song::new(id, title);
         song.artists = artists_from_runs(cols.get(1).map(Vec::as_slice).unwrap_or_default());
         song.album = album_from_runs(&rest);
         song.duration_sec = parse_duration(duration.as_deref());
@@ -734,7 +732,7 @@ pub fn card(r: &Obj) -> Option<BrowseItem> {
             return None;
         }
         let is_video = is_video_type(vt.as_deref());
-        let mut song = song(id, title);
+        let mut song = Song::new(id, title);
         song.artists = artists_from_runs(&subtitle_runs);
         song.album = album_from_runs(&subtitle_runs);
         let length = subtitle_runs
@@ -816,7 +814,7 @@ pub fn two_row(r: &Obj) -> Option<BrowseItem> {
         if vt.as_deref() == Some(EPISODE_VIDEO) && show.is_some() {
             return Some(episode_song(id, title, show, thumb));
         }
-        let mut song = song(id, title);
+        let mut song = Song::new(id, title);
         song.artists = artists_from_runs(&subtitle_runs);
         song.album = album_from_runs(&subtitle_runs);
         song.thumbnail = thumb;
@@ -933,7 +931,7 @@ fn upload_song(r: &Obj) -> Option<Song> {
             )
         })?;
     let title = Some(joined(&flex_column(r, 0))).filter(|t| !is_blank(t))?;
-    let mut song = song(id, title);
+    let mut song = Song::new(id, title);
     song.artists = flex_column(r, 1)
         .into_iter()
         .filter_map(|run| {

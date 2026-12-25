@@ -2,8 +2,10 @@
 //! No network: a server on this PC answers as YouTube, and a script stands in for yt-dlp.
 
 use prism_core::player::engine::{Audio, AudioEvent, Engine};
+use prism_core::player::queue::Source;
 use prism_core::stream::{Resolve, Resolver, StreamError, YtDlp};
-use prism_core::ytm::client::Locale;
+use prism_core::ytm::client::{InnerTube, Locale};
+use prism_core::ytm::model::Song;
 use serde_json::{Value, json};
 use std::collections::VecDeque;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -401,8 +403,14 @@ fn f005_ac001_closing_prism_does_not_wait_for_yt_dlp() {
     // `ping` holds yt-dlp's output open after yt-dlp itself is ended, as its QuickJS could.
     let s = script("closing", "ping -n 15 127.0.0.1");
     let yt = youtube(vec![(404, json!({}))]);
-    let engine = Engine::start(|| Ok(Silent), Arc::new(resolver(&yt, &s))).unwrap();
-    engine.play(ID);
+    let engine = Engine::start(
+        || Ok(Silent),
+        Arc::new(resolver(&yt, &s)),
+        Arc::new(InnerTube::with_base_url(None, Locale::new("en", "US"), "")),
+    )
+    .unwrap();
+    let song = Song::new(ID.to_owned(), String::new());
+    engine.edit(|q| q.start(vec![song], 0, Source::default(), false));
     let end = Instant::now() + Duration::from_secs(10);
     while s.runs() == 0 {
         assert!(Instant::now() < end, "yt-dlp never ran");

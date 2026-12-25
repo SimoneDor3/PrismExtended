@@ -13,7 +13,7 @@ Proof:
 
 It began before upstream had a Windows app. The owner is considering finishing it, to port the Android experience in
 Rust and to try this version of Chef. The plan is `product-desktop/build/mvp/plan.md` on `feat/desktop-app`: M0 and M1
-are done, M2 (Listen) has begun: the stream and the engine (S2.1) are built, the queue (S2.2) is next. It lives in `desktop-rust/`, since upstream's own Windows app is in `desktop/`.
+are done, M2 (Listen) has begun: the stream and the engine (S2.1) and the queue with its radio (S2.2) are built, not reviewed yet; the retry (S2.3) is next. It lives in `desktop-rust/`, since upstream's own Windows app is in `desktop/`.
 
 ## Out for now
 
