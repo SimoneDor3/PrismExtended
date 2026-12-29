@@ -1,7 +1,11 @@
 package desktop.player
 
 import com.prism.music.data.model.Song
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
 
 /**
  * What the desktop's screens see of the player: the queue, the song playing and the transport. The screens only ever
@@ -27,6 +31,8 @@ interface PlayerController {
     fun addToQueue(songs: List<Song>)
     fun removeAt(index: Int)
     fun move(from: Int, to: Int)
+    /** A row dragged in the queue as it's shown: with Shuffle on, in the play order. */
+    fun moveShown(from: Int, to: Int) = move(from, to)
     fun skipTo(index: Int)
 
     fun play()
@@ -69,10 +75,43 @@ interface PlayerController {
      */
     fun setDjMode(on: Boolean) {}
     /**
+     * Listen together (1.9.1): while this computer plays along in a session, songs and episodes play at 1× (moved by 1% at
+     * most, [partySpeed]) at their own pitch, with no crossfade, skip blend or skipped silence. The listener's settings
+     * aren't touched, only not used, and are back with [on] false. [following]: a guest; a song that won't play here stays
+     * where it is ([PlayerState.skipping]), as the host decides what's next.
+     */
+    fun setParty(on: Boolean, following: Boolean = false) {}
+    /** Listen together: the speed to play at from now on, eased in without a break in the sound. Nothing outside a session. */
+    fun partySpeed(speed: Double) {}
+    /** Listen together, as a guest: stop at the song's end ([PlayerState.ended]) instead of going on to the next. Off with the session. */
+    fun partyStopAtEnd(on: Boolean) {}
+    /** Listen together, as a guest: the host's [songs] from the first, at [startMs], playing or not; as they are, in their order, no song left out. */
+    fun partyLoad(songs: List<Song>, startMs: Long, play: Boolean) { if (state.value.shuffle) setShuffle(false); playQueue(songs, 0, startMs); if (!play) pause() }
+    /** Plays along with others in a session (a guest, a party by link): what comes next is theirs to say, nothing is added by itself. */
+    val followsOthers: Boolean get() = false
+    /** What is lined up (nothing, maybe), with its place, to be put back by [putBack]; null: not known. */
+    fun keep(): ResumeInfo? = null
+    /**
+     * Puts back what [keep] kept (null: nothing), where it was and paused, in place of the queue there is; not when that is newer than
+     * [queueKey] ([PlayerState.queueKey]): something else was put on since. The volume stays as it is.
+     */
+    fun putBack(kept: ResumeInfo?, queueKey: Long) {}
+    /**
+     * Goes up each time a song was started or a seek made, once [state] and [positionNow] say the new place. Commands are
+     * carried out on the player's own thread, so until then both still say the old one.
+     */
+    val placed: Long get() = 0
+    /** How long a [partySpeed] takes to be heard, in ms. */
+    val speedLagMs: Long get() = 0
+    /** The sound itself comes from elsewhere (casting): [positionNow] is only a clock. */
+    val silentClock: Boolean get() = false
+    /**
      * The next [n] songs in play order after the one playing (Shuffle's order when it's on), for loading ahead
      * (desktop/offline). A player that doesn't say gives none. Any thread.
      */
     fun upcoming(n: Int): List<Song> = emptyList()
+    /** The same [n] songs as places in the queue, for [skipTo]. A player without a play order of its own: as queued. */
+    fun ahead(n: Int): List<Int> = state.value.let { s -> if (s.index < 0 || n <= 0) emptyList() else (s.index + 1 until s.queue.size).take(n) }
 }
 
 enum class RepeatMode { OFF, ALL, ONE }
@@ -123,6 +162,12 @@ data class PlayerState(
      * output reopening: those are the same listen, as on the phone (a new play there is a media item transition).
      */
     val playKey: Long = 0,
+    /** Goes up each time a new queue takes over ([PlayerController.playQueue] and its like), as it does: not while the one before fades out. */
+    val queueKey: Long = 0,
+    /** Goes up each time the listener picks a song of the queue (a click, Next, Previous); not when songs follow by themselves. */
+    val pickKey: Long = 0,
+    /** The song playing came to its end, and nothing follows by itself. */
+    val ended: Boolean = false,
     /** A song that won't play is waiting to be skipped: nothing is heard meanwhile. */
     val skipping: Boolean = false,
     /** How fast the song plays (Settings → Playback's speed; the episode speed for episodes; 1 for live): the lyric clock runs at it. */
@@ -136,6 +181,8 @@ data class PlayerState(
      * play order's); -1 when the player doesn't say ([songsLeft] then counts from [index]).
      */
     val remaining: Int = -1,
+    /** The play order as queue indices with Shuffle on; empty when it's the queue's own. */
+    val order: List<Int> = emptyList(),
     /** Smart Shuffle is on: shuffle with recommendations slipped in (the shuffle button's third state). */
     val smartShuffle: Boolean = false,
     /** The queue indices of Smart Shuffle's picks (marked in the queue). */
@@ -152,6 +199,15 @@ data class PlayerState(
 ) {
     val current: Song? get() = queue.getOrNull(index)
 
+    /** The queue's places in the order they play: [order], or the queue's own. */
+    val places: List<Int> get() = if (order.size == queue.size) order else queue.indices.toList()
+
+    /** The places still to come after the playing one, in the order they play. */
+    val coming: List<Int> get() = places.let { p -> p.indexOf(index).let { at -> if (at < 0) emptyList() else p.subList(at + 1, p.size) } }
+
     /** Songs left to play, the playing one included: [remaining], or counted from [index] when that isn't known. */
     val songsLeft: Int get() = if (remaining >= 0) remaining else if (index < 0) 0 else (queue.size - index).coerceAtLeast(0)
 }
+
+/** Each thing that went wrong ([PlayerState.error]), once, as it comes. */
+fun Flow<PlayerState>.problems(): Flow<String> = map { it.error }.distinctUntilChanged().filterNotNull()

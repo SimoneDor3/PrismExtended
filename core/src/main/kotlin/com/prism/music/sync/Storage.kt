@@ -117,12 +117,7 @@ class FileSyncStorage(private val dir: File) : SyncStorage {
         syncDir()
     }
 
-    @Synchronized override fun writeSnapshot(bytes: ByteArray) {
-        dir.mkdirs()
-        FileOutputStream(tmp).use { it.write(bytes); it.fd.sync() }
-        Files.move(tmp.toPath(), snapshot.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
-        syncDir()
-    }
+    @Synchronized override fun writeSnapshot(bytes: ByteArray) = writeSnapshotStream { it.write(bytes) }
 
     /**
      * Makes the rename itself durable before the log may be cleared: the folder is synced where the system allows it

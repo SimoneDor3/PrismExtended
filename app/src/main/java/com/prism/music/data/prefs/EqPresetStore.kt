@@ -1,6 +1,7 @@
 package com.prism.music.data.prefs
 
 import com.prism.music.R
+import com.prism.music.data.looks.codeBody
 import com.prism.music.tr
 import android.content.Context
 import android.util.Base64
@@ -50,8 +51,11 @@ class EqPresetStore(context: Context) {
     /** Saves [eq] as [name] (replacing one of the same name). */
     fun save(name: String, eq: EqSettings): SavedEq {
         val preset = SavedEq.of(name, eq)
-        _saved.value = _saved.value.filterNot { it.name.equals(preset.name, ignoreCase = true) } + preset
+        val (replaced, rest) = _saved.value.partition { it.name.equals(preset.name, ignoreCase = true) }
+        _saved.value = rest + preset
         prefs.edit().putString("saved", json.encodeToString(_saved.value)).apply()
+        // Outputs hold the name exactly as it was, so a change of capitals takes them along.
+        _outputs.value.filterValues { bound -> replaced.any { it.name == bound } }.keys.forEach { bind(it, preset.name) }
         return preset
     }
 
@@ -89,14 +93,14 @@ class EqPresetStore(context: Context) {
         /** A preset from a code someone sent ([code]), checked and kept within the equalizer's range; null if it isn't one. */
         fun parse(text: String): SavedEq? {
             val at = text.indexOf(PREFIX).takeIf { it >= 0 } ?: return null
-            val body = text.substring(at + PREFIX.length).takeWhile { it.isLetterOrDigit() || it == '-' || it == '_' }
+            val body = codeBody(text.substring(at + PREFIX.length))
             val raw = runCatching { codeJson.decodeFromString<SavedEq>(String(Base64.decode(body, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING))) }
                 .getOrNull() ?: return null
-            if (raw.bands.size != 10 || raw.bands.any { it.isNaN() }) return null
+            if (raw.bands.size != SettingLimits.EQ_BANDS || raw.bands.any { it.isNaN() }) return null
             val name = raw.name.filter { !it.isISOControl() }.trim().take(SavedEq.MAX_NAME).ifBlank { tr(R.string.shared) }
             return SavedEq(
-                name, raw.bands.map { it.coerceIn(-12f, 12f) }, raw.preampDb.takeIf { !it.isNaN() }?.coerceIn(-12f, 6f) ?: 0f,
-                raw.bassBoost.coerceIn(0, 1000), raw.loudnessGainMb.coerceIn(0, 1500),
+                name, raw.bands.map { it.coerceIn(-SettingLimits.EQ_MAX_DB, SettingLimits.EQ_MAX_DB) }, raw.preampDb.takeIf { !it.isNaN() }?.coerceIn(SettingLimits.EQ_PREAMP_DB) ?: 0f,
+                raw.bassBoost.coerceIn(SettingLimits.EQ_STRENGTH), raw.loudnessGainMb.coerceIn(SettingLimits.EQ_LOUDNESS_MB),
             )
         }
     }

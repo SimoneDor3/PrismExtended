@@ -55,7 +55,8 @@ class ImportPinTest {
             "when (val hit = before.absorb(p, key, upgrades = source == ImportSource.SPOTIFY)) {",
             "return Stats(read, stored, read - dropped - stored, dropped, seeds.size, fresh, upgraded)",
             "durationMs = maxOf(old.durationMs, s.full), atLeastMs = maxOf(old.atLeastMs, s.longest),",
-            "val hit = list.indexOfFirst { it in (p.timestamp - BEFORE_MS)..(p.timestamp + AFTER_MS) }",
+            "val hit = list.indexOfFirst { p.timestamp in (it.at - it.afterMs)..(it.at + BEFORE_MS) }",
+            "val own = Own(r.songId, r.timestamp, r.durationSec.coerceAtLeast(0) * 1000L + AFTER_MS)",
         )
         lines.forEach { l ->
             assertTrue("phone: $l", l in phone)

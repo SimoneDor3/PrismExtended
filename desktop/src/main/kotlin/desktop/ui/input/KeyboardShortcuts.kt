@@ -22,11 +22,16 @@ data class ShortcutActions(
     val onEscape: () -> Boolean = { false },
     val onOpenSettings: () -> Unit = {},
     val onToggleAmbient: () -> Unit = {},
+    val onSeekBy: (Long) -> Unit = {},
+    val onToggleMute: () -> Unit = {},
 )
+
+/** How far Shift+Left and Shift+Right seek. */
+const val SEEK_STEP_MS = 10_000L
 
 /**
  * Pure shortcut dispatcher for Prism Desktop.
- * Space and `/` are ignored whenever a text field has focus so typing is never interrupted.
+ * Space, `/`, M and Shift+arrows are ignored whenever a text field has focus so typing is never interrupted.
  */
 fun handleDesktopKey(
     key: Key,
@@ -74,6 +79,18 @@ fun handleDesktopKey(
             Key.Slash -> {
                 if (isTextFieldFocused) false else { actions.onFocusSearch(); true }
             }
+            Key.M -> {
+                if (isTextFieldFocused) false else { actions.onToggleMute(); true }
+            }
+            else -> false
+        }
+    }
+
+    // Shift+arrows select text in a field: they seek only outside one.
+    if (isShift && !isCtrl && !isAlt && !isTextFieldFocused) {
+        return when (key) {
+            Key.DirectionLeft -> { actions.onSeekBy(-SEEK_STEP_MS); true }
+            Key.DirectionRight -> { actions.onSeekBy(SEEK_STEP_MS); true }
             else -> false
         }
     }

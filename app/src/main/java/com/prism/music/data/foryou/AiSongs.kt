@@ -49,7 +49,4 @@ class AiSongs(
         asked[song.id] = answer
         return answer
     }
-
-    /** What was already found for [songId], without asking. */
-    fun knownLabel(songId: String): Boolean = asked[songId] == true
 }

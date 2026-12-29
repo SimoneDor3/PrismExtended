@@ -141,9 +141,12 @@ class Cast(private val app: Application, private val c: AppContainer) : Player.L
     private suspend fun discover() {
         val wifi = app.applicationContext.getSystemService(WifiManager::class.java)
         val lock = runCatching { wifi?.createMulticastLock("prism-connect")?.apply { setReferenceCounted(false); acquire() } }.getOrNull()
-        val notify = scope.launch(Dispatchers.IO) { listenForNotify() }
-        val google = withContext(Dispatchers.Main) { startCastDiscovery() }
+        var notify: Job? = null
+        var google: android.net.nsd.NsdManager.DiscoveryListener? = null
+        // From here on: stopped during the first switch of threads, the lock and the listeners were kept for good.
         try {
+            notify = scope.launch(Dispatchers.IO) { listenForNotify() }
+            withContext(Dispatchers.Main) { google = startCastDiscovery() }
             manual.forEach { describe(it, force = true) }
             while (kotlinx.coroutines.currentCoroutineContext().isActive) {
                 val job = kotlinx.coroutines.currentCoroutineContext()[Job]
@@ -154,7 +157,7 @@ class Cast(private val app: Application, private val c: AppContainer) : Player.L
                 delay(SEARCH_EVERY_MS)
             }
         } finally {
-            notify.cancel()
+            notify?.cancel()
             google?.let { l -> runCatching { nsd?.stopServiceDiscovery(l) } }
             castListed.clear()
             runCatching { lock?.release() }
@@ -275,8 +278,7 @@ class Cast(private val app: Application, private val c: AppContainer) : Player.L
         val cutoff = SystemClock.elapsedRealtime() - FORGET_MS
         val castingTo = (state.value as? CastState.Casting)?.renderer?.id
         // Cast devices still listed by mDNS stay (they don't answer SSDP searches, so their time never moves on).
-        val listed = castListed.values.toSet()
-        if (found.entries.removeIf { it.value.second < cutoff && it.key != castingTo && it.key !in listed && it.value.first.location !in manual }) publishFound()
+        if (found.entries.removeIf { it.value.second < cutoff && it.key != castingTo && !castListed.containsValue(it.key) && it.value.first.location !in manual }) publishFound()
     }
 
     private fun publishFound() {
@@ -345,6 +347,9 @@ class Cast(private val app: Application, private val c: AppContainer) : Player.L
         val misses = CastMisses(MAX_FAILURES)
         var lastFailure: String? = null
         var foreign = 0
+        /** The song on its way to the renderer, and where it's to start (a seek meanwhile changes it). */
+        var sending: String? = null
+        var sendingFrom = 0L
         var volume: Int? = null
         var volumeSetAt = 0L
         var polls = 0
@@ -361,6 +366,8 @@ class Cast(private val app: Application, private val c: AppContainer) : Player.L
     private var volumeJob: Job? = null
     private var singJob: Job? = null
     private var loadGen = 0
+    /** Counts connects and disconnects: a connect that's been stopped or replaced lets go. */
+    private var attempt = 0
     /** The song playing is a live stream: it plays on the phone (renderers can't take an endless stream from it). */
     private var liveLocal = false
     private var muted = false
@@ -406,7 +413,9 @@ class Cast(private val app: Application, private val c: AppContainer) : Player.L
         if (r.kind == RendererKind.PRISM_TV) return
         val now = state.value
         if (now is CastState.Casting && now.renderer.id == r.id) return
+        if (now is CastState.Connecting && now.renderer.id == r.id) return
         if (session != null || tv != null) disconnect(null, keepPlaying = true)
+        val mine = ++attempt
         _state.value = CastState.Connecting(r)
         scope.launch {
             val ctl: RendererLink = if (r.kind == RendererKind.GOOGLE_CAST) GoogleCastLink(r) else RendererControl(c.http, r)
@@ -415,19 +424,28 @@ class Cast(private val app: Application, private val c: AppContainer) : Player.L
             val wait = if (r.kind == RendererKind.GOOGLE_CAST) 25_000L else 8_000L
             val reachable = host != null && runCatching { withTimeoutOrNull(wait) { ctl.transport() } }
                 .onFailure { Log.w(TAG, "couldn't reach ${r.name}", it) }.getOrNull() != null
-            if (!reachable || !withContext(Dispatchers.IO) { server.start() }) {
+            // Everything asked of the renderer comes before the last look at [attempt]: from there on nothing waits.
+            val sink = if (reachable) ctl.sinkMimes() else emptySet()
+            val volume = if (reachable) runCatching { ctl.volume() }.getOrNull() else null
+            if (mine != attempt) { dropLink(r, ctl); return@launch }
+            val listening = reachable && withContext(Dispatchers.IO) { server.start() }
+            if (mine != attempt) {
+                val wanted = session != null || (state.value as? CastState.Connecting)?.let { it.renderer.kind != RendererKind.PRISM_TV } == true
+                if (!wanted) server.stop()
+                dropLink(r, ctl)
+                return@launch
+            }
+            if (!listening) {
                 c.scope.launch(NonCancellable) { runCatching { ctl.close() } }
-                if (state.value == CastState.Connecting(r)) _state.value = CastState.Idle
+                _state.value = CastState.Idle
                 _events.tryEmit(tr(R.string.couldn_t_reach_make_sure_it, r.name))
                 return@launch
             }
-            if (state.value != CastState.Connecting(r)) { c.scope.launch(NonCancellable) { runCatching { ctl.close() } }; return@launch }
-            val sink = ctl.sinkMimes()
             server.newSession()
             val s = Session(r, ctl, host!!, sink)
             // Cast devices get each song as it comes (no "next" to line up), so it isn't got ready twice.
             s.nextSupported = r.kind != RendererKind.GOOGLE_CAST
-            s.volume = runCatching { ctl.volume() }.getOrNull()
+            s.volume = volume
             casting = true
             liveLocal = false
             val p = player
@@ -456,6 +474,16 @@ class Cast(private val app: Application, private val c: AppContainer) : Player.L
         }
     }
 
+    /** Lets go of a connect to [r] that was stopped or replaced; a newer one to the same device keeps what plays there. */
+    private fun dropLink(r: Renderer, ctl: RendererLink) {
+        val again = when (val now = state.value) {
+            is CastState.Casting -> now.renderer.id == r.id
+            is CastState.Connecting -> now.renderer.id == r.id
+            CastState.Idle -> false
+        }
+        c.scope.launch(NonCancellable) { runCatching { if (again) ctl.letGo() else ctl.close() } }
+    }
+
     // ------------------------------------------------------------ A Prism TV (1.8.0)
 
     /** A TV with Prism on it playing along ([TvCast]), instead of a [session]. */
@@ -469,6 +497,9 @@ class Cast(private val app: Application, private val c: AppContainer) : Player.L
      * lyrics' time. Null otherwise. Any thread.
      */
     internal fun lyricPlace(songId: String?): CastClock.Reading? = tv?.lyricPlace(songId)
+
+    /** Whether a Prism TV has said, since [since], that it plays [songId]. Main thread. */
+    internal fun saidToPlay(songId: String?, since: Long): Boolean = tv?.saidToPlay(songId, since) == true
 
     /** Tests: plays along with [t] as [connectTv] does once connected (the phone's sound off, [t] told what plays). */
     internal fun playAlongForTest(t: TvCast) {
@@ -497,11 +528,12 @@ class Cast(private val app: Application, private val c: AppContainer) : Player.L
         if (p == null || p.mediaItemCount == 0) { _events.tryEmit(tr(R.string.nothing_s_playing_here)); return }
         val first = TvCast.build(p, 1, audioPositionFor(p), c.queue.source.value.title)
         if (first.state.index < 0) { _events.tryEmit(tr(R.string.this_song_is_a_file_on)); return }
+        val mine = ++attempt
         _state.value = CastState.Connecting(r)
-        tvConnecting = scope.launch {
+        scope.launch {
             // Not cut off halfway (a connection it made would be left open): stopped meanwhile, it's closed below.
             val (link, why) = withContext(Dispatchers.IO + NonCancellable) { c.handoff.openFollow(d, first.state) }
-            if (state.value != CastState.Connecting(r)) { link?.let { l -> c.scope.launch(Dispatchers.IO) { l.close() } }; return@launch }
+            if (mine != attempt) { link?.let { l -> c.scope.launch(Dispatchers.IO) { l.close() } }; return@launch }
             if (link == null) {
                 _state.value = CastState.Idle
                 why?.let { _events.tryEmit(it) }
@@ -524,9 +556,6 @@ class Cast(private val app: Application, private val c: AppContainer) : Player.L
             Log.i(TAG, "playing on ${d.name} (Prism TV)")
         }
     }
-
-    /** A Prism TV being connected to (its pairing code may be being asked for): stopped, it's let go. */
-    private var tvConnecting: Job? = null
 
     private fun onTvChanged() {
         val t = tv ?: return
@@ -563,11 +592,10 @@ class Cast(private val app: Application, private val c: AppContainer) : Player.L
      * playing when it's stopped from the phone ([message] null), as when this phone is picked.
      */
     fun disconnect(message: String? = null, keepPlaying: Boolean = false) {
+        attempt++
         tv?.let { t -> endTv(t, message, keepPlaying || message == null); return }
         // Still connecting to a Prism TV: its pairing code isn't asked for any more, and the connection's let go.
         if ((state.value as? CastState.Connecting)?.renderer?.kind == RendererKind.PRISM_TV) {
-            tvConnecting?.cancel()
-            tvConnecting = null
             c.handoff.submitCode(null)
             _state.value = CastState.Idle
             return
@@ -674,6 +702,7 @@ class Cast(private val app: Application, private val c: AppContainer) : Player.L
         s.current = null
         s.next = null
         s.waiting = null
+        s.sending = null
         loadGen++
         applyLocalMode()
         scope.launch { runCatching { onWire { s.ctl.stop() } } }
@@ -744,7 +773,14 @@ class Cast(private val app: Application, private val c: AppContainer) : Player.L
             val client = c.http.newBuilder().callTimeout(5, TimeUnit.SECONDS).build()
             client.newCall(Request.Builder().url(hiRes(url, 600) ?: url).build()).execute().use { r -> if (r.isSuccessful) r.body?.bytes() else null }
         } ?: return null
-        val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
+        // A file's own cover can be thousands of pixels wide: read at about the size it's sent in.
+        val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, size)
+        val read = BitmapFactory.Options().apply {
+            inSampleSize = 1
+            while (maxOf(size.outWidth, size.outHeight) / (inSampleSize * 2) >= 600) inSampleSize *= 2
+        }
+        val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, read) ?: return null
         val scale = minOf(1f, 600f / maxOf(bmp.width, bmp.height))
         val sized = if (scale < 1f) Bitmap.createScaledBitmap(bmp, (bmp.width * scale).toInt(), (bmp.height * scale).toInt(), true) else bmp
         val out = ByteArrayOutputStream()
@@ -759,6 +795,8 @@ class Cast(private val app: Application, private val c: AppContainer) : Player.L
         s.waiting = null
         s.next = null
         s.wantPlaying = play
+        s.sending = song.id
+        s.sendingFrom = startMs
         s.lastCommandAt = SystemClock.elapsedRealtime()
         resetAnchor(s)
         nextJob?.cancel()
@@ -772,6 +810,7 @@ class Cast(private val app: Application, private val c: AppContainer) : Player.L
             } catch (e: Exception) {
                 Log.w(TAG, "couldn't get ${song.id} ready to cast", e)
                 if (gen == loadGen && session === s) {
+                    s.sending = null
                     publish(s, loading = false)
                     _events.tryEmit(tr(R.string.couldn_t_send_to, song.title, s.renderer.name, e.message ?: tr(R.string.it_didn_t_load)))
                 }
@@ -782,7 +821,11 @@ class Cast(private val app: Application, private val c: AppContainer) : Player.L
                 onWire {
                     if (gen != loadGen) return@onWire false
                     s.ctl.load(loaded.url, loaded.meta, loaded.media)
-                    if (play) s.ctl.play()
+                    // Play or pause as wanted by now: getting the song ready takes a while.
+                    if (s.wantPlaying) {
+                        s.ctl.play()
+                        if (!s.wantPlaying) runCatching { s.ctl.pause() }.onFailure { if (it is CancellationException) throw it }
+                    }
                     true
                 }
             }
@@ -795,26 +838,31 @@ class Cast(private val app: Application, private val c: AppContainer) : Player.L
                 if (gen != loadGen || session !== s) return@launch
                 if (playing) {
                     loaded.loadedAt = SystemClock.elapsedRealtime()
-                    loaded.startMs = startMs
+                    loaded.startMs = s.sendingFrom
                     loaded.started = true
                     s.current = loaded
+                    s.sending = null
                     s.lastCommandAt = loaded.loadedAt
                     publish(s, loading = false)
+                    if (s.sendingFrom != startMs) seekRenderer(s, s.sendingFrom)
+                    if (!s.wantPlaying) runCatching { onWire { s.ctl.pause() } }
                     return@launch
                 }
+                s.sending = null
                 refuse(s, loaded)
                 return@launch
             }
             if (sent.getOrNull() != true) return@launch
             loaded.loadedAt = SystemClock.elapsedRealtime()
-            loaded.startMs = startMs
+            loaded.startMs = s.sendingFrom
             s.current = loaded
+            s.sending = null
             s.lastCommandAt = loaded.loadedAt
-            Log.i(TAG, "sent ${song.id} as ${loaded.format} (${loaded.durationMs} ms), play=$play")
-            com.prism.music.playback.AudioDiagnostics.log("cast", "sent ${song.id} as ${loaded.format}, play=$play" +
+            Log.i(TAG, "sent ${song.id} as ${loaded.format} (${loaded.durationMs} ms), play=${s.wantPlaying}")
+            com.prism.music.playback.AudioDiagnostics.log("cast", "sent ${song.id} as ${loaded.format}, play=${s.wantPlaying}" +
                 if (s.renderer.isCastGroup) " (cast to a group: ${loaded.media.mime})" else "")
             // Paused when it was sent: it starts (and goes to the phone's place) when play is pressed.
-            if (!play) publish(s, loading = false)
+            if (!s.wantPlaying) publish(s, loading = false)
         }
     }
 
@@ -841,6 +889,8 @@ class Cast(private val app: Application, private val c: AppContainer) : Player.L
         }
         val p = player ?: return
         val song = p.currentMediaItem?.toSong()?.takeIf { it.id == l.song.id } ?: l.song
+        // The refused one isn't there any more: until the other is ready, the renderer's answers are about nothing.
+        s.current = null
         load(s, song, p.currentPosition, p.playWhenReady)
     }
 
@@ -852,7 +902,9 @@ class Cast(private val app: Application, private val c: AppContainer) : Player.L
         val idx = p.nextMediaItemIndex
         val song = if (idx == C.INDEX_UNSET) null else p.getMediaItemAt(idx).toSong()
         if (song == null || song.isLive || song.id == cur.song.id) {
-            // Nothing to line up (a renderer's earlier "next" can't be taken back, so a move onto it is set right when seen).
+            // Nothing to line up (a renderer's earlier "next" can't be taken back, so a move onto it is set right when seen),
+            // and one still on its way there is stopped: Repeat one goes off and on again as the song's item is replaced (I413).
+            nextJob?.cancel()
             return
         }
         if (s.next?.song?.id == song.id) return
@@ -864,7 +916,8 @@ class Cast(private val app: Application, private val c: AppContainer) : Player.L
             if (session !== s || gen != loadGen) return@launch
             runCatching { onWire { s.ctl.loadNext(next.url, next.meta, next.media) } }
                 .onSuccess { s.next = next; Log.i(TAG, "next lined up: ${song.id}") }
-                .onFailure { e -> s.nextSupported = false; Log.i(TAG, "${s.renderer.name} has no gapless next (${e.message})") }
+                // Stopped halfway (another song picked) says nothing about the renderer.
+                .onFailure { e -> if (e is CancellationException) throw e; s.nextSupported = false; Log.i(TAG, "${s.renderer.name} has no gapless next (${e.message})") }
         }
     }
 
@@ -961,7 +1014,8 @@ class Cast(private val app: Application, private val c: AppContainer) : Player.L
                     s.wantPlaying = true
                     p.play()
                 }
-                if (onSong) follow(s, p, pi, halfTrip, now)
+                // The phone is on to the same song again (it's in the queue twice in a row): the renderer still ends its first.
+                if (onSong && s.waiting == null) follow(s, p, pi, halfTrip, now)
             }
             ti.paused -> {
                 resetAnchor(s)
@@ -974,7 +1028,7 @@ class Cast(private val app: Application, private val c: AppContainer) : Player.L
                 resetAnchor(s)
                 val dur = pi.durationMs?.takeIf { it > 0 } ?: cur.durationMs
                 val ended = cur.started && (prev?.playing == true || prev?.transitioning == true || s.waiting != null) &&
-                    (!onSong || dur <= 0 || p.currentPosition > dur - END_SLACK_MS)
+                    (!onSong || s.waiting != null || dur <= 0 || p.currentPosition > dur - END_SLACK_MS)
                 when {
                     ended -> s.waiting?.let { w -> s.waiting = null; load(s, w.song, 0, p.playWhenReady) }
                     // Stopped from the TV's own remote.
@@ -1045,7 +1099,9 @@ class Cast(private val app: Application, private val c: AppContainer) : Player.L
         tv?.let { it.onMediaItemTransition(reason); return }
         val s = session ?: return
         val p = player ?: return
-        val song = mediaItem?.toSong() ?: return
+        // Stopped and the queue cleared: the renderer stops too.
+        if (mediaItem == null) { disconnect(keepPlaying = false); return }
+        val song = mediaItem.toSong() ?: return
         if (song.isLive) { goLocalForLive(s); return }
         if (liveLocal) {
             liveLocal = false
@@ -1054,9 +1110,10 @@ class Cast(private val app: Application, private val c: AppContainer) : Player.L
             return
         }
         val cur = s.current
-        // Already there (the renderer moved on first, or the same song was swapped for its other form).
-        if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT && cur?.song?.id == song.id) { s.waiting = null; return }
         val natural = reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO || reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT
+        // Already there (the renderer moved on first, or the same song was swapped for its other form). Reached by
+        // itself, the same song is the next one in the queue: it plays again.
+        if (!natural && cur?.song?.id == song.id) { s.waiting = null; return }
         if (natural && cur?.started == true) {
             // The phone reached the end first: the renderer finishes its song (or moves on to the lined-up one by itself).
             val left = remainingOnRenderer(s)
@@ -1107,6 +1164,8 @@ class Cast(private val app: Application, private val c: AppContainer) : Player.L
         // The phone following the renderer: nothing to send back.
         if (target != null && abs(newPosition.positionMs - target) < 400) return
         if (liveLocal) return
+        // Still on its way there: it starts at the new place.
+        if (s.sending != null && s.sending == player?.currentMediaItem?.mediaId) { s.sendingFrom = newPosition.positionMs; return }
         val cur = s.current ?: return
         if (player?.currentMediaItem?.mediaId != cur.song.id) return
         // Not going yet (sent while paused): it starts there instead.

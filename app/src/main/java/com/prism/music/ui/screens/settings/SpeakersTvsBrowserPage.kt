@@ -94,6 +94,7 @@ fun SpeakersTvsBrowserPage(bottomPadding: Dp, find: String? = null, showBack: Bo
     val remoteChanged = reset.add(tr(R.string.control_from_a_browser), s.webRemote, d.webRemote, onOff) { c.settings.setWebRemote(it) }
     val handoffChanged = reset.add(tr(R.string.available_for_handoff), s.handoffAvailable, d.handoffAvailable, onOff) { c.settings.setHandoffAvailable(it) }
     val syncLookChanged = reset.add(tr(R.string.device_sync_look), s.behavior.syncLookSettings, d.behavior.syncLookSettings, onOff) { c.settings.setSyncLookSettings(it) }
+    val liveChanged = reset.add(tr(R.string.live_view), s.behavior.liveView, d.behavior.liveView, onOff) { c.settings.setLiveView(it) }
     // Held by the page, not by its group: the list is lazy, and sharing mustn't stop because a card scrolled away.
     val tv = rememberTvShare()
 
@@ -120,6 +121,11 @@ fun SpeakersTvsBrowserPage(bottomPadding: Dp, find: String? = null, showBack: Bo
             SwitchRow(
                 tr(R.string.device_sync_look), s.behavior.syncLookSettings, info = tr(R.string.device_sync_look_info), changed = syncLookChanged,
             ) { c.settings.setSyncLookSettings(it) }
+            // 1.9.1 (I379): with a device to show, as "Synced devices" above.
+            val peers by c.sync.pairedPeers.collectAsState()
+            if (peers.isNotEmpty()) SwitchRow(
+                tr(R.string.live_view), s.behavior.liveView, info = tr(R.string.live_view_info), changed = liveChanged,
+            ) { c.settings.setLiveView(it) }
         }
     }
 }
@@ -170,6 +176,8 @@ private fun SyncRows() {
             now.forEach { p ->
                 val last = remember(p, state) { control.lastSynced(p) }
                 ConnectSheetLine(p.name, if (p.id in suspended) tr(R.string.device_sync_suspended) else lastSyncedLine(last))
+                // Last.fm, Spotify and the rest of the settings, once (the root draws the question: OnceSheet).
+                if (p.id !in suspended) LinkRow(tr(R.string.once_row), action = true) { open = false; c.once.open(p) }
                 LinkRow(tr(R.string.device_sync_forget), value = tr(R.string.device_sync_forget_detail, p.name), action = true) { control.forget(p) }
             }
         }
@@ -496,8 +504,13 @@ val speakersTvsBrowserIndex: List<SettingEntry> by lazy {
             SettingEntry(page, sync, tr(R.string.device_sync_pair), syncWords + " " + tr(R.string.device_sync_scan)),
             // In the devices' sheet, and in Pair a device's sheet.
             SettingEntry(page, sync, tr(R.string.device_sync_forget), syncWords + " " + tr(R.string.cn_paired_keywords)),
+            SettingEntry(page, sync, tr(R.string.once_row), listOf(syncWords, LAST_FM, tr(R.string.spotify)).joinToString(" ")),
+            // In the sheet that row opens.
+            SettingEntry(page, sync, tr(R.string.once_settings), syncWords + " " + tr(R.string.once_row)),
             SettingEntry(page, sync, tr(R.string.device_sync_type), syncWords + " " + tr(R.string.address) + " " + tr(R.string.pairing_code)),
             SettingEntry(page, sync, tr(R.string.device_sync_look), syncWords + " " + tr(R.string.device_sync_look_info)),
+            // The row shows only with a device paired, so the search finds it only then (round 3, A16: it led to nothing).
+            SettingEntry(page, sync, tr(R.string.live_view), syncWords + " " + tr(R.string.live_view_keywords), needsPairedDevice = true),
         )
     }
 }

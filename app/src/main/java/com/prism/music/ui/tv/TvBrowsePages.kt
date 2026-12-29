@@ -18,6 +18,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.prism.music.R
+import com.prism.music.data.friendlyMessage
 import com.prism.music.data.innertube.SearchRank
 import com.prism.music.data.model.BrowseItem
 import com.prism.music.data.innertube.SearchFilter
@@ -69,13 +70,27 @@ fun TvSearchPlace(nav: TvNav) {
     var typing by remember { mutableStateOf(false) }
     val recent = remember { mutableStateListOf<String>().apply { addAll(TvSearchHistory.shown(context)) } }
     var result by remember { mutableStateOf<TopSearch?>(null) }
-    LaunchedEffect(query) {
-        if (query.isBlank()) { result = null; return@LaunchedEffect }
+    // Which text [result] (or [failed]) answers: the one before it stays up while the next is asked.
+    var answered by remember { mutableStateOf("") }
+    var failed by remember { mutableStateOf<String?>(null) }
+    var submitted by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    // Sent again as well: a search that failed is asked again.
+    LaunchedEffect(query, submitted) {
+        if (query.isBlank()) { result = null; failed = null; return@LaunchedEffect }
         delay(TYPE_PAUSE_MS)
         val taste = runCatching { c.taste.searchTaste() }.getOrDefault(SearchRank.Taste.NONE)
-        result = runCatching { withContext(Dispatchers.Default) { c.ytm.searchTop(query.trim(), taste) } }.getOrNull() ?: result
+        try {
+            result = withContext(Dispatchers.Default) { c.ytm.searchTop(query.trim(), taste) }
+            failed = null
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Never the last search's results under this one.
+            result = null
+            failed = e.friendlyMessage()
+        }
+        answered = query
     }
-    var submitted by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val submit: (String) -> Unit = { q ->
         query = q; typing = false; submitted++
         TvSearchHistory.add(context, q)
@@ -115,6 +130,8 @@ fun TvSearchPlace(nav: TvNav) {
         onSubmit = { submit(query) },
         onStopTyping = { typing = false },
         submitted = submitted,
+        current = answered == query,
+        message = failed ?: tr(R.string.no_results).takeIf { answered == query && r != null && r.top == null && songs.isEmpty() && rows.isEmpty() },
     )
 }
 
@@ -147,16 +164,20 @@ fun TvLibraryPlace(nav: TvNav) {
             TvLibraryTab.HISTORY -> recent.distinctBy { it.id }.map(::SongItem)
         }
     }
+    // Made once per change of the list, not on each redraw of the page.
+    val shown = remember(items) { items.map { it.toTvItem() } }
     val labels = listOf(tr(R.string.playlists), tr(R.string.albums), tr(R.string.artists), tr(R.string.liked_songs), tr(R.string.history))
     val settings by c.settings.flow.collectAsState()
+    val sync by c.library.syncState.collectAsState()
+    val syncError by c.library.lastError.collectAsState()
     TvLibraryScreen(
         labels, tab.ordinal, { tab = TvLibraryTab.entries[it] },
-        items.map { it.toTvItem() },
+        shown,
         onItem = { item ->
             val i = items.indexOfFirst { it.id == item.id }
             if (i >= 0) open(c, nav, items[i], items, i, labels[tab.ordinal], radio = false) { scope.launch { it() } }
         },
         // Prism's own lists and history show signed out too; an empty tab says why, and how to fill it.
-        empty = { TvLibraryEmpty(settings.isLoggedIn) { nav.go(TvRoute.Pair(signIn = true)) } },
+        empty = { TvLibraryEmpty(settings.isLoggedIn, sync, syncError) { nav.go(TvRoute.Pair(signIn = true)) } },
     )
 }

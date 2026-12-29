@@ -34,7 +34,7 @@ data class Milestone(val kind: MilestoneKind, val value: Int, val at: Long, val 
 /**
  * Milestones are read from the history each time, never stored: one pass over the plays in order. So turning a "Count
  * history from" source on or off, taking a play out of the history, or restoring a backup can't leave one that is no
- * longer true, and a first run after updating has nothing to backfill. Only what's been seen is kept ([Milestones.fresh]).
+ * longer true, and a first run after updating has nothing to backfill. Only what's been seen is kept ([MilestoneWatch]).
  */
 object Milestones {
     val SONG_PLAYS = listOf(25, 50, 100, 250, 500, 1000, 2500)
@@ -117,18 +117,11 @@ object Milestones {
     }
 
     /**
-     * The ones to tell the listener about: reached after [since] (when milestones were first looked at on this phone, so
-     * years of history don't arrive as news) and not among the [seen] keys.
+     * Whether plays that brought the total to [totalMs] (from [beforeMs]) and the songs to [songs] could have reached
+     * a milestone: the cheap check after a play, so the whole history is only read when there may be news. A song's own
+     * count, streaks and the year's artist are looked at by [com.prism.music.data.MilestoneWatch].
      */
-    fun fresh(all: List<Milestone>, since: Long, seen: Set<String>): List<Milestone> = all.filter { it.at > since && it.key !in seen }
-
-    /**
-     * Whether a play that brought a song to [songPlays] plays, the total to [totalMs] (from [beforeMs]) could have reached
-     * a milestone: the cheap check after each play, so the whole history is only read when there may be news.
-     * Streaks and the year's artist are looked at once a day instead ([com.prism.music.data.MilestoneWatch]).
-     */
-    fun mayHaveReached(songPlays: Int, beforeMs: Long, totalMs: Long, songsBefore: Int, songs: Int): Boolean =
-        songPlays in SONG_PLAYS ||
-            HOURS.any { beforeMs < it * 3_600_000L && totalMs >= it * 3_600_000L } ||
+    fun mayHaveReached(beforeMs: Long, totalMs: Long, songsBefore: Int, songs: Int): Boolean =
+        HOURS.any { beforeMs < it * 3_600_000L && totalMs >= it * 3_600_000L } ||
             SONGS.any { songsBefore < it && songs >= it }
 }

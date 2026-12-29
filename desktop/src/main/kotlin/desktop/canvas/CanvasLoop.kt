@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -104,7 +105,9 @@ fun CanvasLoop(
     var url by remember(art.url) { mutableStateOf(art.url) }
     var failed by remember(art.url) { mutableStateOf(false) }
     val clip = art.clip
-    val stream = remember(url) {
+    // How often the video was taken anew after a long pause.
+    var take by remember(art.url) { mutableIntStateOf(0) }
+    val stream = remember(url, take) {
         // B30: a loop from a music video plays only its part of the kept file, round and round.
         // FFmpeg's own decoder: loops are short and small, and Windows' decoder has only a few sessions to give (a music
         // video playing beside a canvas keeps one; loops opened one after another kept the GPU's sessions busy in tests).
@@ -114,7 +117,7 @@ fun CanvasLoop(
     // A loop's black bars stay out of the picture, and its crop follows the scene playing (the phone's cropTransform).
     val bars = remember(clip) { clip?.bars?.takeIf { it.any }?.let { floatArrayOf(it.left, it.top, it.right, it.bottom) } }
     val focusAt: ((Long) -> Float)? = remember(clip) { clip?.let { c -> { ms: Long -> c.cropAt(c.startMs + ms.coerceAtLeast(0) % c.lengthMs.coerceAtLeast(1)) } } }
-    DisposableEffect(stream) { onDispose { stream.close() } }
+    DisposableEffect(stream) { CanvasLoopStats.stream = stream; onDispose { stream.close() } }
     val ready by rememberUpdatedState(onReady)
     // The square picture failed (a link gone): the upright one, else the still cover stays.
     LaunchedEffect(stream) {
@@ -126,13 +129,21 @@ fun CanvasLoop(
         }
     }
     var pausedLong by remember { mutableStateOf(false) }
+    // The video that sat through a long pause. Its link or its decoder may not have outlasted it (and nothing would say
+    // so), so play takes a new one, the still cover showing until its first frame. A song that changed during the pause
+    // already has a new one.
+    var rested by remember { mutableStateOf<VideoStream?>(null) }
+    val current by rememberUpdatedState(stream)
     LaunchedEffect(isPlaying) {
+        if (isPlaying && rested === current) take++
+        if (isPlaying) rested = null
         pausedLong = false
         if (!isPlaying) { delay(PAUSED_HOLD_MS); pausedLong = true }
     }
+    LaunchedEffect(isPlaying, stream) { if (!isPlaying) { delay(PAUSED_HOLD_MS); rested = stream } }
     val moving = canvasMoves(shown = !hidden(), hold = hold, reduceMotion = settings.reduceMotion, pausedLong = pausedLong)
-    val clock = remember(art.url) { LoopClock() }
-    val picture = rememberVideoPicture(stream, clock::timeMs, running = moving)
+    val clock = remember(art.url, take) { LoopClock() }
+    val picture = rememberVideoPicture(stream, clock::timeMs, running = moving, seen = !hidden())
     // Held: the clock stops and nothing more is decoded once a frame is up (a first frame is still decoded to show).
     LaunchedEffect(moving, picture.ready) {
         if (moving) clock.run() else clock.hold()
@@ -182,4 +193,6 @@ fun clipPart(clip: com.prism.music.data.canvas.VideoClip): LongRange {
 /** What went wrong with the last canvas that couldn't play (diagnostics, tests). */
 object CanvasLoopStats {
     @Volatile var lastError: String? = null
+    /** The video of the loop opened last (tests). */
+    @Volatile internal var stream: VideoStream? = null
 }

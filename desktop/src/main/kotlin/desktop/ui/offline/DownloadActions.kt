@@ -4,7 +4,9 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import com.prism.music.R
@@ -57,7 +59,10 @@ fun DownloadListButton(songs: List<Song>, playlistId: String?, tag: String) {
     if (wanted.isEmpty()) return
     val all by offline.downloads.downloads.collectAsState()
     val skips by offline.downloads.skips.collectAsState()
-    val allHere = com.prism.music.download.PlaylistDownloads.allDownloaded(wanted, skips, emptyMap()) { all[it]?.state == DownloadState.DONE }
+    // Progress steps change [all] all the time: only a change of the yes or no redraws the button.
+    val allHere by remember(wanted) {
+        derivedStateOf { com.prism.music.download.PlaylistDownloads.allDownloaded(wanted, skips, emptyMap()) { all[it]?.state == DownloadState.DONE } }
+    }
     SecondaryActionButton(
         label = tr(if (allHere) R.string.remove_downloads else R.string.download),
         icon = PrismIcons.named("Download", filled = allHere),

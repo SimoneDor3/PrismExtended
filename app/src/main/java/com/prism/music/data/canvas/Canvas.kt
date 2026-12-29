@@ -43,11 +43,21 @@ data class CanvasArtwork(
  */
 internal fun String.normalizeForMatch(): String =
     Normalizer.normalize(this, Normalizer.Form.NFD)
-        .replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
+        .replace(MARKS, "")
         .lowercase(Locale.ROOT)
-        .replace(Regex("[^\\p{L}\\p{N}\\s]"), " ")
-        .replace(Regex("\\s+"), " ")
+        .replace(PUNCTUATION, " ")
+        .replace(SPACES, " ")
         .trim()
+
+// Compiled once: matching runs them for every hit and every index entry.
+private val MARKS = Regex("\\p{InCombiningDiacriticalMarks}+")
+private val PUNCTUATION = Regex("[^\\p{L}\\p{N}\\s]")
+private val SPACES = Regex("\\s+")
+private val LATIN_OR_DIGIT = Regex("[a-z0-9]")
+private val TITLE_NOISE = Regex(
+    "\\((?:from|official|lyrical|video|audio|feat\\.?|ft\\.?)[^)]*\\)|\\[[^]]*]|\\b(?:official (?:video|audio|music video)|lyrical|4k video)\\b",
+    RegexOption.IGNORE_CASE,
+)
 
 private val ARTIST_SEPARATORS = Regex(
     "(?:\\s*,\\s*|\\s*&\\s*|\\s+×\\s+|\\s+x\\s+|\\bfeat\\.?\\b|\\bft\\.?\\b|\\bfeaturing\\b|\\bwith\\b)",
@@ -148,10 +158,19 @@ class CanvasRepository(private val http: OkHttpClient) {
     @Serializable
     private data class Entry(val art: CanvasArtwork? = null, val hadAlbum: Boolean = false, val at: Long = 0, val album: String? = null, val v: Int = 0)
 
-    private val cache = object : LinkedHashMap<String, Entry>(64, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Entry>) =
-            size > MAX_ENTRIES && !isSaved(eldest.key, eldest.value)
+    private val cache = LinkedHashMap<String, Entry>(64, 0.75f, true)
+
+    /** Keeps the index within [MAX_ENTRIES]: the least recently used go, past any saved ones (they never do), never [newest]. */
+    private fun trim(newest: String? = null) {
+        val oldest = cache.entries.iterator()
+        while (cache.size > MAX_ENTRIES && oldest.hasNext()) {
+            val e = oldest.next()
+            if (e.key != newest && !isSaved(e.key, e.value)) oldest.remove()
+        }
     }
+
+    internal val indexSize: Int get() = synchronized(cache) { cache.size }
+
     /**
      * Lookups under way, one per song: the player and a background save asking for the same song share one. (A single
      * lock over every lookup made the player's wait behind a whole album's, or every download's, so the songs it came
@@ -172,6 +191,7 @@ class CanvasRepository(private val http: OkHttpClient) {
             val now = System.currentTimeMillis()
             synchronized(cache) {
                 stored.forEach { (id, e) -> if (id !in cache && (isSaved(id, e) || !e.stale(now))) cache[id] = e }
+                trim()
             }
         }
     }
@@ -193,26 +213,30 @@ class CanvasRepository(private val http: OkHttpClient) {
         }
     }
 
+    /** Set when a source of the lookup on this thread didn't answer: its "nothing" is then not to be remembered. */
+    private val unanswered = ThreadLocal<Boolean>()
+
     private fun get(url: String, headers: Map<String, String> = emptyMap()): String? = runCatching {
         val b = Request.Builder().url(url).header("User-Agent", UA)
         headers.forEach { (k, v) -> b.header(k, v) }
-        http.newCall(b.build()).execute().use { if (it.isSuccessful) it.body.string() else null }
-    }.getOrNull()
+        http.newCall(b.build()).execute().use {
+            // "Too many requests" or a server's own trouble says nothing about the song; a 404 does.
+            if (it.code == 408 || it.code == 429 || it.code >= 500) unanswered.set(true)
+            if (it.isSuccessful) it.body.string() else null
+        }
+    }.onFailure { unanswered.set(true) }.getOrNull()
 
     private fun parse(text: String?): JsonElement? = text?.let { runCatching { InnerTube.json.parseToJsonElement(it) }.getOrNull() }
     private fun JsonElement?.f(key: String): JsonElement? = (this as? JsonObject)?.get(key)
 
-    private fun String.cleaned(): String = replace(
-        Regex("\\((?:from|official|lyrical|video|audio|feat\\.?|ft\\.?)[^)]*\\)|\\[[^]]*]|\\b(?:official (?:video|audio|music video)|lyrical|4k video)\\b", RegexOption.IGNORE_CASE),
-        " ",
-    ).substringBefore(" | ").replace(Regex("\\s+"), " ").trim().ifBlank { this }
+    private fun String.cleaned(): String = replace(TITLE_NOISE, " ").substringBefore(" | ").replace(SPACES, " ").trim().ifBlank { this }
 
     /**
      * A lookup made before non-Latin titles and artists could be matched ([MATCHING]), for a song with one: the old rules
      * reduced its title or artist to nothing, which "matched" other songs' clips (#58). It's asked again, saved or not.
      */
     private fun Entry.suspect(song: Song) = v < MATCHING && (latinless(song.title) || latinless(song.primaryArtist))
-    private fun latinless(s: String) = !Regex("[a-z0-9]").containsMatchIn(Normalizer.normalize(s, Normalizer.Form.NFD).lowercase(Locale.ROOT))
+    private fun latinless(s: String) = !LATIN_OR_DIGIT.containsMatchIn(Normalizer.normalize(s, Normalizer.Form.NFD).lowercase(Locale.ROOT))
     private fun entry(song: Song): Entry? = cache[song.id]?.takeIf { !it.suspect(song) }
 
     /**
@@ -288,18 +312,23 @@ class CanvasRepository(private val http: OkHttpClient) {
         val title = song.title.cleaned()
         val artist = song.primaryArtist.cleaned()
         if (title.isBlank() || artist.isBlank()) return null
-        val found = withContext(Dispatchers.IO) {
+        val (found, answered) = withContext(Dispatchers.IO) {
+            unanswered.set(false)
             listOf<() -> CanvasArtwork?>(
                 { apple(title, artist, album) },
                 { tidal(title, artist, album) },
                 { community(title, artist, album) },
                 { applePage(artist, album ?: title) },
-            ).firstNotNullOfOrNull { source -> runCatching { source() }.getOrNull() }
+            ).firstNotNullOfOrNull { source -> runCatching { source() }.getOrNull() } to (unanswered.get() != true)
         }
         synchronized(cache) {
             // Offline or a source hiccup: keep the clip we already knew rather than forgetting it.
             val known = entry(song)?.art
-            if (found != null || known == null) cache[song.id] = Entry(found, album != null, now, albumKey(song), MATCHING)
+            // Without an answer from every source, "nothing" isn't remembered: the next play asks again.
+            if (found != null || (known == null && answered)) {
+                cache[song.id] = Entry(found, album != null, now, albumKey(song), MATCHING)
+                trim(song.id)
+            }
         }
         scheduleWrite()
         return found ?: synchronized(cache) { entry(song)?.art }
@@ -364,7 +393,7 @@ class CanvasRepository(private val http: OkHttpClient) {
         .any { name.lowercase(Locale.ROOT).contains(it) }
 
     private fun apple(title: String, artist: String, album: String?): CanvasArtwork? {
-        val bearer = appleToken() ?: return null
+        val bearer = appleToken() ?: run { unanswered.set(true); return null }
         val headers = mapOf("Authorization" to "Bearer $bearer", "Origin" to "https://music.apple.com", "Referer" to "https://music.apple.com/")
         val term = buildString {
             append(artist).append(' ').append(title)
@@ -442,7 +471,14 @@ class CanvasRepository(private val http: OkHttpClient) {
 
     // ------------------------------------------------------------ Community index
 
-    @Volatile private var manifest: List<CanvasArtwork> = emptyList()
+    /** A community entry with what it is matched by, worked out once when the index is read. */
+    private class Listed(val art: CanvasArtwork) {
+        val title = art.title!!.normalizeForMatch()
+        val artists = splitArtists(art.artist!!)
+        val album = art.album?.normalizeForMatch().orEmpty()
+    }
+
+    @Volatile private var manifest: List<Listed> = emptyList()
     @Volatile private var manifestAt = 0L
 
     @Synchronized
@@ -453,21 +489,22 @@ class CanvasRepository(private val http: OkHttpClient) {
             val items = parse(get("https://vivimusicanvas.mkmdevilmi.workers.dev/canvas.json")).f("items") as? JsonArray
             items?.mapNotNull { i ->
                 CanvasArtwork(i.str("url") ?: return@mapNotNull null, title = i.str("song") ?: return@mapNotNull null, artist = i.str("artist") ?: return@mapNotNull null, album = i.str("album"))
-            }?.takeIf { it.isNotEmpty() }?.let { manifest = it }
+            }?.takeIf { it.isNotEmpty() }?.let { read -> manifest = read.map(::Listed) }
         }
+        if (manifest.isEmpty()) unanswered.set(true)
         val t = title.normalizeForMatch()
         val a = artist.normalizeForMatch()
         val al = album?.normalizeForMatch()
         if (t.isBlank() || a.isBlank()) return null
         val wanted = splitArtists(artist)
         return manifest.firstOrNull { e ->
-            val s = e.title!!.normalizeForMatch()
-            val l = e.album?.normalizeForMatch().orEmpty()
+            val s = e.title
+            val l = e.album
             // The same title (give or take a trailing "(Remastered)"-style word run) by the same artist: substrings
             // matched any song whose title held another's ("Love" in "Love Is Lonely").
             s.isNotBlank() && (s == t || t.startsWith("$s ") || s.startsWith("$t ")) &&
-                splitArtists(e.artist!!).let { credited -> wanted.isNotEmpty() && wanted.any { w -> credited.any { it == w } } } &&
+                wanted.isNotEmpty() && wanted.any { w -> e.artists.any { it == w } } &&
                 (l.isBlank() || al.isNullOrBlank() || l == al)
-        }
+        }?.art
     }
 }

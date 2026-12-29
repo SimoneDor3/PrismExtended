@@ -14,6 +14,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -92,7 +93,10 @@ fun SpotifyPage(spotify: DesktopSpotify, copy: (String) -> Unit, openLink: (Stri
 
 @Composable
 private fun SetUp(spotify: DesktopSpotify, connection: DesktopSpotify.Connection, copy: (String) -> Unit, openLink: (String) -> Boolean) {
-    var clientId by remember { mutableStateOf(spotify.store.clientId) }
+    var clientId by remember { mutableStateOf(spotify.opened.value?.clientId ?: spotify.store.clientId) }
+    // The card's "Sign in" with this page open already: its Client ID goes in here too.
+    val fromPhone by spotify.opened.collectAsState()
+    LaunchedEffect(fromPhone) { fromPhone?.clientId?.let { clientId = it } }
     val valid = SpotifyOAuth.validClientId(clientId)
     val reconnect = connection == DesktopSpotify.Connection.Revoked && !spotify.bySession
     Group(tr(R.string.spot_set_up), info = tr(R.string.spot_set_up_info) + "\n\n" + tr(R.string.d_spot_about)) {

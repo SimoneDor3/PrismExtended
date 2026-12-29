@@ -58,7 +58,7 @@ class TvLyricsFollowAfterPickTest {
                 val current = tvCurrentLine(lines, clock)
                 observedCurrent = current
                 CompositionLocalProvider(LocalTvFocusMemory provides memory, LocalTvScreen provides "lyrics") {
-                    TvLyricsPlace(now, lines, current, clock, loading = false, unavailable = false, source = null, accent = null) { ms ->
+                    TvLyricsPlace(now, lines, current, clock, loading = false, unavailable = false, source = null) { ms ->
                         seekPos = ms
                         jumps++
                     }

@@ -137,6 +137,19 @@ class HandoffDesktopTest {
         assertNull(phone.shown)
     }
 
+    /** Shuffled, the phone goes on in the order it played here, and can go back through it. */
+    @Test
+    fun shuffledThePlayOrderGoesAlong() {
+        val queue = List(5) { songs[0].copy(id = "$it".repeat(11)) }
+        fun sent(s: PlayerState) = DesktopHandoff(FakePlayer(s), pairings, "", home = { null }).snapshot()!!.cleaned()!!
+        val order = listOf(3, 1, 4, 0, 2)
+        val shuffled = sent(PlayerState(queue = queue, index = 1, shuffle = true, order = order))
+        assertEquals(order, shuffled.order)
+        assertTrue(shuffled.shuffle)
+        assertEquals(queue[1].id, shuffled.songs[shuffled.index].id)
+        assertEquals(emptyList<Int>(), sent(PlayerState(queue = queue, index = 1)).order)
+    }
+
     @Test
     fun theComputerBringsWhatAPhonePlaysHere() {
         val phone = Phone("Test Pixel")

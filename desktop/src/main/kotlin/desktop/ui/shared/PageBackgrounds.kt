@@ -137,7 +137,7 @@ private fun SolidPageInk(solid: Color?, content: @Composable () -> Unit) {
             val dark = solidIsDark(solid)
             val colors = parts?.let { p ->
                 val t = p.theme
-                desktopColorsOf(ThemeColors(scheme, t.whiteAccent, t.light, t.white, dark, t.contrast, null), p.seed)
+                desktopColorsOf(ThemeColors(scheme, t.light, t.white, dark, t.contrast, null), p.seed)
             } ?: baseColors.copy(material = scheme)
             colors to dark
         }

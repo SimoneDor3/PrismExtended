@@ -76,7 +76,7 @@ class TvVideoLyricsTest {
                         // As TvVideoLyrics: its own Back first (the lyrics' come after it, so go before it).
                         androidx.activity.compose.BackHandler { open = false }
                         CompositionLocalProvider(LocalTvScreen provides "video/lyrics") {
-                            TvLyricsPlace(now, lines, 2, remember { mutableLongStateOf(8_500L) }, loading = false, unavailable = false, source = null, accent = null, overVideo = true) {}
+                            TvLyricsPlace(now, lines, 2, remember { mutableLongStateOf(8_500L) }, loading = false, unavailable = false, source = null, overVideo = true) {}
                         }
                     },
                 ) { Box(Modifier.fillMaxSize().testTag("the video")) }
@@ -113,7 +113,7 @@ class TvVideoLyricsTest {
         compose.setContent {
             TvTheme(AppSettings()) {
                 CompositionLocalProvider(LocalTvFocusMemory provides remember { TvFocusMemory() }, LocalTvScreen provides "lyrics") {
-                    TvLyricsPlace(now, lines, 2, remember { mutableLongStateOf(8_500L) }, loading = false, unavailable = false, source = null, accent = null) {}
+                    TvLyricsPlace(now, lines, 2, remember { mutableLongStateOf(8_500L) }, loading = false, unavailable = false, source = null) {}
                 }
             }
         }
@@ -128,7 +128,7 @@ class TvVideoLyricsTest {
             TvTheme(AppSettings()) {
                 CompositionLocalProvider(LocalTvFocusMemory provides remember { TvFocusMemory() }, LocalTvScreen provides "sing") {
                     TvLyricsPlace(
-                        now, lines, 2, remember { mutableLongStateOf(8_500L) }, loading = false, unavailable = false, source = null, accent = null,
+                        now, lines, 2, remember { mutableLongStateOf(8_500L) }, loading = false, unavailable = false, source = null,
                         status = "Getting this song ready",
                         buttons = { com.prism.music.ui.tv.TvButton("Key −", { lower++ }, Modifier.testTag("keydown")) },
                     ) {}

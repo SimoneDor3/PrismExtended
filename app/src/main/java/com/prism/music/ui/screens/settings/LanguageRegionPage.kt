@@ -65,6 +65,10 @@ val languageRegionIndex: List<SettingEntry> by lazy {
 private fun countryName(code: String): String =
     java.util.Locale("", code).displayCountry.takeIf { it.isNotBlank() && it != code } ?: code
 
+/** Automatic, the United States, then the rest by name as the language orders it (accented first letters not after Z). */
+internal fun countryChoices(): List<String> = listOf("", "US") +
+    java.util.Locale.getISOCountries().filter { it != "US" }.sortedWith(compareBy(java.text.Collator.getInstance()) { countryName(it) })
+
 /**
  * The page itself, on plain values (drawn in tests and previews without the app behind it). [language]: the picked
  * language's tag or [AppLanguage.PHONE]; [country]: the stored content country, blank for Automatic.
@@ -81,7 +85,8 @@ internal fun LanguageRegionContent(
     onSearch: (() -> Unit)? = null,
 ) {
     // The phone's own first language, named in itself: whole for the sheet ("Deutsch (Österreich)"), short for the row.
-    val phoneLocale = remember { android.content.res.Resources.getSystem().configuration.locales[0] }
+    val here = LocalContext.current
+    val phoneLocale = remember { AppLanguage.phoneLocale(here) }
     val phoneLanguage = remember { phoneLocale.getDisplayName(phoneLocale).replaceFirstChar { it.titlecase() } }
     val phoneLanguageShort = remember { phoneLocale.getDisplayLanguage(phoneLocale).replaceFirstChar { it.titlecase() }.ifBlank { phoneLanguage } }
     // By each language's own name, as the phone's own language list does ("Deutsch", "Español", "日本語"…).
@@ -92,9 +97,7 @@ internal fun LanguageRegionContent(
     val phoneCountry = java.util.Locale.getDefault().country
     val automatic = tr(R.string.automatic_3, if (phoneCountry.isBlank()) tr(R.string.united_states) else countryName(phoneCountry))
     // Automatic, then the United States (where YouTube Music has everything), then every country by name.
-    val countries = remember {
-        listOf("", "US") + java.util.Locale.getISOCountries().filter { it != "US" }.sortedBy { countryName(it) }
-    }
+    val countries = remember { countryChoices() }
     val countryLabel: (String) -> String = { code ->
         when (code) { "" -> tr(R.string.automatic_follow_the_phone); "US" -> tr(R.string.united_states); else -> countryName(code) }
     }

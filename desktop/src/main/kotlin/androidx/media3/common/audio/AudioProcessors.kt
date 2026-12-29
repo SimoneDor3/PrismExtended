@@ -12,12 +12,6 @@ import java.nio.ByteOrder
 interface AudioProcessor {
     /** A PCM format: rate, channels and Media3's encoding number (androidx.media3.common.C). */
     data class AudioFormat(val sampleRate: Int, val channelCount: Int, val encoding: Int) {
-        val bytesPerFrame: Int get() = if (encoding == NOT_SET.encoding) -1 else channelCount * when (encoding) {
-            androidx.media3.common.C.ENCODING_PCM_16BIT -> 2
-            androidx.media3.common.C.ENCODING_PCM_FLOAT -> 4
-            else -> 4
-        }
-
         companion object {
             @JvmField val NOT_SET = AudioFormat(-1, -1, -1)
         }
@@ -27,8 +21,6 @@ interface AudioProcessor {
     class StreamMetadata(val periodUid: Any? = null, val positionOffsetUs: Long = androidx.media3.common.C.TIME_UNSET) {
         companion object { @JvmField val DEFAULT = StreamMetadata() }
     }
-
-    class UnhandledAudioFormatException(format: AudioFormat) : Exception("Unhandled input format: $format")
 
     fun configure(inputAudioFormat: AudioFormat): AudioFormat
     fun isActive(): Boolean
@@ -104,8 +96,6 @@ abstract class BaseAudioProcessor : AudioProcessor {
         outputBuffer = buffer
         return buffer
     }
-
-    protected fun hasPendingOutput(): Boolean = outputBuffer.hasRemaining()
 
     protected open fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat = AudioProcessor.AudioFormat.NOT_SET
     protected open fun onQueueEndOfStream() {}

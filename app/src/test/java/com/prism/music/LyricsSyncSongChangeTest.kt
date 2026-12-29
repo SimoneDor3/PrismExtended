@@ -119,6 +119,30 @@ class LyricsSyncSongChangeTest {
         compose.onNodeWithTag("lrclibShareScreen").assertDoesNotExist()
     }
 
+    /** 1.9.1 audit (B16): saved after the next song had started, the old offset stayed and shifted the new timings. */
+    @Test fun savingWhileAnotherSongPlaysDropsTheSyncedSongsOffset() {
+        c.lyricOffsets.edit().putLong(first.id, 500L).putLong(second.id, 700L).commit()
+        playing(first)
+        var dismissed = false
+        compose.setContent {
+            PrismTheme(AppSettings(), artworkColor = null) {
+                CompositionLocalProvider(LocalContainer provides c) {
+                    LyricsSyncDialog(first, stateFor(first, "one", "two")) { dismissed = true }
+                }
+            }
+        }
+        compose.onNodeWithTag("syncTapButton").performClick()
+        compose.onNodeWithText("Review").performClick()
+        playing(second)
+        compose.onNodeWithTag("syncSaveButton").performClick()
+        compose.waitUntil(5_000L) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            dismissed
+        }
+        assertFalse(c.lyricOffsets.contains(first.id))
+        assertTrue("the song playing keeps its own", c.lyricOffsets.contains(second.id))
+    }
+
     @Test fun hasUnsavedTapsDecisionLogic() {
         val fresh = LyricsSyncSession.fromPlainText("one\ntwo")
         assertFalse(hasUnsavedTaps(fresh, hasUnsavedChanges = false))

@@ -23,6 +23,8 @@ import java.util.Locale
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = android.app.Application::class)
 class RewindTextTest {
+    companion object { @org.junit.BeforeClass @JvmStatic fun englishLabels() = EnglishLabels.read() }
+
     private val before = Locale.getDefault()
     @Before fun fresh() { Strings.resources = null; Locale.setDefault(Locale.US) }
     @After fun back() { Strings.resources = null; Locale.setDefault(before) }

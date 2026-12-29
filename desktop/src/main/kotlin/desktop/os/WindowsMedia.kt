@@ -23,7 +23,7 @@ import javax.swing.SwingUtilities
  * goes straight into [PlayerController], whose calls never block. On other systems, or if anything fails, it does
  * nothing (and says why once on stderr).
  */
-class WindowsMedia private constructor(private val player: PlayerController) : AutoCloseable {
+class WindowsMedia private constructor(private val player: PlayerController, private val first: (MediaButton) -> Boolean) : AutoCloseable {
     private val thread = Executors.newSingleThreadExecutor { r -> Thread(r, "prism-media-session").apply { isDaemon = true } }
     private val scope = CoroutineScope(SupervisorJob() + thread.asCoroutineDispatcher())
     @Volatile private var closed = false
@@ -38,7 +38,7 @@ class WindowsMedia private constructor(private val player: PlayerController) : A
         roInitialized = hr == WinRt.S_OK || hr == WinRt.S_FALSE
         val hwnd = sessionWindow() ?: return@launch // closed meanwhile
         val smtc = Smtc.forWindow(hwnd).also { this@WindowsMedia.smtc = it }
-        smtc.onButton { player.onMediaButton(it) }
+        smtc.onButton { if (!first(it)) player.onMediaButton(it) }
         smtc.onSeek { player.seekTo(it) }
         val sync = MediaSessionSync(smtc)
         player.state.collect { state ->
@@ -92,11 +92,11 @@ class WindowsMedia private constructor(private val player: PlayerController) : A
 
         val isWindows: Boolean = System.getProperty("os.name").orEmpty().startsWith("Windows")
 
-        /** Starts the session for [player]; null (and nothing done) off Windows or with `-Dprism.mediaSession=off`. */
-        fun start(player: PlayerController): WindowsMedia? {
+        /** Starts the session for [player]; [first] may take a button before it (the phone's, desktop.ui.live). Null (and nothing done) off Windows or with `-Dprism.mediaSession=off`. */
+        fun start(player: PlayerController, first: (MediaButton) -> Boolean = { false }): WindowsMedia? {
             if (!isWindows || System.getProperty("prism.mediaSession") == "off") return null
             return try {
-                WindowsMedia(player).also { it.begin() }
+                WindowsMedia(player, first).also { it.begin() }
             } catch (t: Throwable) {
                 logOnce("start", t)
                 null

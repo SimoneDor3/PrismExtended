@@ -68,6 +68,26 @@ class PlaylistMirrorPhoneTest : ListeningPageHarness(SettingsPageId.ACCOUNTS_SHA
         assertEquals(tr(R.string.mirror_signed_out), valueOf(title))
     }
 
+    /** Right after the start, before Spotify's saved lists were read: its playlists aren't copied to the YouTube account. */
+    @Test fun spotifysPlaylistsAreLeftOutFromTheVeryStart() {
+        val app = container.app
+        val dir = java.io.File(app.filesDir, com.prism.music.data.spotify.Spotify.DIR).apply { mkdirs() }
+        val file = java.io.File(dir, "playlists.json")
+        val prefs = app.getSharedPreferences(com.prism.music.data.spotify.SpotifyStore.PREFS, android.content.Context.MODE_PRIVATE)
+        val saved = com.prism.music.data.spotify.PlaylistMirror(
+            listOf(com.prism.music.data.spotify.MirroredPlaylist(com.prism.music.data.spotify.SpotifyPlaylist("sp1", "Made up", "me"), prismId = "PRISM_made_up")),
+        )
+        file.writeText(kotlinx.serialization.json.Json.encodeToString(com.prism.music.data.spotify.PlaylistMirror.serializer(), saved))
+        prefs.edit().putBoolean("on_playlists", true).commit()
+        try {
+            assertTrue(container.mirrorLeavesOut("PRISM_made_up"))
+            assertFalse(container.mirrorLeavesOut("PRISM_other"))
+        } finally {
+            file.delete()
+            prefs.edit().remove("on_playlists").commit()
+        }
+    }
+
     @Test fun theQuestionIsAskedOnceAndOnlyWhenItMeansSomething() {
         val m = container.playlistMirror
         assertFalse("signed out", m.ask())

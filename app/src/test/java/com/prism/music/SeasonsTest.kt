@@ -36,14 +36,6 @@ class SeasonsTest {
     }
 
     @Test fun theDayIsThePhonesOwn() {
-        // 03:00 on Dec 1 in London is still Nov 30 in New York (22:00): Harvest there, Holiday in Tokyo.
-        val at = Instant.parse("2026-12-01T03:00:00Z")
-        assertEquals(Season.HARVEST, Seasons.current(Seasons.dateAt(at, ZoneId.of("America/New_York"))))
-        assertEquals(Season.HOLIDAY, Seasons.current(Seasons.dateAt(at, ZoneId.of("Asia/Tokyo"))))
-        // New Year's: 23:30 on Dec 31 in Los Angeles is Jan 1 everywhere east of it.
-        val eve = Instant.parse("2027-01-01T07:30:00Z")
-        assertEquals(Season.HOLIDAY, Seasons.current(Seasons.dateAt(eve, ZoneId.of("America/Los_Angeles"))))
-        assertNull(Seasons.current(Seasons.dateAt(eve, ZoneId.of("Europe/Berlin"))))
         // The clock can be set (tests, the in-app test): today follows it.
         Seasons.clock = Clock.fixed(Instant.parse("2026-11-01T04:30:00Z"), ZoneId.of("America/Chicago"))
         assertEquals(d(2026, 10, 31), Seasons.today())

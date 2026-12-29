@@ -2,10 +2,8 @@ package com.prism.music
 
 import com.prism.music.data.prefs.CanvasKinds
 import com.prism.music.data.prefs.CanvasStored
-import com.prism.music.data.prefs.LyricsAlign
 import com.prism.music.ui.screens.settings.CoverAnimation
 import com.prism.music.ui.screens.settings.EdgeToEdge
-import com.prism.music.ui.screens.settings.LineOnPlayer
 import com.prism.music.ui.screens.settings.PanelChip
 import com.prism.music.ui.screens.settings.QueueChip
 import com.prism.music.ui.screens.settings.VideoControls
@@ -86,10 +84,8 @@ class PlayerMergeTest {
         val fourth = VideoControls.toMerged(false to true)
         assertEquals(VideoControls.BUTTONS_WAIT, fourth)
         assertEquals(false to true, fourth.toStored())
-        // It is only offered while it is the one stored; the plan's three always are.
-        val three = listOf(VideoControls.ALWAYS, VideoControls.HIDE_CONTROLS, VideoControls.HIDE_CONTROLS_AND_BUTTONS)
-        for (now in three) assertEquals(three, VideoControls.choices(now))
-        assertEquals(three + fourth, VideoControls.choices(fourth))
+        // #854: all four are offered, whichever is stored (PlayerPageTest has it on the page).
+        assertEquals(4, VideoControls.entries.size)
     }
 
     @Test fun theQueueChipsAreTheFiveSwitches() {
@@ -105,13 +101,5 @@ class PlayerMergeTest {
         assertEquals(8, all.size)
         for (stored in all) assertEquals("$stored", stored, PanelChip.toStored(PanelChip.toMerged(stored)))
         assertEquals(8, all.map { PanelChip.toMerged(it) }.toSet().size)
-    }
-
-    @Test fun theLineOnThePlayerIsOnePickOfAlignmentAndLines() {
-        val stored = LyricsAlign.entries.flatMap { a -> bools.map { a to it } }
-        assertEquals(4, stored.size)
-        for (s in stored) assertEquals("$s", s, LineOnPlayer.toMerged(s).toStored())
-        assertEquals(LineOnPlayer.all.toSet(), stored.map { LineOnPlayer.toMerged(it) }.toSet())
-        assertTrue(LineOnPlayer.all.all { it.lines in 1..2 })
     }
 }

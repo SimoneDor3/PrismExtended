@@ -22,7 +22,7 @@ import org.robolectric.annotation.Config
  * while B's is looked up, so A's player is parked still holding A's clip; B's canvas then takes that same player. When
  * B's new video view gets the player, the player draws A's frame onto it and says "first frame rendered"; that word
  * reaches the app after B's clip was set, so [CanvasPlayer]'s check (the player's current item is B) lets it through, and
- * A's frame is kept as B's restart picture ([RestartCover]), shown at each of B's restarts.
+ * A's frame was kept as B's restart picture, shown at each of B's restarts.
  *
  * A parked player handed out for another clip must therefore hold nothing of the clip before: stopped, so it can draw
  * no frame of it (and send no word about one) once it has a surface again.

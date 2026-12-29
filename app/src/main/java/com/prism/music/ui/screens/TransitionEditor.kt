@@ -200,7 +200,7 @@ fun TransitionEditorScreen(pair: TransitionPair, onClose: () -> Unit) {
         val unmeasured = listOf(pair.from, pair.to).filter { !c.waves.has(it.id) || c.mixTempo.cached(it.id) == null }
         if (unmeasured.isEmpty()) return@LaunchedEffect
         val metered = context.getSystemService(android.net.ConnectivityManager::class.java)?.isActiveNetworkMetered != false
-        val network = measureAsk > 0 || c.settings.current.mix.tempoOnCellular || !metered
+        val network = !c.network.isOfflineMode() && (measureAsk > 0 || c.settings.current.mix.tempoOnCellular || !metered)
         measuring = true
         for (s in unmeasured) runCatching { c.mixTempo.measure(s.id, network = network, edges = true, key = true, wave = true) }
         measuring = false

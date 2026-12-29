@@ -47,6 +47,19 @@ class FrostRenderTest {
         return bmp
     }
 
+    /** "Pure black" is for dark pages: by day the picture's colors still carry down the page. */
+    @Test
+    fun pureBlackLeavesLightPagesTheirColors() {
+        val frost = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF3060C0.toInt()) }
+        val palette = ArtPalette(Color(0xFFD03030), Color(0xFF3060C0))
+        fun page(pureBlack: Boolean) = Bitmap.createBitmap(120, 300, Bitmap.Config.ARGB_8888).also { bmp ->
+            CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(bmp.asImageBitmap()), Size(120f, 300f)) {
+                drawFrostedBackdrop(frost.asImageBitmap(), 1f, palette, Color.White, 100f, 0f, 0.5f, dark = false, pureBlack = pureBlack, bleed = true)
+            }
+        }
+        org.junit.Assert.assertTrue(page(false).sameAs(page(true)))
+    }
+
     @Test
     fun beforeAndAfter() {
         val src = photo()

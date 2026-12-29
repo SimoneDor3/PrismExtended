@@ -11,7 +11,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,7 +24,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -58,6 +56,7 @@ import com.prism.music.ui.components.PrismSheet
 import com.prism.music.ui.components.SearchField
 import com.prism.music.ui.theme.LocalContainer
 import com.prism.music.ui.theme.PrismIcons
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -113,7 +112,7 @@ fun HeadphoneCorrection() {
                     PrismTextButton(onClick = { hq.unbind(out.key) }) { Text(tr(R.string.remove)) }
                 }
                 CorrectionCurve(binding.profile, binding.strength, Modifier.fillMaxWidth().height(150.dp).padding(horizontal = 16.dp, vertical = 6.dp))
-                var strength by remember(out.key) { mutableFloatStateOf(binding.strength) }
+                var strength by remember(out.key, binding.profile) { mutableFloatStateOf(binding.strength) }
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                     Row {
                         Text(tr(R.string.strength), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
@@ -132,11 +131,14 @@ fun HeadphoneCorrection() {
         }
     }
 
-    if (picking && out != null) HeadphonePicker(modelOf(out.name), onDismiss = { picking = false }) { entry ->
+    if (picking && out != null) HeadphonePicker(modelOf(out.name), onDismiss = { picking = false }) { entry, failed ->
         scope.launch {
             runCatching { hq.profile(entry) }
                 .onSuccess { hq.bind(out, it); picking = false }
-                .onFailure { Toast.makeText(context, tr(R.string.couldn_t_get_that_correction, it.friendlyMessage()), Toast.LENGTH_SHORT).show() }
+                .onFailure {
+                    failed()
+                    Toast.makeText(context, tr(R.string.couldn_t_get_that_correction, it.friendlyMessage()), Toast.LENGTH_SHORT).show()
+                }
         }
     }
 }
@@ -152,7 +154,7 @@ internal fun modelOf(deviceName: String): String {
 
 /** Searching AutoEq's index (downloaded the first time, ~1 MB). */
 @Composable
-private fun HeadphonePicker(initial: String, onDismiss: () -> Unit, onPick: (HeadphoneEq.Entry) -> Unit) {
+internal fun HeadphonePicker(initial: String, onDismiss: () -> Unit, onPick: (HeadphoneEq.Entry, failed: () -> Unit) -> Unit) {
     val c = LocalContainer.current
     var query by remember { mutableStateOf(initial) }
     var results by remember { mutableStateOf<List<HeadphoneEq.Entry>>(emptyList()) }
@@ -161,11 +163,16 @@ private fun HeadphonePicker(initial: String, onDismiss: () -> Unit, onPick: (Hea
     var fetching by remember { mutableStateOf<HeadphoneEq.Entry?>(null) }
     LaunchedEffect(query) {
         delay(250)
-        if (query.isBlank()) { results = emptyList(); return@LaunchedEffect }
+        if (query.isBlank()) { results = emptyList(); error = null; loading = false; return@LaunchedEffect }
         loading = true
-        runCatching { c.headphoneEq.search(query) }
-            .onSuccess { results = it; error = null }
-            .onFailure { error = tr(R.string.couldn_t_load_autoeq_s_list, it.friendlyMessage()) }
+        try {
+            results = c.headphoneEq.search(query)
+            error = null
+        } catch (e: CancellationException) {
+            throw e // the next keystroke, not a list that failed to load
+        } catch (e: Exception) {
+            error = tr(R.string.couldn_t_load_autoeq_s_list, e.friendlyMessage())
+        }
         loading = false
     }
     PrismSheet(onDismiss) { _ ->
@@ -181,7 +188,7 @@ private fun HeadphonePicker(initial: String, onDismiss: () -> Unit, onPick: (Hea
             LazyColumn(Modifier.heightIn(max = 460.dp)) {
                 items(results, key = { it.path.joinToString("/") + it.name }) { e ->
                     Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(enabled = fetching == null) { fetching = e; onPick(e) }
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(enabled = fetching == null) { fetching = e; onPick(e) { fetching = null } }
                             .padding(horizontal = 8.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {

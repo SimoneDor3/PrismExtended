@@ -11,7 +11,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -46,6 +45,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import com.prism.music.AppLanguage
 
 private val page = SettingsPageId.TEXT_ICONS
 
@@ -76,7 +76,7 @@ fun iconLineLabel(line: IconLine): String = tr(if (line.rounded) R.string.icon_l
 private fun cornerText(v: Float): String =
     Corners.entries.minByOrNull { abs(it.scale - v) }!!.let { if (abs(it.scale - v) < 0.08f) it.label else "${(v * 100).roundToInt()}%" }
 
-private fun onOff(on: Boolean) = if (on) tr(R.string.on_2) else tr(R.string.off)
+private fun onOff(on: Boolean) = ListeningResets.onOff(on)
 private fun typeName(classic: Boolean) = if (classic) tr(R.string.classic) else tr(R.string.prism_s_own)
 private fun playName(outlined: Boolean) = if (outlined) tr(R.string.outlined) else tr(R.string.filled)
 private fun titleFontName(f: FontChoice?) = f?.label ?: tr(R.string.same_as_the_text)
@@ -193,11 +193,7 @@ fun TextIconsPage(bottomPadding: Dp, find: String? = null, showBack: Boolean = t
                 onPick = { icons.saveAppIcon(it) },
             ) { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { AppIconPicture(it, 60.dp) } }
             if (icons.restart) LinkRow(tr(R.string.restart_prism_to_see_them), value = tr(R.string.playback_stops_for_a_moment), action = true) {
-                val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
-                if (launch != null) {
-                    context.startActivity(android.content.Intent.makeRestartActivityTask(launch.component).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-                    Runtime.getRuntime().exit(0)
-                }
+                AppLanguage.restart(context)
             }
         }
         group(tr(R.string.text_icons_shapes)) { TextIconsShapesRows() }
@@ -271,14 +267,16 @@ private fun CoverShapeRow(title: String, which: String, now: CoverShape, default
 private fun FontRow(s: AppSettings, hasFile: Boolean, changed: Boolean) {
     val prefs = LocalContainer.current.settings
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+    val app = context.applicationContext
+    val scope = LocalContainer.current.scope
     val fontTypes = arrayOf("font/ttf", "font/otf", "font/sfnt", "application/x-font-ttf", "application/x-font-otf", "application/vnd.ms-opentype", "application/octet-stream")
     // The launcher stays with the row: the sheet is gone by the time the file comes back.
     val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) scope.launch {
-            val r = withContext(Dispatchers.IO) { runCatching { AppFonts.import(context, uri, AppFonts.FontSlot.APP) } }
+        // The app's scope: leaving the page during a slow copy (a cloud file) must not drop the font.
+        if (uri != null) scope.launch(Dispatchers.Main) {
+            val r = withContext(Dispatchers.IO) { runCatching { AppFonts.import(app, uri, AppFonts.FontSlot.APP) } }
             r.onSuccess { name -> prefs.setAppFont(name); prefs.setFontChoice(FontChoice.CUSTOM) }
-                .onFailure { Toast.makeText(context, it.message ?: tr(R.string.that_font_couldn_t_be_used), Toast.LENGTH_LONG).show() }
+                .onFailure { Toast.makeText(app, it.message ?: tr(R.string.that_font_couldn_t_be_used), Toast.LENGTH_LONG).show() }
         }
     }
     var open by rememberSaveable { mutableStateOf(false) }

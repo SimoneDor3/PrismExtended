@@ -32,15 +32,18 @@ class SessionWeb(
     private val now: () -> Long = System::currentTimeMillis,
 ) : SessionFetcher {
 
-    override suspend fun fresh(): SessionFetch = withContext(Dispatchers.Main) {
-        val out = CompletableDeferred<SessionFetch>()
-        val web = runCatching { make(out) }.getOrElse { return@withContext SessionFetch.Failed("no WebView: ${it.javaClass.simpleName}") }
-        try {
-            web.loadUrl(PLAYER)
-            withTimeoutOrNull(LIMIT_MS) { out.await() } ?: SessionFetch.Failed("the page asked for no token in ${LIMIT_MS / 1000} s")
-        } finally {
-            web.stopLoading()
-            web.destroy()
+    override suspend fun fresh(): SessionFetch {
+        if (com.prism.music.data.OfflineMode.active) return SessionFetch.Failed("offline")
+        return withContext(Dispatchers.Main) {
+            val out = CompletableDeferred<SessionFetch>()
+            val web = runCatching { make(out) }.getOrElse { return@withContext SessionFetch.Failed("no WebView: ${it.javaClass.simpleName}") }
+            try {
+                web.loadUrl(PLAYER)
+                withTimeoutOrNull(LIMIT_MS) { out.await() } ?: SessionFetch.Failed("the page asked for no token in ${LIMIT_MS / 1000} s")
+            } finally {
+                web.stopLoading()
+                web.destroy()
+            }
         }
     }
 
@@ -55,6 +58,7 @@ class SessionWeb(
         web.webViewClient = object : WebViewClient() {
             // Called on the WebView's own network thread, so the carried request may block here.
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                if (com.prism.music.data.OfflineMode.active) return empty()
                 val url = request.url.toString()
                 if (!SessionRules.isSpotify(request.url.host)) return empty()
                 if (!SessionRules.isTokenRequest(url)) return null
@@ -83,6 +87,9 @@ class SessionWeb(
             webViewAgent.replace(Regex(";\\s*wv\\)"), ")").replace(Regex("\\s*Version/\\d+(\\.\\d+)*"), "")
 
         fun userAgent(context: Context): String = userAgent(WebSettings.getDefaultUserAgent(context))
+
+        fun emptyResponse(): WebResourceResponse =
+            WebResourceResponse("text/plain", "utf-8", 204, "No Content", emptyMap(), ByteArrayInputStream(ByteArray(0)))
 
         /**
          * For the sign-in screen's own (visible) WebView, from its `shouldInterceptRequest`: once signed in, Spotify's

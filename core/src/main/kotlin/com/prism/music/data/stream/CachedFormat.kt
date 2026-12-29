@@ -47,6 +47,15 @@ data class CachedFormat(val itag: Int, val length: Long, val lmt: String? = null
          */
         fun mayAdd(before: CachedFormat?, now: CachedFormat, saved: Boolean): Boolean = !saved || before?.sameFile(now) == true
 
+        /**
+         * #845: whether a song stays with the file [before], of which [saved] bytes are on the phone, though [picked] is
+         * the one for this network. Read on from part-way ([position]), always: a place in one file is nowhere in the
+         * other. From its start, only on mobile data, and only when it's no lesser file and the rest of it is no more to
+         * fetch than [picked] whole.
+         */
+        fun stays(before: CachedFormat, picked: CachedFormat, position: Long, saved: Long, metered: Boolean): Boolean =
+            position > 0 || metered && saved > 0 && picked.length > 0 && before.length >= picked.length && before.length - saved <= picked.length
+
         /** The codec an audio itag is, as Stats for nerds names it; null for one Prism doesn't know. */
         fun codecOf(itag: Int): String? = when (itag) {
             249, 250, 251, 774 -> "Opus"

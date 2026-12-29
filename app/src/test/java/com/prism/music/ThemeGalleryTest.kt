@@ -53,7 +53,7 @@ class ThemeGalleryTest {
         val looks = LookGallery.parse(File(folder, "index.json").readText(), kinds).associateBy { it.entry.id }
         val authors = mapOf(
             "matro" to "n-ce", "minimal-vinyl" to "qwRey", "accent-glass" to "ph1lar", "void-pulse" to "nylx-dev",
-            "midnight-plus" to "abdullahmirza0093-commits",
+            "midnight-plus" to "abdullahmirza0093-commits", "midnight-blue" to "Alukkk", "bruma" to "jesusmabas",
         )
         for ((id, by) in authors) {
             val g = looks[id]

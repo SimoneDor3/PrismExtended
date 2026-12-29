@@ -37,13 +37,17 @@ object Parser {
     fun isVideoType(vt: String?): Boolean = vt != null && vt != "MUSIC_VIDEO_TYPE_ATV" && vt != UPLOAD
 
     /**
-     * #383 (1.8.3): YouTube files some songs' videos as podcast episodes (Telugu film songs in a playlist: "Episode will
-     * play next", no show, the singer linked as an artist). Read as episodes they had no artist, played with the episode
-     * controls (15 s / 30 s) and were never swapped for their songs. A real episode names its show (linked); one that
-     * names none is a song's video (its singer linked or not: "Mukesh" came as plain text).
+     * A podcast episode's row or card. #383 (1.8.3): YouTube files some songs' videos as podcast episodes (Telugu film
+     * songs in a playlist: "Episode will play next", no show, the singer linked as an artist). Read as episodes they had no
+     * artist, played with the episode controls (15 s / 30 s) and were never swapped for their songs. A real episode names
+     * its [show] (linked), so only those come here; one that names none is a song's video.
      */
-    @Suppress("UNUSED_PARAMETER")
-    private fun songMarkedEpisode(show: JsonObject?, runs: List<JsonObject>): Boolean = show == null
+    private fun episodeSong(id: String, title: String, show: JsonObject, thumb: String?) = SongItem(
+        Song(
+            id = id, title = title, artists = listOfNotNull(show.str("text")?.let { ArtistRef(it) }),
+            thumbnail = thumb, isEpisode = true, podcastId = show.str("navigationEndpoint", "browseEndpoint", "browseId"),
+        )
+    )
     private val typeLabels = setOf(
         "Song", "Video", "Album", "Single", "EP", "Artist", "Playlist", "Episode", "Podcast", "Profile", "Station",
     )
@@ -58,14 +62,15 @@ object Parser {
         add("Song", "노래", "Canción", "Música", "Titre", "Titel", "Brano", "曲", "歌曲", "أغنية", "Композиция", "Şarkı", "Lagu", "गाना", "Bài hát", "เพลง", "Nummer", "Utwór", "Пісня", "Låt")
         add("Video", "동영상", "Vídeo", "Vidéo", "動画", "视频", "影片", "فيديو", "Видео", "वीडियो", "วิดีโอ", "Film", "Відео")
         add("Album", "앨범", "Álbum", "アルバム", "专辑", "專輯", "ألبوم", "Альбом", "Albüm", "एल्‍बम", "एल्बम", "Đĩa nhạc", "อัลบั้ม")
-        add("Single", "싱글", "シングル", "单曲", "單曲", "أغنية منفردة", "Сингл", "सिंगल", "Đĩa đơn", "ซิงเกิล", "Singolo", "Singiel", "Singel")
+        add("Single", "싱글", "シングル", "单曲", "單曲", "أغنية منفردة", "Сингл", "सिंगल", "Đĩa đơn", "ซิงเกิล", "Singolo", "Singiel", "Singel", "সিঙ্গেল", "Singl", "تک آهنگ", "Kislemez", "סינגל", "Rekod single", "واحد")
+        add("EP", "Ep", "ইপি", "پخش فوق\u200Cالعاده", "מיני-אלבום", "ألبوم قصير", "ईपी", "Мініальбом", "Đĩa nhạc mở rộng (EP)", "迷你专辑")
         add("Artist", "아티스트", "Artista", "Artiste", "Künstler", "アーティスト", "音乐人", "藝人", "فنان", "Исполнитель", "Sanatçı", "Artis", "कलाकार", "Nghệ sĩ", "ศิลปิน", "Artiest", "Wykonawca", "Виконавець")
         add("Playlist", "재생목록", "Lista de reproducción", "プレイリスト", "播放列表", "播放清單", "قائمة تشغيل", "Плейлист", "Oynatma listesi", "प्लेलिस्ट", "Danh sách phát", "เพลย์ลิสต์", "Playlista", "Список відтворення", "Spellista")
         add("Episode", "에피소드", "Episodio", "Episódio", "Épisode", "Folge", "Puntata", "エピソード", "分集", "單集", "حلقة", "Выпуск", "Bölüm", "एपिसोड", "Tập podcast", "ตอน", "Aflevering", "Odcinek", "Серія", "Avsnitt")
         add("Podcast", "팟캐스트", "Pódcast", "ポッドキャスト", "播客", "بودكاست", "Подкаст", "पॉडकास्ट", "พอดแคสต์", "Podd")
         add("Profile", "프로필", "Perfil", "Profil", "Profilo", "プロフィール", "个人资料", "個人資料", "ملف شخصي", "Профиль", "प्रोफ़ाइल", "Hồ sơ", "โปรไฟล์", "Profiel", "Профіль")
     }
-    private val localYear = Regex("^(\\d{4})\\s*[년年]$")
+    private val localYear = Regex("^(\\d{4})(?:\\s*[년年]|\\.)$")
 
     /** A subtitle ("노래 • 아이유 • 2026년") with its type label and year in English ("Song • 아이유 • 2026"). */
     fun canonical(subtitle: String): String {
@@ -97,10 +102,17 @@ object Parser {
             ?.let(SearchRank::count)?.takeIf { it > 0 }
 
     /** A list row's play count (album tracks and top songs show one), if it has one. */
-    fun playCount(r: JsonObject): Long? =
-        r.arr("flexColumns")?.drop(1)?.firstNotNullOfOrNull { col ->
-            parsePlays(col.obj("musicResponsiveListItemFlexColumnRenderer", "text").runs().joinToString("") { it.str("text") ?: "" })
-        }
+    fun playCount(r: JsonObject): Long? {
+        val cols = r.arr("flexColumns")?.map { it.obj("musicResponsiveListItemFlexColumnRenderer", "text").runs() } ?: return null
+        fun text(runs: List<JsonObject>) = runs.joinToString("") { it.str("text") ?: "" }
+        return cols.drop(1).firstNotNullOfOrNull { parsePlays(text(it)) }
+            // In other languages ("54 M reproducciones"): after the artist, unlinked (an album named "1989" is linked)
+            // and with words beside the number.
+            ?: cols.drop(2).firstNotNullOfOrNull { runs ->
+                text(runs).takeIf { t -> runs.none { it["navigationEndpoint"] != null } && t.any(Char::isLetter) && !durationRegex.matches(t.trim()) }
+                    ?.let(SearchRank::count)?.takeIf { it > 0 }
+            }
+    }
 
     private fun pageType(nav: JsonElement?): String? =
         nav.str("browseEndpoint", "browseEndpointContextSupportedConfigs", "browseEndpointContextMusicConfig", "pageType")
@@ -158,16 +170,8 @@ object Parser {
 
         // A podcast episode (search's Episodes): "Sep 30 • The Show", the show linked.
         val episodeShow = restRuns.firstOrNull { pageType(it["navigationEndpoint"]) == PODCAST }
-        if (videoId != null && videoType(watch) == EPISODE_VIDEO && !songMarkedEpisode(episodeShow, restRuns)) {
-            val show = episodeShow
-            return SongItem(
-                Song(
-                    id = videoId, title = title,
-                    artists = listOfNotNull(show?.str("text")?.let { ArtistRef(it) }),
-                    thumbnail = thumb, isEpisode = true,
-                    podcastId = show?.str("navigationEndpoint", "browseEndpoint", "browseId"),
-                )
-            )
+        if (videoId != null && videoType(watch) == EPISODE_VIDEO && episodeShow != null) {
+            return episodeSong(videoId, title, episodeShow, thumb)
         }
         if (videoId != null && pageType(browse) == null) {
             val duration = r.arr("fixedColumns")?.firstOrNull()
@@ -299,16 +303,8 @@ object Parser {
             }
             id ?: return null
             val show = subtitleRuns.firstOrNull { pageType(it["navigationEndpoint"]) == PODCAST }
-            val episode = videoType(w) == EPISODE_VIDEO && !songMarkedEpisode(show, subtitleRuns)
             val vt = videoType(w)
-            if (episode) {
-                return SongItem(
-                    Song(
-                        id = id, title = title, artists = listOfNotNull(show?.str("text")?.let { ArtistRef(it) }),
-                        thumbnail = thumb, isEpisode = true, podcastId = show?.str("navigationEndpoint", "browseEndpoint", "browseId"),
-                    )
-                )
-            }
+            if (vt == EPISODE_VIDEO && show != null) return episodeSong(id, title, show, thumb)
             return SongItem(
                 Song(
                     id = id, title = title, artists = artistsFromRuns(subtitleRuns),

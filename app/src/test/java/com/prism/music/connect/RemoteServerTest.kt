@@ -217,6 +217,56 @@ class RemoteServerTest {
         }
     }
 
+    /** The page's stream, open and past its first state; null from [java.io.BufferedReader.readLine]: it ended. */
+    private fun openStream(server: RemoteServer, token: String): Pair<HttpURLConnection, java.io.BufferedReader> {
+        val c = URL("http://127.0.0.1:${server.port}/api/events").openConnection() as HttpURLConnection
+        c.setRequestProperty("Cookie", "prism_remote=$token")
+        c.readTimeout = 5_000
+        val r = c.inputStream.bufferedReader()
+        while (!r.readLine().startsWith("data: ")) Unit
+        return c to r
+    }
+
+    /** What's left of the stream until it ends (a stream still open fails with a timeout). */
+    private fun rest(r: java.io.BufferedReader): String =
+        try { r.readText() } catch (e: java.net.SocketTimeoutException) { throw AssertionError("the stream stayed open", e) } catch (_: java.io.IOException) { "" }
+
+    @Test
+    fun aBrowserTakenOffTheListHearsNothingMore() {
+        val phone = FakePhone()
+        val auth = RemoteAuth(MemoryStore())
+        val server = RemoteServer(auth, phone, ::assets, port = 0, wrongDelayMs = 0)
+        assertTrue(server.start())
+        try {
+            val token = (auth.pair(auth.code, "t", "127.0.0.1") as RemoteAuth.PairResult.Paired).token
+            val (c, r) = openStream(server, token)
+            auth.forget(auth.browsers().single().id)
+            phone.title = "Save Your Tears"
+            phone.change()
+            assertTrue("no more of what plays", !rest(r).contains("Save Your Tears"))
+            c.disconnect()
+        } finally {
+            server.stop()
+        }
+    }
+
+    @Test
+    fun switchingTheRemoteOffEndsOpenPages() {
+        val auth = RemoteAuth(MemoryStore())
+        val server = RemoteServer(auth, FakePhone(), ::assets, port = 0, wrongDelayMs = 0)
+        assertTrue(server.start())
+        try {
+            val token = (auth.pair(auth.code, "t", "127.0.0.1") as RemoteAuth.PairResult.Paired).token
+            val (c, r) = openStream(server, token)
+            server.stop()
+            // Straight away, not at the next change.
+            rest(r)
+            c.disconnect()
+        } finally {
+            server.stop()
+        }
+    }
+
     /**
      * Not a test: the remote's page against a pretend phone on http://127.0.0.1:47320 for [minutes] (env
      * PRISM_FAKE_REMOTE), to look at in a browser. The pairing code is written to build/fake-remote-code.txt.

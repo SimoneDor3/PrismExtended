@@ -56,6 +56,7 @@ import com.prism.music.data.prefs.LyricsSource
 import com.prism.music.data.prefs.LyricsStyle
 import com.prism.music.data.prefs.LyricsWeight
 import com.prism.music.data.prefs.SING_ROOM_UNLIMITED
+import com.prism.music.data.prefs.SettingLimits
 import com.prism.music.tr
 import com.prism.music.ui.components.ColorPickerSheet
 import com.prism.music.ui.components.DragGrip
@@ -620,7 +621,7 @@ internal fun LsSingRows(d: AppSettings) {
             changed = s.singCacheMb != d.singCacheMb,
         ) {
             SliderRow(
-                tr(R.string.room_for_sung_songs), room, 256f..LS_SING_ROOM_TOP, ::lsSingRoomText, steps = 15,
+                tr(R.string.room_for_sung_songs), room, SettingLimits.SING_ROOM_MB.first.toFloat()..LS_SING_ROOM_TOP, ::lsSingRoomText, steps = 15,
                 changed = s.singCacheMb != d.singCacheMb,
             ) { prefs.setSingCacheMb(if (it >= LS_SING_ROOM_TOP - 1f) SING_ROOM_UNLIMITED else it.roundToInt()) }
             LinkRow(tr(R.string.clear_sung_songs), value = tr(R.string.using, formatMb(used)), info = tr(R.string.songs_are_worked_out_again_the), action = true) { c.sing.store.clear(); c.karaoke.clearCache(); used = 0 }

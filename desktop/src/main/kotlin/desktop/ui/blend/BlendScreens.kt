@@ -59,6 +59,7 @@ import desktop.signin.connect.QrModules
 import desktop.ui.components.CoverArt
 import desktop.ui.state.Route
 import desktop.ui.theme.PrismDesktopTheme
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 object BlendTags {
@@ -101,6 +102,8 @@ fun BlendScreen(
     var displayName by remember { mutableStateOf(blends.myName) }
     var codeVersion by remember { mutableStateOf(0) }
     val myTaste by produceState<TasteCode?>(null, blends, codeVersion) {
+        // Each letter of the name asks again: wait for the typing to pause.
+        if (codeVersion > 0) delay(300)
         value = blends.myCode()
     }
     val myCodeText = remember(myTaste) { myTaste?.let(BlendCode::encode).orEmpty() }

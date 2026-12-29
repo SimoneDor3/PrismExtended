@@ -127,6 +127,24 @@ class OrderedListTest {
         assertEquals(listOf("a", "b"), phone.songs.ids("P"))
     }
 
+    /** Audit B1: a page can end between a song's entry and its value; a scan just then is no reason to delete the song. */
+    @Test fun aSongWhoseValueIsStillOnItsWayIsNotDeletedByAScan() {
+        start("s1", "s2")
+        phone.edit { addSong("P", "s3") }
+        var pages = 0
+        while (pc.store.value(SyncKinds.PLAYLIST_SONG, "P/s3") == null && pages++ < 20) {
+            pc.engine.receive(phone.engine.answer(pc.engine.hello(peerKey = "phone"), "pc", maxChanges = 1), peerKey = "phone")
+        }
+        assertTrue("its entry is there", pc.store.value(SyncKinds.PLAYLIST_SONG, "P/s3") != null)
+        assertEquals("its value isn't yet", null, pc.store.value(OrderedLists.valueKind(SyncKinds.PLAYLIST_SONG), "P/s3"))
+        w.advance(SECOND)
+        // The PC is edited, and scanned, before the rest comes.
+        pc.edit { addSong("P", "s4") }
+        sync(phone, pc); sync(pc, phone)
+        for (d in listOf(phone, pc)) assertEquals(d.name, setOf("s1", "s2", "s3", "s4"), d.songs.ids("P").toSet())
+        assertEquals(phone.songs.ids("P"), pc.songs.ids("P"))
+    }
+
     @Test fun resolveIsTheSameWhateverOrderTheEntriesComeIn() {
         start("a", "b", "c", "d")
         pc.edit { addSong("P", "e") }

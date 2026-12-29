@@ -157,7 +157,7 @@ class RemoteServer(
     /** Wrong codes wait this long before the answer. */
     private val wrongDelayMs: Long = 700,
 ) {
-    private val http = HttpServer("prism-remote", port, maxBody = 16 * 1024, handler = ::handle)
+    private val http = HttpServer("prism-remote", port, maxBody = 16 * 1024, closeOnStop = true, handler = ::handle)
     private val streams = AtomicInteger()
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -195,7 +195,7 @@ class RemoteServer(
         val body = if (change) runCatching { json.parseToJsonElement(req.bodyText) as? JsonObject }.getOrNull() ?: JsonObject(emptyMap()) else null
         when {
             path == "/api/state" && !change -> res.json(200, api.state(), security)
-            path == "/api/events" && !change -> events(res)
+            path == "/api/events" && !change -> events(req, res)
             path == "/api/lyrics" && !change -> res.json(200, api.lyrics(), security)
             path == "/api/search" && !change -> res.json(200, api.search(req.query["q"].orEmpty().take(200)), security)
             path == "/api/art" && !change -> {
@@ -240,7 +240,7 @@ class RemoteServer(
     }
 
     /** Server-sent events: the state now, then whenever it changes (and every few seconds regardless). */
-    private fun events(res: HttpResponse) {
+    private fun events(req: HttpRequest, res: HttpResponse) {
         if (streams.incrementAndGet() > MAX_STREAMS) {
             streams.decrementAndGet()
             res.json(503, """{"error":"busy"}""", security)
@@ -252,6 +252,8 @@ class RemoteServer(
             var seen = -1L
             while (true) {
                 val now = api.awaitChange(seen, if (seen < 0) 0 else HEARTBEAT_MS)
+                // Switched off, or this browser taken off the list, while its page was open: it hears nothing more.
+                if (!http.running || auth.check(req.cookie(COOKIE)) == null) return
                 // Changes come in bursts (a skip changes the song, the queue and the playhead): one message for them.
                 if (now != seen && seen >= 0) Thread.sleep(80)
                 seen = maxOf(now, api.awaitChange(-2, 0))

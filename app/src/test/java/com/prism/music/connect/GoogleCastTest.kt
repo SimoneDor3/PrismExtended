@@ -158,6 +158,73 @@ class GoogleCastTest {
         }
     }
 
+    /** Another app opened on the TV while the connection was down: Prism doesn't launch its player over it. */
+    @Test
+    fun anotherAppOpenedWhileTheConnectionWasDownIsLeftAlone() = runBlocking {
+        FakeCastDevice(fetch = false).use { fake ->
+            val link = link(fake)
+            try {
+                link.transport()
+                link.load(url, "", media)
+                link.play()
+                fake.appRunning = false
+                fake.state = "IDLE"
+                fake.otherApp = true
+                fake.dropClient()
+                delay(300)
+                // The polls go on: one may fail on the dead connection, the next connects again.
+                repeat(3) { runCatching { link.transport() } }
+                assertEquals(1, fake.types(CastNs.RECEIVER).count { it == "LAUNCH" })
+                assertEquals(GoogleCastLink.OTHER, link.position().trackUri)
+                assertTrue(runCatching { link.play() }.isFailure)
+                assertEquals(1, fake.types(CastNs.RECEIVER).count { it == "LAUNCH" })
+            } finally {
+                link.close()
+            }
+        }
+    }
+
+    /** The connection blinks and Prism's player is still there: casting carries on. */
+    @Test
+    fun aDroppedConnectionIsPickedUpAgain() = runBlocking {
+        FakeCastDevice(fetch = false).use { fake ->
+            val link = link(fake)
+            try {
+                link.transport()
+                link.load(url, "", media)
+                link.play()
+                fake.dropClient()
+                delay(300)
+                repeat(2) { runCatching { link.transport() } }
+                assertTrue(link.transport().playing)
+                assertEquals(url, link.position().trackUri)
+                assertEquals(1, fake.types(CastNs.RECEIVER).count { it == "LAUNCH" })
+            } finally {
+                link.close()
+            }
+        }
+    }
+
+    /** Muted with the TV's own remote, the level alone leaves a device silent. */
+    @Test
+    fun theSliderUnmutesADeviceMutedOnTheTv() = runBlocking {
+        FakeCastDevice(fetch = false).use { fake ->
+            fake.muted = true
+            val link = link(fake)
+            try {
+                link.transport()
+                assertEquals(0, link.volume())
+                link.setVolume(40)
+                delay(200)
+                assertFalse(fake.muted)
+                assertEquals(0.4, fake.volume, 0.001)
+                assertEquals(40, link.volume())
+            } finally {
+                link.close()
+            }
+        }
+    }
+
     @Test
     fun anotherAppTakingOverEndsCasting() = runBlocking {
         FakeCastDevice(fetch = false).use { fake ->

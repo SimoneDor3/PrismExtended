@@ -134,6 +134,12 @@ class DesktopNavigator(initial: Route = Route.Home) {
         current = route
     }
 
+    /** Shows [route] in the current page's place, so Back doesn't step through it (Search's letters). */
+    fun replace(route: Route) {
+        navigations++
+        current = route
+    }
+
     fun back(): Boolean {
         if (backStack.isEmpty()) return false
         forwardStack.add(current)

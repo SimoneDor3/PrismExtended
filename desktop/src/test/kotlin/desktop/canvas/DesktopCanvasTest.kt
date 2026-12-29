@@ -7,6 +7,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
@@ -152,5 +153,35 @@ class DesktopCanvasTest {
         val end = System.currentTimeMillis() + SPOTIFY_WAIT_MS + 5_000
         while (canvas.shown.value?.spotify != true && System.currentTimeMillis() < end) Thread.sleep(20)
         assertEquals(CanvasArtwork("https://canvaz.scdn.co/made-up/late.mp4", spotify = true), canvas.shown.value)
+    }
+
+    /** "Pause Canvas while hidden" (1.9.1): no song's canvas is looked for until the window is back, then the playing song's is. */
+    @Test
+    fun whileItMayNotLookNothingIsAskedAndTheSongPlayingIsLookedUpAfterwards() {
+        canvasOn(covers = false)
+        val canvas = DesktopCanvas(http, tmp.root, { settings }, scope)
+        val loopsAsked = CopyOnWriteArrayList<String>()
+        canvas.loops = { song, _, _ -> loopsAsked += song.id; CanvasArtwork(url = "loop-of-${song.id}") }
+        val songs = listOf("a", "b", "c").map { Song(it, "Made-up $it") }
+        val player = desktop.ui.debug.FakePlayer(desktop.player.PlayerState(queue = songs, index = 0, playing = true))
+        val looks = kotlinx.coroutines.flow.MutableStateFlow(true)
+        scope.launch { followPlayer(canvas, player, kotlinx.coroutines.flow.flowOf(settings), looks) }
+        until { canvas.shown.value?.url == "loop-of-a" }
+        assertEquals("loop-of-a", canvas.shown.value?.url)
+        // Hidden and back with the same song: its canvas is still up, and isn't looked up again.
+        looks.value = false; Thread.sleep(200)
+        assertEquals("loop-of-a", canvas.shown.value?.url)
+        looks.value = true; Thread.sleep(200)
+        assertEquals(listOf("a"), loopsAsked.toList())
+        // Two songs go by while it's hidden: neither is asked for, and the first one's canvas isn't left up for them.
+        looks.value = false; Thread.sleep(100)
+        player.next(); Thread.sleep(200)
+        assertNull(canvas.shown.value)
+        player.next(); Thread.sleep(200)
+        assertEquals("nothing asked while hidden", listOf("a"), loopsAsked.toList())
+        looks.value = true
+        until { canvas.shown.value?.url == "loop-of-c" }
+        assertEquals("loop-of-c", canvas.shown.value?.url)
+        assertEquals("only the song playing", listOf("a", "c"), loopsAsked.toList())
     }
 }

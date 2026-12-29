@@ -72,7 +72,7 @@ class DesktopPlayer(
     /** Watch for the device stalling or changing and the computer sleeping (on for the real device). */
     watch: Boolean = output is JavaSoundOutput,
     /** The Playback and Sound & quality settings it follows, read again each tick (all off unless given). */
-    private val prefs: () -> PlayerPrefs = { PlayerPrefs() },
+    prefs: () -> PlayerPrefs = { PlayerPrefs() },
     /** Songs' loudness for volume leveling: measured here as they play through, and YouTube's figures. */
     private val loudness: LoudnessStore = LoudnessStore(null),
     /** YouTube's loudness figure for a song (a network ask, made off the player's thread), or null. */
@@ -111,7 +111,8 @@ class DesktopPlayer(
      * The deck the current song is on. It moves to the other deck when a song comes in by a blend (the engine's [AudioEngine.lead]
      * follows once its sound is heard); the other deck holds a blend's incoming song before it, its outgoing one during it.
      */
-    private var cur = 0
+    /** (Read by [speedLagMs] from other threads too.) */
+    @Volatile private var cur = 0
     private val deck get() = engine.decks[cur]
     private val spare get() = engine.decks[1 - cur]
 
@@ -131,7 +132,8 @@ class DesktopPlayer(
     @Volatile private var currentKey = -1L
     private var currentUid = -1L
     private var currentTrack: Track? = null
-    private var token = 0L
+    /** The loader threads read it too: a song skipped past isn't opened. */
+    @Volatile private var token = 0L
     private var playWhenReady = false
     private var ended = false
     private var recovering = false
@@ -145,6 +147,13 @@ class DesktopPlayer(
     /** Waiting for the network with the current song ([NetworkWait]), and how often it did while the network was said to be there. */
     private var netWait: NetworkWait? = null
     private var onlineWaits = 0
+    /**
+     * Songs (their keys) a deck said failed, not yet handled by [decodeFailed]. A failed deck with nothing left reads as
+     * drained, so a tick that came first (the player's thread late on a busy computer, the tick already due) took the
+     * failure for the song's end and the next song came on, without its tries or a word why (1.9.1: a station on its
+     * first drop). Put here on the deck's thread as it says so; the tick doesn't end such a song.
+     */
+    private val failureOnItsWay: MutableSet<Long> = java.util.concurrent.ConcurrentHashMap.newKeySet()
     /** Where the current song last failed: 5 s further on, its tries and waits start afresh. */
     private var lastFailMs = -1L
     /** [error] says the computer is offline: gone once a song opens. */
@@ -155,6 +164,9 @@ class DesktopPlayer(
     private var error: String? = null
     /** [PlayerState.playKey]: one more for each new listen. */
     private var playKey = 0L
+    /** [PlayerState.queueKey] and [PlayerState.pickKey]. */
+    private var queueKey = 0L
+    private var pickKey = 0L
 
     /** The next song, opened ahead: joined gaplessly on the deck playing, or with [blend], crossfaded in from the other deck. */
     private class Prepared(val uid: Long, val key: Long, val blend: EndPlan? = null) { var track: Track? = null; var failed = false }
@@ -169,9 +181,29 @@ class DesktopPlayer(
 
     /**
      * Blends wait (the phone's maySkipBlend and mayBlend): while casting (the speaker plays, this player is the silent
-     * clock: a blend here would cut the speaker's song short) and while singing along (each song whole, its voice out).
+     * clock: a blend here would cut the speaker's song short), in a Listen together session (everyone hears the same song)
+     * and while singing along (each song whole, its voice out).
      */
-    private val blendsHeld: Boolean get() = engine.silent || runCatching { singing() }.getOrDefault(false)
+    private val blendsHeld: Boolean get() = engine.silent || party || runCatching { singing() }.getOrDefault(false)
+
+    /** Playing along in a Listen together session ([setParty]), as a guest ([partyGuest]), at [partyNow]. */
+    @Volatile private var party = false
+    @Volatile private var partyGuest = false
+    override val followsOthers get() = partyGuest
+    private var partyNow = 1.0
+    /** As a guest: the song's end is waited at ([partyStopAtEnd]). */
+    private var partyStops = false
+    /** The listener's Repeat while a guest plays along with it off; null otherwise. */
+    private var repeatAfter: RepeatMode? = null
+    /** Songs started and seeks made, and those [publish] hasn't told of yet ([placed]). */
+    @Volatile override var placed = 0L
+        private set
+    private var placing = 0
+    /** The settings it follows: the listener's, or in a session those without what would take it out of step. */
+    private val prefs: () -> PlayerPrefs = { prefs().let { if (party) it.forParty(guest = partyGuest) else it } }
+    /** The speed and pitch [song] plays at now. */
+    private fun speedOf(song: Song?): Pair<Double, Int> =
+        if (party && song != null && !song.isLive) partyNow to 0 else applied.speedOf(song)
     /** Why the last two songs didn't blend (null once one does). */
     private var mixWhy: MixWhy? = null
     /** The blend planned into the next song: where it starts in the song playing. */
@@ -181,7 +213,7 @@ class DesktopPlayer(
     /** The blend being heard (or armed): its plan, the deck coming in and that song's own speed, to go back to after it. */
     private var blendPlan: EndPlan? = null
     private var blendSpeed = 1.0
-    private var prepared: Prepared? = null
+    @Volatile private var prepared: Prepared? = null
 
     // Settings: the ones last applied, and the queue's source (Keep shuffle on, Played songs, Albums as they are).
     /** Read on the deck's thread too (what skip silence does to each song). */
@@ -212,6 +244,10 @@ class DesktopPlayer(
 
     /** Each music video's song as looked up (null: it has none), so a video is asked about once. */
     private val videoSongs = ConcurrentHashMap<String, java.util.Optional<Song>>()
+
+    /** A start waiting for the short fade-out before it ([fadeOutThen]); a command meanwhile settles it first ([settleStart]). */
+    private class PendingStart(val newQueue: Boolean, val run: () -> Unit)
+    private var pendingStart: PendingStart? = null
 
     // Fade on pause, the sleep timer, pause on mute.
     private var fadeToken = 0L
@@ -263,7 +299,10 @@ class DesktopPlayer(
         }
         val deckListener = object : DeckListener {
             override fun onNextTaken(deck: Deck, key: Long) = post { diag("decoding the next song (key $key)") }
-            override fun onDecodeError(deck: Deck, key: Long, error: Exception, decodedUs: Long) = post { decodeFailed(deck, key, error, decodedUs) }
+            override fun onDecodeError(deck: Deck, key: Long, error: Exception, decodedUs: Long) {
+                failureOnItsWay += key
+                post { failureOnItsWay -= key; decodeFailed(deck, key, error, decodedUs) }
+            }
             override fun onMeasured(deck: Deck, key: Long, loudness: Measured) {
                 val song = keySong[key] ?: return
                 if (song.isLive || song.id.isBlank()) return
@@ -289,8 +328,9 @@ class DesktopPlayer(
 
     /** A new queue: with "Blend when I skip" the music playing fades out over 200 ms first (the phone's). */
     private fun newQueue(start: () -> Unit) {
+        pendingStart = null
         val mix = freshPrefs().mix
-        if (mix.skipBlend && queue.current != null && !blendsHeld) fadeOutThen(start) else start()
+        if (mix.skipBlend && queue.current != null && !blendsHeld) fadeOutThen(newQueue = true, start) else start()
     }
 
     override fun playTapped(songs: List<Song>, index: Int, source: QueueSource) = post {
@@ -299,10 +339,12 @@ class DesktopPlayer(
         // Nothing playing: there's no queue to keep, so the list plays as it always did.
         if (song == null || pr.tapSong != TapSong.KEEPS_THE_QUEUE || queue.current == null) {
             // I96: with "Keep the order", a song already played of the list playing shuffled just plays again.
-            val played = song?.let { playedAgain(it, source, pr) }
+            // (Not of a queue on its way out, though.)
+            val played = song?.takeIf { pendingStart?.newQueue != true }?.let { playedAgain(it, source, pr) }
             if (played != null) skipToLocked(played) else newQueue { startList(songs, index, 0, source, asked = false) }
             return@post
         }
+        settleStart(queueOnly = true)
         val allowed = playable(listOf(song), pr) ?: return@post
         if (queue.current?.song?.id == song.id) { if (!playWhenReady) playLocked(); return@post }
         // "Plays it now, keeps your queue": it goes next, and plays.
@@ -311,6 +353,7 @@ class DesktopPlayer(
     }
 
     override fun playNext(songs: List<Song>) = post {
+        settleStart(queueOnly = true)
         val allowed = playable(songs, freshPrefs()) ?: return@post
         val wasEmpty = queue.current == null
         if (wasEmpty) failuresInARow = 0
@@ -319,6 +362,7 @@ class DesktopPlayer(
     }
 
     override fun addToQueue(songs: List<Song>) = post {
+        settleStart(queueOnly = true)
         val pr = freshPrefs()
         val allowed = playable(songs, pr) ?: return@post
         val wasEmpty = queue.current == null
@@ -328,12 +372,14 @@ class DesktopPlayer(
     }
 
     override fun addAutoplay(songs: List<Song>) = post {
+        settleStart(queueOnly = true)
         val wasEmpty = queue.current == null
         queue.addAutoplay(songs)
         if (wasEmpty && queue.current != null) startCurrent(0, play = true) else { refreshNext(); publish() }
     }
 
     override fun removeAt(index: Int) = post {
+        if (pendingStart?.newQueue == true) return@post // a row of the queue on its way out
         when (queue.removeAt(index)) {
             QueueModel.Removed.NOT_PLAYING -> { refreshNext(); publish() }
             QueueModel.Removed.PLAYING_MOVED_ON -> { failuresInARow = 0; startCurrent(0, play = playWhenReady) }
@@ -341,32 +387,45 @@ class DesktopPlayer(
         }
     }
 
-    override fun move(from: Int, to: Int) = post { queue.move(from, to); refreshNext(); publish() }
+    override fun move(from: Int, to: Int) = post {
+        if (pendingStart?.newQueue == true) return@post
+        queue.move(from, to); refreshNext(); publish()
+    }
+
+    override fun moveShown(from: Int, to: Int) = post {
+        if (pendingStart?.newQueue == true) return@post
+        queue.moveShown(from, to); refreshNext(); publish()
+    }
 
     override fun skipTo(index: Int) = post { skipToLocked(index) }
 
     override fun play() = post { playLocked() }
 
     override fun pause() = post {
+        // (What was waiting to start is paused at its start, not heard first.)
+        val settled = settleStart()
         playWhenReady = false
         pausedByMute = false
-        pauseSound(prefs().pauseFade)
+        pauseSound(prefs().pauseFade && !settled)
         publish()
     }
 
     override fun next() = post {
+        settleStart(queueOnly = true)
         val i = queue.nextIndex(auto = false) ?: return@post
         val from = queue.current
         queue.moveTo(i)
+        pickKey++
         failuresInARow = 0
         startSkipped(from)
     }
 
     override fun previous() = post {
+        settleStart()
         val pos = positionNowLocked()
         val before = queue.previousIndex()
         if (pos > restartAfterMs || before == null) seekLocked(0)
-        else { val from = queue.current; queue.moveTo(before); failuresInARow = 0; startSkipped(from) }
+        else { val from = queue.current; queue.moveTo(before); pickKey++; failuresInARow = 0; startSkipped(from) }
     }
 
     /**
@@ -386,26 +445,37 @@ class DesktopPlayer(
         if (blendsHeld) { startCurrent(0, play = playWhenReady); return }
         when (com.prism.music.playback.SkipFadeRules.choose(ask)) {
             com.prism.music.playback.SkipChoice.BLEND -> startCurrent(0, play = true, blendIn = true)
-            com.prism.music.playback.SkipChoice.FADE_OUT -> fadeOutThen { startCurrent(0, play = playWhenReady) }
+            com.prism.music.playback.SkipChoice.FADE_OUT -> fadeOutThen(newQueue = false) { startCurrent(0, play = playWhenReady) }
             else -> startCurrent(0, play = playWhenReady)
         }
     }
 
     /**
      * A short fade-out (the phone's FADE_OUT_MS, 200 ms) before [then]: a skip in Performance mode, a new queue with "Blend
-     * when I skip". Another command meanwhile ([fadeToken]) takes over.
+     * when I skip" ([newQueue]). Another command meanwhile settles it first ([settleStart]), so the start is never lost.
      */
-    private fun fadeOutThen(then: () -> Unit) {
+    private fun fadeOutThen(newQueue: Boolean, then: () -> Unit) {
         if (!playWhenReady || !engine.isPlaying) { then(); return }
-        val t = ++fadeToken
+        fadeToken++
+        val p = PendingStart(newQueue, then)
+        pendingStart = p
         engine.fadeTo(0f, com.prism.music.playback.SkipFadeRules.FADE_OUT_MS, squared = false)
         val heardAfter = com.prism.music.playback.SkipFadeRules.FADE_OUT_MS + engine.outputLatencyMs().toLong()
-        control.schedule({ runCatching { if (fadeToken == t) then() } }, heardAfter, TimeUnit.MILLISECONDS)
+        control.schedule({ runCatching { if (pendingStart === p) settleStart() } }, heardAfter, TimeUnit.MILLISECONDS)
     }
 
-    override fun seekTo(ms: Long) = post { seekLocked(ms) }
+    /** Runs the start waiting for its fade-out now ([queueOnly]: only a new queue's); whether there was one. */
+    private fun settleStart(queueOnly: Boolean = false): Boolean {
+        val p = pendingStart?.takeIf { !queueOnly || it.newQueue } ?: return false
+        pendingStart = null
+        p.run()
+        return true
+    }
+
+    override fun seekTo(ms: Long) = post { settleStart(); seekLocked(ms) }
 
     override fun reloadCurrent(expectedSongId: String?) = post {
+        settleStart()
         val cur = queue.current ?: return@post
         if (expectedSongId != null && cur.song.id != expectedSongId) return@post
         cancelPrepared()
@@ -413,6 +483,62 @@ class DesktopPlayer(
     }
 
     override fun setCastSilent(on: Boolean) { engine.silent = on }
+
+    override fun setParty(on: Boolean, following: Boolean) = post {
+        guestOf(on && following)
+        if (on == party) { publish(); return@post }
+        // Back at 1× first: the listener's own speed, when that's 1×, then needs nothing more.
+        if (!on) partySpeedLocked(1.0)
+        party = on
+        partyNow = 1.0
+        diag(if (on) "Listen together: 1×, no blends" else "Listen together is over: the listener's own settings again")
+        // (A blend being heard is cut to its new song: everyone hears one song.)
+        if (on && engine.blendHeard) cutHeardBlend()
+        freshPrefs()
+        publish()
+    }
+
+    /** Following a host begins or ends: the host's order counts, so Repeat waits; a song waited out is let go. */
+    private fun guestOf(now: Boolean) {
+        if (now == partyGuest) return
+        partyGuest = now
+        if (now) { repeatAfter = queue.repeat; queue.repeat = RepeatMode.OFF; refreshNext(); return }
+        repeatAfter?.let { queue.repeat = it }
+        repeatAfter = null
+        partyStops = false
+        refreshNext()
+        // The host's song that wouldn't play here: paused where it was, and Play tries it again.
+        if (failing != null && failing == queue.current?.uid) {
+            failing = null
+            playWhenReady = false
+            fadeToken++
+            engine.pause()
+            currentTrack = null
+            deck.clear()
+        }
+    }
+
+    override fun partyStopAtEnd(on: Boolean) = post {
+        if (partyStops == (on && partyGuest)) return@post
+        partyStops = on && partyGuest
+        // (A next song already on the deck would be joined without an end.)
+        if (partyStops) cancelPrepared()
+    }
+
+    override fun partySpeed(speed: Double) = post { partySpeedLocked(speed) }
+
+    private fun partySpeedLocked(speed: Double) {
+        val song = queue.current?.song
+        if (!party || speed == partyNow) return
+        partyNow = speed
+        if (song == null || song.isLive) return
+        // In place, keeping what's buffered: heard once that has played ([speedLagMs]).
+        deck.glideSpeed(speed, 0, PARTY_GLIDE_MS)
+        speedNow = speed
+    }
+
+    override val speedLagMs: Long get() = (deck.readyFrames * 1000L / engine.rate) + engine.outputLatencyMs().toLong()
+    override val silentClock: Boolean get() = engine.silent
 
     override fun setVolume(volume: Float) {
         val v = volume.coerceIn(0f, 1f)
@@ -423,6 +549,7 @@ class DesktopPlayer(
             // nothing pauses, turning it back up plays on, but only when it was the mute that paused it.
             if (prefs().pauseOnMute) when (muteStep(was, v, playWhenReady, pausedByMute)) {
                 MuteStep.PAUSE -> {
+                    settleStart()
                     playWhenReady = false
                     pausedByMute = true
                     pauseSound(fade = false)
@@ -440,6 +567,7 @@ class DesktopPlayer(
     }
 
     override fun setDjMode(on: Boolean) = post {
+        settleStart(queueOnly = true)
         if (djOn == on) return@post
         djOn = on
         djLead = null
@@ -512,6 +640,7 @@ class DesktopPlayer(
     }
 
     override fun setShuffle(on: Boolean) = post {
+        settleStart(queueOnly = true)
         if (on && djOn) { djNewSet(); publish(); return@post }
         if (!on) smartOff()
         queue.setShuffle(on)
@@ -520,6 +649,7 @@ class DesktopPlayer(
 
     /** Shuffle's button, as the phone's toggleShuffle: off → shuffle → Smart Shuffle (where allowed) → off. */
     override fun toggleShuffle() = post {
+        settleStart(queueOnly = true)
         if (djOn) { djNewSet(); publish(); return@post }
         val pr = freshPrefs()
         when (nextShuffle(shuffleMode(), pr.shuffleButton, source.smartAllowed)) {
@@ -625,7 +755,10 @@ class DesktopPlayer(
         }
     }
 
-    override fun setRepeat(mode: RepeatMode) = post { queue.repeat = mode; refreshNext(); publish() }
+    override fun setRepeat(mode: RepeatMode) = post {
+        if (repeatAfter != null) repeatAfter = mode else queue.repeat = mode
+        refreshNext(); publish()
+    }
 
     override fun positionNow(): Long {
         val p = engine.position() ?: return _state.value.positionMs
@@ -637,15 +770,31 @@ class DesktopPlayer(
     /** What to save to pick up where the listener left off. */
     @Volatile var resumeInfo: ResumeInfo? = null; private set
 
+    override fun keep(): ResumeInfo? = resumeInfo?.copy(positionMs = positionNow().coerceAtLeast(0))
+
+    override fun putBack(kept: ResumeInfo?, queueKey: Long) = post {
+        if (this.queueKey > queueKey) return@post
+        // (Newer than all that was asked for, also when some of it never came to a queue.)
+        this.queueKey = queueKey + 1
+        djOn = false; djLead = null
+        restoreLocked((kept ?: ResumeInfo(emptyList(), -1, 0, false, emptyList(), queue.repeat, 0f)).copy(volume = engine.volume))
+    }
+
     /** Puts a saved queue back, at its position, without playing. */
-    fun restore(info: ResumeInfo) = post {
+    fun restore(info: ResumeInfo) = post { restoreLocked(info) }
+
+    private fun restoreLocked(info: ResumeInfo) {
+        pendingStart = null
         queue.restore(info.songs, info.index, info.shuffle, info.order)
         source = QueueSource.NONE
         smart = false
         queue.repeat = info.repeat
         failuresInARow = 0
         engine.volume = info.volume.coerceIn(0f, 1f)
-        if (queue.current == null) stopAll() else startCurrent(info.positionMs, play = false)
+        // Left at its very end: from its start, else Play would only end it again.
+        val endMs = (queue.current?.song?.durationSec ?: 0) * 1000L
+        val at = if (endMs > 0 && info.positionMs >= endMs - LEFT_AT_END_MS) 0 else info.positionMs
+        if (queue.current == null) stopAll() else startCurrent(at, play = false)
     }
 
     fun stats() = PlayerStats(
@@ -660,9 +809,13 @@ class DesktopPlayer(
     /** Opens the sound device again (a "sound output" button; the watch does it by itself when the device goes). */
     fun reopenOutput() { engine.dropOutput(); post { if (playWhenReady) engine.play() } }
 
-    override fun upcoming(n: Int): List<Song> {
+    override fun upcoming(n: Int): List<Song> = readAhead(n) { queue.entries[it].song }
+
+    override fun ahead(n: Int): List<Int> = readAhead(n) { it }
+
+    private fun <T> readAhead(n: Int, of: (Int) -> T): List<T> {
         if (n <= 0) return emptyList()
-        val read = { queue.ahead().take(n).map { queue.entries[it].song } }
+        val read = { queue.ahead().take(n).map(of) }
         return if (Thread.currentThread().name == "prism-player") read() else runCatching { callOnPlayer(read) }.getOrDefault(emptyList())
     }
 
@@ -683,6 +836,7 @@ class DesktopPlayer(
         extras.shutdownNow()
         smartThread.shutdownNow()
         engine.close()
+        loudness.flush()
     }
 
     // ---------------------------------------------------------------- on the player's thread
@@ -713,6 +867,7 @@ class DesktopPlayer(
     }
 
     private fun playLocked() {
+        settleStart()
         if (queue.current == null) return
         playWhenReady = true
         when {
@@ -730,8 +885,11 @@ class DesktopPlayer(
      */
     private fun asSong(song: Song, everywhere: Boolean): Song {
         if (!everywhere || !song.isVideo || song.isLive || song.isEpisode || song.isLocal) return song
-        val found = videoSongs.getOrPut(song.id) { java.util.Optional.ofNullable(runCatching { songForVideo(song) }.getOrNull()?.takeIf { !it.isVideo }) }
-        return found.orElse(song)
+        videoSongs[song.id]?.let { return it.orElse(song) }
+        // A look that failed (the network) isn't kept: it's asked again next time.
+        val found = runCatching { songForVideo(song) }.getOrElse { return song }?.takeIf { !it.isVideo }
+        videoSongs[song.id] = java.util.Optional.ofNullable(found)
+        return found ?: song
     }
 
     /** [uid]'s video gave way to its song [song]: the queue shows it and the key is it. */
@@ -777,6 +935,7 @@ class DesktopPlayer(
     /** The sleep timer's end: the fade over its last seconds, then the pause. */
     private fun sleepFade(at: Long) {
         if (sleepAt != at) return
+        settleStart()
         val fadeMs = prefs().sleepFadeSeconds * 1000L
         if (fadeMs <= 0 || !playWhenReady) { sleepNow(at); return }
         val t = ++fadeToken
@@ -789,6 +948,7 @@ class DesktopPlayer(
 
     private fun sleepNow(at: Long) {
         if (sleepAt != at) return
+        settleStart()
         sleepAt = 0
         sleepFuture = null
         sleepFading = false
@@ -803,12 +963,14 @@ class DesktopPlayer(
     }
 
     private fun skipToLocked(index: Int) {
+        settleStart(queueOnly = true)
         if (index !in 0 until queue.size) return
         val pr = prefs()
         val from = queue.current
         val wasPlaying = playWhenReady
         queue.skipTo(index, tapSkips = pr.queueTapSkips, playedNewShuffle = pr.playedTap == PlayedTap.NEW_SHUFFLE,
             carryQueued = pr.addToQueue == AddToQueue.NEXT_IN_ORDER)
+        pickKey++
         failuresInARow = 0
         // A click on a song plays it: blended in only while music plays (from a pause it just starts).
         if (wasPlaying) startSkipped(from) else startCurrent(0, play = true)
@@ -819,7 +981,11 @@ class DesktopPlayer(
      * start; the explicit filter leaves explicit songs out (saying so); the shuffle carries on from the last list with
      * "Keep shuffle on" (a list, not a single song or a radio), or is its own Shuffle ([asked]).
      */
-    private fun startList(listed: List<Song>, startIndex: Int, startMs: Long, source: QueueSource, asked: Boolean) {
+    override fun partyLoad(songs: List<Song>, startMs: Long, play: Boolean) =
+        post { newQueue { startList(songs, 0, startMs, QueueSource.NONE, asked = false, play = play, asIs = true) } }
+
+    /** [asIs]: the host's queue, in its order (no shuffle carried on, whatever was on before). */
+    private fun startList(listed: List<Song>, startIndex: Int, startMs: Long, source: QueueSource, asked: Boolean, play: Boolean = true, asIs: Boolean = false) {
         val pr = freshPrefs()
         // DJ mode is for the queue it was turned on in.
         djOn = false; djLead = null
@@ -833,7 +999,7 @@ class DesktopPlayer(
             if (!asked && songs.getOrNull(start)?.explicit == true) note = tr(R.string.explicit_skipped)
             songs = kept; start = at
         }
-        val mode = carryShuffleMode(
+        val mode = if (asIs) ShuffleMode.OFF else carryShuffleMode(
             shuffleMode(), pr.keepShuffle || source.sameList(this.source), startKind(source, songs, start), asked, pr.shuffleButton, source.smartAllowed,
         )
         val shuffled = mode != ShuffleMode.OFF
@@ -844,8 +1010,9 @@ class DesktopPlayer(
         smartLookedAt = -1
         failuresInARow = 0
         queue.set(songs, start, shuffled)
+        queueKey++
         if (note != null) error = note
-        if (queue.current == null) stopAll() else startCurrent(startMs, play = true)
+        if (queue.current == null) stopAll() else startCurrent(startMs, play = play)
     }
 
     /** I96: the queue index of [song] among the songs already played, when a click on it keeps the shuffled order. */
@@ -866,12 +1033,12 @@ class DesktopPlayer(
     /** Puts the settings for [song] on the deck (before it loads: a load starts the chain afresh). */
     private fun chainFor(song: Song) {
         chainFor(deck, song)
-        speedNow = applied.speedOf(song).first
+        speedNow = speedOf(song).first
     }
 
     /** [song]'s speed, pitch and skip silence on deck [d] (before it loads). */
     private fun chainFor(d: Deck, song: Song) {
-        val (speed, pitch) = applied.speedOf(song)
+        val (speed, pitch) = speedOf(song)
         d.setSpeedPitch(speed, pitch)
         d.setSilence(applied.silenceOn)
     }
@@ -942,8 +1109,10 @@ class DesktopPlayer(
     /**
      * Starts the queue's current song at [asked] ms (the old sound stops at once). [newPlay] false: the same listen goes on
      * (a retry, a seek that had to open the song again, the output reopening), unless it is another song.
+     * [auto]: nobody asked for it just now (the song before ended, a retry), so the sleep timer's fade goes on.
      */
-    private fun startCurrent(asked: Long, play: Boolean, newPlay: Boolean = true, blendIn: Boolean = false) {
+    private fun startCurrent(asked: Long, play: Boolean, newPlay: Boolean = true, blendIn: Boolean = false, auto: Boolean = false) {
+        if (pendingStart?.newQueue != true) pendingStart = null
         val e = queue.current ?: return stopAll()
         if (blendIn) return startBlended(e)
         // An episode started afresh picks up where it was left (the phone does the same as it comes up).
@@ -952,6 +1121,7 @@ class DesktopPlayer(
         if (newPlay || e.uid != currentUid) { playKey++; heard?.note(e.song) }
         if (e.uid != currentUid) { retries.clear(); lastFailMs = -1 }
         failing = null; ended = false; recovering = false; netWait = null
+        placing++
         playWhenReady = play
         val key = newKey(e.uid)
         // Next pressed (or the song ended) while the next song was already open: it plays at once.
@@ -980,7 +1150,8 @@ class DesktopPlayer(
         forgetKeysBut(key, reuse?.key)
         chainFor(e.song)
         engine.flush(key, startMs * 1000.0)
-        if (play) resumeSound(fade = false) else { fadeToken++; engine.pause() }
+        if (play && auto && sleepFading) engine.play()
+        else if (play) resumeSound(fade = false) else { fadeToken++; engine.pause() }
         diag("start ${e.song.id} \"${e.song.title}\" at ${startMs} ms${if (reuse != null) " (already open)" else ""}")
         opening = false
         if (reuse != null) {
@@ -995,7 +1166,10 @@ class DesktopPlayer(
         publish()
         val everywhere = applied.songsEverywhere
         loader.execute {
+            // Skipped past while it waited its turn: neither looked up nor opened.
+            if (myToken != token) return@execute
             val play = asSong(e.song, everywhere)
+            if (myToken != token) return@execute
             val r = runCatching { opener.open(play, startMs, key) }
             post {
                 if (myToken == token && play !== e.song) swapped(e.uid, key, play)
@@ -1044,6 +1218,7 @@ class DesktopPlayer(
         // (The play is counted when the chosen song is heard, or the skip turns plain: [countSkipPlay].)
         retries.clear(); lastFailMs = -1
         failing = null; ended = false; recovering = false; netWait = null
+        placing++
         playWhenReady = true
         // (A fade on its way, a short skip fade-out's, is over: the song left plays on at full.)
         resumeSound(fade = false)
@@ -1069,7 +1244,10 @@ class DesktopPlayer(
         publish()
         val everywhere = applied.songsEverywhere
         loader.execute {
+            // Skipped past while it waited its turn: neither looked up nor opened.
+            if (myToken != token) return@execute
             val play = asSong(e.song, everywhere)
+            if (myToken != token) return@execute
             val r = runCatching { opener.open(play, startMs, key) }
             post {
                 if (myToken == token && play !== e.song) swapped(e.uid, key, play)
@@ -1206,7 +1384,7 @@ class DesktopPlayer(
             if (e !is LinkChangedException) opener.forget(entry.song, refused = code == 403, unavailable = code != null && code in 500..599)
             diag("trying $uid again from $atMs ms (${tries + 1} of $limit)")
             if (!midSong) {
-                if (uid == currentUid) startCurrent(atMs, playWhenReady, newPlay = false)
+                if (uid == currentUid) startCurrent(atMs, playWhenReady, newPlay = false, auto = true)
                 return
             }
             playOnFrom(entry, key, atMs)
@@ -1272,7 +1450,7 @@ class DesktopPlayer(
     private fun sayOffline(w: NetworkWait) {
         w.offline = true
         w.backNs = 0
-        error = tr(R.string.you_re_offline_check_your_connection)
+        error = com.prism.music.data.OfflineMode.message(com.prism.music.data.OfflineMode.active)
         offlineSaid = true
     }
 
@@ -1290,15 +1468,15 @@ class DesktopPlayer(
             netWait = null
             diag("${entry.song.id}: the network is there: playing on from ${w.atMs} ms")
             if (w.midSong && deck.currentKey == w.key) playOnFrom(entry, w.key, w.atMs)
-            else startCurrent(positionMs, playWhenReady, newPlay = false)
+            else startCurrent(positionMs, playWhenReady, newPlay = false, auto = true)
             return
         }
         if (!w.offline) sayOffline(w)
         w.backNs = 0
         // The check looks less and less often while offline; somebody is waiting to hear music, so it's asked to.
         if (since(w.askedNs) >= NetworkWait.ASK_AGAIN_MS) { w.askedNs = now; n.lookAgain() }
-        // As the phone (C27): not while paused, casting or on Repeat one; and what the deck still has is heard out first.
-        if (since(w.sinceNs) < moveOnMs || !playWhenReady || engine.silent || queue.repeat == RepeatMode.ONE) return
+        // As the phone (C27): not while paused, casting, following a host or on Repeat one; and what the deck still has is heard out first.
+        if (since(w.sinceNs) < moveOnMs || !playWhenReady || engine.silent || partyGuest || queue.repeat == RepeatMode.ONE) return
         if (w.midSong && deck.readyFrames > 0) return
         if (w.lookedNs != 0L && since(w.lookedNs) < NetworkWait.LOOK_HERE_AGAIN_MS) return
         w.lookedNs = now
@@ -1311,7 +1489,7 @@ class DesktopPlayer(
                 if (netWait !== w || i < 0 || !playWhenReady || n.online()) return@post
                 diag("${entry.song.id}: still offline: on to ${to.song.id}, which is on this computer")
                 queue.moveTo(i)
-                startCurrent(0, play = true)
+                startCurrent(0, play = true, auto = true)
             }
         }
     }
@@ -1323,9 +1501,18 @@ class DesktopPlayer(
         diag("${entry.song.id} won't play: $e")
         if (entry.uid != currentUid) return // the song after this one; its turn opens it again
         failuresInARow++
+        // A Listen together guest's song: the host decides what's next, so it's waited out here (the party's rows say so).
+        if (partyGuest) {
+            error = null
+            failing = entry.uid
+            publish()
+            return
+        }
         // Repeat all wraps: a whole round of songs failing (or a lone song) stops instead of going round forever.
         val next = queue.nextIndex(auto = false)
-        val hasNext = next != null && next != queue.index && failuresInARow < queue.size
+        // So does song after song in a long queue, which Autoplay can keep adding to, as on the phone.
+        val tooMany = failuresInARow >= com.prism.music.playback.RefusalRun.MOST
+        val hasNext = next != null && next != queue.index && failuresInARow < queue.size && !tooMany
         if (hasNext) {
             error = tr(R.string.moving_on_after_refusal, title, why)
             failing = entry.uid
@@ -1333,12 +1520,12 @@ class DesktopPlayer(
                 runCatching {
                     if (failing == entry.uid && queue.current?.uid == entry.uid) {
                         // (Paused meanwhile, the next song waits paused.)
-                        queue.nextIndex(auto = false)?.let { queue.moveTo(it); startCurrent(0, play = playWhenReady) }
+                        queue.nextIndex(auto = false)?.let { queue.moveTo(it); startCurrent(0, play = playWhenReady, auto = true) }
                     }
                 }
             }, skipAfterFailureMs, TimeUnit.MILLISECONDS)
         } else {
-            error = tr(R.string.stopped_after_refusal, title, why)
+            error = if (tooMany) tr(R.string.stopped_after_many_refusals) else tr(R.string.stopped_after_refusal, title, why)
             // Stopped where it was heard; the failed song is let go, so Play opens it again from there.
             positionMs = positionNowLocked()
             playWhenReady = false
@@ -1359,6 +1546,7 @@ class DesktopPlayer(
         // (Broken off, its stream being opened again or waiting for the network: the place to go on from is the new one.)
         if (t == null || deck.currentKey != currentKey || recovering) { startCurrent(target, playWhenReady, newPlay = false); return }
         positionMs = target
+        placing++
         cutHeardBlend()
         deck.seek(target * t.decoder.sampleRate / 1000)
         engine.flush(currentKey, target * 1000.0)
@@ -1401,7 +1589,7 @@ class DesktopPlayer(
 
     private fun prepareNext() {
         // "End of song": the song ends on its own; the next one opens after the pause.
-        if (sleepEndOfSong) return
+        if (sleepEndOfSong || partyStops) return
         val i = queue.nextIndex(auto = true) ?: return
         val e = queue.entries[i]
         // Another speed or pitch (an episode after a song): it starts afresh at its end, not gaplessly.
@@ -1416,7 +1604,9 @@ class DesktopPlayer(
         diag("preparing the next song ${e.song.id}" + (plan?.let { " for a blend at ${it.startMs} ms (${it.lengthMs} ms, from ${it.inMs} ms in)" } ?: ""))
         val everywhere = applied.songsEverywhere
         loader.execute {
+            if (myToken != token || prepared !== p) return@execute
             val play = asSong(e.song, everywhere)
+            if (myToken != token || prepared !== p) return@execute
             val r = runCatching { opener.open(play, plan?.inMs ?: 0, key) }
             post {
                 if (myToken != token || prepared !== p) { r.getOrNull()?.close(); return@post }
@@ -1525,7 +1715,7 @@ class DesktopPlayer(
         if (deck.currentKey == currentKey) {
             deck.seek((at.second * t.decoder.sampleRate / 1e6).toLong())
             engine.flush(currentKey, at.second)
-        } else startCurrent((at.second / 1000).toLong(), playWhenReady, newPlay = false)
+        } else startCurrent((at.second / 1000).toLong(), playWhenReady, newPlay = false, auto = true)
     }
 
     private fun positionNowLocked(): Long {
@@ -1567,7 +1757,9 @@ class DesktopPlayer(
         lookAtNetwork()
 
         val t = currentTrack
-        if (t != null && !recovering && failing == null && !ended && playWhenReady && engine.allPlayed() && deck.currentKey != null) onEnded()
+        // (The failure is read after [AudioEngine.allPlayed]: a deck that failed in between is in [failureOnItsWay] by then.)
+        if (t != null && !recovering && failing == null && !ended && playWhenReady && engine.allPlayed() &&
+            deck.currentKey.let { it != null && it !in failureOnItsWay }) onEnded()
         // Crossfade (or a skip's blend) places itself by the songs' scans: the playing one and the next, once per song.
         val mixNow = mixNow()
         if ((mixNow.on || mixNow.skipBlend) && !mixNow.light && currentUid != scanAskedFor && t != null) {
@@ -1615,6 +1807,7 @@ class DesktopPlayer(
 
     /** Everything was played and nothing follows on the deck. */
     private fun onEnded() {
+        if (pendingStart != null) { settleStart(); return } // the listener's next choice was already on its way
         val i = queue.nextIndex(auto = true)
         // The sleep timer's "End of song": paused at the next song's start (Play goes on from there), and done.
         if (sleepEndOfSong) {
@@ -1622,7 +1815,7 @@ class DesktopPlayer(
             diag("sleep timer: paused at the end of the song")
             if (i != null) { queue.moveTo(i); startCurrent(0, play = false); return }
         }
-        if (i != null) { queue.moveTo(i); startCurrent(0, play = true); return }
+        if (i != null && !partyStops) { queue.moveTo(i); startCurrent(0, play = true, auto = true); return }
         ended = true
         playWhenReady = false
         fadeToken++
@@ -1634,6 +1827,7 @@ class DesktopPlayer(
     }
 
     private fun stopAll() {
+        pendingStart = null
         token++
         cancelPrepared()
         skipRun = null
@@ -1652,8 +1846,10 @@ class DesktopPlayer(
         val buffering = playWhenReady && !ended && failing == null && (currentTrack == null || engine.position()?.first != currentKey ||
             deck.readyFrames == 0 && (recovering || !deck.drained))
         val blendNow = engine.blendNow
+        // (Before the state: whoever waits for the queue to be there, a party about to keep it, reads this next.)
+        resumeInfo = ResumeInfo(queue.songs(), queue.index, positionMs, queue.shuffle, queue.playOrder(), repeatAfter ?: queue.repeat, engine.volume)
         _state.value = PlayerState(
-            queue = queue.entries.map { it.song },
+            queue = queue.songs(),
             index = queue.index,
             playing = playWhenReady,
             buffering = buffering,
@@ -1661,12 +1857,16 @@ class DesktopPlayer(
             durationMs = durationMs,
             volume = engine.volume,
             shuffle = queue.shuffle,
-            repeat = queue.repeat,
+            repeat = repeatAfter ?: queue.repeat,
             error = error,
             format = format,
             playKey = playKey,
+            queueKey = queueKey,
+            pickKey = pickKey,
             skipping = failing != null,
+            ended = ended,
             remaining = queue.remaining(),
+            order = if (queue.shuffle) queue.playOrder() else emptyList(),
             smartShuffle = smart,
             smartPicks = if (smart || queue.entries.any { it.smart }) queue.entries.indices.filterTo(HashSet()) { queue.entries[it].smart } else emptySet(),
             speed = speedNow.toFloat(),
@@ -1678,10 +1878,11 @@ class DesktopPlayer(
             djOn = djOn,
             djProgress = djProgress(),
         )
-        resumeInfo = ResumeInfo(queue.entries.map { it.song }, queue.index, positionMs, queue.shuffle, queue.playOrder(), queue.repeat, engine.volume)
+        if (placing > 0) { placed += placing; placing = 0 }
     }
 
     companion object {
+        private const val PARTY_GLIDE_MS = 100L
         enum class MuteStep { NONE, PAUSE, PLAY, FORGET }
 
         /** How many songs ahead are looked at for one on this computer while offline ([lookAtNetwork]). */
@@ -1702,6 +1903,9 @@ class DesktopPlayer(
 
         /** Fade on pause and play: the phone's 8 steps of 30 ms. */
         const val PAUSE_FADE_MS = 240L
+
+        /** A song left this close to its end was over. */
+        private const val LEFT_AT_END_MS = 1_500L
         /** A song's level can still be set this far into it (the phone's SETTLE_MS). */
         const val SETTLE_MS = 2_000L
         /** A beat-matched song eases back to its own tempo over this long after its blend (the phone's settle). */
@@ -1758,6 +1962,7 @@ class DesktopPlayer(
     private fun friendly(e: Throwable): String {
         val chain = generateSequence(e) { it.cause }.take(8).toList()
         return when {
+            chain.any { it is com.prism.music.data.OfflineModeException } -> tr(R.string.offline_mode_on_hint)
             chain.any { it is UnknownHostException || it is ConnectException || it is NoRouteToHostException } -> tr(R.string.you_re_offline_check_your_connection)
             chain.any { it is SocketTimeoutException } -> tr(R.string.prism_music_took_too_long_to)
             chain.any { it is SSLException } -> tr(R.string.couldn_t_connect_securely_on_public)

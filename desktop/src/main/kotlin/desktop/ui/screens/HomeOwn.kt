@@ -26,8 +26,7 @@ object YourLists {
     data class Lists(val onRepeat: List<Song>, val repeatRewind: List<Song>, val forgotten: List<Song>)
 
     const val MIN_LIST = 4
-    private const val DAY = 86_400_000L
-    private const val YEAR = 365 * DAY
+    private const val YEAR = 365 * DAY_MS
 
     fun of(plays: List<Played>, liked: List<Song>, now: Long = System.currentTimeMillis()): Lists {
         val ok: (Song) -> Boolean = { !it.isEpisode && !it.isLive && !it.isVideo }
@@ -39,20 +38,20 @@ object YourLists {
         fun counted(from: Long, to: Long) = plays.asSequence().filter { it.at in from until to }.groupingBy { it.song.id }.eachCount()
         fun finish(list: List<Song>) = list.filter(ok).distinctBy { LocalRadio.sameSong(it) }.take(30).takeIf { it.size >= MIN_LIST }.orEmpty()
 
-        val month = counted(now - 30 * DAY, now)
+        val month = counted(now - 30 * DAY_MS, now)
         val onRepeat = finish(
             month.filter { it.value >= 2 }.entries
                 .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenByDescending { last[it.key] ?: 0 })
                 .mapNotNull { songs[it.key] },
         )
-        val before = counted(now - YEAR, now - 60 * DAY)
+        val before = counted(now - YEAR, now - 60 * DAY_MS)
         val repeatRewind = finish(
-            before.filter { it.value >= 3 && (last[it.key] ?: 0) < now - 60 * DAY }.entries.sortedByDescending { it.value }.mapNotNull { songs[it.key] },
+            before.filter { it.value >= 3 && (last[it.key] ?: 0) < now - 60 * DAY_MS }.entries.sortedByDescending { it.value }.mapNotNull { songs[it.key] },
         )
         val counts = byId.mapValues { it.value.size }
         val forgotten = finish(
-            (liked.filter { (last[it.id] ?: 0) < now - 90 * DAY } +
-                counts.filter { it.value >= 5 && (last[it.key] ?: 0) < now - 120 * DAY }.keys.mapNotNull { songs[it] })
+            (liked.filter { (last[it.id] ?: 0) < now - 90 * DAY_MS } +
+                counts.filter { it.value >= 5 && (last[it.key] ?: 0) < now - 120 * DAY_MS }.keys.mapNotNull { songs[it] })
                 .distinctBy { it.id }.sortedByDescending { counts[it.id] ?: 0 },
         )
         return Lists(onRepeat, repeatRewind, forgotten)

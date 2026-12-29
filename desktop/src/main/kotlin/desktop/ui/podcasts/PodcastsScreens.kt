@@ -92,8 +92,13 @@ private data class PodcastSearchState(
     val loading: Boolean,
     val shows: List<PodcastItem> = emptyList(),
     val episodes: List<Song> = emptyList(),
+<<<<<<< HEAD
     /** Shows the directory has for it, to add by their feeds. */
     val directory: List<DirectoryShow> = emptyList(),
+=======
+    /** Both online look-ups failed. */
+    val failed: Boolean = false,
+>>>>>>> refs/upstream/v1.9.1
 )
 
 /** How many new episodes the page lists before "Show more". */
@@ -144,6 +149,7 @@ fun PodcastsScreen(
             )
     }
 
+<<<<<<< HEAD
     val asked = query.trim()
     // What the shows added have for it. Apart from the search: a feed refreshed meanwhile mustn't start that again.
     val localShows = remember(asked, rssShows) {
@@ -159,11 +165,17 @@ fun PodcastsScreen(
     }
     val found by produceState<PodcastSearchState?>(null, asked, podcasts, country) {
         if (asked.length < 2) {
+=======
+    val searchState by produceState<PodcastSearchState?>(null, query, rssShows, podcasts, retryTick) {
+        val q = query.trim()
+        if (q.length < 2) {
+>>>>>>> refs/upstream/v1.9.1
             value = null
             return@produceState
         }
         value = PodcastSearchState(asked, loading = true)
         delay(250)
+<<<<<<< HEAD
         // YouTube's results and the directory's show as they come: either can take many seconds more than the other.
         coroutineScope {
             launch { val listed = PodcastDirectory.orNone { podcasts.directory.search(asked, country) }; value = value?.copy(directory = listed) }
@@ -174,6 +186,12 @@ fun PodcastsScreen(
     }
     val searchState = found?.let { f ->
         f.copy(shows = (localShows + f.shows).distinctBy { it.id }, episodes = (localEps + f.episodes).distinctBy { it.id })
+=======
+        val (ytShows, ytEps) = podcasts.search(q)
+        val allShows = (localShows + ytShows.orEmpty()).distinctBy { it.id }
+        val allEps = (localEps + ytEps.orEmpty()).distinctBy { it.id }
+        value = PodcastSearchState(q, loading = false, shows = allShows, episodes = allEps, failed = ytShows == null && ytEps == null)
+>>>>>>> refs/upstream/v1.9.1
     }
 
     Column(
@@ -232,7 +250,21 @@ fun PodcastsScreen(
             ) {
                 if (activeSearch.loading && nothing) {
                     ScreenLoadingState(label = tr(R.string.d_podcasts_searching), tag = "podcasts_searching", modifier = Modifier.fillMaxWidth())
+<<<<<<< HEAD
                 } else if (nothing) {
+=======
+                } else if (activeSearch.failed && activeSearch.shows.isEmpty() && activeSearch.episodes.isEmpty()) {
+                    // Offline is not "Nothing found".
+                    ScreenErrorState(
+                        title = tr(R.string.d_podcasts_error),
+                        message = tr(R.string.d_search_unreachable),
+                        onRetry = { retryTick++ },
+                        tag = "podcasts_search_error",
+                        retryTag = "podcasts_search_retry",
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                } else if (!activeSearch.loading && activeSearch.shows.isEmpty() && activeSearch.episodes.isEmpty()) {
+>>>>>>> refs/upstream/v1.9.1
                     ScreenEmptyState(
                         title = tr(R.string.nothing_found),
                         subtitle = tr(R.string.no_shows_or_episodes_for_try, activeSearch.query),
@@ -686,7 +718,9 @@ private fun YouTubeShowScreen(
     val page = (state as? YouTubeShowState.Ready)?.page
     val showItem = page?.let { PodcastItem(it.id, it.title, it.author?.name.orEmpty(), it.thumbnail) }
 
-    LaunchedEffect(query, want, page) {
+    // A press after a failed load asks again, even when the number wanted is what it already was.
+    var again by remember(showId) { mutableIntStateOf(0) }
+    LaunchedEffect(query, want, page, again) {
         val pg = page ?: return@LaunchedEffect
         val sh = showItem ?: return@LaunchedEffect
         if (query.isBlank() || nextToken == null) return@LaunchedEffect
@@ -834,6 +868,7 @@ private fun YouTubeShowScreen(
                                     onClick = {
                                         if (query.isNotBlank()) {
                                             want = shown.size + EpisodeSearch.AT_ONCE
+                                            again++
                                         } else {
                                             val token = nextToken ?: return@TextButton
                                             loadingMore = true

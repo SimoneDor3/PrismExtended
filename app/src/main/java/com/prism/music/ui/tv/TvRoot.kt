@@ -14,6 +14,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -100,7 +102,7 @@ class TvNav(private val stack: SnapshotStateList<TvRoute>, private val memory: T
 /**
  * Prism TV's shell (1.8.0): the side navigation (it opens wide while it has focus) and the place picked in it, with
  * pages (the player, an album…) opened over them. Back closes a page, then goes to Home from another place; Back on
- * Home leaves Prism, and the music plays on. Each page keeps its scroll and the item that had focus.
+ * Home leaves Prism, and the music plays on (unless "Stop the music when you leave with Back" is on). Each page keeps its scroll and the item that had focus.
  */
 @Composable
 fun TvRoot(link: kotlinx.coroutines.flow.MutableStateFlow<android.net.Uri?> = remember { kotlinx.coroutines.flow.MutableStateFlow(null) }) {
@@ -123,6 +125,15 @@ fun TvRoot(link: kotlinx.coroutines.flow.MutableStateFlow<android.net.Uri?> = re
         // the TV said nothing, and a song that failed looked as if it were still loading (1.8.1, Reddit).
         androidx.compose.runtime.LaunchedEffect(Unit) {
             c.player.errors.collect { android.widget.Toast.makeText(c.app, it, android.widget.Toast.LENGTH_LONG).show() }
+        }
+        // I441 (#887): Back on Home leaves Prism; when asked to, it stops the music first. Only this Back does it: Home, the
+        // screensaver, another app and a recreated screen never come here, and the pages' own Back handlers go first.
+        val stopOnBack by remember { c.settings.stored.map { it.tv.stopOnBack }.distinctUntilChanged() }
+            .collectAsState(c.settings.current.tv.stopOnBack)
+        val activity = androidx.activity.compose.LocalActivity.current
+        BackHandler(enabled = stopOnBack && stack.isEmpty() && section == TvSection.HOME) {
+            c.player.stopForLeaving()
+            activity?.finish()
         }
         BackHandler(enabled = stack.isNotEmpty() || section != TvSection.HOME) {
             if (!nav.back()) { section = TvSection.HOME; memory.opening("section:${TvSection.HOME.name}") }

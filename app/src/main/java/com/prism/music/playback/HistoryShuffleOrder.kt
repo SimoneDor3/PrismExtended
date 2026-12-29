@@ -3,6 +3,7 @@ package com.prism.music.playback
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ShuffleOrder
@@ -158,13 +159,21 @@ class HistoryShuffleOrder(private val order: IntArray, private val current: () -
  * keeps its place in the play order. Media3 replaces an item by adding the new one after it and taking the old one out,
  * and [HistoryShuffleOrder.cloneAndInsert] can't tell that from a song added there: a song already heard went to the end
  * of the shuffled order, so Previous found nothing before the playing song and only started it over.
+ * I413 (#831): with Repeat one on, Media3 looks for what follows the playing item it takes out and only ever finds that
+ * same item, so it stopped at the queue's first song. Repeat one is off while the playing item is replaced.
  */
 @OptIn(UnstableApi::class)
 fun ExoPlayer.replaceKeepingOrder(index: Int, item: MediaItem) {
     val before = shuffleOrder as? HistoryShuffleOrder
     // I111: another form of a song the listener queued is still the one they queued.
     val keep = getMediaItemAt(index).queuedMark && item.mediaMetadata.extras?.containsKey(EXTRA_QUEUED) != true
-    replaceMediaItem(index, if (keep) item.withQueuedMark(true) else item)
+    val repeatsOne = index == currentMediaItemIndex && repeatMode == Player.REPEAT_MODE_ONE
+    if (repeatsOne) repeatMode = Player.REPEAT_MODE_OFF
+    try {
+        replaceMediaItem(index, if (keep) item.withQueuedMark(true) else item)
+    } finally {
+        if (repeatsOne) repeatMode = Player.REPEAT_MODE_ONE
+    }
     val after = shuffleOrder as? HistoryShuffleOrder ?: return
     if (before != null && before.length == mediaItemCount && !after.sameOrderAs(before)) setShuffleOrder(before)
 }

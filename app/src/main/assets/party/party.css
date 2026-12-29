@@ -1,0 +1,126 @@
+/* The party's page for guests, in the web remote's look (remote/remote.css): the cover's color behind frosted glass,
+   Outfit set light, a little split light; and a light version of it, as the browser is. */
+@font-face { font-family: Outfit; src: url(outfit.ttf) format("truetype"); font-weight: 100 900; font-display: swap; }
+
+:root {
+  --bg: #08070c;
+  --glass: rgba(255, 255, 255, 0.075);
+  --glass-strong: rgba(255, 255, 255, 0.14);
+  --edge: rgba(255, 255, 255, 0.12);
+  --field: rgba(0, 0, 0, 0.25);
+  --ink: #f5f5f7;
+  --ink-2: rgba(245, 245, 247, 0.72);
+  --button: #f5f5f7;
+  --on-button: #0b0910;
+  --note: #18161e;
+  --danger: #ff8a8a;
+  --cover: blur(70px) saturate(1.35) brightness(0.32);
+  --spectrum: linear-gradient(90deg, #ff4d5e, #ff9f43 20%, #ffd84d 38%, #3ddc97 56%, #36b8ff 76%, #7c5cff);
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #f4f3f8;
+    --glass: rgba(255, 255, 255, 0.72);
+    --glass-strong: rgba(255, 255, 255, 0.95);
+    --edge: rgba(20, 16, 34, 0.12);
+    --field: rgba(255, 255, 255, 0.85);
+    --ink: #17141f;
+    --ink-2: rgba(23, 20, 31, 0.74);
+    --button: #17141f;
+    --on-button: #ffffff;
+    --note: #ffffff;
+    --danger: #b3261e;
+    --cover: blur(70px) saturate(1.2) brightness(1.25) opacity(0.35);
+    color-scheme: light;
+  }
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 16px/1.45 Outfit, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+[hidden] { display: none !important; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; touch-action: manipulation; }
+button:focus-visible, input:focus-visible { outline: 2px solid #7c5cff; outline-offset: 2px; }
+
+#backdrop {
+  position: fixed; inset: -80px; z-index: -1;
+  background-size: cover; background-position: center;
+  filter: var(--cover);
+  transform: scale(1.12);
+}
+
+.card {
+  background: var(--glass); border: 1px solid var(--edge); border-radius: 26px; padding: 16px;
+  -webkit-backdrop-filter: blur(28px) saturate(1.2); backdrop-filter: blur(28px) saturate(1.2);
+}
+.label { margin: 0 0 10px; font-size: 13px; font-weight: 500; color: var(--ink-2); }
+
+/* Coming in */
+.join { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 24px 16px; }
+.join-card { width: min(400px, 100%); padding: 32px 26px; }
+.logo { display: block; margin: 0 auto 14px; border-radius: 18px; }
+h1 { margin: 0 0 20px; font-size: 32px; font-weight: 200; line-height: 1.15; letter-spacing: -0.01em; text-align: center; }
+#join-form label { display: block; margin: 0 4px 6px; font-size: 14px; color: var(--ink-2); }
+input {
+  display: block; width: 100%; min-height: 50px; padding: 10px 18px; border-radius: 18px;
+  border: 1px solid var(--edge); background: var(--field); -webkit-appearance: none; appearance: none;
+}
+#name { margin-bottom: 16px; }
+#code { font-size: 24px; font-weight: 300; letter-spacing: 0.18em; text-align: center; direction: ltr; font-variant-numeric: tabular-nums; }
+#code-field { margin-bottom: 16px; }
+.primary { width: 100%; min-height: 50px; border: 0; border-radius: 999px; background: var(--button); color: var(--on-button); font-weight: 500; }
+.primary:disabled, .suggest:disabled { opacity: 0.6; cursor: default; }
+.error { min-height: 1.45em; margin: 14px 0 0; color: var(--danger); font-size: 15px; text-align: center; }
+
+/* The party */
+.app {
+  max-width: 640px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px;
+  padding: calc(14px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) calc(90px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left));
+}
+.top { display: flex; align-items: center; gap: 12px; }
+.brand { display: flex; align-items: center; gap: 9px; font-size: 18px; font-weight: 300; }
+.brand img { border-radius: 7px; }
+.me { flex: 1; min-width: 0; text-align: end; color: var(--ink-2); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ghost, .suggest { min-height: 44px; padding: 8px 18px; border: 1px solid var(--edge); border-radius: 999px; background: var(--glass-strong); }
+
+.now-card { display: flex; align-items: center; gap: 16px; }
+.art { width: 104px; height: 104px; flex: none; border-radius: 18px; object-fit: cover; box-shadow: 0 0 0 1px var(--edge); }
+.meta { min-width: 0; flex: 1; }
+.now-card .label { margin-bottom: 4px; }
+.title { font-size: 23px; font-weight: 300; line-height: 1.2; overflow-wrap: anywhere; }
+.artist { color: var(--ink-2); overflow-wrap: anywhere; }
+.by, .fate { font-size: 14px; color: var(--ink-2); }
+.by:not(:empty)::before { content: ""; display: block; width: 28px; height: 2px; margin: 7px 0 5px; border-radius: 2px; background: var(--spectrum); }
+
+.list { list-style: none; margin: 0; padding: 0; }
+#results:not(:empty) { margin-top: 10px; }
+.row { display: flex; align-items: center; gap: 12px; padding: 7px 0; }
+.thumb { width: 48px; height: 48px; flex: none; border-radius: 10px; object-fit: cover; background: var(--glass-strong); }
+.text { flex: 1; min-width: 0; }
+/* (A title reads in its own direction, so its beginning is what stays, on the side the page starts from.) */
+.t, .a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+[dir="rtl"] .t, [dir="rtl"] .a { text-align: right; }
+.a { color: var(--ink-2); font-size: 14px; }
+.suggest { flex: none; max-width: 46%; }
+.empty { padding: 12px 4px; color: var(--ink-2); }
+.busy::before { content: ""; display: block; height: 3px; border-radius: 3px; background: var(--spectrum); animation: wait 1.1s ease-in-out infinite alternate; }
+@keyframes wait { from { opacity: 0.25; } to { opacity: 1; } }
+
+.note {
+  position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 2;
+  width: max-content; max-width: min(520px, calc(100% - 28px)); padding: 13px 20px; border-radius: 22px;
+  background: var(--note); border: 1px solid var(--edge); font-size: 15px; text-align: center; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+}
+.gone { color: var(--danger); }
+noscript { display: block; padding: 24px 16px; }
+
+@media (prefers-reduced-motion: reduce) { .busy::before { animation: none; } }

@@ -127,6 +127,8 @@
     <string name="d_prism_mini_player">Prism মিনি প্লেয়ার</string>
     <string name="d_close_mini_player">মিনি প্লেয়ার বন্ধ করুন</string>
     <string name="d_close_player">প্লেয়ার বন্ধ করুন</string>
+    <string name="d_hide_side_panel">পাশের প্যানেল লুকান</string>
+    <string name="d_show_side_panel">পাশের প্যানেল দেখান</string>
 
     <!-- Update banner (UpdateStrings) -->
     <string name="d_update_is_out">Prism %1$s এসে গেছে</string>
@@ -244,7 +246,6 @@
     <string name="d_related">সম্পর্কিত</string>
     <string name="d_loading">লোড হচ্ছে…</string>
     <string name="d_loading_named">%1$s লোড হচ্ছে…</string>
-    <string name="d_replay_subtitle">আপনার সব ডিভাইসের শোনার পরিসংখ্যান</string>
     <string name="d_home_shortcuts_hint">Space চালান/বিরতি · Ctrl → পরের · Ctrl L লিরিক্স</string>
     <string name="d_home_loading">হোম লোড হচ্ছে…</string>
     <string name="d_home_error">হোম লোড করা যায়নি</string>
@@ -323,7 +324,6 @@
     <string name="d_imp_bring_from_info">Spotify: spotify.com-এ Account → Privacy → আপনার ডেটা ডাউনলোড করুন। অ্যাকাউন্ট ডেটা আসে কয়েক দিনে (এক বছরের প্লে); এক্সটেন্ডেড স্ট্রিমিং ইতিহাস আসে ৩০ দিন পর্যন্ত লাগে (যোগ দেওয়ার পর থেকে প্রতিটি প্লে)। যে zip আসে সেটি বা তার ভেতরের ফাইলগুলো বাছুন।\n\nYouTube Music: takeout.google.com-এ YouTube আর YouTube Music বাছুন, শুধু ইতিহাস, JSON হিসেবে। zip বা watch-history.json বাছুন।\n\nকিছুই কোথাও পাঠানো হয় না। প্রতিটি গান খুঁজে পেতে Prism তার সার্চের মতোই সেটি খোঁজে।</string>
     <string name="d_imp_spotify_detail">এর ডেটা ডাউনলোড: আপনার প্লে</string>
     <string name="d_imp_brought">%2$s টি গানের %1$s টি প্লে আনা হয়েছে। Prism এখন সেগুলো মেলাচ্ছে।</string>
-    <string name="d_imp_library_on_phone">এর পছন্দের গান, প্লেলিস্ট, অ্যালবাম আর শিল্পী কম্পিউটারে এখনো আনা যায় না। সেগুলোর জন্য এই ডাউনলোড আপনার ফোনে আনুন।</string>
     <string name="d_imp_remove_text">এর প্লে Replay, Rewind আর আপনার মিক্স থেকে চলে যাবে।</string>
     <string name="d_imp_matching_now">এখন মেলানো হচ্ছে: %2$s এর মধ্যে %1$s</string>
     <!-- desktop/lyric-tools -->
@@ -376,9 +376,7 @@
     <string name="d_smart_days">দিন</string>
     <string name="d_tag_delete_confirm">সব গান থেকে \"%1$s\" ট্যাগটি সরাবেন?</string>
     <!-- desktop/finish-m9 -->
-    <string name="d_open_files_not_ready">লোকাল মিউজিক ফাইল এখনো খোলা যাচ্ছে না।</string>
     <string name="d_link_opening">লিঙ্ক খোলা হচ্ছে…</string>
-    <string name="d_link_invalid">এই লিঙ্কটি খোলা যায়নি।</string>
     <string name="d_blend_subtitle">দুই রুচির একটি প্লেলিস্ট। বন্ধুকে তার ফোনে আপনার QR কোড স্ক্যান করতে বলুন, অথবা তার কোড এখানে পেস্ট করুন।</string>
     <string name="d_blend_copy_code">আমার কোড কপি করুন</string>
     <string name="d_blend_paste_hint">একটি PRISMBLEND1: কোড পেস্ট করুন</string>
@@ -386,7 +384,7 @@
     <string name="d_tour_step_player">পুরো লিরিক্স ও আপনার সারি খুলতে প্লেয়ার বারে ক্লিক করুন।</string>
     <string name="d_tour_step_library">পছন্দের গান, প্লেলিস্ট, পডকাস্ট ও Blend দেখতে লাইব্রেরি খুলুন।</string>
     <string name="d_tour_step_settings">একটি লুক বেছে নিতে, সাউন্ড ঠিক করতে বা গাইড পড়তে সেটিংস খুলুন।</string>
-    <string name="d_guide_playing_body">প্লে বা পজ করতে Space, এড়িয়ে যেতে Ctrl+বাম/ডান, ভলিউমের জন্য Ctrl+উপর/নিচ এবং মিনি প্লেয়ারের জন্য Ctrl+M চাপুন।</string>
+    <string name="d_guide_playing_body">প্লে বা পজ করতে Space, এড়িয়ে যেতে Ctrl+বাম/ডান, ভলিউমের জন্য Ctrl+উপর/নিচ এবং মিনি প্লেয়ারের জন্য Ctrl+M চাপুন। Shift+বাম/ডান ১০ সেকেন্ড আগে-পিছে নেয়, আর M শব্দ বন্ধ করে।</string>
     <string name="d_guide_lyrics_body">পুরো উইন্ডোতে লিরিক্স ও আপনার সারির জন্য Ctrl+L চাপুন, অথবা শান্ত অ্যাম্বিয়েন্ট ডেস্ক স্ক্রিনের জন্য Ctrl+Shift+A চাপুন (Esc দিয়ে বন্ধ হয়)।</string>
     <string name="d_guide_library_body">আপনার পছন্দের গান ও প্লেলিস্ট YouTube Music-এর সঙ্গে সিঙ্ক থাকে। QR কোড বা পেস্ট করা কোডের মাধ্যমে বন্ধুর সঙ্গে রুচি মেলাতে লাইব্রেরির Blend ব্যবহার করুন।</string>
     <string name="d_guide_looks_body">সেটিংস → লুক-এ রং, গ্লাস, ব্যাকগ্রাউন্ড ও ফন্ট নিজের মতো করুন, অথবা ফোন থেকে একটি লুক কোড পেস্ট করুন।</string>
@@ -466,9 +464,18 @@
     <string name="d_whats_new_sync_2">এখানে QR কোডটি ফোনের ক্যামেরা দিয়ে স্ক্যান করুন: Prism আপনার প্লেলিস্ট, Looks আর Replay নিয়ে আসে, আর একই ওয়াই-ফাইয়ে সেগুলো সিঙ্কে থাকে। এটা %1$s-এ আছে।</string>
     <string name="d_sync_too_long">অনেক সময় লাগল। দেখুন ফোনটি একই ওয়াই-ফাইয়ে আছে আর Prism খোলা আছে।</string>
     <string name="d_sync_not_pairing">%1$s এখন সিঙ্কের জন্য পেয়ার করছে না। এতে %2$s খুলে আবার চেষ্টা করুন।</string>
-    <string name="d_sync_sign_in_first">%1$s-এ সাইন ইন করা নেই। এর বদলে এর QR কোড স্ক্যান করুন: এতে এটি সাইন ইন হয়ে পেয়ার হয়।</string>
     <string name="d_sync_scan_signed_out_2">এখানে সাইন আউট করা: ফোনের ক্যামেরা দিয়ে QR কোড স্ক্যান করুন। এতে সিঙ্কের জন্য এই কম্পিউটার পেয়ার হয়, আর আপনার ফোন সাইন ইন করা থাকলে এটিও সাইন ইন হয়।</string>
     <string name="d_sync_waiting">ফোনের অপেক্ষায়। শিগগিরই সিঙ্ক না হলে আবার QR কোড স্ক্যান করুন।</string>
     <string name="d_sync_mark_failed">%1$s-এ সাইন ইন হয়েছে, কিন্তু সিঙ্কের পেয়ারিং সেভ করা যায়নি। আবার এর QR কোড স্ক্যান করুন।</string>
     <string name="d_sync_firewall">Windows জিজ্ঞেস করতে পারে Prism আপনার নেটওয়ার্ক ব্যবহার করতে পারবে কি না। “অনুমতি দিন” বেছে নিন। Windows সেটিংসে আপনার বাড়ির Wi-Fi “ব্যক্তিগত” করে রাখুন।</string>
+    <string name="d_once_lastfm">Last.fm এখানে %1$s হিসেবে যুক্ত, %2$s থেকে</string>
+    <string name="d_once_settings">%1$s থেকে কপি করা সেটিংস: %2$d</string>
+    <string name="d_once_spotify">%1$s Spotify ব্যবহার করে। এখানেও Spotify-এ সাইন ইন করবেন?</string>
+    <string name="d_override_offline_mode_info">সব ইন্টারনেট অনুরোধ বন্ধ করে, যাতে Prism শুধু এই কম্পিউটারে থাকা গান, লিরিক্স ও কভার ব্যবহার করে। হোম নেটওয়ার্কে কাস্টিং, সিঙ্ক এবং একসাথে শোনা চালু থাকবে।</string>
+    <string name="d_live_view_info">সিঙ্কের জন্য পেয়ার করা কোনো ডিভাইসে গান চলার সময়, এখানকার প্লেয়ার বারে সেই গানটি দেখা যায়। এখান থেকেই সেটি নিয়ন্ত্রণ করতে পারেন, অথবা এই কম্পিউটারে শোনা চালিয়ে যেতে «এখানে চালান» ক্লিক করুন। দুটি ডিভাইস একই Wi-Fi-তে থাকলে ও Prism খোলা থাকলে এটি কাজ করে, আর দুটিতেই এটি চালু থাকতে হবে। বন্ধ থাকলে কিছুই পাঠানো হয় না।</string>
+    <string name="d_pause_canvas_hidden">লুকানো থাকলে Canvas থামান</string>
+    <string name="d_pause_canvas_hidden_info">Prism মিনিমাইজ করা বা ট্রেতে থাকলে কোনো Canvas খোঁজা বা ডাউনলোড করা হয় না। আবার Prism খুললে এটি দেখাতে কয়েক সেকেন্ড লাগতে পারে।</string>
+    <string name="d_party_paste">পার্টির লিঙ্ক পেস্ট করুন</string>
+    <string name="d_party_copied">লিঙ্ক কপি হয়েছে। বন্ধুদের বার্তায় পেস্ট করুন।</string>
+    <string name="d_party_waits">তখন Prism চালু থাকলে এটি নিজে থেকেই শুরু হয়।</string>
 </resources>

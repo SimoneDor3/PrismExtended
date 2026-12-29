@@ -24,7 +24,9 @@ import com.prism.music.data.model.Song
 import com.prism.music.data.model.SongItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -33,6 +35,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /**
@@ -112,7 +115,10 @@ class LosslessSync(private val context: Context, private val c: AppContainer) {
             val present = tracks.map { it.key }.toSet()
             // Files that are gone take their song out of Downloads. Only the kinds this scan looked for: your own files'
             // matches are kept while their switch is off, so turning it back on doesn't look them all up again.
-            fun scanned(key: String) = if (OwnFiles.isOwnKey(key)) kinds.lossy else kinds.lossless
+            // And a kind with no file at all is more likely a card taken out or a scan that failed: nothing shows either way.
+            val anyLossy = kinds.lossy && tracks.any { it.lossy }
+            val anyLossless = kinds.lossless && tracks.any { !it.lossy }
+            fun scanned(key: String) = if (OwnFiles.isOwnKey(key)) anyLossy else anyLossless
             links.all.keys.filter { it !in present && scanned(it) }.let { gone ->
                 if (gone.isNotEmpty()) links.edit().apply { gone.forEach { remove(it) } }.apply()
             }
@@ -132,10 +138,19 @@ class LosslessSync(private val context: Context, private val c: AppContainer) {
             if (todo.isEmpty()) return@withLock
             _working.value = true
             var found = 0
+            var unanswered = 0
             try {
                 for (t in todo) {
-                    val song = runCatching { lookUp(t) }.getOrElse { e ->
+                    val song = try {
+                        lookUp(t).also { unanswered = 0 }
+                    } catch (e: Exception) {
+                        currentCoroutineContext().ensureActive()
                         Log.w("LosslessSync", "lookup failed for ${t.title}", e)
+                        // Not an answer: the file isn't put off for a week, it's asked about again at the next sync.
+                        if (e is IOException) {
+                            if (++unanswered >= MAX_UNANSWERED) break
+                            continue
+                        }
                         null
                     }
                     val key = t.key
@@ -158,12 +173,19 @@ class LosslessSync(private val context: Context, private val c: AppContainer) {
         }
     }
 
+    /** Each link's JSON and the song in it, so a publish only reads what's new. Used inside [mutex] only. */
+    private val read = HashMap<String, Pair<String, Song>>()
+
     private fun publish(tracks: List<LocalLossless.Track>) {
         val byKey = tracks.associateBy { it.key }
         val out = LinkedHashMap<String, Pair<Song, LocalLossless.Track>>()
-        for ((key, json) in links.all) {
+        val all = links.all
+        read.keys.retainAll(all.keys)
+        for ((key, json) in all) {
             val track = byKey[key] ?: continue
-            val song = runCatching { InnerTube.json.decodeFromString(Song.serializer(), json as String) }.getOrNull() ?: continue
+            val song = read[key]?.takeIf { it.first == json }?.second
+                ?: runCatching { InnerTube.json.decodeFromString(Song.serializer(), json as String).also { read[key] = json to it } }.getOrNull()
+                ?: continue
             // Two files of one song: the lossless one wins over your own lossy one ([PlaySourceRule]); else the first.
             val had = out[song.id]
             if (had == null || PlaySourceRule.choose(listOf(had.second, track)) !== had.second) out[song.id] = song to track
@@ -200,8 +222,6 @@ class LosslessSync(private val context: Context, private val c: AppContainer) {
         return pickOwn(t, results)
     }
 
-    fun isSynced(id: String) = _songs.value.containsKey(id)
-
     /** Takes a song out of Downloads; its file stays where it is. */
     fun hide(ids: Collection<String>) {
         val local = ids.filter { _songs.value.containsKey(it) }
@@ -219,6 +239,7 @@ class LosslessSync(private val context: Context, private val c: AppContainer) {
     }
 
     private fun online(): Boolean {
+        if (c.network.isOfflineMode()) return false
         val cm = context.getSystemService(android.net.ConnectivityManager::class.java) ?: return false
         val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
         return caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
@@ -227,6 +248,8 @@ class LosslessSync(private val context: Context, private val c: AppContainer) {
     companion object {
         /** Lookups per sync; a big library fills in over a few runs. */
         private const val MAX_LOOKUPS = 300
+        /** Lookups in a row without an answer before a sync stops asking. */
+        private const val MAX_UNANSWERED = 3
 
         /** Of a search's songs, the one your file [t] is, strictly ([OwnFiles.sameSong]); videos never. */
         fun pickOwn(t: LocalLossless.Track, results: List<Song>): Song? =

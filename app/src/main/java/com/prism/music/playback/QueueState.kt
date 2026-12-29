@@ -57,6 +57,14 @@ class QueueState {
     val userQueued = MutableStateFlow<Set<String>>(emptySet())
     /** Playing along with a Listen Together host: their queue decides what's next (no autoplay or skipping here). */
     @Volatile var followingHost = false
+    /**
+     * What a party by link's songs were lined up as ([source]); null when none are. While they are lined up, the listener's
+     * own queue stays the saved one (queue.json), so it is back whatever happens to Prism meanwhile.
+     */
+    @Volatile var partySource: QueueSource? = null
+    val partyHolds: Boolean get() = partySource.let { it != null && it == source.value }
+    /** The song of the host's that wouldn't play on this device: it's waited out, the host decides what's next. */
+    @Volatile var refusedHere: String? = null
     /** Smart Shuffle: shuffle with recommendations mixed in (the shuffle button's third state). */
     val smartShuffle = MutableStateFlow(false)
     /** The songs Smart Shuffle added (marked ✦ in the queue, counted as "smart" plays). */

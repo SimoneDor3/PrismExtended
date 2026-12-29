@@ -173,12 +173,16 @@ class LyricSearch(
         /** The song's line the typed words best match (a line can run on into the next one), and how well. */
         fun bestLine(query: List<String>, lines: List<String>): Pair<String, Float>? {
             var best: Pair<String, Float>? = null
+            // A line's words are read once, though it's looked at twice (as the next line, then as itself).
+            var next: List<String>? = null
             for (i in lines.indices) {
-                val one = words(lines[i])
+                val one = next ?: words(lines[i])
+                val after = if (i + 1 < lines.size) words(lines[i + 1]) else null
+                next = after
                 if (one.isEmpty()) continue
                 // A typed line often spans two of the song's: "…real life is this just fantasy" is one line, but
                 // "…fantasy caught in a landslide" runs into the next.
-                val two = if (i + 1 < lines.size) one + words(lines[i + 1]) else one
+                val two = if (after != null) one + after else one
                 val s1 = coverage(query, one)
                 val s2 = coverage(query, two)
                 val (text, s) = if (s2 > s1 + 0.01f) "${lines[i].trim()} / ${lines[i + 1].trim()}" to s2 else lines[i].trim() to s1

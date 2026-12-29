@@ -39,6 +39,8 @@ internal object LockScreenRules {
     const val TEN_MINUTES_MS = 10 * 60_000L
     /** "Off" while paused still lets a pause be undone: it isn't taken away from under the finger that pressed it. */
     const val OFF_GRACE_MS = 3_000L
+    /** For "paused since": there's no music to stay for (no service, an empty or stopped player, a queue never played). */
+    const val NOTHING = -1L
 
     /**
      * "Up next" (1.8.3, D47): the next [count] songs in the order they'll play (shuffle followed), as "Title · Artist".
@@ -58,8 +60,9 @@ internal object LockScreenRules {
         else -> chosen
     }
 
-    /** Whether it stays, given when the music was paused ([pausedSince]; 0: it's playing), at [now]. [slept]: the phone has slept since the pause. */
+    /** Whether it stays, given when the music was paused ([pausedSince]; 0: it's playing; [NOTHING]), at [now]. [slept]: the phone has slept since the pause. */
     fun stays(stay: LockPaused, pausedSince: Long, now: Long, slept: Boolean = false): Boolean {
+        if (pausedSince == NOTHING) return false
         if (pausedSince == 0L) return true
         val paused = now - pausedSince
         return when (stay) {
@@ -94,9 +97,12 @@ class LockScreenGate(private val context: Context, private val settings: Flow<Ap
         private const val CHANNEL = "lock_screen"
         private const val FALLBACK_ID = 7711
 
-        /** When the music was paused (elapsed realtime), 0 while it plays: the activity reads it as it comes back on screen. */
+        /**
+         * When the music was paused (elapsed realtime), 0 while it plays, [LockScreenRules.NOTHING] while there's none (so
+         * also with no service): the activity reads it as it comes back on screen.
+         */
         @Volatile
-        internal var pausedSince = 0L
+        internal var pausedSince = LockScreenRules.NOTHING
             private set
 
         /** Whether a screen can be started as the phone goes to sleep: "Display over other apps", from Android 10. */
@@ -165,7 +171,8 @@ class LockScreenGate(private val context: Context, private val settings: Flow<Ap
 
     private val lookAtKeyguard = object : Runnable {
         override fun run() {
-            if (offAt == 0L) return
+            // The second look is for a pause that has run out since; it also clears offAt.
+            if (offAt == 0L || !update()) return
             if (keyguard.isKeyguardLocked) { show(woken = false); return }
             val wait = LockScreenRules.nextLookMs(SystemClock.elapsedRealtime() - offAt) ?: return
             handler.postDelayed(this, wait)
@@ -176,6 +183,8 @@ class LockScreenGate(private val context: Context, private val settings: Flow<Ap
 
     fun start() {
         player.addListener(this)
+        // One left from before a restart.
+        cancelFallback(context)
         settingsJob = scope.launch(kotlinx.coroutines.Dispatchers.Main) {
             settings.map { it.behavior.lockScreen to it.behavior.lockScreenPaused }.distinctUntilChanged().collect { (on, paused) ->
                 enabled = on
@@ -190,7 +199,7 @@ class LockScreenGate(private val context: Context, private val settings: Flow<Ap
         settingsJob?.cancel()
         enabled = false
         played = false
-        pausedSince = 0L
+        pausedSince = LockScreenRules.NOTHING
         sleptPaused = false
         triedDirect = false
         handler.removeCallbacksAndMessages(null)
@@ -199,9 +208,9 @@ class LockScreenGate(private val context: Context, private val settings: Flow<Ap
         LockScreenActivity.live?.finish()
     }
 
-    override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) = update()
-    override fun onPlaybackStateChanged(playbackState: Int) = update()
-    override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) = update()
+    override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) { update() }
+    override fun onPlaybackStateChanged(playbackState: Int) { update() }
+    override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) { update() }
 
     override fun onIsPlayingChanged(isPlaying: Boolean) {
         // Started from headphones or a watch with the phone locked: up it comes, whether the screen is on or off.
@@ -214,27 +223,35 @@ class LockScreenGate(private val context: Context, private val settings: Flow<Ap
     private fun wantsToPlay() = player.playWhenReady && player.mediaItemCount > 0 &&
         (player.playbackState == Player.STATE_READY || player.playbackState == Player.STATE_BUFFERING)
 
-    private fun update() {
+    /** Looks at the player and the clock afresh, and says whether it should be up (or ready to go up). */
+    private fun update(): Boolean {
         handler.removeCallbacks(pausedTooLong)
         val now = SystemClock.elapsedRealtime()
-        if (player.mediaItemCount == 0) { played = false; pausedSince = 0L; sleptPaused = false }
+        if (player.mediaItemCount == 0) { played = false; pausedSince = LockScreenRules.NOTHING; sleptPaused = false }
         else if (wantsToPlay()) { played = true; pausedSince = 0L; sleptPaused = false }
-        else if (played && pausedSince == 0L) pausedSince = now
+        // Stopped, not paused: what swiping Prism away leaves behind while something still holds on to the service (#861).
+        // Not a player that failed: from there the listener can still press play. It has to play again to come back.
+        else if (player.playbackState == Player.STATE_IDLE && !player.playWhenReady && player.playerError == null) {
+            played = false; pausedSince = LockScreenRules.NOTHING; sleptPaused = false
+        } else if (played && pausedSince <= 0L) pausedSince = now
         val wanted = enabled && played && LockScreenRules.stays(stay, pausedSince, now, sleptPaused)
         if (wanted) {
             register()
-            if (pausedSince != 0L) when (stay) {
+            if (pausedSince > 0L) when (stay) {
                 LockPaused.OFF -> handler.postDelayed(pausedTooLong, LockScreenRules.OFF_GRACE_MS - (now - pausedSince))
                 LockPaused.TEN_MINUTES -> handler.postDelayed(pausedTooLong, LockScreenRules.TEN_MINUTES_MS - (now - pausedSince))
                 LockPaused.UNTIL_SLEEP -> {}
             }
         } else {
+            val wasUp = registered
             unregister()
             offAt = 0L
             handler.removeCallbacks(lookAtKeyguard)
-            cancelFallback(context)
+            // Only one that was up can have posted it: no call to the system on every event with the setting off.
+            if (wasUp) cancelFallback(context)
             LockScreenActivity.live?.finish()
         }
+        return wanted
     }
 
     private fun register() {
@@ -251,7 +268,7 @@ class LockScreenGate(private val context: Context, private val settings: Flow<Ap
     }
 
     private fun screenOff() {
-        if (pausedSince != 0L && stay == LockPaused.UNTIL_SLEEP) {
+        if (pausedSince > 0L && stay == LockPaused.UNTIL_SLEEP) {
             // "Until the phone sleeps": it just has.
             sleptPaused = true
             LockScreenActivity.live?.finish()
@@ -270,7 +287,8 @@ class LockScreenGate(private val context: Context, private val settings: Flow<Ap
     private fun screenOn() {
         offAt = 0L
         handler.removeCallbacks(lookAtKeyguard)
-        if (LockScreenActivity.live == null && keyguard.isKeyguardLocked) show(woken = true)
+        // The pause timer doesn't run while the phone sleeps: the time is looked at again as it wakes (#861).
+        if (update() && LockScreenActivity.live == null && keyguard.isKeyguardLocked) show(woken = true)
     }
 
     /** Calls and alarms stay above it: while one rings or goes on, it doesn't go up at all. */

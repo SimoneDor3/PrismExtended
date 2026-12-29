@@ -18,19 +18,7 @@ internal object CanvasFrames {
     fun frame(nowNs: Long) { frames[frameCount % FRAMES] = nowNs; frameCount++ }
     fun round(nowNs: Long) { rounds[roundCount % ROUNDS] = nowNs; roundCount++ }
 
-    /** The kept first frame going up over the video (true) and down again, as the view was changed. */
-    private val covers = ArrayList<Pair<Long, Boolean>>()
-    fun cover(shown: Boolean, nowNs: Long) { if (covers.size < 4096) covers += nowNs to shown }
-    /** How many times the kept first frame went up over the video. */
-    fun coversUp(): Int = covers.count { it.second }
-
-    /**
-     * When what the viewer sees changed: a frame drawn while the kept first frame is not over the video, and the kept
-     * frame going up or down. A frame drawn under the kept frame changes nothing on screen.
-     */
-    fun visibleNs(): LongArray = visibleChanges(framesNs(), covers.toList())
-
-    fun clear() { frameCount = 0; roundCount = 0; covers.clear(); synchronized(wraps) { wraps.clear() } }
+    fun clear() { frameCount = 0; roundCount = 0; synchronized(wraps) { wraps.clear() } }
 
     /**
      * What the decoder handed out around each restart, from the player's own thread: the last frame's time in the loop
@@ -68,19 +56,6 @@ internal object CanvasFrames {
  * between frames away from every round, [longestElsewhereMs] the longest of those.
  */
 internal data class WrapGaps(val atWrapsMs: List<Double>, val typicalMs: Double, val longestElsewhereMs: Double)
-
-/** [CanvasFrames.visibleNs], given the frames and the kept frame's ups and downs (each with its time), all oldest first. */
-internal fun visibleChanges(framesNs: LongArray, covers: List<Pair<Long, Boolean>>): LongArray {
-    val out = ArrayList<Long>(framesNs.size + covers.size)
-    var c = 0
-    var shown = false
-    for (f in framesNs) {
-        while (c < covers.size && covers[c].first <= f) { if (covers[c].second != shown) out += covers[c].first; shown = covers[c].second; c++ }
-        if (!shown) out += f
-    }
-    while (c < covers.size) { if (covers[c].second != shown) out += covers[c].first; shown = covers[c].second; c++ }
-    return out.toLongArray()
-}
 
 internal fun wrapGaps(framesNs: LongArray, roundsNs: LongArray, aroundMs: Long = 1_000): WrapGaps {
     val around = aroundMs * 1_000_000

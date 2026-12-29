@@ -133,7 +133,7 @@ class DesktopUpdates(
     /** Checks now if a day has passed since the last check, then once a day while Prism is open. */
     fun start(): Job = scope.launch(Dispatchers.IO) {
         while (isActive) {
-            if (checkEnabled && dueToCheck(now(), synchronized(props) { props.getProperty("checked_at") }?.toLongOrNull() ?: 0L)) {
+            if (!com.prism.music.data.OfflineMode.active && checkEnabled && dueToCheck(now(), synchronized(props) { props.getProperty("checked_at") }?.toLongOrNull() ?: 0L)) {
                 runCatching { fetch() }.onFailure { System.err.println("update check: $it") }
             }
             delay(CHECK_EVERY_MS / 4)
@@ -142,6 +142,9 @@ class DesktopUpdates(
 
     /** Asks GitHub right away (About's "Check for updates"): a version put off is offered again. */
     suspend fun checkNow(): DesktopUpdate? = withContext(Dispatchers.IO) {
+        if (com.prism.music.data.OfflineMode.active) {
+            throw com.prism.music.data.OfflineModeException(com.prism.music.data.OfflineMode.message(true))
+        }
         synchronized(props) { props.remove("dismissed") }
         fetch()
         _available.value
@@ -192,6 +195,10 @@ class DesktopUpdates(
      */
     fun install(update: DesktopUpdate, onHandedOver: () -> Unit = {}) {
         if (job?.isActive == true) return
+        if (com.prism.music.data.OfflineMode.active) {
+            _progress.value = DesktopUpdateProgress.Failed(com.prism.music.data.OfflineMode.message(true))
+            return
+        }
         if (!update.canInstall) { openPage(update); return }
         _progress.value = DesktopUpdateProgress.Downloading(null)
         job = scope.launch(Dispatchers.IO) {

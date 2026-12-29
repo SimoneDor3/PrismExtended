@@ -142,13 +142,20 @@ fun syncPath(): String = listOf(
  * Signed in already, pairing here doesn't sign in again; away from home the browser sign-in works and this pairs later.
  */
 @Composable
-fun SyncGroup(panel: SyncPanel?, s: AppSettings, d: AppSettings, setLookSettings: (Boolean) -> Unit) {
+fun SyncGroup(
+    panel: SyncPanel?, s: AppSettings, d: AppSettings,
+    /** "Show what plays on your other device" (the page's own row): once a phone is paired, or while it's on. */
+    liveView: @Composable () -> Unit = {},
+    setLookSettings: (Boolean) -> Unit,
+) {
     Group(tr(R.string.device_sync)) {
         if (panel != null) SyncRows(panel)
         SwitchRow(
             tr(R.string.device_sync_look), s.behavior.syncLookSettings, info = tr(R.string.device_sync_look_info),
             changed = s.behavior.syncLookSettings != d.behavior.syncLookSettings,
         ) { setLookSettings(it) }
+        val paired = panel?.control?.pairedPeers?.collectAsState()?.value.orEmpty().isNotEmpty()
+        if (paired || s.behavior.liveView) liveView()
     }
 }
 

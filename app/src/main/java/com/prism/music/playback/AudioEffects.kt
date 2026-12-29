@@ -71,17 +71,6 @@ object EqPresets {
     }?.let { com.prism.music.tr(it) } ?: name
 }
 
-data class SpatialInfo(
-    val dolbyDetected: Boolean,
-    val dolbyEffects: List<String>,
-    val hasEffectPanel: Boolean,
-    val spatializerAvailable: Boolean,
-    val spatializerEnabled: Boolean,
-    val spatializerLevel: String,
-    val headTracking: Boolean,
-    val output: String,
-)
-
 /**
  * The order audio-effect work runs in, on one thread of its own ([executor]). Every effect call is a round trip to
  * Android's audio server, which can stall for seconds (a stuck audioserver after a reboot, a Bluetooth route change,
@@ -125,16 +114,16 @@ internal class EffectQueue(private val executor: ExecutorService) {
 /**
  * Owns the audio effect chain attached to the player's audio session:
  * a 10-band EQ (DynamicsProcessing on API 28+, platform Equalizer otherwise),
- * bass boost, loudness enhancer and loudness normalization.
+ * bass boost and loudness enhancer. (Loudness normalization is [NormalizerProcessor]'s.)
  * It also announces the session so system / OEM engines such as Dolby Atmos
  * can attach their own processing.
  *
  * Callers (the playback service, on the main thread) only hand work over: every effect is created, changed and
  * released on [EffectQueue]'s own thread, in the order asked, and the effect objects and session are only touched
- * there. What callers set ([wanted], [wantedNormalizationDb]) is read by that thread when it gets to it.
+ * there. What callers set ([wanted]) is read by that thread when it gets to it.
  *
  * #519 ("the equalizer, bass boost, loudness and preamp change nothing"): the effects are made only once the session has
- * a track on it ([trackReady]) and only when something is asked of them (the equalizer on, or a normalization gain).
+ * a track on it ([trackReady]) and only when something is asked of them (the equalizer on).
  * They used to be made as the service started, on a session with nothing playing yet. Android keeps such effects in a
  * register of its own (the audio policy's, 512 KB for every app on the phone), and when the app's process ends before
  * anything plays (Android closing a backgrounded Prism, an update, a swipe), bass boost, virtualizer and loudness
@@ -204,19 +193,16 @@ class AudioEffects(
 
     // Set by callers, read by the effects thread: the newest settings always win.
     @Volatile private var wanted = EqSettings()
-    @Volatile private var wantedNormalizationDb = 0f
     /** Whether the 10-band DynamicsProcessing EQ is the one in use (for [activeSummary]). */
     @Volatile private var tenBand = false
 
     val activeSummary: String
         get() {
             val s = wanted
-            val norm = wantedNormalizationDb
             return buildList {
                 if (s.enabled && unavailable) add("EQ refused by Android")
                 else if (s.enabled) add(if (tenBand) "EQ 10-band" else if (compatible) "EQ compatible" else "EQ")
                 if (s.enabled && s.bassBoost > 0 && !unavailable) add("Bass")
-                if (norm != 0f) add("Normalize %.1f dB".format(norm))
             }.joinToString(" · ").ifEmpty { "None" }
         }
 
@@ -232,11 +218,6 @@ class AudioEffects(
      */
     fun trackReady() {
         queue.run { trackReadyNow() }
-    }
-
-    fun setNormalization(gainDb: Float) {
-        wantedNormalizationDb = gainDb
-        queue.applyLatest { applyNow() }
     }
 
     fun apply(s: EqSettings) {
@@ -317,13 +298,12 @@ class AudioEffects(
 
     private fun applyNow() {
         val s = wanted
-        val normalizationDb = wantedNormalizationDb
         // Nothing is made on a session without a track (see the class note), and each effect only when the settings ask
         // something of it: Android's register is shared by every app on the phone, so Prism holds as little of it as it
         // can. One already made stays for the session and is switched off when it's no longer asked for.
         if (sessionId == 0 || !live) return
-        val asks = Asks.of(s, normalizationDb)
-        val preGain = normalizationDb + if (s.enabled) s.preampDb else 0f
+        val asks = Asks.of(s)
+        val preGain = if (s.enabled) s.preampDb else 0f
         if (!asks.equalizer && dynamics == null && equalizer == null) {
             tenBand = false
         } else if (sdk >= 28 && !compatible && !dynamicsFailed) {
@@ -361,14 +341,14 @@ class AudioEffects(
                     runCatching { dp.release() }
                     dynamics = null
                     dynamicsFailed = true
-                    applyLegacyEq(s, normalizationDb, asks.equalizer)
+                    applyLegacyEq(s, asks.equalizer)
                 }
-            } else if (asks.equalizer) applyLegacyEq(s, normalizationDb, true)
+            } else if (asks.equalizer) applyLegacyEq(s, true)
         } else {
             // "Compatible equalizer" (or no 10-band effect here): the 10-band one goes before the plain one is made, so the
             // two never shape the sound together.
             letGo(dynamics, "dynamics").also { dynamics = null }
-            applyLegacyEq(s, normalizationDb, asks.equalizer)
+            applyLegacyEq(s, asks.equalizer)
         }
         tenBand = dynamics != null
 
@@ -413,12 +393,12 @@ class AudioEffects(
     internal data class Asks(val equalizer: Boolean, val bass: Boolean, val loudness: Boolean) {
         companion object {
             /**
-             * The equalizer (DynamicsProcessing or Equalizer) when it's on with a band or the preamp away from 0, or for a
-             * normalization gain; bass boost and loudness only when on and above 0. The equalizer on but flat asks for
-             * nothing: no platform effect made just to pass the sound through.
+             * The equalizer (DynamicsProcessing or Equalizer) when it's on with a band or the preamp away from 0; bass
+             * boost and loudness only when on and above 0. The equalizer on but flat asks for nothing: no platform effect
+             * made just to pass the sound through.
              */
-            fun of(s: EqSettings, normalizationDb: Float) = Asks(
-                equalizer = normalizationDb != 0f || (s.enabled && (s.preampDb != 0f || s.bands.any { it != 0f })),
+            fun of(s: EqSettings) = Asks(
+                equalizer = s.enabled && (s.preampDb != 0f || s.bands.any { it != 0f }),
                 bass = s.enabled && s.bassBoost > 0,
                 loudness = s.enabled && s.loudnessGainMb > 0,
             )
@@ -429,12 +409,12 @@ class AudioEffects(
      * The plain Equalizer: made only when [on] (one already made is switched off otherwise). Its few bands take the 10
      * bands' gains ([legacyGainsDb], [legacyLevels]).
      */
-    private fun applyLegacyEq(s: EqSettings, normalizationDb: Float, on: Boolean) {
+    private fun applyLegacyEq(s: EqSettings, on: Boolean) {
         val eq = equalizer ?: (if (on) make("equalizer") { Equalizer(0, it) } else null)?.also { equalizer = it } ?: return
         runCatching {
             val range = eq.bandLevelRange
             val centers = FloatArray(eq.numberOfBands.toInt()) { eq.getCenterFreq(it.toShort()) / 1000f }
-            legacyLevels(centers, legacyGainsDb(s, normalizationDb), range[0].toInt(), range[1].toInt())
+            legacyLevels(centers, legacyGainsDb(s), range[0].toInt(), range[1].toInt())
                 .forEachIndexed { band, mb -> eq.setBandLevel(band.toShort(), mb.toShort()) }
             eq.enabled = on
         }
@@ -467,12 +447,11 @@ class AudioEffects(
         private fun appSettings(context: Context): StateFlow<AppSettings>? = runCatching { context.container.settings.flow }.getOrNull()
 
         /**
-         * The gain in dB for each of the 10 bands on the plain Equalizer: the band and the preamp only with the equalizer
-         * on, and a normalization gain either way. I103 / §12.6: with the equalizer off and only normalization asking for
-         * an effect, the bands and preamp left on the sliders were applied too.
+         * The gain in dB for each of the 10 bands on the plain Equalizer: the band and the preamp, only with the equalizer
+         * on (I103 / §12.6: off, what's left on the sliders stays out).
          */
-        internal fun legacyGainsDb(s: EqSettings, normalizationDb: Float): FloatArray = FloatArray(10) { i ->
-            normalizationDb + if (s.enabled) s.bands.getOrElse(i) { 0f } + s.preampDb else 0f
+        internal fun legacyGainsDb(s: EqSettings): FloatArray = FloatArray(10) { i ->
+            if (s.enabled) s.bands.getOrElse(i) { 0f } + s.preampDb else 0f
         }
 
         /**
@@ -503,34 +482,7 @@ class AudioEffects(
          * changing, or out of step, at the cross. With nothing of Prism's in use it shares the main session, as with the
          * equalizer off.
          */
-        fun tailOwnSession(eq: EqSettings): Boolean = Asks.of(eq, 0f).let { it.equalizer || it.bass || it.loudness }
-
-        fun spatialInfo(context: Context): SpatialInfo {
-            val effects = runCatching { AudioEffect.queryEffects().toList() }.getOrDefault(emptyList())
-            val dolby = effects.filter {
-                it.implementor.contains("dolby", true) || it.name.contains("dolby", true) ||
-                    it.name.contains("atmos", true) || it.name.contains("DAP", false)
-            }.map { it.name }.distinct()
-            val panel = Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL)
-                .resolveActivity(context.packageManager) != null
-            val am = context.getSystemService(AudioManager::class.java)
-            var available = false
-            var enabled = false
-            var level = "Not supported"
-            var head = false
-            if (Build.VERSION.SDK_INT >= 32 && am != null) {
-                val sp = am.spatializer
-                available = sp.isAvailable
-                enabled = sp.isEnabled
-                level = when (sp.immersiveAudioLevel) {
-                    android.media.Spatializer.SPATIALIZER_IMMERSIVE_LEVEL_MULTICHANNEL -> "Multichannel"
-                    android.media.Spatializer.SPATIALIZER_IMMERSIVE_LEVEL_NONE -> "None"
-                    else -> "Other"
-                }
-                if (Build.VERSION.SDK_INT >= 33) head = sp.isHeadTrackerAvailable
-            }
-            return SpatialInfo(dolby.isNotEmpty(), dolby, panel, available, enabled, level, head, outputDevice(context))
-        }
+        fun tailOwnSession(eq: EqSettings): Boolean = Asks.of(eq).let { it.equalizer || it.bass || it.loudness }
 
         fun outputDevice(context: Context): String {
             val am = context.getSystemService(AudioManager::class.java) ?: return "Unknown"

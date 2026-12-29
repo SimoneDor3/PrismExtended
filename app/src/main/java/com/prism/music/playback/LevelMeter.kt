@@ -13,7 +13,7 @@ import kotlin.math.log10
  * 1.8.8.5 (the owner's listen of a skip-blend: "the sound level is too different between the two songs"): how loud a
  * player's sound is right now, after its normalization and before its volume, so "Blend when I skip" can bring the chosen
  * song in at the level of the song it leaves. Passes the sound through untouched; a sum of squares per buffer, nothing
- * more (light: no filters, no allocation).
+ * more (light: no filters, no allocation), and nothing at all while it's not [on].
  */
 @UnstableApi
 class LevelMeter : BaseAudioProcessor() {
@@ -21,6 +21,13 @@ class LevelMeter : BaseAudioProcessor() {
     private var float = false
     private var channels = 2
     private var rate = 48_000
+    private var measured = false
+
+    /**
+     * Whether it measures (any thread). Off with "Blend when I skip", the only one asking; on for as long as that is, as a
+     * peak counts for [Level.PEAK_HOLD_S] of sound before the skip.
+     */
+    @Volatile var on = true
 
     /** The level now (dBFS, RMS over about [Level.TAU_S]); NaN until enough has been heard since the last flush. Any thread. */
     val db: Float get() = level.db
@@ -40,6 +47,11 @@ class LevelMeter : BaseAudioProcessor() {
     override fun queueInput(inputBuffer: ByteBuffer) {
         val bytes = inputBuffer.remaining()
         if (bytes == 0) return
+        if (on) { measure(inputBuffer, bytes); measured = true } else if (measured) { level.clear(); measured = false }
+        replaceOutputBuffer(bytes).put(inputBuffer).flip()
+    }
+
+    private fun measure(inputBuffer: ByteBuffer, bytes: Int) {
         val src = inputBuffer.duplicate().order(inputBuffer.order())
         val n = bytes / (if (float) 4 else 2)
         var sum = 0.0
@@ -50,7 +62,6 @@ class LevelMeter : BaseAudioProcessor() {
             if (abs(x) > top) top = abs(x)
         }
         level.add(sum, n, n.toDouble() / channels / rate, top)
-        replaceOutputBuffer(bytes).put(inputBuffer).flip()
     }
 
     override fun onFlush(streamMetadata: AudioProcessor.StreamMetadata) = level.clear()

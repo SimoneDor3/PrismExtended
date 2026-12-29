@@ -33,8 +33,14 @@ fun tvLinkFor(uri: Uri): TvLink? {
         videoIds.isNotEmpty() -> TvLink.Queue(videoIds)
         uri.host == "youtu.be" && path.isNotEmpty() -> songWithList(path[0])
         v != null -> songWithList(v)
-        list != null -> TvLink.Page(TvRoute.Collection(PlaylistItem(list, "", "", null)))
-        path.firstOrNull() == "browse" && path.size > 1 && path[1].startsWith("MPRE") -> TvLink.Page(TvRoute.Collection(AlbumItem(path[1], "", "", null)))
+        list != null -> TvLink.Page(
+            TvRoute.Collection(
+                if (com.prism.music.data.innertube.YouTubeMusic.isAlbumPlaylistId(list)) AlbumItem(list.removePrefix("VL"), "", "", null)
+                else PlaylistItem(list, "", "", null),
+            ),
+        )
+        path.firstOrNull() == "browse" && path.size > 1 && (path[1].startsWith("MPRE") || com.prism.music.data.innertube.YouTubeMusic.isAlbumPlaylistId(path[1])) ->
+            TvLink.Page(TvRoute.Collection(AlbumItem(path[1].removePrefix("VL"), "", "", null)))
         path.firstOrNull() == "channel" && path.size > 1 -> TvLink.Page(TvRoute.Artist(path[1]))
         else -> null
     }

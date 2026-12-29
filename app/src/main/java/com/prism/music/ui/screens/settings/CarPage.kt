@@ -91,7 +91,7 @@ internal val carButtonsRoute: String get() = Routes.settings(SettingsPageId.GEST
 
 /**
  * Settings → Car (1.8.4's map, plan §2.3), built with the kit: Android Auto's lyrics (their switch, style, whether the
- * song's title stays, and what a long line does), its home as a grid, and a link to its buttons. This file is the only
+ * song's title stays, and what a long line does), its home as a grid, and its buttons (a link, and what holding one does). This file is the only
  * place for the page: its composable, its lines in Settings' search ([carIndex]), its "Reset this page" keys
  * ([carLookKeys]), its line on the root ([carValue]) and the old group names it answers to ([carOldGroups]).
  *
@@ -115,9 +115,11 @@ fun CarPage(bottomPadding: Dp, find: String? = null, showBack: Boolean = true, o
     val gridChanged = reset.add(tr(R.string.covers_in_a_grid), s.autoGrid, d.autoGrid, onOff) { prefs.setAutoGrid(it) }
     val foldersChanged = reset.add(tr(R.string.car_folders), s.behavior.carFolders, d.behavior.carFolders, { carFoldersValue(it) }) { prefs.setCarFolders(it) }
     val screenChanged = reset.add(tr(R.string.car_screen_on), s.behavior.carScreenOn, d.behavior.carScreenOn, onOff) { prefs.setCarScreenOn(it) }
+    val holdChanged = reset.add(tr(R.string.gb_car_hold_seeks), s.behavior.carHoldSeeks, d.behavior.carHoldSeeks, onOff) { prefs.setCarHoldSeeks(it) }
     val container = LocalContainer.current
     // Said after a tap that found no Bluetooth output; gone when a car is marked or forgotten, or the page is left.
     var notBluetooth by remember(s.behavior.carDeviceKey) { mutableStateOf(false) }
+    val styleExample = remember { CarExampleSong() }
 
     SettingsPageScaffold(page.title, bottomPadding, showBack = showBack, onSearch = onSearch, find = find, reset = reset.pageReset()) {
         group(tr(R.string.android_auto)) {
@@ -128,7 +130,7 @@ fun CarPage(bottomPadding: Dp, find: String? = null, showBack: Boolean = true, o
                     tr(R.string.car_lyrics_style), CarLyricsStyle.entries, s.carLyricsStyle, { it.label },
                     info = tr(R.string.car_style_info), changed = styleChanged, exampleScale = 1f,
                     onPick = { prefs.setCarLyricsStyle(it) },
-                ) { CarLyricsExample(it) }
+                ) { CarLyricsExample(it, styleExample) }
                 // With "Title only" there'd be nothing left to show.
                 if (s.carLyricsStyle != CarLyricsStyle.TEXT) SwitchRow(
                     tr(R.string.keep_the_song_title), s.carLyricsKeepTitle, info = tr(R.string.the_car_s_small_media_card), changed = keepTitleChanged,
@@ -154,11 +156,18 @@ fun CarPage(bottomPadding: Dp, find: String? = null, showBack: Boolean = true, o
                 },
                 info = tr(R.string.car_folders_info), changed = foldersChanged,
             )
+        }
+        group(tr(R.string.buttons)) {
             // 1.8.7.5: the value is the buttons themselves (as on Gestures & buttons); the sentence moved behind the ⓘ.
             LinkRow(
                 tr(R.string.buttons_in_the_car), value = carButtonsValue(s.sessionButtons.map { it.label }),
                 info = tr(R.string.beside_play_in_the_order_the),
             ) { nav.go(carButtonsRoute) }
+            // I297 (1.8.9.6, #812): off is how Prism was (each press of a held button skips). Here since 1.9.1: on Gestures &
+            // buttons there were two "hold to seek" rows, and whoever looked for one found the other.
+            SwitchRow(
+                tr(R.string.gb_car_hold_seeks), s.behavior.carHoldSeeks, info = tr(R.string.gb_car_hold_seeks_info), changed = holdChanged,
+            ) { prefs.setCarHoldSeeks(it) }
         }
         // #616 (1.8.8.5): a car without Android Auto, known by the Bluetooth device the listener marks (no permission).
         group(tr(R.string.car_bluetooth_group)) {
@@ -189,6 +198,12 @@ internal fun carMarkValue(s: AppSettings, notBluetooth: Boolean): String = when 
     else -> tr(R.string.car_mark_none)
 }
 
+/** The playing song's synced lyrics and blurred cover, for the Style sheet's cards. */
+private class CarExampleSong {
+    var lyrics by mutableStateOf<Lyrics?>(null)
+    var backdrop by mutableStateOf<android.graphics.Bitmap?>(null)
+}
+
 /**
  * A style's card in the Style sheet: what the car shows right now in that style (or would), drawn by the same code
  * that draws it for the car, over what the style does in words. Without a song, or without synced lyrics for it, the
@@ -197,20 +212,21 @@ internal fun carMarkValue(s: AppSettings, notBluetooth: Boolean): String = when 
  * The lyric card is only drawn again when the line (or, in Karaoke, the word) changes.
  */
 @Composable
-private fun CarLyricsExample(style: CarLyricsStyle) {
+private fun CarLyricsExample(style: CarLyricsStyle, shared: CarExampleSong) {
     val c = LocalContainer.current
     val context = LocalContext.current
     val song by c.player.currentSong.collectAsState()
-    var lyrics by remember { mutableStateOf<Lyrics?>(null) }
-    var bg by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
-    var card by remember(style) { mutableStateOf<ImageBitmap?>(null) }
-    var line by remember(style) { mutableStateOf<String?>(null) }
-    LaunchedEffect(song?.id) {
-        lyrics = null; card = null; line = null
+    var card by remember(style, song?.id) { mutableStateOf<ImageBitmap?>(null) }
+    var line by remember(style, song?.id) { mutableStateOf<String?>(null) }
+    // The cards are on screen together: the first one loads the song's lyrics and backdrop for all of them.
+    if (style == CarLyricsStyle.entries.first()) LaunchedEffect(song?.id) {
+        shared.lyrics = null; shared.backdrop = null
         val now = song ?: return@LaunchedEffect
-        lyrics = runCatching { c.lyrics.auto(now) }.getOrNull()?.takeIf { it.synced }
-        bg = runCatching { CarLyricsCard.background(context, now.thumbnail) }.getOrNull()
+        shared.lyrics = runCatching { c.lyrics.auto(now) }.getOrNull()?.takeIf { it.synced }
+        shared.backdrop = runCatching { CarLyricsCard.background(context, now.thumbnail) }.getOrNull()
     }
+    val lyrics = shared.lyrics
+    val bg = shared.backdrop
     LaunchedEffect(lyrics, style, bg) {
         val l = lyrics ?: return@LaunchedEffect
         var drawn: Pair<Int, Int>? = null
@@ -284,7 +300,8 @@ val carIndex: List<SettingEntry> by lazy {
         SettingEntry(page, auto, tr(R.string.car_translated_line), tr(R.string.car_translated_line_keywords), needs = carTranslationNeeded),
         SettingEntry(page, auto, tr(R.string.covers_in_a_grid), tr(R.string.android_auto_car_home_tiles_grid)),
         SettingEntry(page, auto, tr(R.string.car_folders), tr(R.string.car_folders_keywords)),
-        SettingEntry(page, auto, tr(R.string.buttons_in_the_car), tr(R.string.android_auto_car_buttons_shuffle_like)),
+        SettingEntry(page, tr(R.string.buttons), tr(R.string.buttons_in_the_car), tr(R.string.android_auto_car_buttons_shuffle_like)),
+        SettingEntry(page, tr(R.string.buttons), tr(R.string.gb_car_hold_seeks), tr(R.string.fast_forward_rewind) + " " + tr(R.string.hold_previous_next_to_seek)),
         // #616: the Bluetooth car's group.
         SettingEntry(page, tr(R.string.car_bluetooth_group), tr(R.string.car_screen_on), tr(R.string.car_screen_on_keywords)),
         SettingEntry(page, tr(R.string.car_bluetooth_group), tr(R.string.car_mark), tr(R.string.car_mark_keywords), needs = carScreenOnNeeded),

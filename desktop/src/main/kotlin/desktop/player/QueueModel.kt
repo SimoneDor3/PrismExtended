@@ -29,6 +29,9 @@ class QueueModel(private val random: Random = Random.Default) {
     private val list = ArrayList<QueueEntry>()
     /** Queue indices in play order. */
     private var order = IntArray(0)
+        set(value) { field = value; listed = null }
+    private var listed: List<Int>? = null
+    private var named: List<Song> = emptyList()
     private var uidSeq = 1L
 
     val entries: List<QueueEntry> get() = list
@@ -42,8 +45,15 @@ class QueueModel(private val random: Random = Random.Default) {
     /** [uid]'s entry plays [song] instead (the same place in the queue and the order). */
     fun replaceSong(uid: Long, song: Song) { list.firstOrNull { it.uid == uid }?.song = song }
 
-    /** The play order (queue indices), for saving and tests. */
-    fun playOrder(): List<Int> = order.toList()
+    /** The play order (queue indices). The same list until it changes: the player publishes it 5 times a second. */
+    fun playOrder(): List<Int> = listed ?: order.toList().also { listed = it }
+
+    /** The queue's songs; as [playOrder], the same list until one changes (a long queue isn't copied or compared each time). */
+    fun songs(): List<Song> {
+        val last = named
+        if (last.size == list.size && list.indices.all { last[it] === list[it].song }) return last
+        return list.map { it.song }.also { named = it }
+    }
 
     private fun newEntries(songs: List<Song>, queued: Boolean = false, auto: Boolean = false) = songs.map { QueueEntry(uidSeq++, it, queued, auto) }
 
@@ -98,7 +108,7 @@ class QueueModel(private val random: Random = Random.Default) {
         if (auto && repeat == RepeatMode.ONE) return index
         val p = pos(index)
         if (p + 1 < order.size) return order[p + 1]
-        return if (repeat == RepeatMode.ALL || (auto && repeat == RepeatMode.ONE)) order.firstOrNull() else null
+        return if (repeat == RepeatMode.ALL) order.firstOrNull() else null
     }
 
     fun previousIndex(): Int? {
@@ -329,6 +339,17 @@ class QueueModel(private val random: Random = Random.Default) {
         val items = list.subList(base, base + n).toList()
         for ((k, d) in desired.withIndex()) list[base + k] = items[d]
         order = IntArray(list.size) { it }
+    }
+
+    /**
+     * A row dragged in the queue as shown (the play order). Shuffled, queue index [from] takes [to]'s place in the play
+     * order and the list behind stays (the phone's moveInPlayOrder); in order, it's [move].
+     */
+    fun moveShown(from: Int, to: Int) {
+        if (!shuffle) return move(from, to)
+        val spot = order.indexOf(to)
+        if (from == to || from !in list.indices || spot < 0) return
+        order = order.toMutableList().apply { remove(from); add(spot, from) }.toIntArray()
     }
 
     /** Drags queue index [from] to [to]; the play order keeps each song's place. */

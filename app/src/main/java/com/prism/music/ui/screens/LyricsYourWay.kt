@@ -255,11 +255,17 @@ internal fun backgroundSample(kind: LyricsBackground, immersive: Boolean = false
         LyricsBackground.DARK -> SolidColor(Color(0xFF0C0C10))
         LyricsBackground.BLUR -> Brush.radialGradient(listOf(dim(a), dim(b), Color(0xFF101014)))
         LyricsBackground.CANVAS -> Brush.linearGradient(listOf(dim(b), dim(a), dim(b)))
-        LyricsBackground.COVER_COLOR -> cardColor(a).let { Brush.verticalGradient(listOf(it, androidx.compose.ui.graphics.lerp(it, Color.Black, 0.35f))) }
-        LyricsBackground.COLOR -> cardColor(Color(s.lyricsBgColor)).let { top ->
-            Brush.verticalGradient(listOf(top, if (s.lyricsBgColor2 == 0) androidx.compose.ui.graphics.lerp(top, Color.Black, 0.3f) else cardColor(Color(s.lyricsBgColor2))))
-        }
+        LyricsBackground.COVER_COLOR -> coverColorGround(cardColor(a))
+        LyricsBackground.COLOR -> pickedColorGround(s.lyricsBgColor, s.lyricsBgColor2)
     }
+}
+
+/** The lyrics page's "Cover color" ground, as both samples draw it. */
+internal fun coverColorGround(card: Color): Brush = Brush.verticalGradient(listOf(card, androidx.compose.ui.graphics.lerp(card, Color.Black, 0.35f)))
+
+/** The lyrics page's "Color" ground: the picked color down to the second one, or to a darker shade of itself. */
+internal fun pickedColorGround(color: Int, color2: Int): Brush = cardColor(Color(color)).let { top ->
+    Brush.verticalGradient(listOf(top, if (color2 == 0) androidx.compose.ui.graphics.lerp(top, Color.Black, 0.3f) else cardColor(Color(color2))))
 }
 
 // ---------------------------------------------------------------------------- Effects

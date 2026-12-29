@@ -52,6 +52,7 @@ import com.prism.music.R
 import com.prism.music.data.lyrics.Lyrics
 import com.prism.music.data.model.hiRes
 import com.prism.music.tr
+import com.prism.music.ui.components.LocalHiddenByPlayer
 import com.prism.music.ui.theme.LocalArtworkColor
 import com.prism.music.ui.theme.PrismTokens
 import desktop.os.ScreenAwake
@@ -59,6 +60,7 @@ import desktop.player.PlayerState
 import desktop.ui.components.CoverArt
 import desktop.ui.components.accessibleButtonSemantics
 import desktop.ui.components.desktopFocusRing
+import desktop.ui.components.loadResult
 import desktop.ui.lyrics.LyricsLoader
 import desktop.ui.lyrics.activeLineIndex
 import desktop.ui.theme.PrismDesktopTheme
@@ -140,13 +142,15 @@ fun AmbientScreen(
     val accent = (accentOverride ?: LocalArtworkColor.current)?.takeIf { !settings.performanceMode }
     val ink = Color(0xFFD8D8DE)
 
-    DisposableEffect(Unit) {
-        ScreenAwake.hold()
-        onDispose { ScreenAwake.release() }
+    // Minimized, nothing here moves and the screen may sleep; back, the clock and the line are right at once.
+    val hidden = LocalHiddenByPlayer.current()
+    DisposableEffect(hidden) {
+        if (!hidden) ScreenAwake.hold()
+        onDispose { if (!hidden) ScreenAwake.release() }
     }
 
-    val clockMs by produceState(nowMs()) {
-        while (true) {
+    val clockMs by produceState(nowMs(), hidden) {
+        while (!hidden) {
             value = nowMs()
             delay(CLOCK_TICK_MS)
         }
@@ -155,16 +159,17 @@ fun AmbientScreen(
     val drift = if (still) DpOffset.Zero else ambientDrift(clockMs)
 
     val lyrics by produceState<Lyrics?>(null, song?.id, lyricsLoader) {
-        value = song?.let { runCatching { lyricsLoader.load(it) }.getOrNull() }
+        value = null // Not the song before's lines while these are read.
+        value = song?.let { loadResult { lyricsLoader.load(it) }.getOrNull() }
     }
     val lyricLines = lyrics?.takeIf { it.synced }?.lines.orEmpty()
-    val activeLine by produceState<String?>(null, lyricLines, state.playing, song?.id) {
+    val activeLine by produceState<String?>(null, lyricLines, state.playing, song?.id, hidden, settings.behavior.lyricsOffsetMs) {
         if (lyricLines.isEmpty()) {
             value = null
             return@produceState
         }
-        while (true) {
-            val idx = activeLineIndex(lyricLines, positionNow())
+        while (!hidden) {
+            val idx = activeLineIndex(lyricLines, positionNow() + settings.behavior.lyricsOffsetMs)
             value = lyricLines.getOrNull(idx)?.takeIf { !it.isGap && it.text.isNotBlank() }?.text
             if (!state.playing) break
             delay(LYRIC_TICK_MS)

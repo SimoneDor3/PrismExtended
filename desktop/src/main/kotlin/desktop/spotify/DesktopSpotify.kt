@@ -209,6 +209,10 @@ class DesktopSpotify(
     fun connect(clientId: String): Boolean {
         val id = clientId.trim()
         if (!SpotifyOAuth.validClientId(id)) return false
+        if (com.prism.music.data.OfflineMode.active) {
+            _connection.value = Connection.Failed(com.prism.music.data.OfflineMode.message(true))
+            return true
+        }
         store.clientId = id
         cancelConnect()
         val verifier = Pkce.verifier()
@@ -289,6 +293,27 @@ class DesktopSpotify(
         signing?.cancel()
         if (_connection.value == Connection.Waiting || _connection.value == Connection.SigningIn) _connection.value = connectionNow()
     }
+
+    // ---- A paired phone uses Spotify (I378): this computer's own sign-in, offered
+
+    /** The phone's way in: the listener's own developer app ([clientId]), or (null) signed in on Spotify's page. */
+    class PhoneOffer internal constructor(val clientId: String?)
+
+    private val _opened = MutableStateFlow<PhoneOffer?>(null)
+    /** The listener said yes to a [PhoneOffer] here: Settings opens this page, its Client ID filled in. Null: nothing. */
+    val opened: StateFlow<PhoneOffer?> = _opened.asStateFlow()
+
+    /** An offer from the phone, or null when this computer can't sign in that way. Changes nothing here by itself. */
+    fun phoneOffer(clientId: String?): PhoneOffer? = when {
+        clientId != null -> PhoneOffer(clientId.trim()).takeIf { SpotifyOAuth.validClientId(clientId) }
+        canSignIn -> PhoneOffer(null)
+        else -> null
+    }
+
+    fun openFor(offer: PhoneOffer) { _opened.value = offer }
+
+    /** The page was left: the phone's Client ID is forgotten, unless the listener connected with it. */
+    fun pageClosed() { _opened.value = null }
 
     // ---- "Sign in to Spotify" (B7)
 
@@ -395,6 +420,9 @@ class DesktopSpotify(
             web?.signOut()
             canvasForget()
             running.withLock {
+                // Again: a run that was fetching its token meanwhile kept it, and the cookies that came with it.
+                store.wipe(clientIdToo)
+                web?.signOut()
                 playlists()?.let { runCatching { it.forget(keep = false) } }
                 // Whatever the mirror didn't name (a shelf without a database this run) goes too.
                 shelf.lists.value.forEach { shelf.delete(it.id) }
@@ -486,6 +514,7 @@ class DesktopSpotify(
 
     /** Reads the playlists (or, [scheduled] within a day of the last read, only places songs matched since). */
     suspend fun run(scheduled: Boolean = false) = running.withLock {
+        if (com.prism.music.data.OfflineMode.active) return@withLock
         if (!store.connected || !anyOn()) return@withLock
         if (!guard.mayRun()) return@withLock
         val p = playlists() ?: return@withLock

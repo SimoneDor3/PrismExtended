@@ -80,6 +80,61 @@ object Variety {
         return out
     }
 
+    /**
+     * Whether a known song is resting today: heard in the last two days, on repeat this week, or in yesterday's or the
+     * day before's mixes. The songs a long mix adds ([extend]) never take one that is. (Served today doesn't count:
+     * that's the mix being made again.)
+     */
+    fun resting(playsLately: Int, hoursSinceLast: Double?, servedDaysAgo: Int?): Boolean =
+        rest(playsLately, hoursSinceLast, servedDaysAgo?.takeIf { it in 1..2 }) < 1.0
+
+    /**
+     * "Songs in a mix: up to 100" (1.9.1, #577): [base], the mix at its normal length and left as it is, carried on
+     * towards [size] from [known] and [fresh] (each best first), for as far as it can without getting worse: no song
+     * twice ([keyOf]), new songs keeping their share of [base] ([isFresh]), the busiest artist no bigger a part than
+     * in [base], and no artist twice running (unless [base] is one artist's through and through). Whatever has nothing
+     * that fits ends there, shorter than [size].
+     */
+    fun <T> extend(
+        base: List<T>, known: List<T>, fresh: List<T>, size: Int, isFresh: (T) -> Boolean, artistOf: (T) -> String, keyOf: (T) -> String,
+    ): List<T> {
+        if (base.isEmpty() || base.size >= size) return base
+        var freshTaken = base.count(isFresh)
+        val share = freshTaken.toDouble() / base.size
+        val count = HashMap<String, Int>()
+        base.forEach { count.merge(artistOf(it), 1, Int::plus) }
+        val busiest = count.filterKeys { it.isNotBlank() }.values.maxOrNull() ?: 0
+        val spaced = count.size > 1
+        val taken = base.mapTo(HashSet(), keyOf)
+        fun queue(list: List<T>) = roundRobin(list.filter { keyOf(it) !in taken }.distinctBy(keyOf), artistOf).toMutableList()
+        val k = queue(known)
+        val f = queue(fresh)
+        val out = ArrayList(base)
+        while (out.size < size) {
+            val n = out.size + 1
+            val cap = kotlin.math.ceil(busiest.toDouble() * n / base.size).toInt()
+            fun fits(t: T): Boolean {
+                if (keyOf(t) in taken) return false
+                val a = artistOf(t)
+                return a.isBlank() || ((count[a] ?: 0) < cap && (!spaced || artistOf(out.last()) != a))
+            }
+            var isNew = freshTaken < n * share - 0.001
+            var pick = (if (isNew) f else k).firstOrNull(::fits)
+            if (pick == null) {
+                // The other kind stands in only while the share of new songs stays where it was.
+                isNew = !isNew
+                if (kotlin.math.abs((freshTaken + if (isNew) 1 else 0).toDouble() / n - share) > SHARE_SLACK) break
+                pick = (if (isNew) f else k).firstOrNull(::fits) ?: break
+            }
+            (if (isNew) f else k).remove(pick)
+            if (isNew) freshTaken++
+            out += pick
+            taken += keyOf(pick)
+            count.merge(artistOf(pick), 1, Int::plus)
+        }
+        return out
+    }
+
     /** [list] (best first) reordered so its artists take turns, each keeping its own songs' order. */
     fun <T> roundRobin(list: List<T>, artistOf: (T) -> String): List<T> {
         val queues = LinkedHashMap<String, ArrayDeque<T>>()
@@ -98,6 +153,9 @@ object Variety {
 
     /** How long a song skipped from a recommendation stays out of them. */
     const val SKIP_DAYS = 60
+    /** How far a long mix's share of new songs may stray from its normal length's ([extend]). */
+    private const val SHARE_SLACK = 0.05
+
     /** Plays in this many days count as "lately" for [rest]. */
     const val LATELY_DAYS = 7
 }

@@ -14,7 +14,8 @@ import kotlinx.coroutines.launch
  * Canvas loops got ready before they show (1.8.6, plan-canvas §3.7 "Looking ahead", §11a R2, row 4.8):
  * - [ahead]: while a song plays, the next two songs' loops are found and fetched, one at a time, on Wi-Fi only (never
  *   on mobile data, whatever its chip says, and never with Data saver), after a short wait so skipping through a queue
- *   prepares nothing; a newer queue cancels what was under way.
+ *   prepares nothing; a newer queue cancels what was under way. Only while someone can see the player ([Facts.inSight],
+ *   #845): a song's loop shows nowhere else, and with the player closed and the screen off they were 38 MB an hour.
  * - [keepWithDownload]: a downloaded song keeps its loop ("Save with downloads"), on Wi-Fi unless the downloads' own
  *   mobile-data switch allows it, as its animated cover does.
  * - [forgetDownloads]: a removed download's loop goes back to the recent folder (pruned like any other).
@@ -34,6 +35,8 @@ class CanvasAhead(
         fun settings(): AppSettings
         /** On mobile data (a fresh check). */
         fun metered(): Boolean
+        /** Someone can see the player now: the screen is on and Prism's full player is up ([com.prism.music.AppContainer.playerInSight]). */
+        fun inSight(): Boolean
         /** The song's Canvas loop is switched off from the player (its animated cover's switch is [hasCover]'s). */
         fun hidden(songId: String): Boolean
         /** The song's Canvas is kept for good (saved from the player, its album saved, or downloaded). */
@@ -57,7 +60,8 @@ class CanvasAhead(
 
     /**
      * Prepares the loops of [next] (the songs after the one playing, in play order; only the first [AHEAD] count).
-     * A call with other songs cancels the one before; the same songs again leave it be. Returns what is under way.
+     * A call with other songs cancels the one before; the same songs again leave it be, unless it stopped because
+     * nobody could see the player: then they're prepared now. Returns what is under way.
      */
     fun ahead(next: List<Song>): Job? {
         val songs = next.take(AHEAD)
@@ -70,7 +74,11 @@ class CanvasAhead(
             job = if (songs.isEmpty()) null else scope.launch(dispatcher) {
                 delay(waitMs)
                 // One at a time: each waits for the one before.
-                for (song in songs) quietly { prepareAhead(song) }
+                for (song in songs) {
+                    // Nobody can see the player: nothing is fetched, and the same songs are asked for again once it shows.
+                    if (!facts.inSight()) { synchronized(lock) { if (lastIds == ids) lastIds = null }; break }
+                    quietly { prepareAhead(song) }
+                }
             }
             return job
         }
@@ -80,7 +88,7 @@ class CanvasAhead(
         val s = facts.settings()
         if (!canvasMayPrepare(s, facts.metered())) return false
         val want = wanted(song, s, metered = false) ?: return false
-        return facts.prepare(song, want.height, facts.saved(song)) { canvasMayPrepare(facts.settings(), facts.metered()) }
+        return facts.prepare(song, want.height, facts.saved(song)) { canvasMayPrepare(facts.settings(), facts.metered()) && facts.inSight() }
     }
 
     /**

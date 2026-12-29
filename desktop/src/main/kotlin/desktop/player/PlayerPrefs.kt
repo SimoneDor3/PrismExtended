@@ -61,6 +61,16 @@ data class PlayerPrefs(
         else -> speed.toDouble().coerceIn(0.5, 2.0) to semitones.coerceIn(-12, 12)
     }
 
+    /**
+     * These, as a Listen together session plays them: 1×, own pitch, no silence skipped, no blends, and each song as the
+     * others hear it, a music video too ([PlayerController.setParty]). A [guest] also plays the host's queue as it is (an
+     * explicit song too, as on the phone) and pauses at once when the host does, with no fade going on out loud.
+     */
+    fun forParty(guest: Boolean = false) = copy(
+        speed = 1f, semitones = 0, episodeSpeed = 1f, skipSilence = false, skipSilenceEpisodes = false, songsEverywhere = false, mix = MixSettings(),
+        pauseFade = pauseFade && !guest, explicit = if (guest) ExplicitContent.SHOW else explicit,
+    )
+
     /** What skip silence does to [song]. */
     fun silenceOf(song: Song?): SilenceTrim.Kind =
         if (song?.isLive == true) SilenceTrim.Kind.NONE else SilenceTrim.kind(song?.isEpisode == true, skipSilence, skipSilenceEpisodes)

@@ -7,7 +7,6 @@ package androidx.media3.common
 object C {
     /** "No time" (Media3's value). */
     const val TIME_UNSET = Long.MIN_VALUE + 1
-    const val ENCODING_INVALID = 0
     const val ENCODING_PCM_16BIT = 2
     const val ENCODING_PCM_8BIT = 3
     const val ENCODING_PCM_FLOAT = 4

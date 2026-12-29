@@ -33,6 +33,7 @@ import com.prism.music.data.prefs.LyricsSource
 import com.prism.music.data.prefs.LyricsStyle
 import com.prism.music.data.prefs.LyricsWeight
 import com.prism.music.data.prefs.RomanizeMode
+import com.prism.music.data.prefs.SettingLimits
 import com.prism.music.tr
 import com.prism.music.ui.screens.ShowOption
 import com.prism.music.ui.screens.settings.ChoiceRow
@@ -322,7 +323,7 @@ object LyricsSingPage : PageSpec {
                     changed = s.singAlwaysReady != d.singAlwaysReady,
                 ) { prefs.setSingAlwaysReady(it) }
                 SliderRow(
-                    tr(R.string.room_for_sung_songs), s.singCacheMb.toFloat().coerceAtMost(SING_ROOM_TOP), 256f..SING_ROOM_TOP, ::singRoomText, steps = 15,
+                    tr(R.string.room_for_sung_songs), s.singCacheMb.toFloat().coerceAtMost(SING_ROOM_TOP), SettingLimits.SING_ROOM_MB.first.toFloat()..SING_ROOM_TOP, ::singRoomText, steps = 15,
                     changed = s.singCacheMb != d.singCacheMb,
                 ) { prefs.setSingCacheMb(if (it >= SING_ROOM_TOP - 1f) com.prism.music.data.prefs.SING_ROOM_UNLIMITED else kotlin.math.round(it).toInt()) }
                 desktop.sing.LocalSing.current?.let { SingClearRow(it) }
@@ -385,8 +386,7 @@ private fun SourcesRow(ctx: PageContext) {
                     all[a] = order[to]; all[b] = src
                     prefs.setLyricsOrder(all)
                 }
-                IconButton(onClick = { move(i - 1) }, enabled = i > 0) { Icon(PrismIcons.named("ChevronUp"), tr(R.string.move_up), Modifier.size(18.dp)) }
-                IconButton(onClick = { move(i + 1) }, enabled = i < order.lastIndex) { Icon(PrismIcons.named("ChevronDown"), tr(R.string.move_down), Modifier.size(18.dp)) }
+                desktop.ui.settings.MoveButtons(up = i > 0, down = i < order.lastIndex) { by -> move(i + by) }
             }
         }
     }
@@ -395,7 +395,7 @@ private fun SourcesRow(ctx: PageContext) {
 // ---------------------------------------------------------------------------- desktop/sing (B44)
 
 /** The room slider's top: past 4 GB it's "Unlimited" (the phone's LS_SING_ROOM_TOP). */
-private const val SING_ROOM_TOP = 4096f + 256f
+private val SING_ROOM_TOP = SettingLimits.SING_ROOM_MB.run { last + first }.toFloat()
 
 private fun singRoomText(mb: Float): String =
     if (mb >= SING_ROOM_TOP - 1f) tr(R.string.unlimited) else (mb / 1024f).let { gb -> if (gb >= 1) tr(R.string.t_1f_gb).format(gb) else "${kotlin.math.round(mb).toInt()} MB" }
@@ -405,10 +405,14 @@ private fun singRoomText(mb: Float): String =
 private fun SingModelRows(parts: desktop.sing.SingParts) {
     val state by parts.model.state.collectAsState()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+    // Sizes come off the disk: read off the UI thread, not while drawing.
+    val onDisk by androidx.compose.runtime.produceState<Long?>(null, state) {
+        value = if (state == desktop.sing.SingModel.State.Ready) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { parts.model.sizeOnDisk() } else null
+    }
     LinkRow(
         tr(R.string.sing_s_voice_separation),
         value = when (val m = state) {
-            desktop.sing.SingModel.State.Ready -> tr(R.string.d_on_this_computer_click_to_remove, "${parts.model.sizeOnDisk() / 1_000_000} MB")
+            desktop.sing.SingModel.State.Ready -> onDisk?.let { tr(R.string.d_on_this_computer_click_to_remove, "${it / 1_000_000} MB") }
             is desktop.sing.SingModel.State.Downloading -> tr(R.string.downloading_5, (m.fraction * 100).toInt())
             else -> tr(R.string.needed_for_sing, parts.model.sizeText())
         },
@@ -425,8 +429,9 @@ private fun SingModelRows(parts: desktop.sing.SingParts) {
 /** Clear sung songs: every song's separated vocals go (worked out again the next time). */
 @Composable
 private fun SingClearRow(parts: desktop.sing.SingParts) {
-    var used by remember { mutableStateOf(parts.sing.store.bytes()) }
-    LinkRow(tr(R.string.clear_sung_songs), value = tr(R.string.using, "${used / 1_000_000} MB"), info = tr(R.string.songs_are_worked_out_again_the), action = true) {
+    var used by remember { mutableStateOf<Long?>(null) }
+    androidx.compose.runtime.LaunchedEffect(parts) { used = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { parts.sing.store.bytes() } }
+    LinkRow(tr(R.string.clear_sung_songs), value = used?.let { tr(R.string.using, "${it / 1_000_000} MB") }, info = tr(R.string.songs_are_worked_out_again_the), action = true) {
         parts.sing.clearStore(); used = 0
     }
 }

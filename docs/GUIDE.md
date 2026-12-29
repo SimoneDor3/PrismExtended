@@ -16,16 +16,19 @@ New to Prism? Install it first ([how to install](../README.md#install)), then co
 8. [Lyrics and Sing](#8-lyrics-and-sing)
 9. [Downloads and mobile data](#9-downloads-and-mobile-data)
 10. [TV, car, speakers and computer](#10-tv-car-speakers-and-computer)
-11. [Replay, Rewind and finding new music](#11-replay-rewind-and-finding-new-music)
-12. [Getting help](#12-getting-help)
+11. [Listening with friends](#11-listening-with-friends)
+12. [Replay, Rewind and finding new music](#12-replay-rewind-and-finding-new-music)
+13. [Getting help](#13-getting-help)
 
 ---
 
 ## 1. Getting started
 
-### The first screen
+### The first screens
 
-The first time you open Prism, you can pick one of these:
+The first time you open Prism, it asks for your language, a look, and how to bring your music. You can skip any of it and change it later in Settings.
+
+For your music, you can pick one of these:
 
 | Choice | What it does |
 |---|---|
@@ -182,6 +185,8 @@ Once Prism for Windows is paired with your phone, the two keep each other up to 
 3. That's it. Syncing happens by itself while Prism is open or playing. **Sync now** syncs at once.
 
 - Nothing runs until you pair a device.
+- **See what's playing on the other one** (new in 1.9.1): while music plays on your computer, your phone's mini player shows it, and the other way around. Control it from there, or tap **Play here** to go on listening on this one. To turn it off: **Show what plays on your other device**, on the same page.
+- **Last.fm, Spotify and the rest of your settings** (new in 1.9.1): tap the paired computer, then **Connect accounts and copy settings**. It happens once, and Spotify still asks you to sign in on the computer.
 - Don't want the same Look and settings on both? Turn off **Keep look and settings the same**.
 - Never synced: your sign-in, downloaded songs (only which playlists are kept downloaded), and settings that belong to one device, like its sound output or window size.
 - On Windows, choose **Allow** when Windows asks whether Prism can use your network, and set your home Wi-Fi to **Private network** in Windows settings.
@@ -232,15 +237,15 @@ Settings has 17 pages in five groups.
 
 | Page | What you'll find there |
 |---|---|
-| **Downloads & data** | **Manage downloads**, **Download on Wi-Fi only**, **Download liked songs automatically**, your own song files, **Smart Downloads**, **Data saver** and what mobile data is used for |
-| **Recommendations** | **Your artists**, new release notifications, **Exclusions**, **Skip AI-made songs**, **Swipe feed (preview)**, tuning your radios (familiar or new, hits or deep cuts, calm or energetic), **Pause history**, Replay's options and notifications |
+| **Downloads & data** | **Manage downloads**, **Download on Wi-Fi only**, **Download liked songs automatically**, your own song files, **Smart Downloads**, **Data saver**, **Offline mode**, **Download quality** and what mobile data is used for |
+| **Recommendations** | **Your artists**, **Genre mixes** and **Songs in a mix**, new release notifications, **Exclusions**, **Skip AI-made songs**, **Swipe feed (preview)**, tuning your radios (familiar or new, hits or deep cuts, calm or energetic), **Pause history**, Replay's options and notifications |
 
 ### Connections
 
 | Page | What you'll find there |
 |---|---|
 | **Car** | Android Auto: **Lyrics in the car** and their style, **Folders in the car**, **Buttons in the car**. Bluetooth cars without Android Auto: **Keep the screen on in the car**. |
-| **Speakers & TVs** | **Share Prism with a TV** and the Downloader code, **Control from a browser** (a remote in any browser on your Wi-Fi), **Available for handoff** |
+| **Speakers & TVs** | **Share Prism with a TV** and the Downloader code, **Control from a browser** (a remote in any browser on your Wi-Fi), **Available for handoff**, **Sync** with your computer |
 | **Accounts & sharing** | Your Prism account, YouTube Music, **Keep Prism's playlists in your YouTube account**, **Bring your history**, Last.fm, Spotify, **Discord status**, and how shared links look |
 
 ### App
@@ -287,6 +292,8 @@ A Look keeps colors, fonts, icons, backgrounds, the player and the lyrics' look 
 - **Download liked songs automatically** is on by default.
 - **Smart Downloads** (off by default) quietly downloads songs you're likely to play next, a little at a time, up to the space you set.
 - **Data saver** and **Use mobile data for** decide what Prism does on mobile data: videos, Canvas, Sing, Smart Downloads and more.
+- **Offline mode** (new in 1.9.1) keeps Prism off the internet: only your downloads and the files on your phone play. Casting and sync at home still work.
+- **Download quality** (new in 1.9.1) sets the quality of new downloads apart from streaming.
 - Everything is under **Settings → Downloads & data**, with **Manage downloads** for space.
 
 ---
@@ -316,15 +323,40 @@ In the player, tap the device button (**Play on**) and pick a speaker or TV on y
 
 ### A computer (Prism for Windows, preview)
 
-1. Download `Prism-Setup-1.9.0-preview.msi` from the [latest release](https://github.com/Yigder/Prism/releases/latest) and run it. The preview isn't signed yet, so Windows may warn you: choose **More info**, then **Run anyway**.
+1. Download `Prism-Setup-1.9.1-preview.msi` from the [latest release](https://github.com/Yigder/Prism/releases/latest) and run it. The preview isn't signed yet, so Windows may warn you: choose **More info**, then **Run anyway**.
 2. In Prism for Windows, open **Sign in**. A QR code appears.
 3. Scan it with your phone's camera and open it in Prism. Tap **Pair**, then **Sign in**. You never type a password on the computer.
 
-Your phone needs Prism 1.9.0 or newer, and both must be on the same network. You can also sign in with a backup file that includes **Accounts**.
+For everything the two can do together, your phone needs Prism 1.9.1 too, and both must be on the same network. You can also sign in with a backup file that includes **Accounts**.
 
 ---
 
-## 11. Replay, Rewind and finding new music
+## 11. Listening with friends
+
+Open **Listen together** from a song's **⋯** menu in the player, or from Library.
+
+### On the same Wi-Fi
+
+- **Start a session,** and friends with Prism find it under Listen together on their phone or computer. Everyone hears the same moment of the song.
+- The page shows who is in step and who added which song. **Guests can control playback** is your choice.
+- **Bluetooth delay:** wireless headphones and speakers often play a little late. If yours sound behind the others, move it toward late until they match. Prism remembers it for each one.
+- Crossfade, Automix and your own speed wait during a session, and come back when it ends. So does your own queue, paused, if you joined someone else's.
+
+### Friends without Prism (new in 1.9.1)
+
+In your session, turn on **Let guests suggest songs from a browser**. Friends on your Wi-Fi scan the code, see what's playing, and suggest songs. You say yes or no, or turn on **Add suggestions without asking**. They can't do anything else, and it's off again with each new session.
+
+### Friends somewhere else: Party by link (new in 1.9.1)
+
+1. Put at least 2 songs in your queue, then open **Listen together → Party by link**.
+2. Pick when it starts, and tap **Send the link**.
+3. Friends open the link in Prism (on their phone, or in Prism for Windows) and join. On a phone, the link may open YouTube Music instead. Share the message to Prism then, or turn on **Open YouTube Music links in Prism** (Settings → Accounts & sharing).
+
+Prism starts by itself if it's open then, or its notification is showing. Everyone goes by the clock, so you hear the same about a second or two apart. Your own queue comes back when you leave. There's no server: the link holds only the songs and the start time.
+
+---
+
+## 12. Replay, Rewind and finding new music
 
 - **Replay** (Library → Replay, or Home): your top songs, artists and genres for any time you pick, counted on your phone.
 - **Rewind**: the story of your year, from 1 December. Past years stay open.
@@ -334,7 +366,7 @@ Your phone needs Prism 1.9.0 or newer, and both must be on the same network. You
 
 ---
 
-## 12. Getting help
+## 13. Getting help
 
 - **Is playback working?** (Settings → Backup & about → Diagnostics) runs a quick check.
 - **When something goes wrong:**

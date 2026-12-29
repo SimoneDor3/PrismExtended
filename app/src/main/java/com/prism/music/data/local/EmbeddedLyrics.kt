@@ -49,14 +49,18 @@ object EmbeddedLyrics {
     private const val MAX_ID3 = 64 shl 20
     /** How much of a Vorbis comment is read to find its key (the longest lyric key is 15 letters). */
     private const val KEY_PEEK = 64
+    private val EDGES = charArrayOf('\u0000', ' ', '\n', '\r', '\t', '\uFEFF')
     private val LYRIC_KEYS = setOf("LYRICS", "UNSYNCEDLYRICS", "UNSYNCED LYRICS", "SYNCEDLYRICS", "SYNCED LYRICS")
 
     /** The lyrics in the file open on [file], or null. Timed ones win over plain ones when a file has both. */
     fun read(file: FileChannel): String? = runCatching { readAll(file) }.getOrNull()?.let(::pick)
 
+    /** Whether [text] is among the lyrics in the file open on [file]. */
+    fun holds(file: FileChannel, text: String): Boolean = runCatching { readAll(file) }.getOrNull().orEmpty().any { it.trim(*EDGES) == text.trim(*EDGES) }
+
     /** Of what a file holds: the first with LRC timing, else the first with any text. */
     internal fun pick(found: List<String>): String? {
-        val texts = found.map { it.trim('\u0000', ' ', '\n', '\r', '\t', '\uFEFF') }.filter { it.isNotEmpty() }
+        val texts = found.map { it.trim(*EDGES) }.filter { it.isNotEmpty() }
         return texts.firstOrNull(Lrc::isLrc) ?: texts.firstOrNull()
     }
 

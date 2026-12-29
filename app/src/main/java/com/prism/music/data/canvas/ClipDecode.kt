@@ -9,6 +9,8 @@ import android.media.MediaCodecInfo
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -38,9 +40,12 @@ object ClipDecode : ClipRefiner {
         val read = runCatching {
             hurriedFirst({ it.frames.size >= MIN_FRAMES }) { hurry ->
                 plain = !hurry
-                read(file, start, start + ClipRepository.MAX_LOOP_MS + 200, began + BUDGET_MS, hurry)
+                read(file, start, start + ClipRepository.MAX_LOOP_MS + 200, began + BUDGET_MS, hurry) { isActive }
             }
-        }.onFailure { last = "couldn't read ${file.name}: $it" }.getOrNull() ?: return@withContext null
+        }.onFailure { last = "couldn't read ${file.name}: $it" }.getOrNull()
+        // Given up on (the song was skipped): a half-read loop is neither judged nor counted as unreadable.
+        ensureActive()
+        if (read == null) return@withContext null
         if (read.frames.size < MIN_FRAMES) { last = "only ${read.frames.size} frames from ${file.name}"; return@withContext null }
         val r = ClipRefine.judge(read.frames, read.faces, start, loop.bars)
         last = "${read.frames.size} frames, ${read.faces.size} faces, ${r.cutsMs.size} cuts, ${if (r.flashing) "flashing" else "calm"}, " +
@@ -75,7 +80,7 @@ object ClipDecode : ClipRefiner {
         return read(false)
     }
 
-    private fun read(file: File, fromMs: Long, toMs: Long, deadline: Long, hurry: Boolean): Read {
+    private fun read(file: File, fromMs: Long, toMs: Long, deadline: Long, hurry: Boolean, active: () -> Boolean): Read {
         val extractor = MediaExtractor()
         var codec: MediaCodec? = null
         val frames = ArrayList<ClipRefine.Frame>(300); val faces = java.util.Collections.synchronizedList(ArrayList<ClipRefine.Face>())
@@ -97,7 +102,7 @@ object ClipDecode : ClipRefiner {
             val info = MediaCodec.BufferInfo()
             var fed = false; var done = false
             var nextFace = fromMs
-            while (!done && System.currentTimeMillis() < deadline) {
+            while (!done && active() && System.currentTimeMillis() < deadline) {
                 if (!fed) {
                     val i = codec.dequeueInputBuffer(5_000)
                     if (i >= 0) {

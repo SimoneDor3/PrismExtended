@@ -91,6 +91,8 @@ class LocalLibrary(
     private val scope: CoroutineScope,
     /** Watch the folders for changes (tests of the settling turn it off and report changes themselves). */
     private val watch: Boolean = true,
+    /** How often a music folder that isn't there (a drive unplugged) is looked for. */
+    private val awayLookMs: Long = AWAY_LOOK_MS,
 ) : AutoCloseable {
     private val indexFile = File(dataDir, "local_files.json")
     private val artDir = File(dataDir, "local_art")
@@ -105,6 +107,13 @@ class LocalLibrary(
     val tracks: StateFlow<List<LocalTrack>> = _tracks
     /** The tracks by id: a look-up per song stays quick with tens of thousands. */
     @Volatile private var byId: Map<String, LocalTrack> = emptyMap()
+    /**
+     * Songs of folders that aren't there now (a drive unplugged): kept in the list on disk, not shown, so the folder
+     * coming back doesn't mean reading every file again. Only [scan] touches it.
+     */
+    private var away: List<LocalTrack> = emptyList()
+    /** Looks for the folders that aren't there, while any is. */
+    @Volatile private var awayJob: Job? = null
     private val loadLock = Any()
     @Volatile private var loaded = false
     /** The thread the kept list was read on (a test checks it isn't the one that made the library). */
@@ -183,11 +192,12 @@ class LocalLibrary(
         scans.incrementAndGet()
         _scanning.value = true
         try {
-            val before = _tracks.value.associateBy { it.path }
+            val before = (away + _tracks.value).associateBy { it.path }
             val found = ArrayList<LocalTrack>()
+            val missing = ArrayList<File>()
             for (folder in _folders.value) {
                 val root = File(folder)
-                if (!root.isDirectory) continue
+                if (!root.isDirectory) { missing += root; continue }
                 walkFolder(root.toPath()) { p ->
                     val f = p.toFile()
                     if (!isAudio(f)) return@walkFolder
@@ -197,12 +207,28 @@ class LocalLibrary(
             }
             val list = found.distinctBy { it.path }.sortedWith(compareBy({ it.albumArtist.ifBlank { it.artist }.lowercase() }, { it.album.lowercase() }, { it.track }, { it.title.lowercase() }))
             setTracks(list)
-            writeIndex(list)
+            val here = list.mapTo(HashSet()) { it.path }
+            away = if (missing.isEmpty()) emptyList()
+            else before.values.filter { t -> t.path !in here && missing.any { File(t.path).startsWith(it) } }
+            writeIndex(list + away)
             // Covers of files no longer here go.
-            val arts = list.mapNotNull { it.art }.toSet()
+            val arts = (list + away).mapNotNull { it.art }.toSet()
             artDir.listFiles()?.filter { it.path !in arts }?.forEach { it.delete() }
+            lookForAway(missing)
         } finally {
             _scanning.value = false
+        }
+    }
+
+    /** The watch can't see a folder that isn't there come back: looked for now and then until one does. */
+    private fun lookForAway(missing: List<File>) {
+        awayJob?.cancel()
+        awayJob = if (missing.isEmpty() || closed) null else scope.launch(Dispatchers.IO) {
+            while (true) {
+                delay(awayLookMs)
+                if (closed) break
+                if (missing.any { it.isDirectory }) { scan(); rewatch(); break }
+            }
         }
     }
 
@@ -294,7 +320,8 @@ class LocalLibrary(
                             Files.isDirectory(child, LinkOption.NOFOLLOW_LINKS)
                         ) walkFolder(child, onFolder = { register(w, it, tree = false) }) {}
                     }
-                    if (!key.reset()) keys.remove(key)
+                    // Its folder went (a drive unplugged): that is a change too.
+                    if (!key.reset()) { keys.remove(key); changes.tryEmit(Unit) }
                 }
             } catch (_: ClosedWatchServiceException) {
             } catch (_: InterruptedException) {
@@ -320,6 +347,7 @@ class LocalLibrary(
 
     override fun close() {
         closed = true
+        awayJob?.cancel()
         synchronized(watchLock) {
             watchJob?.cancel()
             runCatching { watcher?.close() }
@@ -339,6 +367,7 @@ class LocalLibrary(
         const val PREFS = "local_folders"
         private const val KEY_FOLDERS = "folders"
         const val WATCH_SETTLE_MS = 1_500L
+        const val AWAY_LOOK_MS = 60_000L
 
         /** Windows watches a whole folder tree with one handle (ExtendedWatchEventModifier.FILE_TREE). */
         private val TREE_WATCH = System.getProperty("os.name").orEmpty().startsWith("Windows")

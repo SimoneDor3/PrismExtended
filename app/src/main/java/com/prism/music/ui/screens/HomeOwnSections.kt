@@ -118,9 +118,14 @@ object OwnSections {
         }
     }
 
-    /** [key]'s songs, kept ones if loaded this session (a tile asks only when Play is tapped). */
-    suspend fun songs(c: AppContainer, key: String): List<Song> {
-        val raw = cache.value[key] ?: load(c, key).also { if (it.isNotEmpty()) cache.value = cache.value + (key to it) }
+    /**
+     * Every song of [key] (a tile asks only when Play or Shuffle is tapped): read again, as the session's copy is the
+     * section's short preview and may be old. That copy stands in when the read fails.
+     */
+    suspend fun songs(c: AppContainer, key: String, read: suspend () -> List<Song>? = { load(c, key, whole = true) }): List<Song> {
+        // Only as much of it is kept as the section shows.
+        val raw = read()?.also { if (it.isNotEmpty()) cache.value = cache.value + (key to it.take(maxOf(50, cache.value[key]?.size ?: 0))) }
+            ?: cache.value[key].orEmpty()
         return filterDisliked(key, raw, c.library.dislikedIds.value)
     }
 
@@ -142,8 +147,12 @@ object OwnSections {
             .map { y -> HomeSectionConfig(HomeSections.yearKey(y), tr(R.string.most_played_in, y)) }
     }
 
-    suspend fun load(c: AppContainer, key: String): List<Song> = withContext(Dispatchers.IO) {
-        runCatching {
+    /**
+     * [key]'s songs, or null when they couldn't be read (not the same as none). The preview reads one page of a playlist
+     * and keeps a few songs; [whole] is for playing it.
+     */
+    suspend fun load(c: AppContainer, key: String, whole: Boolean = false): List<Song>? = withContext(Dispatchers.IO) {
+        try {
             when {
                 key == HomeSections.LIKED_MONTH -> c.db.songs().likedSince(System.currentTimeMillis() - 30L * 86_400_000L).map { it.toSong() }.take(40)
                 key == HomeSections.UNPLAYED_DOWNLOADS -> {
@@ -163,21 +172,31 @@ object OwnSections {
                     val (kind, id) = key.removePrefix(HomeSections.PIN_PREFIX).split(':', limit = 2)
                     when (kind) {
                         "album" -> c.ytm.album(id).songs
-                        "playlist" -> c.prismLibrary.list(id)?.songs ?: if (PrismLibrary.isPrismList(id)) emptyList() else com.prism.music.data.foryou.MadeForYou.filterDisliked(id, c.ytm.playlistAll(id, 100).songs, c.library.dislikedIds.value)
+                        "playlist" -> c.prismLibrary.list(id)?.songs ?: if (PrismLibrary.isPrismList(id)) emptyList() else com.prism.music.data.foryou.MadeForYou.filterDisliked(id, (if (whole) c.ytm.playlistAll(id, 100) else c.ytm.playlist(id)).songs, c.library.dislikedIds.value)
                         "artist" -> c.ytm.artist(id).shelves.firstOrNull { s -> s.items.any { it is SongItem } }
                             ?.items?.filterIsInstance<SongItem>()?.map { it.song }.orEmpty()
                         "mix" -> c.radio(null, id).songs
                         // One of Prism's holiday mixes (1.8.0): nothing outside its season.
                         HomeSections.HOLIDAY_PIN -> {
                             val hid = com.prism.music.data.seasonal.HolidayMixes.PREFIX + id
-                            com.prism.music.data.foryou.MadeForYou.filterDisliked(hid, c.seasonal.mix(hid)?.songs.orEmpty(), c.library.dislikedIds.value)
+                            com.prism.music.data.foryou.MadeForYou.filterDisliked(hid, (if (whole) c.seasonal.mix(hid) else c.seasonal.mixForPin(hid))?.songs.orEmpty(), c.library.dislikedIds.value)
                         }
                         else -> emptyList()
-                    }.take(50)
+                    }.take(
+                        when {
+                            whole && (kind == "playlist" || kind == "album") -> Int.MAX_VALUE
+                            kind == HomeSections.HOLIDAY_PIN -> com.prism.music.data.foryou.MadeForYou.LONG_MIX
+                            else -> 50
+                        },
+                    )
                 }
                 else -> emptyList()
             }
-        }.getOrDefault(emptyList())
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
     }
 
     /** [key]'s songs: kept ones at once, else loaded (again after [refreshes] changes). */
@@ -185,9 +204,13 @@ object OwnSections {
     fun rememberSongs(key: String, refreshes: Int): State<List<Song>> {
         val c = LocalContainer.current
         val disliked by c.library.dislikedIds.collectAsState()
-        val raw by produceState(cache.value[key] ?: emptyList(), key, refreshes) {
+        // A failed read is tried again once back online; another account starts from what forget() left.
+        val online by c.network.online.collectAsState()
+        val account = com.prism.music.ui.theme.LocalAppSettings.current.let { it.cookie.hashCode() to it.authUser }
+        val raw by produceState(cache.value[key] ?: emptyList(), key, refreshes, online, account) {
+            value = cache.value[key] ?: emptyList()
             if (cache.value[key] != null && loadedAt[key] == refreshes) return@produceState
-            val songs = load(c, key)
+            val songs = load(c, key) ?: return@produceState
             cache.value = cache.value + (key to songs)
             loadedAt[key] = refreshes
             value = songs
@@ -244,7 +267,7 @@ object OwnSections {
                 when (kind) {
                     "playlist" -> id.removePrefix("VL").let { bare -> c.offline.page(id) ?: c.offline.page(bare) ?: c.offline.page("VL$bare") }?.thumbnail
                     "album" -> c.offline.page(id)?.thumbnail
-                    HomeSections.HOLIDAY_PIN -> c.seasonal.mix(com.prism.music.data.seasonal.HolidayMixes.PREFIX + id)?.covers?.firstOrNull()
+                    HomeSections.HOLIDAY_PIN -> c.seasonal.mixForPin(com.prism.music.data.seasonal.HolidayMixes.PREFIX + id)?.covers?.firstOrNull()
                     else -> null
                 }
             }

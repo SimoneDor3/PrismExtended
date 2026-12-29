@@ -15,6 +15,7 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.guava.future
 
 /**
@@ -29,9 +30,11 @@ class CoilBitmapLoader(private val context: Context, private val scope: Coroutin
     /** The biggest side a session cover gets: no more than the system keeps, so it has nothing to scale (#594). */
     private val limit: Int by lazy { systemCoverLimit() }
 
-    override fun decodeBitmap(data: ByteArray): ListenableFuture<Bitmap> =
-        BitmapFactory.decodeByteArray(data, 0, data.size)?.let { Futures.immediateFuture(fitted(it, limit)) }
-            ?: Futures.immediateFailedFuture(IllegalArgumentException("Couldn't decode the cover"))
+    // Off the caller's thread: the session asks on the main one, and a large embedded cover takes a while to read.
+    override fun decodeBitmap(data: ByteArray): ListenableFuture<Bitmap> = scope.future(Dispatchers.Default) {
+        BitmapFactory.decodeByteArray(data, 0, data.size)?.let { fitted(it, limit) }
+            ?: throw IllegalArgumentException("Couldn't decode the cover")
+    }
 
     override fun loadBitmap(uri: Uri): ListenableFuture<Bitmap> = scope.future {
         val req = ImageRequest.Builder(context).data(uri.toString()).size(limit).allowHardware(false).build()

@@ -186,6 +186,13 @@ class RssPodcastsTest {
         assertTrue(RssPodcasts(dir, client).shows.value.isEmpty())
     }
 
+    @Test fun aFileThatCantBeReadIsKeptBeside() {
+        dir.mkdirs()
+        File(dir, RssPodcasts.FILE).writeText("{ not json")
+        RssPodcasts(dir, client)
+        assertEquals("{ not json", File(dir, RssPodcasts.FILE + ".unreadable").readText())
+    }
+
     @Test fun theShowsAreInTheLibrarysPartOfABackup() {
         assertEquals("library", RssPodcasts.DIR)
         assertEquals(BackupPart.LIBRARY, Backup.filePart(RssPodcasts.DIR))

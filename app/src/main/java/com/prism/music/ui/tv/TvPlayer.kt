@@ -75,7 +75,6 @@ fun TvNowPlayingScreen(
     onLike: () -> Unit,
     onMore: () -> Unit,
     modifier: Modifier = Modifier,
-    accent: Color? = null,
     /** Seeks by this many ms: the progress line takes focus and ← → move along it (1.8.3, D29). Null: only a line. */
     onSeek: ((Long) -> Unit)? = null,
 ) {
@@ -227,22 +226,6 @@ fun BoxScope.TvQueuePanel(source: String?, songs: List<TvSong>, current: Int, on
 
 // The music video (its controls, the seek line, the queue over it): TvVideo.kt.
 
-/**
- * Sing (TV): karaoke night. The lyrics screen with the voice taken out: the song's key under the title and a
- * "Vocals out" mark; the lyrics as large as they go. Only on TVs fast enough (Sing's speed check), else it says so.
- */
-@Composable
-fun TvSingScreen(now: TvNow, lyrics: TvLyrics, clock: State<Long>, key: String, modifier: Modifier = Modifier, accent: Color? = null) {
-    val scheme = MaterialTheme.colorScheme
-    Box(modifier.fillMaxSize()) {
-        TvLyricsScreen(now, lyrics, clock, accent = accent)
-        Row(Modifier.align(Alignment.TopEnd).padding(TvSafe), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            TvChip(tr(R.string.tv_vocals_out), PrismIcons.Mic, scheme.primary, scheme.onPrimary)
-            TvChip(tr(R.string.tv_key_line, key), null, scheme.surfaceVariant, scheme.onSurface)
-        }
-    }
-}
-
 /** A small rounded label (not focusable): "Vocals out", "Key: +2". */
 @Composable
 fun TvChip(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector?, fill: Color, ink: Color) {
@@ -252,8 +235,8 @@ fun TvChip(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector?,
     }
 }
 
-/** One action in a side panel (the player's ⋯). */
-data class TvAction(val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val onClick: () -> Unit)
+/** One action in a side panel (the player's ⋯). [icon]: null for a plain line (a choice that isn't the one in use). */
+data class TvAction(val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector?, val onClick: () -> Unit)
 
 /**
  * A panel of actions over the right side of a screen (the player's ⋯: go to the album, the artist, Sing…). Focus

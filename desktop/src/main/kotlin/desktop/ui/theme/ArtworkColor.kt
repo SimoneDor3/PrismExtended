@@ -6,13 +6,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.palette.graphics.Palette
 import com.prism.music.data.model.Song
-import com.prism.music.data.model.hiRes
 import com.prism.music.data.prefs.AppSettings
 import com.prism.music.data.prefs.ArtworkChange
 import com.prism.music.data.prefs.ArtworkSwatch
@@ -47,11 +47,12 @@ object ArtworkColors {
 
 /**
  * The playing [song]'s cover color for the theme (the accent when it follows the artwork), loaded through [loader] at
- * the phone's size (160 px); null until a cover has given one. Also moves the light "From the cover" to the new cover's
- * colors, fading at the accent's pace unless motion is reduced (the phone's #254).
+ * a tile's size; null until a cover has given one. Also moves the light "From the cover" to the new cover's
+ * colors, fading at the accent's pace unless motion is reduced (the phone's #254) or no window is [seen].
  */
 @Composable
-fun rememberArtworkColor(song: Song?, settings: AppSettings, loader: DesktopImageLoader?): Color? {
+fun rememberArtworkColor(song: Song?, settings: AppSettings, loader: DesktopImageLoader?, seen: Boolean = true): Color? {
+    val seenNow by rememberUpdatedState(seen)
     var color by remember { mutableStateOf<Color?>(null) }
     val swatch = settings.artworkSwatch
     val vivid = settings.artworkVivid
@@ -61,12 +62,12 @@ fun rememberArtworkColor(song: Song?, settings: AppSettings, loader: DesktopImag
     LaunchedEffect(key, swatch, vivid, loader) {
         val url = art ?: return@LaunchedEffect
         val l = loader ?: return@LaunchedEffect
-        val image = runCatching { l.load(hiRes(url, 160) ?: url) }.getOrNull() ?: return@LaunchedEffect
+        val image = runCatching { l.load(url, maxPx = COLOR_PX) }.getOrNull() ?: return@LaunchedEffect
         val made = withContext(Dispatchers.Default) { runCatching { ArtworkColors.of(image, swatch, vivid) }.getOrNull() }
             ?: return@LaunchedEffect
         made.accent?.let { color = it }
         val old = SpectrumPresets.coverStops
-        val ms = if (settings.reduceMotion) 0 else settings.artworkChange.ms
+        val ms = if (settings.reduceMotion || !seenNow) 0 else settings.artworkChange.ms
         if (ms <= 0 || old.size < 2 || settings.spectrumPreset != SpectrumPresets.COVER) {
             SpectrumPresets.coverStops = made.coverStops
             return@LaunchedEffect
@@ -83,6 +84,9 @@ fun rememberArtworkColor(song: Song?, settings: AppSettings, loader: DesktopImag
     return color
 }
 
+/** Enough of a cover for its colors; the size tiles load at, so it's often there already. */
+private const val COLOR_PX = 256
+
 /**
  * The color of a page's picture ([art]: an album's or playlist's cover), made readable on the page's background (the
  * phone's LocalPageColor, ui/components/Frosted.kt): the cover's swatch as Theme & colors picks it. Null until it has
@@ -97,7 +101,7 @@ fun rememberPageColor(art: String?): Color? {
     LaunchedEffect(art, loader, settings.artworkSwatch, settings.artworkVivid) {
         val url = art?.takeIf { it.startsWith("http") } ?: return@LaunchedEffect
         val l = loader ?: return@LaunchedEffect
-        val image = runCatching { l.load(hiRes(url, 160) ?: url) }.getOrNull() ?: return@LaunchedEffect
+        val image = runCatching { l.load(url, maxPx = COLOR_PX) }.getOrNull() ?: return@LaunchedEffect
         color = withContext(Dispatchers.Default) { runCatching { ArtworkColors.of(image, settings.artworkSwatch, settings.artworkVivid).accent }.getOrNull() }
     }
     return color?.let { com.prism.music.ui.theme.readableOn(it, background) }

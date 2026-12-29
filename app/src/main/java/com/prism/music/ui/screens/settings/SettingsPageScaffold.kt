@@ -6,6 +6,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -36,6 +37,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
@@ -58,6 +60,8 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
@@ -194,6 +198,38 @@ private const val TITLE_KEY = "settings:page:title"
 private const val PREVIEW_KEY = "settings:page:preview"
 private const val JUMP_KEY = "settings:page:jump"
 
+/** The specific row title a Settings search tap is opening, so the page can scroll it clear of the mini player. */
+internal object SettingsSearchTarget {
+    @Volatile private var pendingGroup: String? = null
+    @Volatile private var pendingRow: String? = null
+
+    fun set(group: String?, rowTitle: String?) {
+        pendingGroup = group
+        pendingRow = rowTitle?.takeIf { it.isNotBlank() && it != group }
+    }
+
+    fun consume(group: String?): String? {
+        if (pendingGroup != group) return null
+        val row = pendingRow
+        pendingGroup = null
+        pendingRow = null
+        return row
+    }
+}
+
+/**
+ * Vertical scroll delta (positive = scroll down) needed to bring a row at `[rowTop, rowBottom]` into the free
+ * viewport `[freeTop, freeBottom]` (between the top bar / pinned preview and the mini player / bottom bar).
+ */
+internal fun searchRowScrollDelta(rowTop: Float, rowBottom: Float, freeTop: Float, freeBottom: Float): Float {
+    if (freeBottom <= freeTop) return 0f
+    return when {
+        rowBottom > freeBottom -> minOf(rowBottom - freeBottom, (rowTop - freeTop).coerceAtLeast(0f))
+        rowTop < freeTop -> rowTop - freeTop
+        else -> 0f
+    }
+}
+
 /**
  * A settings page: a large [title] that scrolls away into the top bar (where it shows small), the bar's back, search
  * and ⋯ buttons, an optional pinned preview, jump chips, then the groups.
@@ -225,6 +261,7 @@ fun SettingsPageScaffold(
     preview: (@Composable (strip: Boolean) -> Unit)? = null,
     previewHeight: Dp = PreviewMaxHeight,
     listState: LazyListState = rememberSettingsListState(),
+    findRow: String? = null,
     content: SettingsPageScope.() -> Unit,
 ) {
     val entries = SettingsPageScope().apply(content).entries
@@ -250,7 +287,25 @@ fun SettingsPageScaffold(
     // the group glows only on that first landing.
     var landed by rememberSaveable(find) { mutableStateOf(false) }
     val mayGlow = remember(find) { !landed }
-    if (found != null && !landed) LaunchedEffect(find) { listState.scrollToItem(first + found, landing); landed = true }
+    val targetRow = remember(find, findRow) { findRow ?: SettingsSearchTarget.consume(find) }
+    val rowTracker = remember(targetRow) { targetRow?.let(::SearchRowTracker) }
+    var listBounds by remember { mutableStateOf<Pair<Float, Float>?>(null) }
+    if (found != null && !landed) LaunchedEffect(find, targetRow) {
+        listState.scrollToItem(first + found, landing)
+        if (rowTracker != null) {
+            for (attempt in 0 until 4) {
+                androidx.compose.runtime.withFrameNanos {}
+                val rb = rowTracker.boundsInRoot ?: continue
+                val lb = listBounds ?: continue
+                val topInset = with(density) { (statusTop + BAR + if (hasPreview) PreviewStripHeight + 14.dp else 0.dp).toPx() }
+                val bottomInset = with(density) { (bottomPadding + 12.dp).toPx() }
+                val delta = searchRowScrollDelta(rb.first, rb.second, lb.first + topInset, lb.second - bottomInset)
+                if (kotlin.math.abs(delta) <= 1f) break
+                listState.scrollBy(delta)
+            }
+        }
+        landed = true
+    }
 
     val scrolled by remember(listState) { derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 60 } }
     val bar by animateFloatAsState(if (scrolled) 1f else 0f, if (ui.reduceMotion) snap() else tween(220), label = "bar")
@@ -278,9 +333,13 @@ fun SettingsPageScaffold(
     BoxWithConstraints(modifier.fillMaxSize()) {
         // On a wide window the page keeps a readable width in the middle.
         val side = 16.dp + ((maxWidth - SUBPAGE_MAX_WIDTH) / 2).coerceAtLeast(0.dp)
+        CompositionLocalProvider(LocalSearchRowTracker provides if (!landed) rowTracker else null) {
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize().testTag(SettingsTags.PAGE_LIST),
+            modifier = Modifier.fillMaxSize().testTag(SettingsTags.PAGE_LIST).onGloballyPositioned { coords ->
+                val y = coords.positionInRoot().y
+                listBounds = y to (y + coords.size.height)
+            },
             contentPadding = PaddingValues(start = side, end = side, top = statusTop + BAR, bottom = bottomPadding + 28.dp),
         ) {
             item(key = TITLE_KEY) {
@@ -309,6 +368,7 @@ fun SettingsPageScaffold(
                     if (e.isGroup) SettingsGroup(e.title, info = e.info, highlight = mayGlow && found == i, content = e.content) else e.content()
                 }
             }
+        }
         }
         if (melts) TopScrollEdge({ bar }, BAR)
         if (preview != null) PinnedPreview(previewOffset, listState, full, statusTop + BAR, side, pinned, preview)

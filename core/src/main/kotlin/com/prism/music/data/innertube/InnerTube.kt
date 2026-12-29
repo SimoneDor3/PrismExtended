@@ -45,6 +45,11 @@ class InnerTube(
         const val USER_AGENT =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36"
         private val JSON_TYPE = "application/json".toMediaType()
+        private val LANGUAGE_CODE = Regex("[a-z]{2,3}")
+        private val COUNTRY_CODE = Regex("[A-Z]{2}")
+        private val PAGE_CLIENT_VERSION = Regex("\"INNERTUBE_CLIENT_VERSION\":\"([^\"]+)\"")
+        private val PAGE_VISITOR_DATA = Regex("\"VISITOR_DATA\":\"([^\"]+)\"")
+        private val PAGE_DATASYNC_ID = Regex("\"DATASYNC_ID\":\"([^\"]+)\"")
         val json = Json { ignoreUnknownKeys = true; isLenient = true }
         /** The TV client's version (YouTube on smart TVs); bump it if TV playback starts being refused. */
         const val TV_CLIENT_VERSION = "7.20260707.07.00"
@@ -67,6 +72,9 @@ class InnerTube(
     var clientVersion = "1.20260928.13.00"
     @Volatile
     private var versionChecked = false
+    /** When reading the page last failed: not asked again for [pageRetryMs]. */
+    private var pageFailedAt = 0L
+    internal var pageRetryMs = 60_000L
     /** The visitor id read at start-up, used until the saved one comes through the settings. */
     @Volatile
     private var fetchedVisitor = ""
@@ -90,27 +98,33 @@ class InnerTube(
     private val locale: Locale get() = Locale.getDefault()
 
     /**
-     * Set when YouTube refused a request as "Request contains an invalid argument" and the plain version of it went
-     * through: from then on requests leave out the parts that can trip it (the brand-account delegation, a stale
-     * visitor id, an unusual region), for this session.
+     * What a request leaves out after YouTube refused one as "Request contains an invalid argument": the visitor id
+     * ([VISITOR]), or every part that can trip it, the brand-account delegation and the region too ([ALL]).
      */
+    private enum class Trim { NONE, VISITOR, ALL }
+
+    /** Set once a trimmed request went through, for the session and only for the account it was sent as. */
     @Volatile
-    private var plainContext = false
+    private var trimmed: Pair<ReadFor, Trim>? = null
+    private val trimNow: Trim get() = trimmed?.takeIf { (account, _) -> account.still(current) }?.second ?: Trim.NONE
 
     /** The phone's language as YouTube takes it. */
-    private val hl: String get() = if (plainContext) "en" else locale.language.lowercase().takeIf { it.matches(Regex("[a-z]{2,3}")) } ?: "en"
+    private val hl: String get() = hlFor(trimNow)
+    private fun hlFor(trim: Trim): String =
+        if (trim == Trim.ALL) "en" else locale.language.lowercase().takeIf { it.matches(LANGUAGE_CODE) } ?: "en"
 
     /**
      * The country picked in Settings (for places YouTube Music isn't offered), else the phone's. Regions that aren't
      * countries ("419" in es-419, Latin America) make YouTube refuse requests.
      */
-    private val gl: String get() = if (plainContext) "US" else
-        current.contentCountry.uppercase().takeIf { it.matches(Regex("[A-Z]{2}")) }
-            ?: locale.country.uppercase().takeIf { it.matches(Regex("[A-Z]{2}")) } ?: "US"
+    private val gl: String get() = glFor(trimNow)
+    private fun glFor(trim: Trim): String = if (trim == Trim.ALL) "US" else
+        current.contentCountry.uppercase().takeIf { it.matches(COUNTRY_CODE) }
+            ?: locale.country.uppercase().takeIf { it.matches(COUNTRY_CODE) } ?: "US"
 
     /** A brand account's id when the signed-in session is one (DATASYNC_ID "brand||user"), else null. */
-    private fun onBehalfOfUser(): String? {
-        if (plainContext) return null
+    private fun onBehalfOfUser(trim: Trim = trimNow): String? {
+        if (trim == Trim.ALL) return null
         val parts = current.dataSyncId.split("||")
         return parts[0].takeIf { parts.size > 1 && parts[1].isNotBlank() && it.isNotBlank() }
     }
@@ -122,9 +136,9 @@ class InnerTube(
     val brandChannel: Boolean get() = current.isLoggedIn && onBehalfOfUser() != null
 
     /** Requests go without the brand delegation and visitor id since one was refused (for the diagnostics). */
-    val plainNow: Boolean get() = plainContext
+    val plainNow: Boolean get() = trimNow != Trim.NONE
 
-    private fun cookieMap(): Map<String, String> = current.cookie.split(";")
+    private fun cookieMap(cookie: String): Map<String, String> = cookie.split(";")
         .mapNotNull { part ->
             val i = part.indexOf('=')
             if (i <= 0) null else part.substring(0, i).trim() to part.substring(i + 1).trim()
@@ -133,31 +147,31 @@ class InnerTube(
     private fun sha1(s: String): String =
         MessageDigest.getInstance("SHA-1").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
 
-    private fun authorization(origin: String = ORIGIN): String? {
-        val cookies = cookieMap()
+    private fun authorization(origin: String = ORIGIN, cookie: String = current.cookie): String? {
+        val cookies = cookieMap(cookie)
         val sapisid = cookies["SAPISID"] ?: cookies["__Secure-3PAPISID"] ?: return null
         val ts = System.currentTimeMillis() / 1000
         // Same scheme as ytmusicapi's browser auth.
         return "SAPISIDHASH ${ts}_${sha1("$ts $sapisid $origin")}"
     }
 
-    private fun context(anonymous: Boolean = false): JsonObject = buildJsonObject {
+    private fun context(anonymous: Boolean = false, trim: Trim = trimNow): JsonObject = buildJsonObject {
         val s = current
         putJsonObject("client") {
             put("clientName", "WEB_REMIX")
             put("clientVersion", clientVersion)
-            put("hl", hl)
-            put("gl", gl)
+            put("hl", hlFor(trim))
+            put("gl", glFor(trim))
             put("platform", "DESKTOP")
             put("userAgent", USER_AGENT)
-            if (visitorData.isNotBlank() && !plainContext) put("visitorData", visitorData)
+            if (visitorData.isNotBlank() && trim == Trim.NONE) put("visitorData", visitorData)
         }
         putJsonObject("user") {
-            if (s.isLoggedIn && !anonymous) onBehalfOfUser()?.let { put("onBehalfOfUser", it) }
+            if (s.isLoggedIn && !anonymous) onBehalfOfUser(trim)?.let { put("onBehalfOfUser", it) }
         }
     }
 
-    private fun Request.Builder.applyHeaders(anonymous: Boolean = false): Request.Builder {
+    private fun Request.Builder.applyHeaders(anonymous: Boolean = false, trim: Trim = trimNow): Request.Builder {
         val s = current
         header("User-Agent", USER_AGENT)
         header("Origin", ORIGIN)
@@ -165,7 +179,7 @@ class InnerTube(
         header("X-Origin", ORIGIN)
         header("X-YouTube-Client-Name", "67")
         header("X-YouTube-Client-Version", clientVersion)
-        if (visitorData.isNotBlank() && !plainContext) header("X-Goog-Visitor-Id", visitorData)
+        if (visitorData.isNotBlank() && trim == Trim.NONE) header("X-Goog-Visitor-Id", visitorData)
         if (s.isLoggedIn && !anonymous) {
             header("Cookie", s.cookie)
             authorization()?.let { header("Authorization", it) }
@@ -185,22 +199,33 @@ class InnerTube(
         if (versionChecked) return
         versionLock.lock()
         try {
-            if (!versionChecked) fetchClientVersion()
+            if (!versionChecked && System.currentTimeMillis() - pageFailedAt >= pageRetryMs) {
+                versionChecked = fetchClientVersion()
+                if (!versionChecked) pageFailedAt = System.currentTimeMillis()
+            }
         } finally {
-            versionChecked = true
             versionLock.unlock()
         }
     }
 
-    private fun fetchClientVersion() {
-        runCatching {
-            val req = Request.Builder().url(ORIGIN).header("User-Agent", USER_AGENT).build()
-            val html = http.newCall(req).execute().use { it.body.string() }
-            Regex("\"INNERTUBE_CLIENT_VERSION\":\"([^\"]+)\"").find(html)?.groupValues?.get(1)?.let { clientVersion = it }
-            if (current.visitorData.isBlank()) {
-                Regex("\"VISITOR_DATA\":\"([^\"]+)\"").find(html)?.groupValues?.get(1)?.let { fetchedVisitor = it; saveVisitorData(it) }
-            }
-        }
+    /** The web app's page, read with [cookie] or without one: its client version and visitor id, or null if it didn't load. */
+    private fun readPage(cookie: String?): Pair<String?, String?>? = runCatching {
+        val html = page(cookie) ?: return@runCatching null
+        PAGE_CLIENT_VERSION.find(html)?.groupValues?.get(1) to PAGE_VISITOR_DATA.find(html)?.groupValues?.get(1)
+    }.getOrNull()
+
+    private fun page(cookie: String?): String? {
+        val req = Request.Builder().url(ORIGIN).header("User-Agent", USER_AGENT)
+            .apply { if (cookie != null) header("Cookie", cookie) }.build()
+        return http.newCall(req).execute().use { if (it.isSuccessful) it.body.string() else null }
+    }
+
+    /** False when the page couldn't be read (no connection yet): it's asked for again later. */
+    private fun fetchClientVersion(): Boolean {
+        val (version, visitor) = readPage(null) ?: return false
+        version?.let { clientVersion = it }
+        if (current.visitorData.isBlank()) visitor?.let { fetchedVisitor = it; runCatching { saveVisitorData(it) } }
+        return true
     }
 
     private val refreshLock = Any()
@@ -219,14 +244,10 @@ class InnerTube(
         runCatching {
             val s = current
             val account = ReadFor(s)
-            val req = Request.Builder().url(ORIGIN).header("User-Agent", USER_AGENT)
-                .apply { if (s.isLoggedIn) header("Cookie", account.cookie) }.build()
-            val html = http.newCall(req).execute().use { it.body.string() }
-            Regex("\"INNERTUBE_CLIENT_VERSION\":\"([^\"]+)\"").find(html)?.groupValues?.get(1)?.let { clientVersion = it }
-            Regex("\"VISITOR_DATA\":\"([^\"]+)\"").find(html)?.groupValues?.get(1)?.let {
-                // Not when the account changed while the page loaded: this one isn't the new account's.
-                if (account.still(current)) { refreshedVisitor = account to it; saveVisitorData(it) }
-            }
+            val (version, visitor) = readPage(account.cookie.takeIf { s.isLoggedIn }) ?: return@runCatching
+            version?.let { clientVersion = it }
+            // Not when the account changed while the page loaded: this one isn't the new account's.
+            if (visitor != null && account.still(current)) { refreshedVisitor = account to visitor; saveVisitorData(visitor) }
         }
     }
 
@@ -243,11 +264,8 @@ class InnerTube(
     /** Reads VISITOR_DATA and DATASYNC_ID for a freshly signed-in cookie. */
     suspend fun sessionInfo(cookie: String): Pair<String?, String?> = withContext(Dispatchers.IO) {
         runCatching {
-            val req = Request.Builder().url(ORIGIN).header("User-Agent", USER_AGENT).header("Cookie", cookie).build()
-            val html = http.newCall(req).execute().use { it.body.string() }
-            val visitor = Regex("\"VISITOR_DATA\":\"([^\"]+)\"").find(html)?.groupValues?.get(1)
-            val dataSync = Regex("\"DATASYNC_ID\":\"([^\"]+)\"").find(html)?.groupValues?.get(1)
-            visitor to dataSync
+            val html = page(cookie).orEmpty()
+            PAGE_VISITOR_DATA.find(html)?.groupValues?.get(1) to PAGE_DATASYNC_ID.find(html)?.groupValues?.get(1)
         }.getOrDefault(null to null)
     }
 
@@ -257,22 +275,31 @@ class InnerTube(
             retryOnce403 { postWithPlainFallback(endpoint, body, query) }
         }
 
+    /**
+     * "Request contains an invalid argument": seen right after signing in (a brand-account delegation or visitor id
+     * YouTube won't take, or an odd region). A trimmed request usually goes through; what did is kept to. A brand
+     * channel first leaves out only the visitor id, so likes and history stay on the channel.
+     */
     private fun postWithPlainFallback(endpoint: String, body: JsonObject, query: String): JsonObject {
-            try {
-                return postOnce(endpoint, body, query)
-            } catch (e: InnerTubeException) {
-                // "Request contains an invalid argument": seen right after signing in (a brand-account delegation or
-                // visitor id YouTube won't take, or an odd region). The plain request usually goes through; keep to it.
-                if (e.code != 400 || plainContext) throw e
-                plainContext = true
+        val account = ReadFor(current)
+        val trim = trimNow
+        try {
+            return postOnce(endpoint, body, query, trim = trim)
+        } catch (e: InnerTubeException) {
+            if (e.code != 400) throw e
+            val brand = current.isLoggedIn && onBehalfOfUser(Trim.NONE) != null
+            val steps = if (brand) listOf(Trim.VISITOR, Trim.ALL) else listOf(Trim.ALL)
+            for (step in steps.filter { it > trim }) {
                 CoreLog.w("InnerTube", "$endpoint refused (${e.message}); retrying with a plain context")
                 try {
-                    return postOnce(endpoint, body, query)
+                    // Only this request goes out trimmed until it has worked.
+                    return postOnce(endpoint, body, query, trim = step).also { trimmed = account to step }
                 } catch (again: InnerTubeException) {
-                    plainContext = false
-                    throw e
+                    CoreLog.w("InnerTube", "$endpoint refused again (${again.message})")
                 }
             }
+            throw e
+        }
     }
 
     /**
@@ -294,16 +321,13 @@ class InnerTube(
     suspend fun accountsList(authUser: Int, cookie: String = current.cookie): JsonObject? = withContext(Dispatchers.IO) {
         ensureClientVersion()
         val payload = buildJsonObject { put("context", context(anonymous = true)) }
-        val sapisid = cookie.split(";").map { it.trim() }.firstNotNullOfOrNull { part ->
-            part.takeIf { it.startsWith("SAPISID=") || it.startsWith("__Secure-3PAPISID=") }?.substringAfter('=')
-        } ?: return@withContext null
-        val ts = System.currentTimeMillis() / 1000
+        val auth = authorization(cookie = cookie) ?: return@withContext null
         val req = Request.Builder()
             .url("${BASE}account/accounts_list?prettyPrint=false")
             .post(payload.toString().toRequestBody(JSON_TYPE))
             .applyHeaders(anonymous = true)
             .header("Cookie", cookie)
-            .header("Authorization", "SAPISIDHASH ${ts}_${sha1("$ts $sapisid $ORIGIN")}")
+            .header("Authorization", auth)
             .header("X-Goog-AuthUser", authUser.toString())
             .build()
         runCatching {
@@ -352,24 +376,31 @@ class InnerTube(
         }
     }
 
-    private fun postOnce(endpoint: String, body: JsonObject, query: String, anonymous: Boolean = false): JsonObject {
+    /**
+     * Sends [req] and reads the answer. Throws on a refusal, with YouTube's own words for it when [itsMessage] and it
+     * gives any, else [service] and the code.
+     */
+    private fun send(req: Request, service: String = "YouTube", itsMessage: Boolean = false, via: OkHttpClient = http): JsonObject =
+        via.newCall(req).execute().use { resp ->
+            val text = resp.body.string()
+            if (!resp.isSuccessful) {
+                val msg = if (itsMessage) runCatching { json.parseToJsonElement(text).str("error", "message") }.getOrNull() else null
+                throw InnerTubeException(msg ?: "$service returned HTTP ${resp.code}", resp.code)
+            }
+            json.parseToJsonElement(text).jsonObject
+        }
+
+    private fun postOnce(endpoint: String, body: JsonObject, query: String, anonymous: Boolean = false, trim: Trim = trimNow): JsonObject {
         val payload = buildJsonObject {
-            put("context", context(anonymous))
+            put("context", context(anonymous, trim))
             body.forEach { (k, v) -> put(k, v) }
         }
         val req = Request.Builder()
             .url("$BASE$endpoint?prettyPrint=false$query")
             .post(payload.toString().toRequestBody(JSON_TYPE))
-            .applyHeaders(anonymous)
+            .applyHeaders(anonymous, trim)
             .build()
-        return http.newCall(req).execute().use { resp ->
-            val text = resp.body.string()
-            if (!resp.isSuccessful) {
-                val msg = runCatching { json.parseToJsonElement(text).str("error", "message") }.getOrNull()
-                throw InnerTubeException(msg ?: "YouTube Music returned HTTP ${resp.code}", resp.code)
-            }
-            json.parseToJsonElement(text).jsonObject.also { if (!anonymous && current.isLoggedIn) noteSeen(it) }
-        }
+        return send(req, "YouTube Music", itsMessage = true).also { if (!anonymous && current.isLoggedIn) noteSeen(it) }
     }
 
     /**
@@ -412,11 +443,7 @@ class InnerTube(
             .header("X-YouTube-Client-Name", "1")
             .header("X-YouTube-Client-Version", WEB_CLIENT_VERSION)
             .build()
-        http.newCall(req).execute().use { resp ->
-            val text = resp.body.string()
-            if (!resp.isSuccessful) throw InnerTubeException("YouTube returned HTTP ${resp.code}", resp.code)
-            json.parseToJsonElement(text).jsonObject
-        }
+        send(req)
     }
 
     /**
@@ -445,11 +472,7 @@ class InnerTube(
             .header("X-YouTube-Client-Name", "21")
             .header("X-YouTube-Client-Version", ANDROID_MUSIC_VERSION)
             .build()
-        http.newCall(req).execute().use { resp ->
-            val text = resp.body.string()
-            if (!resp.isSuccessful) throw InnerTubeException("YouTube returned HTTP ${resp.code}", resp.code)
-            json.parseToJsonElement(text).jsonObject
-        }
+        send(req)
     }
 
     /**
@@ -555,19 +578,15 @@ class InnerTube(
                 header("X-Goog-AuthUser", s.authUser.toString())
             }
             .build()
-        (via ?: http).newCall(req).execute().use { resp ->
-            val text = resp.body.string()
-            if (!resp.isSuccessful) {
-                val msg = runCatching { json.parseToJsonElement(text).str("error", "message") }.getOrNull()
-                throw InnerTubeException(msg ?: "YouTube returned HTTP ${resp.code}", resp.code)
-            }
-            return json.parseToJsonElement(text).jsonObject
-        }
+        return send(req, itsMessage = true, via = via ?: http)
     }
 
-    /** The visitor id the visionOS player requests go out with (asked for once, again after a bot check). */
+    /** The visitor id the visionOS player requests go out with (asked for once, again after a bot check or [dropVisionVisitor]). */
     @Volatile
-    private var visionVisitor: String? = null
+    private var visionVisitor: VisionVisitor? = null
+
+    /** A visitor id as YouTube handed it out: handed out again, the same id is another one of these (I430). */
+    class VisionVisitor internal constructor(internal val id: String)
 
     private fun visionOsUserAgent() =
         "com.google.visionos.youtube/$VISIONOS_VERSION(RealityDevice14,1; U; CPU visionOS 25_6_0 like Mac OS X; $gl)"
@@ -601,16 +620,24 @@ class InnerTube(
             .header("X-YouTube-Client-Version", VISIONOS_VERSION)
             .apply { if (visitor != null) header("X-Goog-Visitor-Id", visitor) }
             .build()
-        (via ?: http).newCall(req).execute().use { resp ->
-            val text = resp.body.string()
-            if (!resp.isSuccessful) throw InnerTubeException("YouTube returned HTTP ${resp.code}", resp.code)
-            return json.parseToJsonElement(text).jsonObject
-        }
+        return send(req, via = via ?: http)
     }
 
-    private fun visionVisitor(via: OkHttpClient? = null): String =
-        visionVisitor ?: (visionOsPost("visitor_id", JsonObject(emptyMap()), null, via).str("responseContext", "visitorData")
-            ?: throw InnerTubeException("No visitor id")).also { visionVisitor = it }
+    /**
+     * I430: [refused]'s links are turned away (403), so the next request asks for another visitor id. YouTube refuses all
+     * of some visitors' links and none of others' (live, 20 Dec): kept for as long as the app ran, a refused one had every
+     * song refused until Prism was started again. Nothing happens when another is in use already.
+     */
+    fun dropVisionVisitor(refused: VisionVisitor) {
+        if (visionVisitor === refused) visionVisitor = null
+    }
+
+    /** The visitor id in use, asked for when there's none. Blocking; never logged. */
+    internal fun visionVisitor(via: OkHttpClient? = null): VisionVisitor =
+        visionVisitor ?: VisionVisitor(
+            visionOsPost("visitor_id", JsonObject(emptyMap()), null, via).str("responseContext", "visitorData")
+                ?: throw InnerTubeException("No visitor id"),
+        ).also { visionVisitor = it }
 
     /**
      * A song's player response as YouTube's visionOS app, anonymously: the client NewPipe (0.26.5) gets its streams
@@ -619,19 +646,22 @@ class InnerTube(
      * (ANDROID_VR's stopped after the first megabyte). Without a visitor id YouTube answers with a bot check, so one is
      * asked for once and kept; a bot check later gets one fresh id and one more try. Blocking. [via]: the client to ask
      * with (the stream resolver's, which notes the address family, or its IPv4-only one, #408); this one's by default.
+     * [askedAs]: told the visitor id the answer's links belong to ([dropVisionVisitor]).
      */
-    fun visionOsPlayer(videoId: String, via: OkHttpClient? = null): JsonObject {
+    fun visionOsPlayer(videoId: String, via: OkHttpClient? = null, askedAs: (VisionVisitor) -> Unit = {}): JsonObject {
         val body = buildJsonObject {
             put("videoId", videoId)
             put("contentCheckOk", true)
             put("racyCheckOk", true)
         }
-        val res = visionOsPost("player", body, visionVisitor(via), via)
+        val visitor = visionVisitor(via)
+        askedAs(visitor)
+        val res = visionOsPost("player", body, visitor.id, via)
         val botCheck = res.str("playabilityStatus", "status") == "LOGIN_REQUIRED" &&
             res.str("playabilityStatus", "reason")?.contains("bot", ignoreCase = true) == true
         if (!botCheck) return res
-        visionVisitor = null
-        return visionOsPost("player", body, visionVisitor(via), via)
+        dropVisionVisitor(visitor)
+        return visionOsPost("player", body, visionVisitor(via).also(askedAs).id, via)
     }
 
     /**

@@ -177,9 +177,7 @@ sealed interface SyncStatus {
      * Finished with [peer]: [received] counts the other device's changes that won here, by kind ([SyncKinds] names, e.g.
      * `playlist`, `play`); [sent] how many changes went to it.
      */
-    data class Done(val peer: SyncPeer, val received: Map<String, Int>, val sent: Int, val at: Long) : SyncStatus {
-        val receivedTotal: Int get() = received.values.sum()
-    }
+    data class Done(val peer: SyncPeer, val received: Map<String, Int>, val sent: Int, val at: Long) : SyncStatus
 
     /** [kinds]: for [SyncFailure.STUCK], the kinds whose changes wait ([SyncKinds] names). */
     data class Failed(val peer: SyncPeer?, val reason: SyncFailure, val words: String, val kinds: List<String> = emptyList()) : SyncStatus
@@ -217,7 +215,9 @@ data class SyncReply(val batch: SyncBatch? = null, val hello: SyncHello? = null,
  *
  * Nothing runs while [pairedPeers] is empty (no scan, no exchange), and an exchange only when [mayExchange] says so (the
  * phone: on Wi-Fi). Only one exchange this device starts runs at a time; answering another device's request doesn't wait
- * for it (both devices may start one at the same moment), and the engine keeps both apart.
+ * for it (both devices may start one at the same moment), and the store's lock keeps both apart: each scan, each page
+ * taken in (with its first-exchange seeding) and each engine build runs whole before the next ([SyncStore.oneAtATime],
+ * which also gives the order every lock here is taken in).
  */
 class SyncRunner(
     private val storage: SyncStorage,
@@ -367,27 +367,34 @@ class SyncRunner(
             val s = store ?: runCatching { SyncStore.open(storage, limits = limits) }
                 .onFailure { e -> openFailed = e; log("sync: the store can't be opened: $e"); show(SyncStatus.Failed(null, SyncFailure.DATA, words(SyncFailure.DATA))) }
                 .getOrNull()?.also { store = it } ?: return null
-            val turnedOn = built != null && !builtGate && on
-            likesStale = false
-            // Read again under the lock, after clearing the stale mark: a sign-in since the read above counts (review of
-            // af8a74a7: one that came between them was lost, and the flag was cleared).
-            val likesIn = likesOn()
-            // Back on, the likes the store holds go in first; until they could, the kind stays off.
-            val likesNow = likesTurned(s, likesIn)
-            val active = kinds.filterNot { (!on && it.name in gatedKinds) || (!likesNow && it.name == SyncKinds.LIKE) }
-            val e = SyncEngine(s, active.map { k -> when (k) { is RegisterKind -> Guarded(k, s); is ListKind -> GuardedLists(k, s); else -> k } })
-            if (turnedOn) runCatching { takeTheirs(s) }.onFailure { log("sync: taking Looks and settings in failed: $it") }
-            activeKinds = active
-            built = e
-            builtGate = on
-            builtLikes = likesNow
-            builtLikesWanted = likesIn
-            if (!prepared) {
-                prepared = true
-                runCatching { prepare(e) }.onFailure { log("sync: preparing failed: $it") }
-            }
-            return e
+            // The likes and Looks taken in, and the first seeding of the plays, read the app and the store into each other
+            // too: never in the middle of a page an exchange on the engine before is taking in (review S-2).
+            return s.oneAtATime { build(s, on) }
         }
+    }
+
+    /** [engine]'s build, under [openLock] and the store's lock. */
+    private fun build(s: SyncStore, on: Boolean): SyncEngine {
+        val turnedOn = built != null && !builtGate && on
+        likesStale = false
+        // Read again under the lock, after clearing the stale mark: a sign-in since the read above counts (review of
+        // af8a74a7: one that came between them was lost, and the flag was cleared).
+        val likesIn = likesOn()
+        // Back on, the likes the store holds go in first; until they could, the kind stays off.
+        val likesNow = likesTurned(s, likesIn)
+        val active = kinds.filterNot { (!on && it.name in gatedKinds) || (!likesNow && it.name == SyncKinds.LIKE) }
+        val e = SyncEngine(s, active.map { k -> when (k) { is RegisterKind -> Guarded(k, s); is ListKind -> GuardedLists(k, s); else -> k } })
+        if (turnedOn) runCatching { takeTheirs(s) }.onFailure { log("sync: taking Looks and settings in failed: $it") }
+        activeKinds = active
+        built = e
+        builtGate = on
+        builtLikes = likesNow
+        builtLikesWanted = likesIn
+        if (!prepared) {
+            prepared = true
+            runCatching { prepare(e) }.onFailure { log("sync: preparing failed: $it") }
+        }
+        return e
     }
 
     /**
@@ -611,7 +618,15 @@ class SyncRunner(
                 val f = _status.value as? SyncStatus.Failed
                 if (f?.reason == SyncFailure.TIMEOUT && round < MAX_CARRY_ON) {
                     show(SyncStatus.Syncing(peer))
-                    scope.launch { delay(carryOnMs); exchangeWith(peer, scanFirst = false, yields = yields, first = first, round = round + 1, retry = retry) }
+                    scope.launch {
+                        delay(carryOnMs)
+                        // Unpaired meanwhile: nothing to go on with, and nothing to say went wrong.
+                        if (pairedPeers.value.none { it.id == peer.id }) {
+                            if ((_status.value as? SyncStatus.Syncing)?.peer?.id == peer.id) show(SyncStatus.Idle)
+                            return@launch
+                        }
+                        exchangeWith(peer, scanFirst = false, yields = yields, first = first, round = round + 1, retry = retry)
+                    }
                 }
                 return@withLock false
             }
@@ -623,7 +638,8 @@ class SyncRunner(
             val held = items.values.mapNotNullTo(HashSet(appHeld)) { heldFor(it.reason) }
             // Items held for a reason of their own (the store full, a newer Prism's, too big) say so; the rest are stuck.
             val stuck = engine.quarantined().filter { q -> items.any { (k, h) -> k.kind == q.kind && heldFor(h.reason) == null } }
-            val mass = massHeld.toList()
+            // (Copied in one go, not toList(): a scan for another device may clear it at this moment.)
+            val mass: List<String> = massHeld.toMutableList()
             // A scan held back (half a kind gone at once) stays on screen until "Sync now" settles it.
             if (mass.isNotEmpty()) show(SyncStatus.Failed(null, SyncFailure.MASS, words(SyncFailure.MASS, mass), mass))
             else if (SyncFailure.FULL in held) show(SyncStatus.Failed(null, SyncFailure.FULL, words(SyncFailure.FULL)))
@@ -733,14 +749,17 @@ class SyncRunner(
                     if (page.protocol > SyncHello.PROTOCOL) return@withTimeout fail(peer, SyncFailure.NEWER_PRISM, null)
                     if (page.protocol < SyncHello.PROTOCOL) return@withTimeout fail(peer, SyncFailure.OLDER_PRISM, null)
                     if (++pages > MAX_PAGES) return@withTimeout fail(peer, SyncFailure.OTHER, null)
+                    // The seeding and the page in one go: no scan between them (review S-2).
                     val won = withContext(Dispatchers.IO) {
-                        if (seeding) {
-                            val seeded = Seeding.prepare(engine.store, activeKinds, page, side, off = offKinds())
-                            seeded.taken.forEach { (k, n) -> counts[k] = (counts[k] ?: 0) + n }
-                            settles += seeded.settle
-                            theirs += page.changes.filter { isListChange(it.kind) }
+                        engine.store.oneAtATime {
+                            if (seeding) {
+                                val seeded = Seeding.prepare(engine.store, activeKinds, page, side, off = offKinds())
+                                seeded.taken.forEach { (k, n) -> counts[k] = (counts[k] ?: 0) + n }
+                                settles += seeded.settle
+                                theirs += page.changes.filter { isListChange(it.kind) }
+                            }
+                            engine.receive(page, key)
                         }
-                        engine.receive(page, key)
                     }
                     landed++
                     won.groupingBy { kindOf(it.kind) }.eachCount().forEach { (k, n) -> counts[k] = (counts[k] ?: 0) + n }
@@ -769,7 +788,12 @@ class SyncRunner(
             }
         } catch (e: CancellationException) {
             // Out of time: with pages landed, the next exchange carries on from there ("Still syncing"), else no answer.
-            if (e is kotlinx.coroutines.TimeoutCancellationException) fail(peer, if (landed > 0) SyncFailure.TIMEOUT else SyncFailure.UNREACHABLE, e) else throw e
+            if (e is kotlinx.coroutines.TimeoutCancellationException) fail(peer, if (landed > 0) SyncFailure.TIMEOUT else SyncFailure.UNREACHABLE, e)
+            else {
+                // Stopped from outside (the phone's background work, when Wi-Fi goes): not "Syncing" until the next one.
+                show(if (before is SyncStatus.Syncing) SyncStatus.Idle else before)
+                throw e
+            }
         } catch (e: SyncWaitException) {
             // The transport isn't trying this device now (a wait after a failure): what showed before stays.
             waited = true
@@ -824,14 +848,17 @@ class SyncRunner(
                         val first = isNew(engine, req.device)
                         val sv = if (!first) null else synchronized(serving) { serving.getOrPut(from.id) { Serving() } }
                         val got = synchronized(servedCounts) { servedCounts.getOrPut(from.id) { HashMap() } }
-                        if (sv != null) {
-                            val seeded = Seeding.prepare(engine.store, activeKinds, req.batch, when { firstSyncYields -> LookSide.THEIRS; req.yields -> LookSide.OURS; else -> LookSide.BY_STAMP }, off = offKinds())
-                            sv.kept += seeded.keptBack
-                            sv.settles += seeded.settle
-                            sv.theirs += req.batch.changes.filter { isListChange(it.kind) }
-                            synchronized(servedCounts) { seeded.taken.forEach { (k, n) -> got[k] = (got[k] ?: 0) + n } }
+                        // The seeding and the page in one go: no scan between them (review S-2).
+                        val won = engine.store.oneAtATime {
+                            if (sv != null) {
+                                val seeded = Seeding.prepare(engine.store, activeKinds, req.batch, when { firstSyncYields -> LookSide.THEIRS; req.yields -> LookSide.OURS; else -> LookSide.BY_STAMP }, off = offKinds())
+                                sv.kept += seeded.keptBack
+                                sv.settles += seeded.settle
+                                sv.theirs += req.batch.changes.filter { isListChange(it.kind) }
+                                synchronized(servedCounts) { seeded.taken.forEach { (k, n) -> got[k] = (got[k] ?: 0) + n } }
+                            }
+                            engine.receive(req.batch, key)
                         }
-                        val won = engine.receive(req.batch, key)
                         synchronized(servedCounts) { won.groupingBy { kindOf(it.kind) }.eachCount().forEach { (k, n) -> got[k] = (got[k] ?: 0) + n } }
                         if (req.batch.more) return@withContext encode(SyncReply(hello = engine.hello(key)))
                         synchronized(serving) { serving.remove(from.id) }
@@ -857,12 +884,6 @@ class SyncRunner(
 
     /** A list's entry, value or order change (kept through a first exchange to settle its order). */
     private fun isListChange(kind: String) = kind.substringBefore('#') in listKinds
-
-    /**
-     * Every page this device takes in goes through here, with the pairing it came through. [peerKey] is that pairing's
-     * stable key ([SyncPairings.keyFor]), never the other device's sync id (which can change after a clone is found):
-     * core round 3 adds it to [SyncEngine.receive], and this is the one call to pass it in.
-     */
 
     /**
      * The pairing's stable identity for the store's per-peer records: a digest of its key ([SyncPairings.keyFor]), at
@@ -911,7 +932,11 @@ class SyncRunner(
      * it through. Members on their way in (pending) aren't counted, as in [Guarded].
      */
     private inner class GuardedLists(private val inner: ListKind, private val store: SyncStore) : ListKind by inner {
+        override var heldBack: Set<String> = emptySet()
+            private set
+
         override fun lists(): Map<String, List<Member>>? {
+            heldBack = emptySet()
             val lists = inner.lists() ?: return null
             if (allowMass) return lists
             val coming = store.pendingIds(name)
@@ -928,6 +953,7 @@ class SyncRunner(
                     (out ?: LinkedHashMap(lists).also { out = it }).remove(listId)
                 }
             }
+            out?.let { heldBack = lists.keys - it.keys }
             return out ?: lists
         }
     }
@@ -936,14 +962,19 @@ class SyncRunner(
     private val massHeld: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
     @Volatile private var allowMass = false
 
-    /** A scan, held back as [Guarded] says; the listener's word ([mass], from "Sync now") lets a big removal through. */
+    /**
+     * A scan, held back as [Guarded] says; the listener's word ([mass], from "Sync now") lets a big removal through. Under
+     * the store's lock, so a page another exchange takes in meanwhile never sees [allowMass] or [massHeld] half set.
+     */
     private fun scanNow(engine: SyncEngine, mass: Boolean = false) {
-        massHeld.clear()
-        allowMass = mass
-        try {
-            runCatching { engine.scan() }.onFailure { log("sync: scan failed: $it") }
-        } finally {
-            allowMass = false
+        engine.store.oneAtATime {
+            massHeld.clear()
+            allowMass = mass
+            try {
+                runCatching { engine.scan() }.onFailure { log("sync: scan failed: $it") }
+            } finally {
+                allowMass = false
+            }
         }
         if (massHeld.isNotEmpty()) massHeld.toList().let { k -> show(SyncStatus.Failed(null, SyncFailure.MASS, words(SyncFailure.MASS, k), k)) }
     }

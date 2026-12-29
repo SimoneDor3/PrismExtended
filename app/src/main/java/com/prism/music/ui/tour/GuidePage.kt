@@ -73,50 +73,17 @@ fun guideTopics(query: String): List<TourTopic> {
  * four most used topics. Their steps are First steps' own, done for real.
  */
 object GuideTours {
-    // What was there as the step began, so music already playing or a song already liked isn't taken as done (as First
-    // steps does): a step made anew for each tour, with its own.
-    private val play: CoachStep get() {
-        var startSong: String? = null
-        var startPlaying = false
-        return CoachStep(
-            TourAnchor.QUICK_PICK, tr(R.string.first_steps_play),
-            done = { s ->
-                if (!s.playing) startPlaying = false // paused since: playing again counts
-                s.playing && s.song != null && (s.song.id != startSong || !startPlaying)
-            },
-            prep = { s -> startSong = s.song?.id; startPlaying = s.playing; setPlayerOpen(false); tab(Routes.HOME) },
-        )
-    }
-    private val player get() = CoachStep(
-        TourAnchor.MINI_PLAYER, tr(R.string.first_steps_player), done = { it.playerOpen },
-        prep = { setPlayerOpen(false) },
-    )
-    private val lyrics get() = CoachStep(
-        TourAnchor.PLAYER_LYRICS, tr(R.string.first_steps_lyrics), done = { it.lyricsOpen },
-        // A song without lyrics: the step is passed over.
-        passOver = { it.playerOpen && it.songHasLyrics == false },
-        prep = { setPlayerOpen(true) },
-    )
-    private val like: CoachStep get() {
-        var likedSong: String? = null
-        var likedBefore = false
-        return CoachStep(
-            TourAnchor.PLAYER_LIKE, tr(R.string.first_steps_like),
-            done = { s ->
-                if (!s.songLiked) likedBefore = false // unliked since: liking it again counts
-                s.songLiked && (!likedBefore || s.song?.id != likedSong)
-            },
-            prep = { s -> likedSong = s.song?.id; likedBefore = s.songLiked; setPlayerOpen(true) },
-        )
-    }
+    // First steps' own, made anew for each tour: what was there as a step began is each step's own to remember. A song
+    // without lyrics passes its step over only once the player shows it.
+    private fun firstStep(anchor: TourAnchor) = FirstSteps.steps(
+        loadPick = {},
+        passLyrics = { it.playerOpen && it.songHasLyrics == false },
+        looksDone = { isSettings(it.route) },
+    ).first { it.anchor == anchor }
+
     private val libraryTab get() = CoachStep(
         TourAnchor.LIBRARY_TAB, tr(R.string.guide_how_library), done = { it.route == Routes.LIBRARY },
         prep = { setPlayerOpen(false) },
-    )
-    private val looks get() = CoachStep(
-        TourAnchor.SETTINGS_TAB, tr(R.string.first_steps_looks), done = { isSettings(it.route) },
-        // No Settings tab: Home's profile picture carries the mark (1.8.8, as First steps).
-        prep = { s -> setPlayerOpen(false); if (!FirstSteps.settingsTabShown(s) && s.route != Routes.HOME) tab(Routes.HOME) },
     )
 
     /** Settings, its first page or any page of it. */
@@ -127,11 +94,11 @@ object GuideTours {
 
     /** [topic]'s steps, none for a topic without a tour. */
     fun of(topic: TourTopic): List<CoachStep> = when (topic) {
-        TourTopic.PLAYING -> listOf(play, player)
-        TourTopic.LYRICS -> listOf(lyrics)
+        TourTopic.PLAYING -> listOf(firstStep(TourAnchor.QUICK_PICK), firstStep(TourAnchor.MINI_PLAYER))
+        TourTopic.LYRICS -> listOf(firstStep(TourAnchor.PLAYER_LYRICS))
         // D13: the heart, then the Library tab.
-        TourTopic.LIBRARY -> listOf(like, libraryTab)
-        TourTopic.LOOKS -> listOf(looks)
+        TourTopic.LIBRARY -> listOf(firstStep(TourAnchor.PLAYER_LIKE), libraryTab)
+        TourTopic.LOOKS -> listOf(firstStep(TourAnchor.SETTINGS_TAB))
         else -> emptyList()
     }
 

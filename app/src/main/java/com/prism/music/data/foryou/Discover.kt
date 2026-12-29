@@ -6,6 +6,7 @@ import com.prism.music.AppContainer
 import com.prism.music.R
 import com.prism.music.data.ExplicitFilter
 import com.prism.music.data.model.AlbumItem
+import com.prism.music.data.model.albumsFirst
 import com.prism.music.data.model.Song
 import com.prism.music.data.model.SongItem
 import com.prism.music.tr
@@ -64,7 +65,9 @@ class Discover(private val c: AppContainer) {
     private suspend fun make(id: String, week: String) {
         val l = withContext(Dispatchers.IO) { listener(id) } ?: return
         val maker = Discovery(Asks(c.forYou.sources()))
-        val made = if (id == NEW) maker.newToYou(l, week) else maker.deepCuts(l, week)
+        val long = c.settings.current.behavior.longMixes
+        val made = if (id == NEW) maker.newToYou(l, week, if (long) MadeForYou.LONG_MIX else Discovery.NEW_SIZE)
+        else maker.deepCuts(l, week, if (long) MadeForYou.LONG_MIX else Discovery.DEEP_SIZE)
         Log.i(TAG, "$id for $week: ${made.songs.size} songs from ${made.seeds}, ${made.songs.map { it.primaryArtist }.distinct().size} artists (${l.heard.size} heard)")
         if (made.songs.size < Discovery.MIN_SONGS) return
         val artists = made.songs.map { it.primaryArtist }.filter { it.isNotBlank() }.distinct()
@@ -191,7 +194,7 @@ class Discover(private val c: AppContainer) {
             val top = shelves.firstOrNull { s -> s.items.any { it is SongItem && !it.song.isVideo } }?.items.orEmpty().filterIsInstance<SongItem>().map { it.song }
             val all = shelves.flatMap { it.items }.filterIsInstance<AlbumItem>()
             // Albums, where it can tell: a single is mostly its hit.
-            val albums = all.filter { it.subtitle.contains("Album") }.ifEmpty { all }
+            val albums = all.albumsFirst()
             Discovery.Catalog(top, albums)
         }
 

@@ -173,4 +173,14 @@ class OwnLibraryTest {
         assertEquals("r", read.tags.single().songs.single().song.id)
         db = DesktopDatabase.open(File(tmp.root, "prism.db"))
     }
+
+    @Test fun aSmartPlaylistKeepsItsSongsWithoutTheDatabase() = runBlocking {
+        put(song("kept"), liked = true, plays = listOf(now - day))
+        val id = own.createSmart("Made-up smart", SmartRules(listOf(SmartRule(SmartField.LIKED))))
+        assertEquals(listOf("kept"), own.open(id, now)?.songs?.map { it.id })
+        // The database didn't open: the list is shown as last kept, not emptied.
+        val without = OwnLibrary(tmp.root, null)
+        assertEquals(listOf("kept"), without.open(id, now)?.songs?.map { it.id })
+        assertEquals(listOf("kept"), without.playlists.list(id)?.songs?.map { it.id })
+    }
 }

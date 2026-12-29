@@ -93,7 +93,7 @@ class CanvasLoopLiveTest {
         while (System.currentTimeMillis() < until) delay(1_000)
         android.util.Log.i(
             "CanvasHeat",
-            "end $cond: rounds ${CanvasStats.rounds - before.first}, covered ${CanvasStats.covered}, errors ${CanvasStats.errors - before.second} " +
+            "end $cond: rounds ${CanvasStats.rounds - before.first}, errors ${CanvasStats.errors - before.second} " +
                 "(${CanvasStats.lastError}), showing ${CanvasStats.showing}, playing ${c.player.isPlaying.value}",
         )
         if (loop) assertEquals("no loop failed in the long run", before.second, CanvasStats.errors)
@@ -185,12 +185,11 @@ class CanvasLoopLiveTest {
             val frames = withContext(Dispatchers.Main) { com.prism.music.ui.player.CanvasFrames.framesNs() }
             val went = withContext(Dispatchers.Main) { com.prism.music.ui.player.CanvasFrames.roundsNs() }
             val g = com.prism.music.ui.player.wrapGaps(frames, went)
-            val seen = com.prism.music.ui.player.wrapGaps(withContext(Dispatchers.Main) { com.prism.music.ui.player.CanvasFrames.visibleNs() }, went)
             val row = c.canvasClips.row(song.id)
             android.util.Log.i(
                 "CanvasWrap",
-                "live ${if (cover) "cover" else "video"} (kept frame up ${withContext(Dispatchers.Main) { com.prism.music.ui.player.CanvasFrames.coversUp() }} times) \"${song.title}\": showing ${CanvasStats.showing}; row ${row?.height}p ${row?.startMs}-${row?.endMs} refined ${row?.refined}; " +
-                    "${went.size} rounds; seen at the restarts ${seen.atWrapsMs.map { "%.0f".format(it) }} ms, drawn ${g.atWrapsMs.map { "%.0f".format(it) }} ms, inside typically ${"%.1f".format(g.typicalMs)} ms " +
+                "live ${if (cover) "cover" else "video"} \"${song.title}\": showing ${CanvasStats.showing}; row ${row?.height}p ${row?.startMs}-${row?.endMs} refined ${row?.refined}; " +
+                    "${went.size} rounds; seen at the restarts ${g.atWrapsMs.map { "%.0f".format(it) }} ms, inside typically ${"%.1f".format(g.typicalMs)} ms " +
                     "(longest ${"%.0f".format(g.longestElsewhereMs)} ms); decoder: ${synchronized(com.prism.music.ui.player.CanvasFrames.wraps) { com.prism.music.ui.player.CanvasFrames.wraps.toList() }}",
             )
             assertTrue("it went round (${went.size})", went.size >= 2)
@@ -247,18 +246,17 @@ class CanvasLoopLiveTest {
         delay(1_500)
         Fixture.screenshot("CanvasLoopLiveTest-1-loop")
 
-        // It goes round, covered, and keeps drawing; the controls fade meanwhile.
+        // It goes round and keeps drawing; the controls fade meanwhile.
         val watch = (args.getString("seconds")?.toLongOrNull() ?: 40L) * 1000
         val framesAt = CanvasStats.frames
         delay(6_000)
         Fixture.screenshot("CanvasLoopLiveTest-2-controls-away")
         delay(watch - 6_000)
         val rounds = CanvasStats.rounds - before.first
-        android.util.Log.i("CanvasLoop", "rounds $rounds, covered ${CanvasStats.covered}, frames ${CanvasStats.frames - framesAt}, errors ${CanvasStats.errors - before.second} ${CanvasStats.lastError}")
+        android.util.Log.i("CanvasLoop", "rounds $rounds, frames ${CanvasStats.frames - framesAt}, errors ${CanvasStats.errors - before.second} ${CanvasStats.lastError}")
         assertEquals("nothing failed (${CanvasStats.lastError})", before.second, CanvasStats.errors)
         assertTrue("the loop went round ($rounds times in ${watch / 1000} s)", rounds >= 2)
         assertTrue("frames kept coming (${CanvasStats.frames - framesAt})", CanvasStats.frames - framesAt > watch / 1000 * 10)
-        assertTrue("its first frame covered the restarts after the first (${CanvasStats.covered} of $rounds)", CanvasStats.covered >= rounds - 1)
 
         // A tap brings the controls back.
         val device = UiDevice.getInstance(instrumentation)

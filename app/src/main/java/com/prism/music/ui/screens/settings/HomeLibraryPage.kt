@@ -31,6 +31,7 @@ import com.prism.music.data.prefs.PlaylistLengthFormat
 import com.prism.music.data.prefs.RecentShows
 import com.prism.music.data.prefs.ReplayGraph
 import com.prism.music.data.prefs.SearchSection
+import com.prism.music.data.prefs.SettingLimits
 import com.prism.music.tr
 import com.prism.music.ui.LocalNavigator
 import com.prism.music.ui.Routes
@@ -61,9 +62,8 @@ internal object HlGroups {
 
 /** Library's tabs, by the name each is stored under ("Open Library on"). */
 private val libraryTabs: List<Pair<String, String>>
-    get() = listOf(
-        "PLAYLISTS" to tr(R.string.playlists), "SONGS" to tr(R.string.songs), "ALBUMS" to tr(R.string.albums), "ARTISTS" to tr(R.string.artists),
-        "HISTORY" to tr(R.string.history), "DOWNLOADS" to tr(R.string.downloads),
+    get() = SettingLimits.LIBRARY_TABS.zip(
+        listOf(tr(R.string.playlists), tr(R.string.songs), tr(R.string.albums), tr(R.string.artists), tr(R.string.history), tr(R.string.downloads)),
     )
 
 /** Library → Playlists' three action buttons, by the name each is stored under ("Library's buttons"). */
@@ -102,6 +102,8 @@ fun HomeLibraryPage(bottomPadding: Dp, find: String? = null, showBack: Boolean =
     val topButtons = HomeChoices.topButtons(s)
     val topButtonsChanged = reset.add(tr(R.string.buttons_at_the_top_of_home), topButtons, HomeChoices.topButtons(d), { it.label }) { HomeChoices.setTopButtons(prefs, it) }
     val speedDialRowsChanged = reset.add(tr(R.string.speed_dial_rows), s.home.speedDialRows, d.home.speedDialRows, { it.toString() }) { prefs.setSpeedDialRows(it) }
+    val videoCardWords: (Boolean) -> String = { if (it) tr(R.string.video_cards_square) else tr(R.string.video_cards_wide) }
+    val videoCardsChanged = reset.add(tr(R.string.home_video_cards), s.view.homeSquareVideos, d.view.homeSquareVideos, videoCardWords) { prefs.setHomeSquareVideos(it) }
     val keyboardChanged = reset.add(tr(R.string.open_the_keyboard), s.searchKeyboard, d.searchKeyboard, onOff) { prefs.setSearchKeyboard(it) }
     val arrangeDefault = d.searchSections to d.searchChips
     val arrangeChanged = reset.add(tr(R.string.arrange_search), s.searchSections to s.searchChips, arrangeDefault, asPrismComes(arrangeDefault)) { (sections, chips) ->
@@ -180,6 +182,12 @@ fun HomeLibraryPage(bottomPadding: Dp, find: String? = null, showBack: Boolean =
                 tr(R.string.speed_dial_rows), listOf(3, 5, 6), s.home.speedDialRows, { it.toString() },
                 info = tr(R.string.speed_dial_rows_info), changed = speedDialRowsChanged,
             ) { prefs.setSpeedDialRows(it) }
+            // #804: music videos' cards on Home, wide (as they come) or square like songs.
+            PickCardsRow(
+                tr(R.string.home_video_cards), listOf(false, true), s.view.homeSquareVideos, videoCardWords,
+                info = tr(R.string.home_video_cards_info), changed = videoCardsChanged,
+                onPick = { prefs.setHomeSquareVideos(it) },
+            ) { VideoCardsExample(it) }
         }
         group(HlGroups.search) {
             SwitchRow(tr(R.string.open_the_keyboard), s.searchKeyboard, info = tr(R.string.ready_to_type_when_search_opens), changed = keyboardChanged) { prefs.setSearchKeyboard(it) }
@@ -324,6 +332,27 @@ internal fun ListRowsExample(rows: ListRows) {
     }
 }
 
+/** "Music videos on Home"'s card: a song's card and a video's, the video's wide or cropped [square]. */
+@Composable
+internal fun VideoCardsExample(square: Boolean) {
+    val ink = androidx.compose.material3.MaterialTheme.colorScheme.onSurface
+    androidx.compose.foundation.layout.Row(
+        androidx.compose.ui.Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
+    ) {
+        listOf(false, true).forEach { video ->
+            val wide = video && !square
+            androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.width(if (wide) 72.dp else 48.dp)) {
+                androidx.compose.foundation.layout.Box(
+                    androidx.compose.ui.Modifier.fillMaxWidth().height(if (wide) 41.dp else 48.dp).clip(RoundedCornerShape(5.dp)).background(ink.copy(alpha = if (video) 0.32f else 0.2f)),
+                )
+                androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.height(4.dp))
+                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxWidth(0.8f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(ink.copy(alpha = 0.5f)))
+            }
+        }
+    }
+}
+
 /** A tab's stored name, its row's name in the sheet, and its view. */
 private val libraryViewTabs: List<Triple<String, Int, (LibraryViews) -> LibraryView>> = listOf(
     Triple(LibraryViews.PLAYLISTS, R.string.playlists_as) { it.playlists },
@@ -355,10 +384,6 @@ data class LibraryViews(val playlists: LibraryView, val albums: LibraryView, val
 fun libraryViewsToMerged(stored: Map<String, LibraryView>, fallback: LibraryView) = LibraryViews(
     stored[LibraryViews.PLAYLISTS] ?: fallback, stored[LibraryViews.ALBUMS] ?: fallback, stored[LibraryViews.ARTISTS] ?: fallback,
 )
-
-/** What the three tabs are stored as once each was picked (the sheet writes one tab at a time, the same way). */
-fun libraryViewsToStored(views: LibraryViews): Map<String, LibraryView> =
-    mapOf(LibraryViews.PLAYLISTS to views.playlists, LibraryViews.ALBUMS to views.albums, LibraryViews.ARTISTS to views.artists)
 
 /** "List", or "Playlists: Grid · Albums: List · Artists: List" when the tabs differ. */
 fun libraryViewsText(v: LibraryViews): String =
@@ -394,12 +419,6 @@ fun artistShowLabel(s: ArtistShow): String = when (s) {
     ArtistShow.BIO -> tr(R.string.artist_bio_title)
 }
 
-/**
- * Full-width pictures: what [FullWidthPictures] is stored as (`playlist_hero_cover`, `album_hero_cover`), as
- * `SettingsRepository.setFullWidthPictures` writes it. Reading is [FullWidthPictures.of].
- */
-fun fullWidthToStored(v: FullWidthPictures): Pair<Boolean, Boolean> = (v != FullWidthPictures.OFF) to (v == FullWidthPictures.ALBUMS_AND_PLAYLISTS)
-
 // ---------------------------------------------------------------------------- The root's line, reset keys, old links, search
 
 /** The root's line for Home & Library: how Library shows ("Library: List", "Library: Grid and list"). */
@@ -414,7 +433,7 @@ fun homeLibraryValue(s: AppSettings, dark: Boolean): String {
  */
 val homeLibraryLookKeys: List<String> = listOf(
     "replay_card", "replay_card_graph", "library_view", "library_views", "library_columns", "library_subtitles",
-    "playlist_hero_cover", "album_hero_cover", "downloads_albums", "list_rows",
+    "playlist_hero_cover", "album_hero_cover", "downloads_albums", "list_rows", "home_square_videos",
 )
 
 /** Old group titles → this page's groups: "Liked songs" (on Recommendations before 1.8.4) held what is in Lists now. */
@@ -448,6 +467,8 @@ val homeLibraryIndex: List<SettingEntry> by lazy {
         SettingEntry(page, g.home, tr(R.string.recently_played_shows), tr(R.string.recently_played_albums_playlists_songs_home)),
         SettingEntry(page, g.home, tr(R.string.buttons_at_the_top_of_home), words(R.string.podcasts_button, R.string.customize_button_at_the_top)),
         SettingEntry(page, g.home, tr(R.string.speed_dial_rows), tr(R.string.speed_dial_rows_keywords)),
+        // #804.
+        SettingEntry(page, g.home, tr(R.string.home_video_cards), tr(R.string.home_video_cards_keywords)),
         // Search
         SettingEntry(page, g.search, tr(R.string.search)),
         SettingEntry(page, g.search, tr(R.string.open_the_keyboard), tr(R.string.search_typing)),

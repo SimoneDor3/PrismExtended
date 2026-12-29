@@ -63,10 +63,13 @@ fun SettingsScreen(
     var query by remember { mutableStateOf("") }
     var find by remember { mutableStateOf<String?>(null) }
     val ctx = PageContext(s, prefs, looks, actions)
-    Row(modifier.fillMaxSize().testTag(SettingsScreenTags.SCREEN)) {
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxSize()) {
+    // A narrow page (a 640 dp window's) gives the root less, so the page beside it keeps room to be read.
+    val rootWidth = if (maxWidth < 700.dp) 264.dp else 320.dp
+    Row(Modifier.fillMaxSize().testTag(SettingsScreenTags.SCREEN)) {
         // The root.
         Column(
-            Modifier.width(320.dp).fillMaxHeight().verticalScroll(rememberScrollState())
+            Modifier.width(rootWidth).fillMaxHeight().verticalScroll(rememberScrollState())
                 .padding(start = 20.dp, end = 12.dp, top = 22.dp, bottom = 24.dp).testTag(SettingsScreenTags.ROOT),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -108,6 +111,7 @@ fun SettingsScreen(
                 FindingGroup(find) { pageSpec(page).Content(ctx) }
             }
         }
+    }
     }
 }
 

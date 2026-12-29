@@ -379,4 +379,27 @@ class VocalStemProcessorTest {
         assertTrue("no click at the change: $jump vs $step", jump <= step)
         root.deleteRecursively()
     }
+
+    /** A closed player's alignment thread ends, with Sing on or off (it stayed, and woke, as long as Prism lived). */
+    @Test
+    fun closingEndsTheAlignmentThread() {
+        val root = kotlin.io.path.createTempDirectory("sing-close").toFile()
+        try {
+            for (on in listOf(true, false)) {
+                val p = VocalStemProcessor(object : VocalStemProcessor.Source {
+                    override val onNow = on
+                    override val levelNow = 0f
+                    override val store = StemStore(root)
+                })
+                val thread = VocalStemProcessor::class.java.getDeclaredField("aligner").apply { isAccessible = true }.get(p) as Thread
+                Thread.sleep(400) // with Sing off it's parked by now
+                assertTrue("running, Sing on: $on", thread.isAlive)
+                p.close()
+                thread.join(5_000)
+                assertTrue("ended, Sing on: $on", !thread.isAlive)
+            }
+        } finally {
+            root.deleteRecursively()
+        }
+    }
 }

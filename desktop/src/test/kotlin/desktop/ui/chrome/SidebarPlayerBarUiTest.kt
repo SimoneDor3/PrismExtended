@@ -117,10 +117,10 @@ class SidebarPlayerBarUiTest {
     }
 
     @Test
-    fun itemsFollowNavTabsAndTheirOrderLeavingOutTabsWithNoDesktopPage() {
+    fun itemsFollowNavTabsAndTheirOrder() {
         sidebar(base.copy(navTabs = listOf(NavTab.LIKED, NavTab.LOCAL, NavTab.LIBRARY, NavTab.HOME)))
-        listOf("nav_explore", "nav_replay", "nav_local").forEach { rule.onAllNodesWithTag(it).assertCountEquals(0) }
-        val order = listOf("nav_liked", "nav_library", "nav_home")
+        listOf("nav_explore", "nav_replay").forEach { rule.onAllNodesWithTag(it).assertCountEquals(0) }
+        val order = listOf("nav_liked", "nav_local", "nav_library", "nav_home")
         assertEquals(order, order.sortedBy { top(it) })
     }
 
@@ -373,9 +373,10 @@ class ChromeLookTest {
     }
 
     @Test
-    fun tabsWithNoDesktopPageFallBackToHome() {
-        assertEquals(listOf(NavTab.HOME), sidebarTabs(d.copy(navTabs = listOf(NavTab.LOCAL, NavTab.DOWNLOADS))))
-        assertEquals(Route.Home, startRoute(d.copy(navTabs = listOf(NavTab.DOWNLOADS), startTab = NavTab.DOWNLOADS)))
+    fun localFilesAndDownloadsTabsOpenTheirPages() {
+        assertEquals(listOf(NavTab.LOCAL, NavTab.DOWNLOADS), sidebarTabs(d.copy(navTabs = listOf(NavTab.LOCAL, NavTab.DOWNLOADS))))
+        assertEquals(Route.Downloads, startRoute(d.copy(navTabs = listOf(NavTab.DOWNLOADS), startTab = NavTab.DOWNLOADS)))
+        assertEquals(Route.LocalFiles, routeOf(NavTab.LOCAL))
         assertEquals(Route.Podcasts, routeOf(NavTab.PODCASTS))
     }
 

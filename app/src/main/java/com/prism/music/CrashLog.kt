@@ -77,7 +77,7 @@ object CrashLog {
                 else -> null
             } ?: continue
             val trace = if (e.reason == android.app.ApplicationExitInfo.REASON_ANR || e.reason == android.app.ApplicationExitInfo.REASON_CRASH_NATIVE)
-                runCatching { e.traceInputStream?.bufferedReader()?.use { r -> CharArray(MAX_CHARS).let { b -> String(b, 0, r.read(b).coerceAtLeast(0)) } } }.getOrNull()
+                runCatching { e.traceInputStream?.bufferedReader()?.use { readUpTo(it, MAX_CHARS) } }.getOrNull()
             else null
             val text = buildString {
                 append("Prism ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) ${BuildConfig.APPLICATION_ID}\n")
@@ -105,4 +105,16 @@ object CrashLog {
     fun text(context: Context): String = all(context).joinToString("\n\n") { f -> "--- ${f.name} ---\n" + runCatching { f.readText() }.getOrDefault("") }
 
     fun clear(context: Context) { all(context).forEach { it.delete() } }
+
+    /** Up to [max] characters of [reader]: one read gives only what's buffered, a few thousand of a long trace. */
+    internal fun readUpTo(reader: java.io.Reader, max: Int): String {
+        val into = CharArray(max)
+        var n = 0
+        while (n < max) {
+            val got = reader.read(into, n, max - n)
+            if (got < 0) break
+            n += got
+        }
+        return String(into, 0, n)
+    }
 }

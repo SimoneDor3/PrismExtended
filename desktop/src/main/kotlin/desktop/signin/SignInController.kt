@@ -22,9 +22,6 @@ import kotlinx.coroutines.launch
 import java.io.File
 import java.net.InetAddress
 
-/** The phone panel's state: the pairing link (for the QR), its code, or why there is none. */
-data class PhoneLink(val link: String?, val code: String?, val problem: String?)
-
 /**
  * What the sign-in page works with: the [store] (the sign-in itself), the phone link ([receiver], listening only
  * while the page shows it: [openPhone] / [closePhone]), the paired phones ([phones], [forget]) and the backup file.

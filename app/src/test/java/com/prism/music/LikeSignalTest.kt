@@ -28,18 +28,23 @@ class LikeSignalTest {
         SyncSignal.listener = { signals.incrementAndGet() }
         try {
             lib.setLiked(song, true)
-            waitFor { signals.get() >= 1 && runBlocking { app.container.db.songs().get(song.id)?.liked } == true }
+            waitFor(app, signals, 1, liked = true)
             lib.setLiked(song, false)
-            waitFor { signals.get() >= 2 && runBlocking { app.container.db.songs().get(song.id)?.liked } == false }
+            waitFor(app, signals, 2, liked = false)
             assertEquals(2, signals.get())
         } finally {
             SyncSignal.listener = before
         }
     }
 
-    private fun waitFor(what: () -> Boolean) {
+    private fun waitFor(app: PrismApp, signals: AtomicInteger, times: Int, liked: Boolean) {
+        fun row() = runBlocking { app.container.db.songs().get(song.id) }
         val by = System.currentTimeMillis() + 10_000
-        while (!what() && System.currentTimeMillis() < by) Thread.sleep(20)
-        assertTrue("in time", what())
+        while (!(signals.get() >= times && row()?.liked == liked) && System.currentTimeMillis() < by) Thread.sleep(20)
+        val row = row()
+        assertTrue(
+            "liked=$liked in 10 s: ${signals.get()} of $times signals, the row says liked=${row?.liked} at ${row?.likedAt}",
+            signals.get() >= times && row?.liked == liked,
+        )
     }
 }

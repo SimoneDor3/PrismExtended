@@ -1,5 +1,6 @@
 package com.prism.music.ui.theme
 
+import android.os.Build
 import com.prism.music.R
 import com.prism.music.tr
 import androidx.compose.animation.core.LinearEasing
@@ -31,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalDensity
 import com.prism.music.ui.components.AmbientFrost
 import com.prism.music.ui.components.LocalFrosted
@@ -286,7 +288,7 @@ fun StatusBarIcons(lightBar: Boolean) {
         val ask = Any()
         fun apply() {
             val window = (view.context as? android.app.Activity)?.window ?: return
-            androidx.core.view.WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = statusBarAsks.lastOrNull()?.second ?: !themeDark
+            com.prism.music.ui.player.setBarIcons(window, view, statusLight = statusBarAsks.lastOrNull()?.second ?: !themeDark)
         }
         statusBarAsks += ask to lightBar
         apply()
@@ -365,7 +367,9 @@ fun BackdropLayer(style: Backdrop, photo: String?, dim: Float, motion: Boolean, 
                 val s = LocalAppSettings.current
                 val url = hiRes(song?.thumbnail, 300)
                 val fadeMs = nowPlayingFadeMs(s)
-                if (fadeMs == null) AsyncImage(
+                // Modifier.blur does nothing before Android 12: there the cover is blurred once, in software.
+                if (Build.VERSION.SDK_INT < 31) BlurredCover(song?.thumbnail, fadeMs, if (black) 0.5f else 0.85f)
+                else if (fadeMs == null) AsyncImage(
                     url, null, contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize().blur(70.dp).graphicsLayer { alpha = if (black) 0.5f else 0.85f },
                 )
@@ -413,6 +417,24 @@ fun nowPlayingFadeMs(s: com.prism.music.data.prefs.AppSettings): Int? =
     if (!s.view.backdropFade || s.reduceMotion) null
     else s.artworkChange.ms.takeIf { it > 0 } ?: com.prism.music.data.prefs.ArtworkChange.FADE.ms
 
+/** The "Now playing" cover already blurred: the small picture Prism's frost makes, once per cover, off the main thread. */
+@Composable
+private fun BlurredCover(url: String?, fadeMs: Int?, alpha: Float) {
+    // Nothing playing any more: the last cover doesn't stay behind every screen.
+    val frost = com.prism.music.ui.components.rememberFrost(url).takeIf { url != null }
+    Box(
+        Modifier.fillMaxSize().testTag(BLURRED_COVER_TAG)
+            .graphicsLayer { this.alpha = alpha; compositingStrategy = CompositingStrategy.Offscreen },
+    ) {
+        val draw: @Composable (com.prism.music.ui.components.FrostImage?) -> Unit = { f ->
+            if (f != null) androidx.compose.foundation.Image(f.image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        }
+        if (fadeMs == null) draw(frost) else androidx.compose.animation.Crossfade(frost, animationSpec = tween(fadeMs), label = "cover", content = draw)
+    }
+}
+
+internal const val BLURRED_COVER_TAG = "blurredCover"
+
 /**
  * A cover that fades into the next one: the new picture comes in over the old once it has loaded (never over a blank),
  * then takes its place. Only the "Now playing" background uses it, and only with its fade on.
@@ -445,7 +467,11 @@ internal fun FadingCover(url: String?, fadeMs: Int, modifier: Modifier) {
         incoming?.let { next ->
             AsyncImage(
                 next, null, contentScale = ContentScale.Crop,
-                onState = { if (it is coil3.compose.AsyncImagePainter.State.Success) loaded = true },
+                onState = {
+                    if (it is coil3.compose.AsyncImagePainter.State.Success) loaded = true
+                    // It can't load (offline, not cached): the last song's cover doesn't stay for this one.
+                    else if (it is coil3.compose.AsyncImagePainter.State.Error) { shown = null; incoming = null }
+                },
                 modifier = Modifier.fillMaxSize().graphicsLayer { alpha = fade.value },
             )
         }

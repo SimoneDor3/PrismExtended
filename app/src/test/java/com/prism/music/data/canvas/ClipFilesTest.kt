@@ -109,4 +109,14 @@ class ClipFilesTest {
         files.delete("movemove001")
         assertTrue(files.of("movemove001").isEmpty())
     }
+
+    /** A download cut off half way leaves a part behind in either folder; an hour on it goes. */
+    @Test fun pruneDropsDeadPartsInBothFolders() {
+        val dead = listOf(files.temp(false), files.temp(true))
+        dead.forEach { it.writeBytes(ByteArray(10)); it.setLastModified(System.currentTimeMillis() - 2 * 3_600_000) }
+        val live = files.temp(true)
+        files.prune()
+        assertTrue(dead.none { it.exists() })
+        assertTrue(live.exists())
+    }
 }

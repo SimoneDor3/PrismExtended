@@ -200,7 +200,6 @@ object ArtistTypography {
         return options[Math.floorMod(id.hashCode(), options.size)]
     }
 
-    /** "444M monthly audience", "63.5M subscribers", "1.2K" -> a number. */
     /** "444M monthly audience", in any language YouTube answers in ("월간 시청자 7250만명"). */
     fun parseAudience(text: String?): Long = com.prism.music.data.innertube.SearchRank.audience(text ?: return 0)
 }

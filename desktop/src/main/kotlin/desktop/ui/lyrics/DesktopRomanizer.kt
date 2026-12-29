@@ -57,9 +57,6 @@ object DesktopRomanizer {
         )
     }
 
-    /** Romanizes every line in [lines]; entries that need no romanization are `null`. */
-    fun romanizeLines(lines: List<LyricLine>): List<LyricLine?> = lines.map(::romanizeLine)
-
     private fun romanizeWords(words: List<LyricWord>): List<LyricWord> {
         val joined = words.joinToString("") { it.text }
         val scripts = Script.foreignIn(joined)

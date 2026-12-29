@@ -8,7 +8,6 @@ object Base64 {
     const val DEFAULT = 0
     const val NO_PADDING = 1
     const val NO_WRAP = 2
-    const val CRLF = 4
     const val URL_SAFE = 8
 
     fun encodeToString(input: ByteArray, flags: Int): String {

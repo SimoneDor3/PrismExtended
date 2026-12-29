@@ -138,6 +138,15 @@ internal suspend fun decodeSmall(context: android.content.Context, url: String, 
     return (SingletonImageLoader.get(context).execute(req) as? SuccessResult)?.image?.toBitmap()
 }
 
+/** [decodeSmall], tried three times 1.5 s apart: a network that drops for a moment doesn't leave the whole song without it. */
+internal suspend fun decodeRetried(context: android.content.Context, url: String, px: Int): Bitmap? {
+    repeat(3) { attempt ->
+        if (attempt > 0) kotlinx.coroutines.delay(1500)
+        runCatching { decodeSmall(context, url, px) }.getOrNull()?.let { return it }
+    }
+    return null
+}
+
 @Composable
 fun rememberArtworkMesh(url: String?): ArtworkMesh? {
     val context = LocalContext.current
@@ -156,16 +165,10 @@ fun rememberArtworkMesh(url: String?): ArtworkMesh? {
 
 /** Works out and keeps [url]'s mesh. On the main thread (the cache isn't shared), with the work off it. */
 private suspend fun buildMesh(context: android.content.Context, url: String): ArtworkMesh? {
-    repeat(3) { attempt ->
-        if (attempt > 0) kotlinx.coroutines.delay(1500)
-        val bmp = runCatching { decodeSmall(context, url, 120) }.getOrNull()
-        if (bmp != null) {
-            val built = withContext(Dispatchers.Default) { meshOf(bmp, url.hashCode()) }
-            if (built != null) meshCache[url] = built
-            return built
-        }
-    }
-    return null
+    val bmp = decodeRetried(context, url, 120) ?: return null
+    val built = withContext(Dispatchers.Default) { meshOf(bmp, url.hashCode()) }
+    if (built != null) meshCache[url] = built
+    return built
 }
 
 /**
@@ -188,9 +191,11 @@ internal fun playerSlideOut(reduceMotion: Boolean): androidx.compose.animation.E
 internal fun playerCoverPx(widthPx: Int, heightPx: Int, fullBleed: Boolean): Int =
     minOf(1200, if (fullBleed) maxOf(widthPx, heightPx) else minOf(widthPx, heightPx))
 
-internal fun playerCoverRequest(context: android.content.Context, url: String?, fullBleed: Boolean): ImageRequest {
+internal fun playerCoverRequest(context: android.content.Context, url: String?, fullBleed: Boolean, attempt: Int = 0): ImageRequest {
     val m = context.resources.displayMetrics
-    return ImageRequest.Builder(context).data(url).size(playerCoverPx(m.widthPixels, m.heightPixels, fullBleed)).build()
+    return ImageRequest.Builder(context).data(url).size(playerCoverPx(m.widthPixels, m.heightPixels, fullBleed))
+        // An equal request isn't loaded again: a retry has to differ.
+        .apply { if (attempt > 0) memoryCacheKeyExtra("try", "$attempt") }.build()
 }
 
 /**
@@ -199,11 +204,19 @@ internal fun playerCoverRequest(context: android.content.Context, url: String?, 
  * player then has them in its first frame rather than taking them mid-slide. Only while Prism is on screen (nothing
  * here runs for a song that changes with the phone in a pocket). On the main thread, the work off it.
  */
-internal suspend fun warmPlayerArt(context: android.content.Context, art: String, fullBleed: Boolean, meshToo: Boolean, blurStrength: Float) {
+internal suspend fun warmPlayerArt(
+    context: android.content.Context, art: String, fullBleed: Boolean, meshToo: Boolean, blurStrength: Float,
+    /** Only for what shows it ([showsCoverBlur], immersive mode). */
+    blurToo: Boolean = true,
+    /** The cover itself as the background (#815). */
+    sharpToo: Boolean = false,
+) {
     if (meshToo && meshCache[art] == null) buildMesh(context, art)
     val step = blurStep(blurStrength)
     val key = blurKey(art, step)
-    if (blurCache[key] == null) buildBlur(context, art, step)?.let { blurCache[key] = it }
+    if (blurToo && blurCache[key] == null) buildBlur(context, art, step)?.let { blurCache[key] = it }
+    val sharpKey = sharpBlurKey(art, step, sharp = true)
+    if (sharpToo && blurCache[sharpKey] == null) buildSharp(context, art)?.let { blurCache[sharpKey] = it }
     // Last: a picture with one address whatever the size (a file's cover) keeps one copy in memory, the last one asked for.
     SingletonImageLoader.get(context).execute(playerCoverRequest(context, hiRes(art, 1200), fullBleed))
 }
@@ -240,12 +253,18 @@ fun ArtworkMeshBackdrop(
      * instead snaps it back to rest, and its loop starts again from the top: two jumps.
      */
     held: Boolean = false,
+    /** How much of it shows (the lyrics opening over it), read as it's drawn. */
+    alpha: () -> Float = { 1f },
 ) {
     var shown by remember { mutableStateOf(mesh) }
     var incoming by remember { mutableStateOf<ArtworkMesh?>(null) }
     val fade = remember { Animatable(0f) }
+    // The last blurred picture drawn, kept while the next song's is being made.
+    val lastBake = remember { arrayOfNulls<MeshBake>(1) }
     LaunchedEffect(mesh) {
-        val next = mesh ?: return@LaunchedEffect
+        val next = mesh
+        // None at all (no cover, or it couldn't be had): not the last song's colors for the whole of this one.
+        if (next == null) { lastBake[0] = null; incoming = null; shown = null; return@LaunchedEffect }
         incoming?.let { shown = it }
         incoming = null
         val current = shown
@@ -281,14 +300,30 @@ fun ArtworkMeshBackdrop(
     val at = if (laidOut != IntSize.Zero) laidOut else window
     fun keyOf(m: ArtworkMesh?) = if (m == null || !blurs || !baked || at.width <= 0 || at.height <= 0) null
         else MeshBakeKey(m, at.width, at.height, seamPx.coerceIn(0f, at.height.toFloat()).roundToInt(), radiusPx, intensity)
-    val shownBake = rememberMeshBake(keyOf(shown))
-    val incomingBake = rememberMeshBake(keyOf(incoming))
-    // The pictures are used only once both are made at the size it's drawn at; until then (a moment after a new cover, a
-    // turn of the phone) it's drawn under the system's blur, which looks the same.
-    fun bakedFor(w: Int, h: Int): Boolean = blurs && baked &&
-        (shown == null || shownBake?.fits(w, h) == true) && (incoming == null || incomingBake?.fits(w, h) == true)
+    val shownKey = keyOf(shown); val incomingKey = keyOf(incoming)
+    // The last one whose picture couldn't be made (out of memory, say): that song is drawn under the system's blur.
+    var failed by remember { mutableStateOf<MeshBakeKey?>(null) }
+    val shownBake = rememberMeshBake(shownKey) { failed = it }
+    val incomingBake = rememberMeshBake(incomingKey) { failed = it }
+    // Pictures are used from the first one made at the size it's drawn at; until then (the first cover, a turn of the phone)
+    // it's drawn under the system's blur, which looks the same. The next song's colors wait for their own picture, a few
+    // hundredths of a second into their fade, with the last one kept till then (1.9.1): the whole screen under the system's
+    // blur meanwhile cost some 37 MB of pictures that Android then kept for about 10 s, at every skip. A picture that
+    // couldn't be made isn't waited for.
+    androidx.compose.runtime.SideEffect { shownBake?.let { lastBake[0] = it } }
+    val ground = shownBake ?: lastBake[0]
+    val noPicture = failed != null && ((shownBake == null && failed == shownKey) || (incomingBake == null && failed == incomingKey))
+    fun bakedFor(w: Int, h: Int): Boolean = blurs && baked && !noPicture &&
+        (shown == null || ground?.fits(w, h) == true)
     Canvas(
         modifier
+            .graphicsLayer {
+                this.alpha = alpha()
+                // One picture (over the same dark fill as its own) is faded as it's drawn, with no full-screen picture of it
+                // first (1.9.1). Drawn in parts (two songs' colors, the mesh itself), the parts would show through each other.
+                compositingStrategy = if (incoming == null && bakedFor(size.width.roundToInt(), size.height.roundToInt()))
+                    androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha else androidx.compose.ui.graphics.CompositingStrategy.Auto
+            }
             .fillMaxSize()
             .onSizeChanged { laidOut = it }
             .background(PlayerFallbackBackdrop)
@@ -312,12 +347,13 @@ fun ArtworkMeshBackdrop(
         val w = size.width.roundToInt(); val h = size.height.roundToInt()
         if (bakedFor(w, h)) {
             val whole = IntSize(w, h)
-            shownBake?.let { drawImage(it.image, IntOffset.Zero, IntSize(it.image.width, it.image.height), IntOffset.Zero, whole, filterQuality = FilterQuality.Low) }
-            incomingBake?.let { drawImage(it.image, IntOffset.Zero, IntSize(it.image.width, it.image.height), IntOffset.Zero, whole, alpha = fade.value, filterQuality = FilterQuality.Low) }
+            ground?.let { drawImage(it.image, IntOffset.Zero, IntSize(it.image.width, it.image.height), IntOffset.Zero, whole, filterQuality = FilterQuality.Low) }
+            incomingBake?.takeIf { it.fits(w, h) }?.let { drawImage(it.image, IntOffset.Zero, IntSize(it.image.width, it.image.height), IntOffset.Zero, whole, alpha = fade.value, filterQuality = FilterQuality.Low) }
             // No cover yet: only the deepening, which a blur leaves as it is.
             if (shown == null) drawDeepening(size)
             return@Canvas
         }
+        if (blurs && (shown != null || incoming != null)) meshLiveBlurs.incrementAndGet()
         val seamY = seam.toPx().coerceIn(0f, size.height)
         shown?.let { drawMesh(it, seamY, 1f, tone) }
         incoming?.let { drawMesh(it, seamY, fade.value, tone) }
@@ -347,13 +383,17 @@ private val meshBakes = object : LinkedHashMap<MeshBakeKey, MeshBake>(0, 0.75f, 
 /** How many blurred mesh pictures have been made (the tests count them). */
 internal val meshBakeCount = java.util.concurrent.atomic.AtomicInteger()
 
-/** [key]'s picture: from the last few made, else made off the main thread (null until it is). */
+/** How many times a mesh was drawn under the system's blur instead (the tests count them). */
+internal val meshLiveBlurs = java.util.concurrent.atomic.AtomicInteger()
+
+/** [key]'s picture: from the last few made, else made off the main thread (null until it is; [onFailed] if it can't be). */
 @Composable
-private fun rememberMeshBake(key: MeshBakeKey?): MeshBake? {
+private fun rememberMeshBake(key: MeshBakeKey?, onFailed: (MeshBakeKey) -> Unit): MeshBake? {
     var bake by remember(key) { mutableStateOf(key?.let(::keptMeshBake)) }
     LaunchedEffect(key) {
         if (key == null || bake != null) return@LaunchedEffect
         bake = keptMeshBake(key) ?: meshBakeOf(key).await()
+        if (bake == null) onFailed(key)
     }
     return bake
 }
@@ -364,6 +404,10 @@ private fun keptMeshBake(key: MeshBakeKey): MeshBake? = synchronized(meshBakes) 
 private val meshBaking = java.util.concurrent.ConcurrentHashMap<MeshBakeKey, kotlinx.coroutines.Deferred<MeshBake?>>()
 private val meshBakeScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Default)
 
+/** Makes a key's picture (the tests have it fail). */
+internal var meshBaker: (MeshBakeKey) -> ImageBitmap? = ::bakeMeshBlur
+private fun bakeMeshBlur(key: MeshBakeKey) = bakeMeshBlur(key.mesh, key.width, key.height, key.seamPx, key.radiusPx, key.intensity)
+
 /**
  * [key]'s picture in the making. The new song's is asked for twice, as the one fading in and then as the one shown: the
  * second asking joins the first, and the first isn't lost when the fade ends before it's made.
@@ -371,7 +415,7 @@ private val meshBakeScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines
 private fun meshBakeOf(key: MeshBakeKey): kotlinx.coroutines.Deferred<MeshBake?> = meshBaking.computeIfAbsent(key) {
     meshBakeScope.async {
         try {
-            keptMeshBake(key) ?: runCatching { bakeMeshBlur(key.mesh, key.width, key.height, key.seamPx, key.radiusPx, key.intensity) }
+            keptMeshBake(key) ?: runCatching { meshBaker(key) }
                 .getOrNull()?.let { MeshBake(key, it) }?.also { synchronized(meshBakes) { meshBakes[key] = it } }
         } finally { meshBaking.remove(key) }
     }
@@ -506,7 +550,7 @@ internal class DriftPhase {
 internal fun DrawScope.drawStillMesh(mesh: ArtworkMesh) {
     drawRect(PlayerFallbackBackdrop)
     drawMesh(mesh, 0f, 1f)
-    drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.08f), 0.55f to Color.Black.copy(alpha = 0.22f), 1f to Color.Black.copy(alpha = 0.42f)))
+    drawDeepening(size)
 }
 
 /**
@@ -662,7 +706,7 @@ private fun blurKey(url: String, step: Int) = if (step == 10) url else "$url@$st
 internal fun sharpBlurKey(url: String, step: Int, sharp: Boolean) = if (sharp) "$url@sharp" else blurKey(url, step)
 
 private suspend fun buildBlur(context: android.content.Context, url: String, step: Int): ImageBitmap? {
-    val bmp = runCatching { decodeSmall(context, url, 128) }.getOrNull() ?: return null
+    val bmp = decodeRetried(context, url, 128) ?: return null
     return withContext(Dispatchers.Default) {
         capLuminance(boxBlur(bmp, 3, ((minOf(bmp.width, bmp.height) / 12f) * step / 10f).roundToInt().coerceAtLeast(1)), BLUR_CEILING)
     }.asImageBitmap()
@@ -673,24 +717,36 @@ private suspend fun buildBlur(context: android.content.Context, url: String, ste
  * like the blurred one), only as light as the blurred cover is, so the sharp background costs no more than the blurred one.
  */
 private suspend fun buildSharp(context: android.content.Context, url: String): ImageBitmap? {
-    val bmp = runCatching { decodeSmall(context, url, 512) }.getOrNull() ?: return null
+    val bmp = decodeRetried(context, url, 512) ?: return null
     // A copy: the decoded picture may be the image cache's own, which isn't darkened in place.
     return withContext(Dispatchers.Default) { capLuminance(bmp.copy(Bitmap.Config.ARGB_8888, true), BLUR_CEILING) }.asImageBitmap()
 }
 
+/** [alpha]: how far it has come in, over what's behind it. */
 @Composable
-fun FullArtworkBlurBackdrop(image: ImageBitmap?, modifier: Modifier = Modifier, scrim: Float = 1f) {
+fun FullArtworkBlurBackdrop(image: ImageBitmap?, modifier: Modifier = Modifier, scrim: Float = 1f, alpha: Float = 1f) {
     val a by animateFloatAsState(if (image != null) 1f else 0f, tween(320), label = "blurImg")
-    Box(modifier.fillMaxSize().background(PlayerFallbackBackdrop)) {
+    // While it fades, in one go: no full-screen picture of the cover and its darkening first (1.9.1). Only then: drawn like
+    // this it isn't dithered, and at rest its soft colors would show as bands.
+    val shaded = if (alpha < 1f && image != null && a >= 1f) remember(image, scrim) { shadedCover(image, blurScrim(scrim), BLUR_COVER_ZOOM) } else null
+    if (shaded != null) {
+        Canvas(modifier.fillMaxSize()) { drawRect(shaded, alpha = alpha) }
+        return
+    }
+    Box((if (alpha < 1f) modifier.graphicsLayer { this.alpha = alpha } else modifier).fillMaxSize().background(PlayerFallbackBackdrop)) {
         image?.let {
             val painter = remember(it) { BitmapPainter(it) }
-            Image(painter, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().graphicsLayer { alpha = a; scaleX = 1.15f; scaleY = 1.15f })
+            Image(painter, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().graphicsLayer { this.alpha = a; scaleX = BLUR_COVER_ZOOM; scaleY = BLUR_COVER_ZOOM })
         }
         Canvas(Modifier.fillMaxSize()) {
-            drawRect(Brush.verticalGradient(
-                0f to Color.Black.copy(alpha = 0.34f * scrim), 0.55f to Color.Black.copy(alpha = 0.48f * scrim), 1f to Color.Black.copy(alpha = (0.64f * scrim).coerceAtMost(0.9f)),
-            ))
+            drawRect(Brush.verticalGradient(*blurScrim(scrim).map { (at, dark) -> at to Color.Black.copy(alpha = dark) }.toTypedArray()))
         }
     }
 }
+
+/** How much the blurred cover is enlarged, past filling the screen. */
+private const val BLUR_COVER_ZOOM = 1.15f
+
+/** The blurred cover's darkening, down the screen, at [scrim] times its usual strength. */
+private fun blurScrim(scrim: Float) = listOf(0f to 0.34f * scrim, 0.55f to 0.48f * scrim, 1f to (0.64f * scrim).coerceAtMost(0.9f))
 

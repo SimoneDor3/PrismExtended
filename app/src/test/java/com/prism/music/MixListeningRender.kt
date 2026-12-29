@@ -49,7 +49,7 @@ class MixListeningRender {
         outDir.mkdirs()
         val rows = songs.readLines().drop(1).map { it.split('\t') }.filter { it.size >= 10 && it[4].isNotBlank() }
         val clips = StringBuilder("pair\tmove\tstrength\tfile\tpicked\tstartMs\tpivotMs\tlengthMs\tinMs\tratio\toutro\tclipFromMs\tlimitedMs\n")
-        val scans = StringBuilder("tag\tid\ttitle\tdurationMs\tbpm\tconfidence\tsteady\tfirstSoundMs\tlastSoundMs\tfirstBeatMs\tfadeOutMs\tquietIntroMs\tkey\tkeySure\tlufs\tpeakDb\toutroStartMs\tintroHasBass\n")
+        val scans = StringBuilder("tag\tid\ttitle\tdurationMs\tbpm\tconfidence\tsteady\tfirstSoundMs\tlastSoundMs\tfirstBeatMs\tfadeOutMs\tquietIntroMs\tkey\tkeySure\tlufs\tpeakDb\toutroStartMs\n")
         for (pair in rows.map { it[0].toInt() }.distinct().sorted()) {
             val a = rows.firstOrNull { it[0].toInt() == pair && it[1] == "a" } ?: continue
             val b = rows.firstOrNull { it[0].toInt() == pair && it[1] == "b" } ?: continue
@@ -118,9 +118,9 @@ class MixListeningRender {
         scans.append(listOf(tag, id, row[5], durationMs, t?.bpm?.let { "%.2f".format(it) }, t?.confidence?.let { "%.1f".format(it) }, t?.steady,
             t?.firstSoundMs, t?.lastSoundMs, t?.firstBeatMs, t?.fadeOutMs, t?.quietIntroMs, scan.key?.camelot, scan.key?.sure,
             scan.lufs?.let { "%.1f".format(it) }, scan.peakDb?.let { "%.1f".format(it) },
-            shape?.outroStartMs(t?.firstSoundMs ?: -1, t?.lastSoundMs ?: -1), shape?.introHasBass(t?.firstSoundMs ?: -1)).joinToString("\t")).append('\n')
+            shape?.outroStartMs(t?.firstSoundMs ?: -1, t?.lastSoundMs ?: -1)).joinToString("\t")).append('\n')
         println("$tag ${row[5]}: ${t?.let { "%.1f BPM (conf %.1f), music %d-%d, fade %d, intro %d".format(it.bpm, it.confidence, it.firstSoundMs, it.lastSoundMs, it.fadeOutMs, it.quietIntroMs) }}, " +
-            "key ${scan.key?.camelot}${if (scan.key?.sure == true) "" else "?"}, ${scan.lufs} LUFS -> gain %.1f dB, outro ${shape?.outroStartMs(t?.firstSoundMs ?: -1, t?.lastSoundMs ?: -1)}, intro bass ${shape?.introHasBass(t?.firstSoundMs ?: -1)}".format(gainDb))
+            "key ${scan.key?.camelot}${if (scan.key?.sure == true) "" else "?"}, ${scan.lufs} LUFS -> gain %.1f dB, outro ${shape?.outroStartMs(t?.firstSoundMs ?: -1, t?.lastSoundMs ?: -1)}".format(gainDb))
         return Song(tag, id, row[5], pcm, side, 10f.pow(gainDb / 20), scan)
     }
 

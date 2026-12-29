@@ -117,7 +117,8 @@ class SyncPairingTest {
         assertTrue(phone.ask(port, ProposedPhone.Ask.SignIn(FakeSignIn.tagged, sync = true)) { null } is ProposedPhone.Result.Done)
         if (com.prism.music.sync.control.PhoneSyncPairings.afterSignIn(computer, syncAsked)) phoneSetup.paired(SyncPeer(paired.device, "Prism on TEST-PC"))
 
-        assertTrue(soon { pairings.isSync(phone.device) })
+        // (Marked, then shown, then asked to sync, one after another on the computer: the last of them is waited for.)
+        assertTrue(soon { pairings.isSync(phone.device) && control.firstSyncs.isNotEmpty() && c.sync.pairedPeers.value.isNotEmpty() })
         assertEquals(listOf(SyncPeer(pairings.device, "Prism on TEST-PC")), phonePairings.peers.value)
         assertEquals(listOf(SyncPeer(phone.device, "Test Pixel")), c.sync.pairedPeers.value)
         assertEquals(c.syncPairings.keyFor(phone.device), phonePairings.keyFor(pairings.device))

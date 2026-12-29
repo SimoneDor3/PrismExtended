@@ -127,6 +127,8 @@
     <string name="d_prism_mini_player">Prism 미니 플레이어</string>
     <string name="d_close_mini_player">미니 플레이어 닫기</string>
     <string name="d_close_player">플레이어 닫기</string>
+    <string name="d_hide_side_panel">사이드 패널 숨기기</string>
+    <string name="d_show_side_panel">사이드 패널 표시</string>
 
     <!-- Update banner (UpdateStrings) -->
     <string name="d_update_is_out">Prism %1$s 버전이 나왔어요</string>
@@ -243,7 +245,6 @@
     <string name="d_related">관련</string>
     <string name="d_loading">불러오는 중…</string>
     <string name="d_loading_named">%1$s 불러오는 중…</string>
-    <string name="d_replay_subtitle">모든 기기의 감상 통계</string>
     <string name="d_home_shortcuts_hint">Space 재생/일시중지 · Ctrl → 다음 · Ctrl L 가사</string>
     <string name="d_home_loading">홈 불러오는 중…</string>
     <string name="d_home_error">홈을 불러올 수 없어요</string>
@@ -322,7 +323,6 @@
     <string name="d_imp_bring_from_info">Spotify: spotify.com에서 계정 → 개인정보 보호 → 데이터 다운로드. 계정 데이터는 며칠 안에 와요(1년치 재생). 확장 스트리밍 기록은 최대 30일 걸려요(가입 이후의 모든 재생). 받은 zip이나 그 안의 파일을 고르세요.\n\nYouTube Music: takeout.google.com에서 YouTube와 YouTube Music을 고르고, 기록만 JSON으로 선택하세요. zip이나 watch-history.json을 고르세요.\n\n어디로도 전송되지 않아요. 각 곡을 찾기 위해 Prism이 검색할 때처럼 곡을 검색해요.</string>
     <string name="d_imp_spotify_detail">그 데이터 다운로드: 내 재생 기록</string>
     <string name="d_imp_brought">곡 %2$s개의 재생 %1$s회를 가져왔어요. 지금 Prism이 맞추고 있어요.</string>
-    <string name="d_imp_library_on_phone">그 좋아요 표시한 곡, 재생목록, 앨범, 아티스트는 아직 컴퓨터에서 가져오지 못해요. 그것들은 휴대전화에서 이 다운로드를 가져오세요.</string>
     <string name="d_imp_remove_text">그 재생 기록이 Replay, Rewind, 믹스에서 빠져요.</string>
     <string name="d_imp_matching_now">지금 맞추는 중: %1$s / %2$s</string>
     <!-- desktop/lyric-tools -->
@@ -375,9 +375,7 @@
     <string name="d_smart_days">일</string>
     <string name="d_tag_delete_confirm">모든 곡에서 \"%1$s\" 태그를 제거할까요?</string>
     <!-- desktop/finish-m9 -->
-    <string name="d_open_files_not_ready">로컬 음악 파일은 아직 열 수 없어요.</string>
     <string name="d_link_opening">링크를 여는 중…</string>
-    <string name="d_link_invalid">이 링크를 열 수 없어요.</string>
     <string name="d_blend_subtitle">두 사람의 취향으로 만든 재생목록이에요. 친구가 휴대전화로 내 QR 코드를 스캔하게 하거나, 친구의 코드를 여기에 붙여넣으세요.</string>
     <string name="d_blend_copy_code">내 코드 복사</string>
     <string name="d_blend_paste_hint">PRISMBLEND1: 코드 붙여넣기</string>
@@ -385,7 +383,7 @@
     <string name="d_tour_step_player">플레이어 바를 클릭하면 전체 가사와 대기열이 열려요.</string>
     <string name="d_tour_step_library">보관함에서 좋아요 표시한 곡, 재생목록, 팟캐스트, Blend를 볼 수 있어요.</string>
     <string name="d_tour_step_settings">설정에서 룩을 고르고, 소리를 조정하고, 가이드를 읽어 보세요.</string>
-    <string name="d_guide_playing_body">스페이스바로 재생/일시정지, Ctrl+왼쪽/오른쪽으로 건너뛰기, Ctrl+위/아래로 볼륨, Ctrl+M으로 미니 플레이어를 열어요.</string>
+    <string name="d_guide_playing_body">스페이스바로 재생/일시정지, Ctrl+왼쪽/오른쪽으로 건너뛰기, Ctrl+위/아래로 볼륨, Ctrl+M으로 미니 플레이어를 열어요. Shift+왼쪽/오른쪽으로 10초 이동하고, M으로 음소거해요.</string>
     <string name="d_guide_lyrics_body">Ctrl+L은 전체 창 가사와 대기열, Ctrl+Shift+A는 차분한 앰비언트 데스크 화면이에요(Esc로 닫아요).</string>
     <string name="d_guide_library_body">좋아요 표시한 곡과 재생목록은 YouTube Music과 동기화돼요. 보관함의 Blend로 QR 코드나 붙여넣은 코드를 써서 친구와 취향을 섞어 보세요.</string>
     <string name="d_guide_looks_body">설정 → 룩에서 색상, 유리, 배경, 글꼴을 바꾸거나 휴대전화의 룩 코드를 붙여넣으세요.</string>
@@ -465,9 +463,18 @@
     <string name="d_whats_new_sync_2">여기 QR 코드를 휴대전화 카메라로 스캔하면 Prism이 플레이리스트, Look, Replay를 가져오고, 같은 Wi-Fi에서는 계속 동기화됩니다. 위치: %1$s</string>
     <string name="d_sync_too_long">시간이 너무 오래 걸렸습니다. 휴대폰이 같은 Wi-Fi에 있고 Prism이 열려 있는지 확인하세요.</string>
     <string name="d_sync_not_pairing">%1$s은(는) 지금 동기화를 위한 페어링 중이 아닙니다. 그 기기에서 %2$s을 열고 다시 시도하세요.</string>
-    <string name="d_sync_sign_in_first">%1$s에 로그인되어 있지 않습니다. 대신 QR 코드를 스캔하세요. 로그인하고 페어링합니다.</string>
     <string name="d_sync_scan_signed_out_2">여기는 로그아웃 상태입니다. 휴대전화 카메라로 QR 코드를 스캔하세요. 이 컴퓨터를 동기화용으로 페어링하고, 휴대전화가 로그인되어 있으면 이 컴퓨터도 로그인합니다.</string>
     <string name="d_sync_waiting">휴대전화를 기다리는 중입니다. 곧 동기화되지 않으면 QR 코드를 다시 스캔하세요.</string>
     <string name="d_sync_mark_failed">%1$s에 로그인했지만 동기화 페어링을 저장하지 못했습니다. QR 코드를 다시 스캔하세요.</string>
     <string name="d_sync_firewall">Windows에서 Prism이 네트워크를 사용해도 되는지 물을 수 있습니다. 허용을 선택하세요. 집 Wi-Fi는 Windows 설정에서 개인 네트워크로 지정해야 합니다.</string>
+    <string name="d_once_lastfm">Last.fm이 여기에 %1$s(으)로 연결됨, 보낸 기기: %2$s</string>
+    <string name="d_once_settings">%1$s에서 복사한 설정: %2$d</string>
+    <string name="d_once_spotify">%1$s에서 Spotify를 사용해요. 여기서도 Spotify에 로그인할까요?</string>
+    <string name="d_override_offline_mode_info">모든 인터넷 요청을 막아 이 컴퓨터에 이미 저장된 음악, 가사, 커버만 사용합니다. 홈 네트워크의 캐스트, 동기화, 함께 듣기는 계속 작동합니다.</string>
+    <string name="d_live_view_info">동기화용으로 페어링한 기기에서 음악이 재생되는 동안 이곳의 플레이어 바에 그 곡이 표시돼요. 여기서 조작하거나 \'여기서 재생\'을 클릭해 이 컴퓨터에서 이어 들을 수 있어요. 두 기기가 같은 Wi-Fi에 있고 Prism이 열려 있을 때 작동하며, 양쪽 모두에서 켜야 해요. 꺼져 있으면 아무것도 전송되지 않아요.</string>
+    <string name="d_pause_canvas_hidden">숨겨진 동안 Canvas 일시중지</string>
+    <string name="d_pause_canvas_hidden_info">Prism이 최소화되어 있거나 트레이에 있는 동안에는 Canvas를 찾거나 다운로드하지 않아요. Prism을 다시 열면 표시되기까지 몇 초 걸릴 수 있어요.</string>
+    <string name="d_party_paste">파티 링크 붙여넣기</string>
+    <string name="d_party_copied">링크를 복사했어요. 친구에게 보낼 메시지에 붙여넣으세요.</string>
+    <string name="d_party_waits">그때 Prism이 실행 중이면 저절로 시작돼요.</string>
 </resources>

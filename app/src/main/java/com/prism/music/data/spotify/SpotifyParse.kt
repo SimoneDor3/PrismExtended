@@ -50,7 +50,7 @@ data class SpotifyPlaylist(
 )
 
 /** One page of a Spotify list and where the next one is (null: the last). */
-data class SpotifyPage<T>(val items: List<T>, val next: String?, val total: Int = items.size)
+data class SpotifyPage<T>(val items: List<T>, val next: String?, val total: Int = items.size, val unreadable: Int = 0)
 
 /**
  * Reads the Web API's answers (November 2026 shapes, from the reference's examples). Fields Spotify marked deprecated

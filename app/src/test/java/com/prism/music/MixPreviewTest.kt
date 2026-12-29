@@ -6,6 +6,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlaybackException
 import androidx.media3.exoplayer.ExoPlayer
 import com.prism.music.data.prefs.CrossfadeCurve
 import com.prism.music.playback.MixPreview
@@ -71,9 +72,12 @@ class MixPreviewTest {
         var ready = false
         var volume = 1f
         var released = false
+        /** Stopped by an error: its place stands still. */
+        var error: ExoPlaybackException? = null
+            set(v) { base = position(); since = SystemClock.elapsedRealtime(); field = v }
         var startedAt = -1L
         fun duration() = item?.mediaMetadata?.durationMs ?: C.TIME_UNSET
-        fun running() = playWhenReady && ready && !released
+        fun running() = playWhenReady && ready && !released && error == null
         fun position(): Long = minOf(if (running()) base + (SystemClock.elapsedRealtime() - since) else base, duration())
         val player: ExoPlayer = Proxy.newProxyInstance(ExoPlayer::class.java.classLoader, arrayOf(ExoPlayer::class.java)) { self, m, args ->
             when (m.name) {
@@ -83,7 +87,8 @@ class MixPreviewTest {
                 "isPlaying" -> running() && position() < duration()
                 "getPlayWhenReady" -> playWhenReady
                 "setPlayWhenReady" -> { playWhenReady = args!![0] as Boolean; if (playWhenReady && startedAt < 0) startedAt = position(); null }
-                "getPlaybackState" -> when { released -> Player.STATE_IDLE; ready && position() >= duration() -> Player.STATE_ENDED; ready -> Player.STATE_READY; else -> Player.STATE_IDLE }
+                "getPlayerError" -> error
+                "getPlaybackState" -> when { released || error != null -> Player.STATE_IDLE; ready && position() >= duration() -> Player.STATE_ENDED; ready -> Player.STATE_READY; else -> Player.STATE_IDLE }
                 "getCurrentPosition" -> position()
                 "getDuration" -> duration()
                 "getVolume" -> volume
@@ -131,6 +136,19 @@ class MixPreviewTest {
         run(5_000)
         assertTrue(b.released)
         assertEquals(MixPreview.Phase.IDLE, preview.phase.value)
+    }
+
+    /** 1.9.1 audit: the first song failing before the overlap left Listen on for good: silence, and both players kept. */
+    @Test fun theFirstSongFailingEndsIt() {
+        val made = ArrayList<Fake>()
+        val preview = MixPreview(scope) { it, _ -> Fake(it.mediaId).also { f -> made += f }.player }
+        preview.play(item("ending"), item("next"), plan)
+        run(2_000)
+        assertEquals(MixPreview.Phase.PLAYING, preview.phase.value)
+        made[0].error = ExoPlaybackException.createForUnexpected(RuntimeException("gone"))
+        run(1_000)
+        assertEquals(MixPreview.Phase.IDLE, preview.phase.value)
+        assertTrue(made.all { it.released })
     }
 
     @Test fun stopLetsGoAtOnce() {

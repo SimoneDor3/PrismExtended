@@ -3,6 +3,7 @@ package desktop.ui.settings.pages
 import androidx.compose.runtime.Composable
 import com.prism.music.R
 import com.prism.music.data.prefs.AppSettings
+import com.prism.music.data.prefs.DownloadQuality
 import com.prism.music.data.prefs.Preload
 import com.prism.music.tr
 import com.prism.music.ui.screens.settings.ChoiceRow
@@ -24,20 +25,25 @@ import desktop.ui.settings.SettingsPage
 import desktop.ui.settings.SettingsPageFrame
 
 /**
- * Settings → Downloads & data for a computer: Load ahead, and (desktop/offline) liked songs downloading by themselves
- * and Smart Downloads with its space. Files on
- * this computer wait for B25 (D); mobile data and Data saver have no meaning here (C).
+ * Settings → Downloads & data for a computer: Offline mode, Load ahead, Download quality, liked songs downloading by
+ * themselves, local files, and Smart Downloads with its space. Mobile data and Data saver have no meaning here (C).
  */
 object DownloadsDataPage : PageSpec {
-    override val keys = listOf("preload", "download_likes", "smart_downloads", "offline_gb", "own_lossy_files")
+    override val keys = listOf("offline_mode", "preload", "download_quality", "download_likes", "smart_downloads", "offline_gb", "own_lossy_files")
 
-    override fun value(s: AppSettings): String = s.preload.label
+    override fun value(s: AppSettings): String =
+        listOfNotNull(if (s.behavior.offlineMode) tr(R.string.offline_mode) else null, s.preload.label).joinToString(" · ")
 
     @Composable
     override fun Content(ctx: PageContext) {
         val s = ctx.s
         SettingsPageFrame(SettingsPage.DOWNLOADS_DATA, ctx, keys) {
             Group(null) {
+                SwitchRow(
+                    tr(R.string.offline_mode), s.behavior.offlineMode,
+                    info = tr(R.string.offline_mode_info),
+                    changed = s.behavior.offlineMode != ctx.d.behavior.offlineMode,
+                ) { ctx.prefs.setOfflineMode(it) }
                 ChoiceRow(
                     tr(R.string.load_ahead), Preload.entries, s.preload, { it.label },
                     info = if (s.preload == Preload.START) tr(R.string.now_the_next_song_s_start) else tr(R.string.now_whole_songs_so_they_play),
@@ -45,10 +51,14 @@ object DownloadsDataPage : PageSpec {
                 ) { ctx.prefs.setPreload(it) }
             }
             val offline = desktop.offline.LocalOffline.current
-            // The phone's "Download liked songs automatically": on as on the phone. A sync downloads only likes this
-            // computer didn't have, never the whole list at once; turning it on downloads the likes so far.
-            if (offline != null) Group(tr(R.string.downloads)) {
-                SwitchRow(
+            // The phone's Downloads group: Download quality first, then Download liked songs automatically.
+            Group(tr(R.string.downloads)) {
+                ChoiceRow(
+                    tr(R.string.download_quality), DownloadQuality.entries, s.behavior.downloadQuality, { it.label },
+                    info = tr(R.string.download_quality_info),
+                    changed = s.behavior.downloadQuality != ctx.d.behavior.downloadQuality,
+                ) { ctx.prefs.setDownloadQuality(it) }
+                if (offline != null) SwitchRow(
                     tr(R.string.download_liked_songs_automatically), s.downloadLikes,
                     info = tr(R.string.including_likes_from_other_devices), changed = s.downloadLikes != ctx.d.downloadLikes,
                 ) {

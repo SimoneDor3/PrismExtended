@@ -127,6 +127,8 @@
     <string name="d_prism_mini_player">Prism Mini Player</string>
     <string name="d_close_mini_player">Isara ang mini player</string>
     <string name="d_close_player">Isara ang player</string>
+    <string name="d_hide_side_panel">Itago ang side panel</string>
+    <string name="d_show_side_panel">Ipakita ang side panel</string>
 
     <!-- Update banner (UpdateStrings) -->
     <string name="d_update_is_out">Labas na ang Prism %1$s</string>
@@ -244,7 +246,6 @@
     <string name="d_related">Kaugnay</string>
     <string name="d_loading">Naglo-load…</string>
     <string name="d_loading_named">Nilo-load ang %1$s…</string>
-    <string name="d_replay_subtitle">Mga stat ng pakikinig sa lahat ng device mo</string>
     <string name="d_home_shortcuts_hint">Space play/pause · Ctrl → susunod · Ctrl L lyrics</string>
     <string name="d_home_loading">Nilo-load ang Home…</string>
     <string name="d_home_error">Hindi ma-load ang Home</string>
@@ -323,7 +324,6 @@
     <string name="d_imp_bring_from_info">Spotify: sa spotify.com, Account → Privacy → I-download ang data mo. Ilang araw dumarating ang Account data (isang taon ng mga play); hanggang 30 araw naman ang Extended streaming history (bawat play mula nang sumali ka). Piliin ang zip na dumating, o ang mga file sa loob nito.\n\nYouTube Music: sa takeout.google.com, piliin ang YouTube at YouTube Music, history lang, bilang JSON. Piliin ang zip o ang watch-history.json.\n\nWalang ipinapadala kahit saan. Para mahanap ang bawat kanta, hinahanap ito ng Prism, gaya ng search nito.</string>
     <string name="d_imp_spotify_detail">Ang data download nito: ang mga play mo</string>
     <string name="d_imp_brought">Nadala ang %1$s play ng %2$s kanta. Tinutugma na ito ng Prism ngayon.</string>
-    <string name="d_imp_library_on_phone">Hindi pa nadadala sa computer ang Liked Songs, playlist, album at artist nito. Dalhin ang download na ito sa phone mo para sa mga iyon.</string>
     <string name="d_imp_remove_text">Mawawala ang mga play nito sa Replay, Rewind at sa mga mix mo.</string>
     <string name="d_imp_matching_now">Tinutugma na: %1$s sa %2$s</string>
     <!-- desktop/lyric-tools -->
@@ -376,9 +376,7 @@
     <string name="d_smart_days">Mga Araw</string>
     <string name="d_tag_delete_confirm">Alisin ang tag na \"%1$s\" sa bawat kanta?</string>
     <!-- desktop/finish-m9 -->
-    <string name="d_open_files_not_ready">Hindi pa mabuksan ang mga lokal na file ng musika.</string>
     <string name="d_link_opening">Binubuksan ang link…</string>
-    <string name="d_link_invalid">Hindi mabuksan ang link na iyon.</string>
     <string name="d_blend_subtitle">Isang playlist para sa dalawang panlasa. Ipa-scan sa kaibigan mo ang QR code mo sa kanyang phone, o i-paste dito ang code niya.</string>
     <string name="d_blend_copy_code">Kopyahin ang code ko</string>
     <string name="d_blend_paste_hint">Mag-paste ng PRISMBLEND1: code</string>
@@ -386,7 +384,7 @@
     <string name="d_tour_step_player">I-click ang player bar para buksan ang buong lyrics at ang queue mo.</string>
     <string name="d_tour_step_library">Buksan ang Library para sa mga nagustuhan mo, playlist, podcast, at Blend.</string>
     <string name="d_tour_step_settings">Buksan ang Mga Setting para pumili ng Look, ayusin ang tunog, o basahin ang Guide.</string>
-    <string name="d_guide_playing_body">Pindutin ang Space para mag-play o mag-pause, Ctrl+Kaliwa/Kanan para lumaktaw, Ctrl+Taas/Baba para sa volume, at Ctrl+M para sa mini player.</string>
+    <string name="d_guide_playing_body">Pindutin ang Space para mag-play o mag-pause, Ctrl+Kaliwa/Kanan para lumaktaw, Ctrl+Taas/Baba para sa volume, at Ctrl+M para sa mini player. Tumatalon nang 10 segundo ang Shift+Kaliwa/Kanan, at nagmu-mute ang M.</string>
     <string name="d_guide_lyrics_body">Pindutin ang Ctrl+L para sa lyrics na buong window at ang queue mo, o Ctrl+Shift+A para sa kalmadong Ambient desk screen (isinasara ito ng Esc).</string>
     <string name="d_guide_library_body">Naka-sync sa YouTube Music ang mga nagustuhan mo at ang mga playlist mo. Gamitin ang Blend sa Library para pagsamahin ang panlasa ninyo ng kaibigan mo gamit ang QR code o na-paste na code.</string>
     <string name="d_guide_looks_body">I-customize ang mga kulay, glass, background, at font sa Mga Setting → Mga Look, o mag-paste ng Look code mula sa phone mo.</string>
@@ -466,9 +464,18 @@
     <string name="d_whats_new_sync_2">I-scan dito ang QR code gamit ang camera ng phone mo: dadalhin ng Prism ang mga playlist, Look at Replay mo, at sa parehong Wi-Fi mananatili silang naka-sync. Nasa %1$s ito.</string>
     <string name="d_sync_too_long">Masyadong natagalan. Tiyaking nasa parehong Wi-Fi ang telepono mo at bukas ang Prism.</string>
     <string name="d_sync_not_pairing">Hindi nagpapares ang %1$s para sa sync ngayon. Buksan ang %2$s doon, saka subukan ulit.</string>
-    <string name="d_sync_sign_in_first">Hindi naka-sign in ang %1$s. I-scan na lang ang QR code nito: magsa-sign in ito at magpapares.</string>
     <string name="d_sync_scan_signed_out_2">Naka-sign out dito: i-scan ang QR code gamit ang camera ng phone mo. Ipa-pair nito ang computer na ito para mag-sync, at isasa-sign in ito kung naka-sign in ang phone mo.</string>
     <string name="d_sync_waiting">Hinihintay ang telepono. Kung hindi pa ito mag-sync agad, i-scan ulit ang QR code.</string>
     <string name="d_sync_mark_failed">Naka-sign in na sa %1$s, pero hindi na-save ang pagpapares para sa sync. I-scan ulit ang QR code nito.</string>
     <string name="d_sync_firewall">Maaaring itanong ng Windows kung puwedeng gamitin ng Prism ang network mo. Piliin ang Payagan. Dapat nakatakda sa Pribado ang Wi-Fi mo sa bahay sa mga setting ng Windows.</string>
+    <string name="d_once_lastfm">Nakakonekta rito ang Last.fm bilang %1$s, mula sa %2$s</string>
+    <string name="d_once_settings">Settings na nakopya mula sa %1$s: %2$d</string>
+    <string name="d_once_spotify">Gumagamit ng Spotify ang %1$s. Mag-sign in din sa Spotify dito?</string>
+    <string name="d_override_offline_mode_info">Pinipigilan ang lahat ng internet request para musika, lyrics, at cover lang na nasa computer na ito ang gamitin ng Prism. Gumagana pa rin ang casting, sync, at Listen Together sa home network mo.</string>
+    <string name="d_live_view_info">Habang may tumutugtog sa device na ipinares mo para mag-sync, ipinapakita ng player bar dito ang kantang iyon. Makokontrol mo ito mula rito, o i-click ang I-play dito para ituloy ang pakikinig sa computer na ito. Gumagana ito habang nasa iisang Wi-Fi ang dalawang device at bukas ang Prism, at dapat naka-on ito sa pareho. Walang ipinapadala habang naka-off ito.</string>
+    <string name="d_pause_canvas_hidden">I-pause ang Canvas habang nakatago</string>
+    <string name="d_pause_canvas_hidden_info">Habang naka-minimize ang Prism o nasa tray, walang Canvas na hahanapin o ida-download. Maaaring ilang segundo bago ito lumabas kapag binuksan mo ulit ang Prism.</string>
+    <string name="d_party_paste">I-paste ang link ng party</string>
+    <string name="d_party_copied">Nakopya ang link. I-paste ito sa mensahe sa mga kaibigan mo.</string>
+    <string name="d_party_waits">Kusa itong magsisimula kung tumatakbo ang Prism noon.</string>
 </resources>

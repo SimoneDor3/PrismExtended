@@ -32,6 +32,8 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = android.app.Application::class, qualifiers = "de-w400dp-h860dp-xxhdpi")
 class RewindWordsTest {
+    companion object { @org.junit.BeforeClass @JvmStatic fun englishLabels() = EnglishLabels.read() }
+
     @get:Rule val compose = createComposeRule()
 
     @Before fun freshLanguage() { Strings.resources = null }

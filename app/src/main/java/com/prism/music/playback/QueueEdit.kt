@@ -72,18 +72,14 @@ object QueueEdit {
     }
 
     /**
-     * Q1 (1.8.8.5, #428 #554 #568 #589 #599), "Add to queue puts songs: Next, in the order added": the queue index a
-     * song added to the queue goes in at. [ahead]: the queue indices still to come, in play order (shuffled, the shuffled
-     * order); [current]: the playing song's. It goes straight after the listener's own songs that come next (Play next's
-     * and earlier adds), or straight after the playing song when there are none: the first add plays next, the second
-     * after it. Shuffled, the queue index alone doesn't say where it plays: it's placed in the play order straight after
-     * [nextInOrderAfter] (1.8.8.5 check: with the playing song last in the queue, or below the queued songs after a tap,
-     * an add went to the end of the order or in front of the earlier adds).
+     * Q1 (1.8.8.5, #428 #554 #568 #589 #599), "Add to queue puts songs: Next, in the order added": the queue index of the
+     * song an add plays straight after. [ahead]: the queue indices still to come, in play order (shuffled, the shuffled
+     * order); [current]: the playing song's. It's the last of the listener's own songs that come next (Play next's and
+     * earlier adds), or the playing song when there are none: the first add plays next, the second after it. Shuffled,
+     * the queue index alone doesn't say where an add plays: it's placed in the play order straight after this one (1.8.8.5
+     * check: with the playing song last in the queue, or below the queued songs after a tap, an add went to the end of
+     * the order or in front of the earlier adds).
      */
-    fun nextInOrderSpot(ahead: List<Int>, current: Int, isQueued: (Int) -> Boolean): Int =
-        nextInOrderAfter(ahead, current, isQueued) + 1
-
-    /** The queue index of the song an add plays straight after: the last of the listener's songs that come next, or [current]. */
     fun nextInOrderAfter(ahead: List<Int>, current: Int, isQueued: (Int) -> Boolean): Int =
         ahead.takeWhile(isQueued).lastOrNull() ?: current
 

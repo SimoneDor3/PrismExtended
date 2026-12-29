@@ -11,13 +11,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -33,8 +30,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -50,7 +45,6 @@ import com.prism.music.data.prefs.ImmersiveArt
 import com.prism.music.data.prefs.ImmersiveLyrics
 import com.prism.music.data.prefs.LockLayout
 import com.prism.music.data.prefs.LockPaused
-import com.prism.music.data.prefs.LyricsAlign
 import com.prism.music.data.prefs.LyricsBackground
 import com.prism.music.data.prefs.MenuAction
 import com.prism.music.data.prefs.PanelPlayer
@@ -71,8 +65,6 @@ import com.prism.music.data.prefs.VisualizerStyle
 import com.prism.music.data.prefs.VolumeControl
 import com.prism.music.data.prefs.shows
 import com.prism.music.tr
-import com.prism.music.ui.components.KeepUpwardScroll
-import com.prism.music.ui.components.PrismSheet
 import com.prism.music.ui.screens.LookTheme
 import com.prism.music.ui.screens.MiniPlayerScreen
 import com.prism.music.ui.screens.PreviewPhone
@@ -153,23 +145,31 @@ internal fun canvasPlaceWords(fills: Boolean): String = if (fills) tr(R.string.f
 internal fun canvasBothWords(videoFirst: Boolean): String = if (videoFirst) tr(R.string.music_video_3) else tr(R.string.animated_cover)
 
 /**
- * The Canvas row's line: Off while its switch is off, else where it shows; #550 (1.8.8.5): and "Still in battery saver"
- * while battery saver is on ([powerSave]) and is what holds it ("Move in battery saver" off).
+ * The Canvas row's line: Off while its switch is off, else where it shows; I367: names Reduce motion while it holds
+ * Canvas still, and #550 (1.8.8.5): "Still in battery saver" while battery saver is on ([powerSave]) and holds it
+ * ("Move in battery saver" off).
  */
 internal fun canvasWords(s: AppSettings, powerSave: Boolean = false): String {
     if (!CanvasKinds.shown(s).videos) return tr(R.string.off)
     val place = canvasPlaceWords(s.behavior.canvas.fillsBackground)
-    return if (com.prism.music.ui.player.heldBySaver(powerSave, s.behavior.canvas.movesInSaver)) "$place · ${tr(R.string.canvas_still_in_saver)}" else place
+    return when {
+        s.reduceMotion -> "$place · ${tr(R.string.reduce_motion_is_on_so_it)}"
+        com.prism.music.ui.player.heldBySaver(powerSave, s.behavior.canvas.movesInSaver) -> "$place · ${tr(R.string.canvas_still_in_saver)}"
+        else -> place
+    }
 }
 
-/** #550: the Animated covers row's line while battery saver holds them still (null otherwise: the row says nothing). */
-internal fun animatedCoversHeldWords(s: AppSettings, powerSave: Boolean): String? =
-    if (CanvasKinds.shown(s).covers && com.prism.music.ui.player.heldBySaver(powerSave, s.behavior.canvas.movesInSaver)) tr(R.string.canvas_still_in_saver) else null
+/** #550, I367: the Animated covers row's line while Reduce motion or battery saver holds them still (null otherwise). */
+internal fun animatedCoversHeldWords(s: AppSettings, powerSave: Boolean): String? = when {
+    !CanvasKinds.shown(s).covers -> null
+    s.reduceMotion -> tr(R.string.reduce_motion_is_on_so_it)
+    com.prism.music.ui.player.heldBySaver(powerSave, s.behavior.canvas.movesInSaver) -> tr(R.string.canvas_still_in_saver)
+    else -> null
+}
 
 /**
- * Hide controls over videos + Video buttons wait for a tap. Stored: (controlsHide, buttonsHide). The plan names three
- * values; the fourth combination (the buttons wait, the controls stay) is [BUTTONS_WAIT], which is only offered while
- * it's the one stored ([choices]), so it stays as it is and is said in words, without a new stored flag.
+ * Hide controls over videos + Video buttons wait for a tap. Stored: (controlsHide, buttonsHide), so four choices; in
+ * the fourth ([BUTTONS_WAIT], #854) only the video's buttons wait and the controls stay.
  */
 enum class VideoControls(val controlsHide: Boolean, val buttonsHide: Boolean) {
     ALWAYS(false, false), HIDE_CONTROLS(true, false), HIDE_CONTROLS_AND_BUTTONS(true, true), BUTTONS_WAIT(false, true);
@@ -186,9 +186,6 @@ enum class VideoControls(val controlsHide: Boolean, val buttonsHide: Boolean) {
 
     companion object {
         fun toMerged(stored: Pair<Boolean, Boolean>): VideoControls = entries.first { it.controlsHide == stored.first && it.buttonsHide == stored.second }
-
-        /** What the sheet offers: the plan's three, and the fourth only while it's the stored one. */
-        fun choices(now: VideoControls): List<VideoControls> = listOf(ALWAYS, HIDE_CONTROLS, HIDE_CONTROLS_AND_BUTTONS) + listOfNotNull(BUTTONS_WAIT.takeIf { now == it })
     }
 }
 
@@ -230,19 +227,6 @@ enum class PanelChip {
     }
 }
 
-/**
- * Line on the player + Up to two lines as one pick (plan §2.5). Stored: (align, twoLines). The ledger gives this row to
- * Lyrics & Sing → Style, so the Player page draws no row for it; the mapping is here for whichever page does.
- */
-data class LineOnPlayer(val align: LyricsAlign, val lines: Int) {
-    fun toStored(): Pair<LyricsAlign, Boolean> = align to (lines == 2)
-
-    companion object {
-        val all: List<LineOnPlayer> = LyricsAlign.entries.flatMap { a -> listOf(LineOnPlayer(a, 1), LineOnPlayer(a, 2)) }
-        fun toMerged(stored: Pair<LyricsAlign, Boolean>): LineOnPlayer = LineOnPlayer(stored.first, if (stored.second) 2 else 1)
-    }
-}
-
 // ---------------------------------------------------------------------------- The page's settings
 
 /** The page's groups (their titles are the page's `group(...)` titles and the search lines' groups). */
@@ -275,7 +259,7 @@ internal class PlayerSetting<T>(
     fun reset(prefs: SettingsRepository, s: AppSettings) = set(prefs, get(s.asItComes()))
 }
 
-private fun onOff(v: Boolean) = if (v) tr(R.string.on_2) else tr(R.string.off)
+private fun onOff(v: Boolean) = ListeningResets.onOff(v)
 internal fun percent(v: Float) = "${(v * 100).roundToInt()}%"
 
 /** The parts of the player hidden now, as the row says them ("Hidden: Volume"). */
@@ -405,12 +389,17 @@ internal val playerSettings: List<PlayerSetting<*>> by lazy {
         flag(listOf("canvas_lyrics"), g.cover, R.string.canvas_lyrics, { it.behavior.canvas.lyrics }, canvasSheet) { p, v -> p.setCanvasLyrics(v) },
         // 1.8.8.5 (#550): Canvas and animated covers moving in battery saver.
         flag(listOf("canvas_moves_in_saver"), g.cover, R.string.canvas_moves_in_saver, { it.behavior.canvas.movesInSaver }, canvasSheet) { p, v -> p.setCanvasMovesInSaver(v) },
+        flag(listOf("canvas_moves_warm"), g.cover, R.string.canvas_moves_warm, { it.behavior.canvas.movesWarm }, canvasSheet) { p, v -> p.setCanvasMovesWarm(v) },
         // On it
         ps(
             listOf("player_hidden_parts", "player_handle", "show_playing_from", "lyrics_on_player", "show_quality", "best_part_button", "player_shuffle_repeat", "hide_volume_bar", "show_output_device", "player_nav_band", "crossfade_mark", "blend_covers"),
             g.onIt, R.string.what_s_on_the_player,
             { s -> PlayerPart.entries.filter { !s.shows(it) }.toSet() }, { h -> if (h.isEmpty()) tr(R.string.settings_player_all_shown) else tr(R.string.hidden_s, h.joinToString(", ") { it.label }) },
         ) { p, v -> PlayerPart.entries.forEach { part -> p.setPartShown(part, part !in v) } },
+        ps(
+            listOf("output_icon"), g.onIt, R.string.output_as,
+            { it.view.outputIcon }, { if (it) tr(R.string.output_as_icon) else tr(R.string.name) }, tr(R.string.what_s_on_the_player),
+        ) { p, v -> p.setOutputIcon(v) },
         flag(
             listOf("show_playing_from_playlist"), g.onIt, R.string.show_playing_from_playlist,
             { it.player.showPlayingFromPlaylist }, tr(R.string.what_s_on_the_player),
@@ -501,7 +490,7 @@ internal fun resetPlayerPage(prefs: SettingsRepository, s: AppSettings) {
 
 /**
  * A Link row that opens a sheet of its own: the kit's [RowsSheet] titled [sheetTitle]. [sheetTitle] null: the content
- * brings its own heading ([UntitledSheet]).
+ * brings its own heading (the sheet then has no title).
  */
 @Composable
 internal fun SheetRow(
@@ -517,27 +506,7 @@ internal fun SheetRow(
     var open by rememberSaveable(title, "player-sheet") { mutableStateOf(false) }
     LinkRow(title, modifier = modifier, value = value, icon = icon, info = info, changed = changed) { open = true }
     if (open) {
-        if (sheetTitle != null) RowsSheet(sheetTitle, { open = false }, info, content)
-        else UntitledSheet({ open = false }, content)
-    }
-}
-
-/**
- * [RowsSheet] without its title, for an editor that heads itself (`RowButtons`: its "Buttons in the row" label carries
- * its own ⓘ). Kit gap: [RowsSheet] always draws a title. The same grab handle, height, scrolling and tag as the kit's.
- */
-@Composable
-private fun UntitledSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    PrismSheet(onDismiss, containerColor = scheme.surfaceContainerLow, contentColor = scheme.onSurface, dragHandle = null) { _ ->
-        Box(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 12.dp), contentAlignment = Alignment.Center) {
-            Box(Modifier.size(40.dp, 4.dp).clip(CircleShape).background(scheme.onSurface.copy(alpha = 0.3f)))
-        }
-        Column(
-            Modifier.fillMaxWidth().heightIn(max = LocalConfiguration.current.screenHeightDp.dp * 0.85f).testTag(SettingsTags.SHEET)
-                .nestedScroll(KeepUpwardScroll).verticalScroll(rememberScrollState()).padding(bottom = 22.dp),
-            content = content,
-        )
+        RowsSheet(sheetTitle, { open = false }, info, content)
     }
 }
 

@@ -54,7 +54,7 @@ class PerformanceModeSceneTest {
         val mode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT
         repo.setThemeMode(mode); repo.now { it.themeMode == mode }
         repo.setVisualizer(VisualizerStyle.BARS); repo.now { it.visualizer == VisualizerStyle.BARS }
-        repo.setPlayerBackground(PlayerBackground.MESH); repo.setMeshSpeed(1.5f); repo.now { it.meshSpeed == 1.5f && it.player.background == PlayerBackground.MESH }
+        repo.setPlayerBackground(PlayerBackground.MESH); repo.setMeshSpeed(1f); repo.now { it.meshSpeed == 1f && it.player.background == PlayerBackground.MESH }
         repo.setBackdropMotion(true); repo.now { it.backdropMotion }
         repo.setFrostedGlass(true); repo.now { it.frostedGlass }
         keeps.forEach { repo.setPerformanceKeeps(it, true) }

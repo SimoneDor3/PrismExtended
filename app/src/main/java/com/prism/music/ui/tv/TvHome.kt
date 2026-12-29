@@ -61,14 +61,16 @@ fun Modifier.tvBackdrop(accent: Color?, base: Color): Modifier = drawBehind {
 @Composable
 fun TvHomeScreen(
     greeting: String,
-    now: TvNow?,
+    /** A song is there, so there's a hero. */
+    playing: Boolean,
+    /** It, with its progress: read by the hero alone, since the progress moves twice a second. */
+    now: @Composable () -> TvNow?,
     shelves: List<TvShelf>,
     onPlayPause: () -> Unit,
     onOpenPlayer: () -> Unit,
     onOpenLyrics: () -> Unit,
     onItem: (row: Int, index: Int) -> Unit,
     modifier: Modifier = Modifier,
-    accent: Color? = null,
     banner: (@Composable () -> Unit)? = null,
     onSearch: (() -> Unit)? = null,
     /** Where the now-playing hero sits among [shelves] (0: on top, as it comes); -1: hidden (Customize Home). */
@@ -77,7 +79,7 @@ fun TvHomeScreen(
     onCustomize: (() -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val heroShown = now != null && heroAt >= 0
+    val heroShown = playing && heroAt >= 0
     val heroIndex = if (heroShown) heroAt.coerceIn(0, shelves.size) else -1
     // Search stands in while Home loads; if it had focus when the song or the rows come (it goes), focus goes to their
     // first item as on opening Home, not to the side navigation.
@@ -104,7 +106,7 @@ fun TvHomeScreen(
         // Focus opens on Home's first thing: the hero's "Now playing" when it's on top, else the first row's first card.
         val hero: @Composable () -> Unit = {
             Box(Modifier.padding(horizontal = 48.dp).testTag("$TAG_HOME/hero")) {
-                if (now != null) TvNowHero(now, onPlayPause, onOpenPlayer, onOpenLyrics, entry = heroIndex == 0)
+                now()?.let { TvNowHero(it, onPlayPause, onOpenPlayer, onOpenLyrics, entry = heroIndex == 0) }
             }
         }
         if (!heroShown) item {

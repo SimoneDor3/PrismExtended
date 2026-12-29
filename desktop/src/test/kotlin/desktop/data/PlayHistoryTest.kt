@@ -99,6 +99,21 @@ class PlayHistoryTest {
         assertEquals(11_000L, plays().single().playedMs)
     }
 
+    /** The computer slept with a song on: the night isn't time heard. */
+    @Test
+    fun aNightAsleepIsNotTimeHeard() {
+        open()
+        history.onState(state(0))
+        pass(60_000)
+        history.onState(state(0, positionMs = 60_000))
+        pass(8 * 3_600_000L)
+        history.onState(state(0, positionMs = 60_200))
+        history.onState(state(1))
+        history.awaitWrites()
+        val ms = plays().single().playedMs
+        assertTrue("no more than the song's length for the night: $ms", ms in 60_000L..260_000L)
+    }
+
     @Test
     fun thePlayCountSettingAndPausingHistoryAreFollowed() {
         open()

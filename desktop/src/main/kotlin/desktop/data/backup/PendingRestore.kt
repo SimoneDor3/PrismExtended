@@ -34,7 +34,8 @@ object PendingRestore {
     const val SYNC_DIR = "sync"
     private const val JOURNAL = "journal.txt"
     private const val DONE = "DONE"
-    private val DB_FILES = listOf("prism.db", "prism.db-wal", "prism.db-shm", "prism.db-journal")
+    private const val LIVE_DB = "prism.db"
+    private val DB_FILES = listOf(LIVE_DB, "prism.db-wal", "prism.db-shm", "prism.db-journal")
 
     sealed interface Result {
         /** No restore was waiting. */
@@ -61,7 +62,9 @@ object PendingRestore {
         val pending = File(dataDir, BackupRestore.PENDING)
         // A restore cut short (the computer stopped half way): finished if it got to the end, else undone.
         if (File(previous, JOURNAL).isFile) {
-            val finished = recover(dataDir, previous, keepIn)
+            // Never an exception out of here: Prism would then not start at all.
+            val finished = runCatching { recover(dataDir, previous, keepIn) }
+                .onFailure { System.err.println("restore: couldn't undo the one cut short: $it") }.getOrDefault(false)
             pending.deleteRecursively()
             return if (finished) Result.Nothing else Result.Failed("a restore was cut short and undone")
         }
@@ -75,17 +78,23 @@ object PendingRestore {
             pending.deleteRecursively()
             return Result.Failed("the waiting restore didn't read")
         }
-        val values = File(pending, PhoneBackup.SETTINGS_ENTRY).takeIf { it.isFile }?.let { JSON.decodeFromString(VALUES, it.readText()) }.orEmpty()
+        val values = runCatching {
+            File(pending, PhoneBackup.SETTINGS_ENTRY).takeIf { it.isFile }?.let { JSON.decodeFromString(VALUES, it.readText()) }.orEmpty()
+        }.getOrElse {
+            pending.deleteRecursively()
+            return Result.Failed("the waiting restore's settings didn't read")
+        }
         val journal = Journal(previous)
         try {
             put(dataDir, pending, staged, journal, values)
             journal.write(DONE)
         } catch (e: Throwable) {
             if (cutOff) throw e
-            runCatching { undo(dataDir, previous) }.onFailure { e.addSuppressed(it) }
-            previous.deleteRecursively()
+            // What couldn't be put back stays in [PREVIOUS] with its journal, for the next start.
+            val undone = runCatching { undo(dataDir, previous) }.onFailure { e.addSuppressed(it) }.getOrDefault(false)
+            if (undone) previous.deleteRecursively()
             pending.deleteRecursively()
-            System.err.println("restore not put in place, nothing changed: $e")
+            System.err.println("restore not put in place, ${if (undone) "nothing changed" else "not all undone yet"}: $e")
             return Result.Failed(e.message ?: e.toString())
         }
         finish(previous, keepIn)
@@ -126,7 +135,10 @@ object PendingRestore {
 
         // The desktop's preference files of the parts: out with this computer's, in with the backup's.
         onStep("prefs")
-        for ((dir, name, _) in DesktopBackup.prefsFiles(dataDir)) if (PhoneParts.prefsPart(name) in parts) journal.moveOut(dataDir, "$dir/$name.json")
+        // (A phone's backup never holds the desktop's own ones, such as the music folders: those stay.)
+        for ((dir, name, _) in DesktopBackup.prefsFiles(dataDir)) {
+            if (PhoneParts.prefsPart(name) in parts && (staged.desktopMade || name in DesktopParts.PREFS_HOME)) journal.moveOut(dataDir, "$dir/$name.json")
+        }
         DesktopBackup.filesUnder(File(pending, "prefs")).forEach { (rel, f) -> journal.putIn(f, dataDir, rel.removePrefix("/")) }
 
         // The desktop's own files: only a backup made on a computer has them.
@@ -194,35 +206,82 @@ object PendingRestore {
             finish(previous, keepIn)
             true
         } else {
-            undo(dataDir, previous)
-            previous.deleteRecursively()
+            if (undo(dataDir, previous)) previous.deleteRecursively()
             false
         }
     }
 
-    /** Every move in [previous]'s journal undone, last first: what came in goes, what went out comes back. */
-    private fun undo(dataDir: File, previous: File) {
+    /**
+     * Every move in [previous]'s journal undone, last first: what came in goes, what went out comes back. A file that is
+     * held by another program doesn't stop the rest: true when all of it is undone, else the journal is left with only
+     * the lines still to undo, so the next start doesn't touch what is already back (or made since).
+     */
+    private fun undo(dataDir: File, previous: File): Boolean {
         val journal = File(previous, JOURNAL)
-        if (!journal.isFile) return
-        for (line in journal.readLines().asReversed()) {
+        if (!journal.isFile) return true
+        // A last line cut short was written for a move that wasn't made.
+        val lines = journal.readText().substringBeforeLast('\n', "").lines()
+        val files = File(previous, "files")
+        val (dbLines, others) = lines.partition { it.substringAfter(' ', "") in DB_FILES }
+        val left = HashSet<String>()
+        for (line in others.asReversed()) {
             val rel = line.substringAfter(' ', "")
             if (rel.isEmpty() && line != "SETTINGS") continue
             val liveFile = File(dataDir, rel)
-            when (line.substringBefore(' ')) {
-                "SETTINGS" -> {
-                    val before = File(previous, SETTINGS_BEFORE).takeIf { it.isFile }?.let { JSON.decodeFromString(VALUES, it.readText()) }
-                    if (before != null) runBlocking { replaceSettings(DesktopDataStores.forFile(DesktopSettings.file(dataDir)), before) }
-                }
-                "IN" -> if (liveFile.exists() && !liveFile.deleteRecursively()) error("couldn't take $rel back out")
-                "OUT" -> {
-                    val kept = File(File(previous, "files"), rel)
-                    if (kept.exists()) {
-                        liveFile.parentFile?.mkdirs()
-                        Files.move(kept.toPath(), liveFile.toPath(), StandardCopyOption.ATOMIC_MOVE)
+            val kept = File(files, rel)
+            runCatching {
+                when (line.substringBefore(' ')) {
+                    "SETTINGS" -> {
+                        val before = File(previous, SETTINGS_BEFORE).takeIf { it.isFile }?.let { JSON.decodeFromString(VALUES, it.readText()) }
+                        if (before != null) runBlocking { replaceSettings(DesktopDataStores.forFile(DesktopSettings.file(dataDir)), before) }
                     }
+                    // Its old file no longer kept: an undo cut short put that one back already, and it stays.
+                    "IN" -> if (kept.exists() || "OUT $rel" !in lines) takeOut(liveFile, rel)
+                    "OUT" -> if (kept.exists()) { putBack(kept, liveFile); left -= "IN $rel" }
                 }
-            }
+            }.onFailure { System.err.println("restore: couldn't undo \"$line\" yet: $it"); left += line }
         }
+        runCatching { undoDatabase(dataDir, files, dbLines) }
+            .onFailure { System.err.println("restore: couldn't put the database back yet: $it"); left += dbLines; left += "IN $LIVE_DB" }
+        if (left.isEmpty()) return true
+        // (IN after its OUT: they are undone from the last line up.)
+        val still = lines.filter { it in left } + (left - lines.toSet())
+        runCatching { desktop.data.writeWhole(journal, still.joinToString("") { it + "\n" }) }
+            .onFailure { System.err.println("restore: couldn't shorten the journal: $it") }
+        return false
+    }
+
+    /**
+     * The database's part of [undo], all of it or none: its log belongs to it alone, so a log never comes back beside
+     * another database. The old database comes back last; once it's no longer in [files], this part is done.
+     */
+    private fun undoDatabase(dataDir: File, files: File, lines: List<String>) {
+        val out = DB_FILES.filter { "OUT $it" in lines }
+        if (LIVE_DB in out && !File(files, LIVE_DB).exists()) return
+        // The restored database and the log it may have made; not one of the old ones that is back already.
+        if ("IN $LIVE_DB" in lines) DB_FILES.filter { it !in out || File(files, it).exists() }.forEach { takeOut(File(dataDir, it), it) }
+        val back = ArrayList<String>()
+        try {
+            for (rel in out.asReversed()) {
+                if (!File(files, rel).exists()) continue
+                putBack(File(files, rel), File(dataDir, rel))
+                back += rel
+            }
+        } catch (e: Exception) {
+            back.forEach { rel -> runCatching { putBack(File(dataDir, rel), File(files, rel)) } }
+            throw e
+        }
+    }
+
+    private fun takeOut(liveFile: File, rel: String) {
+        if (liveFile.exists() && !liveFile.deleteRecursively()) error("couldn't take $rel back out")
+    }
+
+    private fun putBack(kept: File, liveFile: File) {
+        liveFile.parentFile?.mkdirs()
+        // A folder isn't replaced by a move, as a file is.
+        if (liveFile.isDirectory) takeOut(liveFile, liveFile.name)
+        Files.move(kept.toPath(), liveFile.toPath(), StandardCopyOption.ATOMIC_MOVE)
     }
 
     /** After a restore that worked: the database it replaced is kept in [keepIn]; the rest of [previous] goes. */

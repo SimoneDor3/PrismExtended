@@ -8,10 +8,12 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.test.core.app.ApplicationProvider
+import com.prism.music.data.model.Song
 import com.prism.music.playback.BlendMark
 import com.prism.music.playback.MixEngine
 import com.prism.music.playback.MixState
 import com.prism.music.playback.Tempo
+import com.prism.music.playback.toMediaItem
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -42,7 +44,7 @@ class MixSeekTest {
 
     private val songMs = 200_000L
     private val song = item("ending")
-    private val next = item("next")
+    private var next = item("next")
 
     // What the player says.
     private var positionMs = 0L
@@ -123,6 +125,21 @@ class MixSeekTest {
         assertEquals(0, tails)
         at(185_000)
         assertEquals(BlendMark("ending", 194_000, 6_000), state.mark.value)
+        assertEquals(1, tails)
+    }
+
+    /**
+     * 1.9.1 audit: a song waiting in the queue has no length of its own on its item, only the one its song is listed with.
+     * Taken for endless, a 12 s interlude was blended into for 6 s and spent half its length coming up.
+     */
+    @Test
+    fun aShortNextSongGetsAShortBlendByItsListedLength() {
+        next = Song(id = "next", title = "Interlude", durationSec = 12).toMediaItem()
+        assertNull(next.mediaMetadata.durationMs)
+        at(100_000)
+        assertEquals(BlendMark("ending", 196_000, 4_000), state.mark.value)
+        at(187_000)
+        assertEquals(BlendMark("ending", 196_000, 4_000), state.mark.value)
         assertEquals(1, tails)
     }
 

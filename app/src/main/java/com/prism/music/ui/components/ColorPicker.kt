@@ -14,6 +14,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -27,7 +28,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -68,6 +68,7 @@ import com.prism.music.data.model.hiRes
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -168,7 +169,7 @@ fun ColorPickerSheet(
 
             Segmented(listOf(0, 1), mode, { if (it == 0) tr(R.string.wheel) else tr(R.string.values) }, Modifier.fillMaxWidth()) { mode = it }
             if (mode == 0) ColorWheel(hue, sat, value, Modifier.fillMaxWidth().padding(horizontal = 12.dp)) { h, s, v -> hue = h; sat = s; value = v }
-            else ColorValues(color, hue) { set(it) }
+            else ColorValues(color, hue, { hue = it }) { set(it) }
 
             HexField(color) { set(it) }
 
@@ -259,7 +260,7 @@ fun ColorWheel(hue: Float, sat: Float, value: Float, modifier: Modifier = Modifi
 
 /** Exact values: red, green and blue (0–255), then hue (°), saturation and lightness (%), each on its own gradient. */
 @Composable
-private fun ColorValues(color: Int, hue: Float, onChange: (Int) -> Unit) {
+internal fun ColorValues(color: Int, hue: Float, onHue: (Float) -> Unit, onChange: (Int) -> Unit) {
     val r = ColorMath.red(color); val g = ColorMath.green(color); val b = ColorMath.blue(color)
     val hsl = ColorMath.toHsl(color).also { if (it[1] < 0.001f) it[0] = hue }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -268,7 +269,8 @@ private fun ColorValues(color: Int, hue: Float, onChange: (Int) -> Unit) {
         Channel("B", b / 255f, "$b", Brush.horizontalGradient(listOf(Color(ColorMath.argb(255, r, g, 0)), Color(ColorMath.argb(255, r, g, 255))))) { onChange(ColorMath.argb(255, r, g, (it * 255).roundToInt())) }
         Spacer(Modifier.height(6.dp))
         Channel("H", hsl[0] / 360f, "${hsl[0].roundToInt()}°", Brush.horizontalGradient((0..6).map { Color(ColorMath.fromHsl(it * 60f, hsl[1].coerceAtLeast(0.5f), 0.5f)) })) {
-            onChange(ColorMath.fromHsl(it * 359.9f, hsl[1], hsl[2]))
+            // A gray is the same at every hue, so its color can't carry the new one: the kept hue takes it.
+            if (hsl[1] < 0.001f) onHue(it * 359.9f) else onChange(ColorMath.fromHsl(it * 359.9f, hsl[1], hsl[2]))
         }
         Channel("S", hsl[1], "${(hsl[1] * 100).roundToInt()}%", Brush.horizontalGradient(listOf(Color(ColorMath.fromHsl(hsl[0], 0f, hsl[2])), Color(ColorMath.fromHsl(hsl[0], 1f, hsl[2]))))) {
             onChange(ColorMath.fromHsl(hsl[0], it, hsl[2]))
@@ -291,11 +293,12 @@ private fun Channel(name: String, fraction: Float, value: String, track: Brush, 
                 .semantics { contentDescription = "$name $value" }
                 .pointerInput(Unit) { detectTapGestures { change((it.x / width).coerceIn(0f, 1f)) } }
                 .pointerInput(Unit) { detectDragGestures { ch, _ -> change((ch.position.x / width).coerceIn(0f, 1f)) } },
-            contentAlignment = Alignment.CenterStart,
+            // Absolute: the gradient and the touches count from the left in every language, so the knob does too.
+            contentAlignment = androidx.compose.ui.AbsoluteAlignment.CenterLeft,
         ) {
             Box(Modifier.fillMaxWidth().height(14.dp).clip(CircleShape).background(track).border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f), CircleShape))
             val x = with(LocalDensity.current) { (fraction.coerceIn(0f, 1f) * width).toDp() - 11.dp }
-            Box(Modifier.offset(x = x).size(22.dp).clip(CircleShape).background(Color.White).border(1.dp, Color.Black.copy(alpha = 0.2f), CircleShape))
+            Box(Modifier.absoluteOffset(x = x).testTag("knob:$name").size(22.dp).clip(CircleShape).background(Color.White).border(1.dp, Color.Black.copy(alpha = 0.2f), CircleShape))
         }
         Text(value, Modifier.width(52.dp).padding(start = 10.dp), style = MaterialTheme.typography.labelLarge)
     }
@@ -344,11 +347,14 @@ private fun Eyedropper(onColor: (Int) -> Unit) {
         val url = song?.thumbnail ?: run { value = emptyList(); return@produceState }
         value = withContext(Dispatchers.Default) { runCatching { paletteOf(loadBitmap(context, hiRes(url, 320) ?: url, 160)) }.getOrNull().orEmpty() }
     }
-    val wallpaper = remember {
-        if (Build.VERSION.SDK_INT < 27) emptyList() else runCatching {
-            android.app.WallpaperManager.getInstance(context).getWallpaperColors(android.app.WallpaperManager.FLAG_SYSTEM)
-                ?.let { w -> listOfNotNull(w.primaryColor, w.secondaryColor, w.tertiaryColor).map { it.toArgb() } }
-        }.getOrNull().orEmpty()
+    // A call to another process: off the main thread, the row appears once it answers.
+    val wallpaper by produceState(emptyList<Int>()) {
+        if (Build.VERSION.SDK_INT >= 27) value = withContext(Dispatchers.IO) {
+            runCatching {
+                android.app.WallpaperManager.getInstance(context).getWallpaperColors(android.app.WallpaperManager.FLAG_SYSTEM)
+                    ?.let { w -> listOfNotNull(w.primaryColor, w.secondaryColor, w.tertiaryColor).map { it.toArgb() } }
+            }.getOrNull().orEmpty()
+        }
     }
     var photo by remember { mutableStateOf<Bitmap?>(null) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -472,7 +478,7 @@ private fun PhotoDropper(bitmap: Bitmap, onDismiss: () -> Unit, onPick: (Int) ->
                     val half = with(d) { (size / 2).roundToPx() }
                     // Above the finger, so it isn't hidden under it.
                     Box(
-                        Modifier.offset { IntOffset(p.x.roundToInt() - half, p.y.roundToInt() - half * 3) }.size(size)
+                        Modifier.absoluteOffset { IntOffset(p.x.roundToInt() - half, p.y.roundToInt() - half * 3) }.size(size)
                             .clip(CircleShape).background(Color(under)).border(3.dp, Color.White, CircleShape),
                     )
                 }

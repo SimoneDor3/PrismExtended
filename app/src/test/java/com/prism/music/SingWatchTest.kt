@@ -74,12 +74,12 @@ class SingWatchTest {
     @Test fun theSongCacheNeverJoinsTwoFormats() {
         val opus = CachedFormat(251, 4_000_000)
         // Nothing cached yet: any format.
-        assertTrue(AppContainer.mayAddFormat(before = null, now = opus, cached = false))
-        assertTrue(AppContainer.mayAddFormat(before = CachedFormat(140, 5_000_000), now = opus, cached = false))
+        assertTrue(CachedFormat.mayAdd(before = null, now = opus, saved = false))
+        assertTrue(CachedFormat.mayAdd(before = CachedFormat(140, 5_000_000), now = opus, saved = false))
         // The same format (and file) as what's there: added to.
-        assertTrue(AppContainer.mayAddFormat(before = CachedFormat(251, 4_000_000), now = opus, cached = true))
+        assertTrue(CachedFormat.mayAdd(before = CachedFormat(251, 4_000_000), now = opus, saved = true))
         // Another format, or one never recorded: left alone.
-        assertFalse(AppContainer.mayAddFormat(before = CachedFormat(140, 5_000_000), now = opus, cached = true))
-        assertFalse(AppContainer.mayAddFormat(before = null, now = opus, cached = true))
+        assertFalse(CachedFormat.mayAdd(before = CachedFormat(140, 5_000_000), now = opus, saved = true))
+        assertFalse(CachedFormat.mayAdd(before = null, now = opus, saved = true))
     }
 }

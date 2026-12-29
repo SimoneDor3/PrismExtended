@@ -376,6 +376,28 @@ class DesktopSpotifyWebTest {
         assertNull(store().sessionToken())
     }
 
+    /** Disconnecting while the playlists are being read, just as that run fetches a new token. */
+    @Test fun disconnectingDuringARefreshLeavesNothing() = runBlocking<Unit> {
+        val s = signedIn()
+        s.setPlaylists(true).join()
+        until("in") { s.shown.value.size == 1 }
+        // Its token ran out: the next read fetches one, and is held there.
+        now += 2 * 3_600_000L
+        val held = playerLoads.get() + 1
+        holdPlayer = held
+        val refresh = s.refreshNow()
+        until("fetching its token") { playerLoads.get() == held }
+        val gone = scope.launch(Dispatchers.IO) { s.disconnect(clientIdToo = false) }
+        delay(200)
+        release.countDown()
+        gone.join()
+        refresh.join()
+        assertEquals(DesktopSpotify.Connection.None, s.connection.value)
+        assertFalse(jarFile.exists())
+        assertFalse(store().sessionOn)
+        assertNull(store().sessionToken())
+    }
+
     /** Ended web session, then the own developer app: the session's marks, cookies and canvases all go. */
     @Test fun connectingYourOwnAppClearsAnEndedSession() = runBlocking<Unit> {
         val st = store()

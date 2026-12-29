@@ -75,18 +75,23 @@ object OrderedLists {
             val v = values[m.id]?.value
             if (v == null || !same(v, m.value)) edits += Edit(valueKind(entryKind), eid, m.value)
         }
-        for ((id, c) in entries) if (c.value != null && id !in ids) {
+        // An entry without its value is a song still on its way (a page ended between the two): the app never had it, so
+        // its absence there is no removal.
+        for ((id, c) in entries) if (c.value != null && id !in ids && values[id]?.value != null) {
             edits += Edit(entryKind, entryId(listId, id), null)
-            if (values[id]?.value != null) edits += Edit(valueKind(entryKind), entryId(listId, id), null)
+            edits += Edit(valueKind(entryKind), entryId(listId, id), null)
         }
         val out = ArrayList(store.write(edits))
         val now = members(store, entryKind, listId).map { it.id }
         val target = wanted.map { it.id }
-        if (now != target) {
-            val latest = (store.scan(entryKind, "$listId/").map { it.stamp } + listOfNotNull(store.get(orderKind(entryKind), listId)?.stamp)).maxOrNull()
-            out += store.put(orderKind(entryKind), listId, ids(target), after = latest)
-        }
+        if (now != target) out += putOrder(store, entryKind, listId, target)
         out
+    }
+
+    /** The list's order written as [order], newer than everything the list holds. */
+    private fun putOrder(store: SyncStore, entryKind: String, listId: String, order: List<String>): Change {
+        val latest = (store.scan(entryKind, "$listId/").map { it.stamp } + listOfNotNull(store.get(orderKind(entryKind), listId)?.stamp)).maxOrNull()
+        return store.put(orderKind(entryKind), listId, ids(order), after = latest)
     }
 
     /**
@@ -126,8 +131,7 @@ object OrderedLists {
         val out = ArrayList(store.write(edits))
         val common = before.keys.intersect(ids)
         if (base.map { it.id }.filter { it in common } != now.map { it.id }.filter { it in common }) {
-            val latest = (store.scan(entryKind, "$listId/").map { it.stamp } + listOfNotNull(store.get(orderKind(entryKind), listId)?.stamp)).maxOrNull()
-            out += store.put(orderKind(entryKind), listId, ids(now.map { it.id }), after = latest)
+            out += putOrder(store, entryKind, listId, now.map { it.id })
         }
         out
     }

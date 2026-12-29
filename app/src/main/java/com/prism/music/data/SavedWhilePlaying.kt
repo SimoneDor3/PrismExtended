@@ -35,6 +35,9 @@ object SavedWhilePlaying {
         (whole + picks.filterValues { it in whole }.keys)
             .filterTo(LinkedHashSet()) { (picks[it] ?: it) in whole && !it.startsWith(Song.LOCAL_PREFIX) && !it.startsWith(Song.RSS_PREFIX) }
 
+    /** What of [ids] the page lists: not what Downloads lists already, nor songs marked Not for me (I402). */
+    fun shown(ids: Set<String>, downloaded: (String) -> Boolean, notForMe: Set<String>): List<String> = ids.filterNot { downloaded(it) || it in notForMe }
+
     /** What [scan] finds; nothing when it fails. Leaving the page isn't failing: that says nothing yet. */
     suspend fun orNone(scan: suspend () -> List<Song>): List<Song> = try {
         scan()
@@ -43,10 +46,20 @@ object SavedWhilePlaying {
         emptyList()
     }
 
-    /** Most recently played first, without what Downloads lists already or what Prism has no name for. Off the main thread. */
+    /**
+     * Lets go of [id]'s bytes (the recording's that plays for it, [picks]), so it's saved again only by playing again. A
+     * song whose bytes are under another's name (a version picked) goes with it. Off the main thread. A file the phone won't
+     * let go of stays, and the song with it.
+     */
+    suspend fun remove(cache: Cache, picks: Map<String, String>, id: String) = withContext(Dispatchers.IO) {
+        runCatching { cache.removeResource(picks[id] ?: id) }
+        Unit
+    }
+
+    /** Most recently played first, without what Downloads lists already, songs marked Not for me (I402), or what Prism has no name for. Off the main thread. */
     suspend fun list(c: AppContainer): List<Song> = withContext(Dispatchers.IO) {
         val whole = wholeKeys(c.playerCache)
-        val ids = songIds(whole, c.versions.picks.value.mapValues { it.value.id }).filterNot { c.downloads.isDownloaded(it) }
+        val ids = songIds(whole, c.versions.picks.value.mapValues { it.value.id }).let { shown(it, c.downloads::isDownloaded, c.library.dislikedIds.value) }
         ids.chunked(500).flatMap { c.db.songs().getAll(it) }
             .sortedWith(compareByDescending<com.prism.music.data.db.SongEntity> { it.lastPlayed }.thenBy { it.title.lowercase() })
             .map { it.toSong() }

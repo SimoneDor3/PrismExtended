@@ -1,6 +1,11 @@
 package desktop.ui.components
 
 import org.jetbrains.skia.Bitmap
+import org.jetbrains.skia.ColorAlphaType
+import org.jetbrains.skia.ColorType
+import org.jetbrains.skia.ImageInfo
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import org.jetbrains.skia.Rect
 import org.jetbrains.skia.Surface
 import org.jetbrains.skia.Image
@@ -22,8 +27,10 @@ object VideoCovers {
         if (w < 8 || h < 8) return image
         val bitmap = Bitmap.makeFromImage(image)
         try {
+            // One read of the whole frame; BGRA bytes read little-endian are the ARGB ints [content] takes.
+            val bytes = bitmap.readPixels(ImageInfo(w, h, ColorType.BGRA_8888, ColorAlphaType.UNPREMUL), w * 4, 0, 0) ?: return image
             val pixels = IntArray(w * h)
-            for (y in 0 until h) for (x in 0 until w) pixels[y * w + x] = bitmap.getColor(x, y)
+            ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asIntBuffer().get(pixels)
             val (l, t, r, b) = content(pixels, w, h)
             if (l == 0 && t == 0 && r == w && b == h) return image
             val surface = Surface.makeRasterN32Premul(r - l, b - t)

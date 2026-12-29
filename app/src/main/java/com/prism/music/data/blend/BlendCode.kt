@@ -105,9 +105,10 @@ object BlendCode {
         val sb = StringBuilder()
         sb.append("1").append(LINE).append(clean(c.who)).append(LINE).append(clean(c.name)).append(LINE)
         sb.append(c.genres.entries.joinToString(FIELD.toString()) { "${clean(it.key)}=${it.value.coerceIn(0, 100)}" }).append(LINE)
+        // By place in the list, not by how many names there are: two spellings of one artist share a key.
         val artistIndex = HashMap<String, Int>()
+        c.artists.forEachIndexed { i, a -> artistIndex.putIfAbsent(a.key, i) }
         sb.append(c.artists.joinToString(FIELD.toString()) { a ->
-            artistIndex[a.key] = artistIndex.size
             "${shortId(a.id)}$FIELD${clean(a.name)}$FIELD${a.weight.coerceIn(1, 99)}"
         }).append(LINE)
         // A song by one of the listed artists names them by their place in the list ("#3"), not again in full.

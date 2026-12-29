@@ -6,8 +6,10 @@ import com.prism.music.sync.control.SyncPeer as Marked
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
@@ -53,8 +55,8 @@ class SyncLinkPhoneTest {
         }
     }
 
-    private fun node(me: String, kind: String, pairings: MemorySyncPairings, net: Net, answer: String, home: MutableStateFlow<SyncHome?> = MutableStateFlow(SyncHome(loopback, 8)), browseAlways: Boolean = true) = SyncNode(
-        { me }, kind, pairings, home, { net.discovery() }, scope, limits, port = 0, allowLoopback = true, browseAlways = browseAlways,
+    private fun node(me: String, kind: String, pairings: MemorySyncPairings, net: Net, answer: String, home: MutableStateFlow<SyncHome?> = MutableStateFlow(SyncHome(loopback, 8)), browseAlways: Boolean = true, addresses: SyncAddressBook = SyncAddressBook.Memory()) = SyncNode(
+        { me }, kind, pairings, home, { net.discovery() }, scope, limits, port = 0, allowLoopback = true, browseAlways = browseAlways, addresses = addresses,
     ).apply { handler = SyncHandler { _, r -> answer.toByteArray() + r } }.also { nodes += it }
 
     private fun marked(peer: String, name: String, key: String) = MemorySyncPairings().apply { pair(peer, key); mark(Marked(peer, name)) }
@@ -110,6 +112,54 @@ class SyncLinkPhoneTest {
         }
         assertTrue(net.ads.any { SyncIds.announces(it.attrs, keyBytes, SyncIds.KIND_PHONE) })
         assertTrue(net.ads.any { SyncIds.announces(it.attrs, keyBytes, SyncIds.KIND_COMPUTER) })
+    }
+
+    /** A device shows itself when it's announced anew: not by the same announcement heard again (mDNS repeats itself), nor by calling in. */
+    @Test fun onlyANewAnnouncementShowsADevice() = runBlocking {
+        val key = LinkKeys.hex(LinkKeys.nonce() + LinkKeys.nonce())
+        val net = Net()
+        val phone = node("phone-1", SyncIds.KIND_PHONE, marked("pc-1", "My PC", key), net, "phone:")
+        val pc = node("pc-1", SyncIds.KIND_COMPUTER, marked("phone-1", "Pixel", key), net, "pc:")
+        val seen = CopyOnWriteArrayList<String?>()
+        scope.launch { pc.seen.collect { seen += it } }
+        assertTrue(until { pc.start(); true })
+        phone.start()
+        assertTrue(until { "phone-1" in seen })
+        val before = seen.size
+        val ad = net.ads.single { a -> SyncIds.announces(a.attrs, LinkKeys.unhex(key)!!, SyncIds.KIND_PHONE) }
+        repeat(5) { net.browsers.forEach { it(ad) } }
+        phone.exchange(phone.peers().value.single(), "hi".toByteArray())
+        Thread.sleep(200)
+        assertEquals(before, seen.size)
+        phone.announceAgain()
+        assertTrue(until { seen.size == before + 1 })
+    }
+
+    /**
+     * The two call each other at the same moment (the live view does, as both apps open): the port this device's own call
+     * found is kept, not written over by the usual one the other's call is taken to come with (1.9.1).
+     */
+    @Test fun callingEachOtherAtOnceKeepsTheRightPort() = runBlocking {
+        val key = LinkKeys.hex(LinkKeys.nonce() + LinkKeys.nonce())
+        val net = Net()
+        val reading = java.util.concurrent.CountDownLatch(1)
+        val book = object : SyncAddressBook {
+            val kept = SyncAddressBook.Memory()
+            override fun get(device: String) = kept.get(device).also {
+                // The computer's call is being noted, and takes its time, as the phone's own call gets through.
+                if (reading.count > 0) { reading.countDown(); Thread.sleep(600) }
+            }
+            override fun put(device: String, at: InetSocketAddress) = kept.put(device, at)
+        }
+        val phone = node("phone-1", SyncIds.KIND_PHONE, marked("pc-1", "My PC", key), net, "phone:", addresses = book)
+        val pc = node("pc-1", SyncIds.KIND_COMPUTER, marked("phone-1", "Pixel", key), net, "pc:")
+        phone.start(); pc.start()
+        assertTrue(until { phone.peers().value.size == 1 && pc.peers().value.size == 1 })
+        val theirs = scope.async { pc.exchange(pc.peers().value.single(), "yo".toByteArray()) }
+        assertTrue(reading.await(4, java.util.concurrent.TimeUnit.SECONDS))
+        phone.exchange(phone.peers().value.single(), "hi".toByteArray())
+        theirs.await()
+        assertEquals(pc.listeningPort, phone.lastKnown("pc-1")!!.endpoints.single().port)
     }
 
     @Test fun anUnpairedOrUnmarkedCallerGetsNothing() {

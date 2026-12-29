@@ -154,4 +154,38 @@ class LosslessDecoderTest {
         seeksExactly(f, 200_000, 0f)
         seeksExactly(f, 7, 0f)
     }
+
+    /** 32-bit joint stereo has a 33-bit channel this doesn't read: it says so instead of playing noise. */
+    @Test fun a32BitJointStereoFlacSaysItCantPlay() {
+        val info = ByteArray(34).also {
+            it[1] = 0xC0.toByte(); it[3] = 0xC0.toByte()                          // blocks of 192
+            it[10] = 0x0B; it[11] = 0xB8.toByte(); it[12] = 0x03; it[13] = 0xF0.toByte() // 48 kHz, 2 channels, 32 bits
+            it[17] = 0xC0.toByte()                                                // 192 samples
+        }
+        val head = byteArrayOf(0xFF.toByte(), 0xF8.toByte(), 0x10, 0xA0.toByte(), 0) // 192 samples, middle and side
+        var crc = 0
+        for (b in head) { crc = crc xor (b.toInt() and 0xFF); repeat(8) { crc = if (crc and 0x80 != 0) ((crc shl 1) xor 0x07) and 0xFF else crc shl 1 } }
+        val f = File.createTempFile("joint32", ".flac").apply { deleteOnExit() }
+        f.writeBytes("fLaC".toByteArray() + byteArrayOf(0x80.toByte(), 0, 0, 34) + info + head + crc.toByte() + ByteArray(64))
+        FlacDecoder(FileSource(f)).use { d ->
+            assertEquals(32, d.bitsPerSample)
+            val said = runCatching { d.read() }.exceptionOrNull()
+            assertTrue("$said", said is java.io.IOException && "32-bit" in said.message.orEmpty())
+        }
+    }
+
+    /** Vorbis's order of channels: with a center (3, 5, 6…), the second is the center, not the right. */
+    @Test fun vorbisWithACenterKeepsRightRightAndTheSinging() {
+        // Channel c holds 0.1 * (c + 1), from its own place in its buffer.
+        fun out(channels: Int): List<Float> {
+            val pcm = Array(channels) { c -> FloatArray(8) { if (it >= c) 0.1f * (c + 1) else 9f } }
+            return vorbisStereo(pcm, IntArray(channels) { it }, channels, 1).toList()
+        }
+        fun same(channels: Int, l: Float, r: Float) = out(channels).let { assertEquals("$channels: left", l, it[0], 1e-6f); assertEquals("$channels: right", r, it[1], 1e-6f) }
+        same(1, 0.1f, 0.1f)
+        same(2, 0.1f, 0.2f)
+        same(3, 0.1f + 0.2f * 0.7071f, 0.3f + 0.2f * 0.7071f)
+        same(4, 0.1f, 0.2f)
+        same(6, 0.1f + 0.2f * 0.7071f, 0.3f + 0.2f * 0.7071f)
+    }
 }

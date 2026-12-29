@@ -1,6 +1,7 @@
 package com.prism.music.data.imports
 
 import android.content.SharedPreferences
+import com.prism.music.data.spotify.SpotifyGuard
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -21,8 +22,8 @@ class LiveGuard(
     private val pausedKey = PAUSED_UNTIL
 
     private val _state = MutableStateFlow(stateNow())
-    /** What the page says. */
-    val state: StateFlow<State> = _state
+    /** What the page says, worked out when asked for: a pause ends without a run. */
+    val state: StateFlow<State> get() = _state.also { it.value = stateNow() }
 
     val failures: Int get() = prefs.getInt(failuresKey, 0)
     val pausedUntil: Long get() = prefs.getLong(pausedKey, 0)
@@ -43,6 +44,8 @@ class LiveGuard(
 
     /** A run failed with [e]. Returns true when that paused the source. */
     fun failed(e: Throwable): Boolean {
+        // No internet isn't YouTube failing.
+        if (SpotifyGuard.noConnection(e)) return false
         val n = failures + 1
         val edit = prefs.edit()
         val paused = n >= LIMIT
@@ -54,7 +57,7 @@ class LiveGuard(
             log("$name: failed ($n of $LIMIT): ${e.javaClass.simpleName}: ${e.message}")
         }
         edit.commit()
-        _state.value = stateNow().let { if (it == State.OK) State.NOT_ANSWERING else it }
+        _state.value = stateNow()
         return paused
     }
 

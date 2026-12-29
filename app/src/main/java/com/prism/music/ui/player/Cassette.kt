@@ -14,8 +14,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,6 +35,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
+import com.prism.music.ui.components.LocalHiddenByPlayer
+import com.prism.music.ui.components.restWhile
 import kotlin.math.min
 
 /**
@@ -49,21 +53,29 @@ fun CassetteTape(
     /** 0 as the player, 1 shrunk into the header. */
     collapsed: () -> Float = { 0f },
     onArtLoaded: () -> Unit = {},
+    onArtFailed: () -> Unit = {},
 ) {
     val still = com.prism.music.ui.theme.LocalUi.current.reduceMotion
     val angle = remember { mutableFloatStateOf(0f) }
     val speed = remember { FloatArray(1) }
     val turning = isPlaying && !hold && !still
-    LaunchedEffect(turning) {
+    val hidden by rememberUpdatedState(LocalHiddenByPlayer.current)
+    val rest = com.prism.music.ui.components.LocalFrameRest.current
+    LaunchedEffect(turning, rest) {
         if (!turning && speed[0] < 0.5f) return@LaunchedEffect
         var last = withFrameNanos { it }
         while (true) {
-            val now = withFrameNanos { it }
-            val dt = ((now - last) / 1e9f).coerceIn(0f, 0.1f)
-            last = now
-            val target = if (turning) DEGREES_A_SECOND else 0f
-            speed[0] += (target - speed[0]) * min(1f, dt * if (turning) 3f else 1.6f)
-            angle.floatValue = (angle.floatValue + speed[0] * dt) % 360f
+            // Out of sight (the desktop's window minimized), it waits as it is and turns on from there.
+            if (restWhile { hidden() }) last = withFrameNanos { it }
+            rest?.invoke()
+            // Moved in the frame itself: set after it, each step would ask for a second one.
+            withFrameNanos { now ->
+                val dt = ((now - last) / 1e9f).coerceIn(0f, 0.1f)
+                last = now
+                val target = if (turning) DEGREES_A_SECOND else 0f
+                speed[0] += (target - speed[0]) * min(1f, dt * if (turning) 3f else 1.6f)
+                angle.floatValue = (angle.floatValue + speed[0] * dt) % 360f
+            }
             if (!turning && speed[0] < 0.5f) { speed[0] = 0f; break }
         }
     }
@@ -82,7 +94,7 @@ fun CassetteTape(
             ) {
                 AsyncImage(
                     art, null, contentScale = ContentScale.Crop,
-                    onState = { if (it is coil3.compose.AsyncImagePainter.State.Success) onArtLoaded() },
+                    onState = { if (it is coil3.compose.AsyncImagePainter.State.Success) onArtLoaded() else if (it is coil3.compose.AsyncImagePainter.State.Error) onArtFailed() },
                     modifier = Modifier.fillMaxSize(),
                 )
                 // A band under the window, as a printed label has.

@@ -4,6 +4,7 @@ import com.prism.music.connect.LinkKeys
 import com.prism.music.sync.control.MemorySyncPairings
 import com.prism.music.sync.link.HandshakeLimiter
 import com.prism.music.sync.link.SyncAddresses
+import com.prism.music.sync.link.SyncDiscovery
 import com.prism.music.sync.link.SyncException
 import com.prism.music.sync.link.SyncFound
 import com.prism.music.sync.link.SyncHandler
@@ -44,6 +45,11 @@ import org.junit.rules.TemporaryFolder
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.net.SocketException
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 import com.prism.music.sync.control.SyncPeer as Marked
@@ -227,6 +233,39 @@ class SyncLinkTest {
             assertTrue(until { !lazy.browsing })
         } finally {
             lazy.close()
+        }
+    }
+
+    /** Audit B5: a name looked up in a search that ended comes in late, with an address that may be an old one. */
+    @Test fun anAnswerToAnEndedSearchIsNotKept() = runBlocking {
+        pairBoth()
+        val searches = CopyOnWriteArrayList<(SyncFound) -> Unit>()
+        val slow = object : SyncDiscovery {
+            override fun announce(name: String, port: Int, attrs: Map<String, String>) = java.io.Closeable { }
+            override fun browse(onFound: (SyncFound) -> Unit, onLost: (String) -> Unit): java.io.Closeable { searches += onFound; return java.io.Closeable { } }
+        }
+        val node = SyncNode(
+            me = { PHONE }, kind = SyncIds.KIND_PHONE, pairings = phonePairings, home = phoneHome, discovery = { slow }, scope = scope,
+            limits = limits, port = 0, allowLoopback = true, browseAlways = false,
+        )
+        fun heard() = SyncFound("pc-sync", listOf(loopback), 40_000, SyncIds.announcement(listOf(key), SyncIds.KIND_COMPUTER))
+        try {
+            node.start()
+            val first = scope.launch { node.peers().collect { } }
+            assertTrue(until { searches.size == 1 && node.browsing })
+            first.cancel()
+            assertTrue(until { !node.browsing })
+            searches[0](heard())
+            assertEquals("the search is over", 0, node.foundCount)
+            val second = scope.launch { node.peers().collect { } }
+            assertTrue(until { searches.size == 2 && node.browsing })
+            searches[0](heard())
+            assertEquals("and stays over in the next one", 0, node.foundCount)
+            searches[1](heard())
+            assertEquals(1, node.foundCount)
+            second.cancel()
+        } finally {
+            node.close()
         }
     }
 
@@ -581,6 +620,46 @@ class SyncLinkTest {
         val e = runCatching { phone.exchange(pc, "x".toByteArray()) }.exceptionOrNull() as SyncException
         assertEquals(SyncException.Reason.REMOTE, e.reason)
         assertTrue(until { desktop.connections == 0 })
+    }
+
+    private fun bareServer(answer: ByteArray) = SyncServer(
+        me = { "test-pc" }, kind = SyncIds.KIND_COMPUTER,
+        pairingOf = { if (it == PHONE) SyncPairing(PHONE, "Test Pixel", keyHex) else null },
+        handler = { SyncHandler { _, _ -> answer } }, limits = limits.copy(maxMessage = 12 * 1024 * 1024), admit = { true },
+    )
+
+    /** Audit B11: a phone that drops off while a big page goes out to it. */
+    @Test fun aCallerThatTakesNoAnswerIsLetGo() {
+        val server = bareServer(ByteArray(10 * 1024 * 1024))
+        try {
+            val port = server.start(0) { ServerSocket(it, 50, loopback) }!!
+            RawCaller(port, PHONE).use { c ->
+                c.socket.receiveBufferSize = 8 * 1024
+                assertTrue(c.handshake(key))
+                c.send(c.seal("page".toByteArray()))
+                assertEquals(1, server.connections)
+                assertTrue("its place is free again", until(limits.messageMs + 4_000) { server.connections == 0 })
+            }
+        } finally {
+            server.stop()
+        }
+    }
+
+    /** Audit B12: too many files open for a moment is no reason to stop answering for good. */
+    @Test fun oneFailedAcceptDoesNotEndTheListening() {
+        val server = bareServer(ByteArray(1))
+        val failed = AtomicBoolean()
+        try {
+            val port = server.start(0) {
+                object : ServerSocket(it, 50, loopback) {
+                    override fun accept(): Socket = if (failed.compareAndSet(false, true)) throw SocketException("Too many open files") else super.accept()
+                }
+            }!!
+            RawCaller(port, PHONE).use { c -> assertTrue(c.handshake(key)) }
+            assertTrue(failed.get())
+        } finally {
+            server.stop()
+        }
     }
 
     @Test fun nothingAnswersAfterStop() = runBlocking {

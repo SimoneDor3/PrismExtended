@@ -105,7 +105,14 @@ class MusicVideos(
         if (song.isVideo) return song.id
         videos[song.id]?.let { return it }
         if (song.id in none) return null
-        val found = withContext(Dispatchers.IO) { runCatching { ytm?.findMusicVideo(song) }.getOrNull() }
+        // A search that failed (offline, a server error) says nothing about the song: it is asked again next time.
+        val found = try {
+            withContext(Dispatchers.IO) { ytm?.findMusicVideo(song) }
+        } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return null
+        }
         if (found == null) none += song.id else videos[song.id] = found
         return found
     }

@@ -12,6 +12,7 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.Transaction
 import androidx.room.Upsert
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
@@ -20,6 +21,9 @@ import com.prism.music.data.model.ArtistRef
 import com.prism.music.data.model.Song
 import com.prism.music.data.model.UNKNOWN_ARTIST
 import kotlinx.coroutines.flow.Flow
+
+/** A liked song's id and when it was liked ([SongDao.likeTimes]). */
+data class LikeTime(val id: String, val likedAt: Long)
 
 @Entity(tableName = "songs")
 data class SongEntity(
@@ -72,9 +76,10 @@ fun Song.toEntity(base: SongEntity? = null) = SongEntity(
     artistName = artistText,
     primaryArtist = primaryArtist,
     artistsJson = artistsJsonFormat.encodeToString(artistListSerializer, artists),
-    artistId = artists.firstOrNull()?.id,
-    albumTitle = album?.title,
-    albumId = album?.id,
+    // What a list's row leaves out (an album, the artist's link) stays as known before.
+    artistId = artists.firstOrNull()?.id ?: base?.artistId?.takeIf { base.primaryArtist == primaryArtist },
+    albumTitle = album?.title ?: base?.albumTitle,
+    albumId = if (album == null) base?.albumId else album?.id,
     durationSec = durationSec.takeIf { it > 0 } ?: (base?.durationSec ?: 0),
     thumbnail = thumbnail ?: base?.thumbnail,
     isVideo = isVideo,
@@ -271,14 +276,18 @@ data class SongPlays(
 val SongPlays.mainArtist: String
     get() = primaryArtist.ifBlank { if (artistName == UNKNOWN_ARTIST) "" else artistName.substringBefore(", ") }
 
+private val TITLE_BRACKETS = Regex("\\s*[(\\[][^)\\]]*[)\\]]")
+private val TITLE_SPACES = Regex("\\s+")
+
 /**
  * One entry per song however many uploads of it were played (YouTube often has two "Beat It"s: the album's and a
  * single's): same title without its brackets, same main artist. The most played upload stands for the song, with the
  * plays and time of all of them; most listened first, as the query orders them.
  */
 fun List<SongPlays>.mergeUploads(): List<SongPlays> {
-    fun key(s: SongPlays) = s.title.lowercase().replace(Regex("\\s*[(\\[][^)\\]]*[)\\]]"), "").replace(Regex("\\s+"), " ").trim() +
-        "|" + s.mainArtist.lowercase()
+    // A title that is only brackets stays whole, or every such song of an artist would count as one.
+    fun key(s: SongPlays) = s.title.lowercase().replace(TITLE_BRACKETS, "").replace(TITLE_SPACES, " ").trim()
+        .ifBlank { s.title.lowercase() } + "|" + s.mainArtist.lowercase()
     return groupBy { if (it.mainArtist.isBlank()) it.songId else key(it) }.values
         .map { same -> same.maxBy { it.ms }.copy(plays = same.sumOf { it.plays }, ms = same.sumOf { it.ms }) }
         .sortedWith(compareByDescending<SongPlays> { it.ms }.thenByDescending { it.plays })
@@ -324,6 +333,23 @@ interface SongDao {
     @Upsert
     suspend fun upsertAll(songs: List<SongEntity>)
 
+    /**
+     * [song]'s details go in its row, which keeps what's the listener's (liked, last played) as [change] leaves it. Read
+     * and written as one: between a separate [get] and [upsert] another part of Prism can change the row, and the whole
+     * row written back undid that (an unlike right after a like was lost to the download the like had started).
+     */
+    @Transaction
+    suspend fun put(song: Song, change: (SongEntity) -> SongEntity = { it }) = upsert(change(song.toEntity(get(song.id))))
+
+    /** [put] for many, all in one transaction; [change] also gets each song's place in [songs]. Rows that stay as they are aren't written. */
+    @Transaction
+    suspend fun putAll(songs: List<Song>, change: (Int, SongEntity) -> SongEntity = { _, row -> row }) {
+        // Chunked: SQLite caps bound parameters at 999 on older Android versions.
+        val have = songs.map { it.id }.chunked(500).flatMap { getAll(it) }.associateBy { it.id }
+        val rows = songs.mapIndexed { i, s -> change(i, s.toEntity(have[s.id])) }.filter { it != have[it.id] }
+        if (rows.isNotEmpty()) upsertAll(rows)
+    }
+
     @Query("SELECT * FROM songs WHERE liked = 1 ORDER BY likedAt DESC")
     fun likedFlow(): Flow<List<SongEntity>>
 
@@ -336,6 +362,10 @@ interface SongDao {
 
     @Query("SELECT id FROM songs WHERE liked = 1")
     fun likedIdsFlow(): Flow<List<String>>
+
+    /** Every like and when it was made. */
+    @Query("SELECT id, likedAt FROM songs WHERE liked = 1")
+    suspend fun likeTimes(): List<LikeTime>
 
     @Query("UPDATE songs SET liked = :liked, likedAt = :at WHERE id = :id")
     suspend fun setLiked(id: String, liked: Boolean, at: Long)
@@ -380,6 +410,12 @@ data class HistoryRow(
     val eventId: Long,
 )
 
+/** One distinct song in Library → History with its latest play time (I437, #678: full-history shuffle). */
+data class HistorySongRow(
+    val lastAt: Long,
+    @androidx.room.Embedded val song: SongEntity,
+)
+
 /** A played song's names, all History's search (#469) reads of it. */
 data class PlayedSongNames(val id: String, val title: String, val artistName: String, val albumTitle: String?)
 
@@ -413,9 +449,31 @@ interface PlayEventDao {
     )
     fun historyOfFlow(songIds: List<String>, limit: Int, minMs: Long): Flow<List<HistoryRow>>
 
+    /** Every distinct song played on this phone, newest play first, with no row limit (I437, #678). */
+    @Query(
+        """SELECT s.* FROM songs s
+           JOIN (SELECT songId, MAX(timestamp) AS lastAt FROM play_events WHERE playedMs >= :minMs GROUP BY songId) p
+           ON s.id = p.songId
+           ORDER BY p.lastAt DESC"""
+    )
+    suspend fun allHistorySongs(minMs: Long = 0): List<SongEntity>
+
+    /** Distinct songs in [songIds] with their latest play time, newest first (at most 500 ids a call, I437, #678). */
+    @Query(
+        """SELECT p.lastAt AS lastAt, s.* FROM songs s
+           JOIN (SELECT songId, MAX(timestamp) AS lastAt FROM play_events WHERE playedMs >= :minMs AND songId IN (:songIds) GROUP BY songId) p
+           ON s.id = p.songId
+           ORDER BY p.lastAt DESC"""
+    )
+    suspend fun historySongsOf(songIds: List<String>, minMs: Long = 0): List<HistorySongRow>
+
     /** Plays by their own ids, as stored (History's "Remove from history" keeps them for Undo, #469). */
     @Query("SELECT * FROM play_events WHERE id IN (:ids)")
     suspend fun byIds(ids: List<Long>): List<PlayEventEntity>
+
+    /** Every play id of [songId] (History's "Remove all plays of this song", I435, #882). */
+    @Query("SELECT id FROM play_events WHERE songId = :songId")
+    suspend fun idsOfSong(songId: String): List<Long>
 
     /** Takes one play out of the history (not the song's other plays). */
     @Query("DELETE FROM play_events WHERE id = :id")
@@ -604,9 +662,6 @@ interface ReleaseDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertAll(releases: List<ReleaseEntity>)
 
-    @Query("UPDATE releases SET releaseDate = :date WHERE id = :id")
-    suspend fun setDate(id: String, date: String)
-
     @Query("UPDATE releases SET notifiedAt = :at WHERE id IN (:ids)")
     suspend fun setNotified(ids: List<String>, at: Long)
 
@@ -616,9 +671,6 @@ interface ReleaseDao {
 
     @Query("SELECT * FROM releases WHERE baseline = 0 AND year >= :minYear ORDER BY COALESCE(releaseDate, '') DESC, firstSeenAt DESC")
     fun freshFlow(minYear: Int): Flow<List<ReleaseEntity>>
-
-    @Query("DELETE FROM releases WHERE artistId NOT IN (:keep)")
-    suspend fun forgetArtistsExcept(keep: List<String>)
 }
 
 @Dao

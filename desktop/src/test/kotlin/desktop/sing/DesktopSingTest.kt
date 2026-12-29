@@ -6,6 +6,13 @@ import com.prism.music.playback.sing.Separation
 import com.prism.music.tr
 import desktop.player.PlayerPrefs
 import desktop.sing.SingTestAudio.waitFor
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -193,6 +200,59 @@ class DesktopSingTest {
         waitFor(what = "y done") { s.quickStore.complete("y") && s.progress.value.isEmpty() }
         assertFalse("x made room for y", s.quickStore.complete("x"))
         assertNotNull("y, the one in hand, stays", s.quickStore.meta("y"))
+    }
+
+    /** 1.9.1 review: closing the window during the download left Sing on the quick way till Prism started again. */
+    @Test fun theBestWayIsChosenWhenTheModelComesThoughWhatAskedForItClosed() {
+        val zip = java.io.ByteArrayOutputStream().also { o ->
+            java.util.zip.ZipOutputStream(o).use { z ->
+                for (n in listOf("x/vocals.fp16.onnx", "x/accompaniment.fp16.onnx")) { z.putNextEntry(java.util.zip.ZipEntry(n)); z.write(ByteArray(1000) { 1 }); z.closeEntry() }
+            }
+        }.toByteArray()
+        val asked = java.util.concurrent.CountDownLatch(1)
+        val go = java.util.concurrent.CountDownLatch(1)
+        val http = okhttp3.OkHttpClient.Builder().addInterceptor { chain ->
+            asked.countDown()
+            go.await(10, java.util.concurrent.TimeUnit.SECONDS)
+            okhttp3.Response.Builder().request(chain.request()).protocol(okhttp3.Protocol.HTTP_1_1).code(200).message("OK")
+                .body(zip.toResponseBody("application/zip".toMediaType())).build()
+        }.build()
+        val sha = java.security.MessageDigest.getInstance("SHA-256").digest(zip).joinToString("") { "%02x".format(it) }
+        val model = SingModel(dir, http, SingModel.SPLEETER.copy(sha256 = sha, bytes = zip.size.toLong()))
+        val s = sing(SingTestAudio.FakeAudio { SingTestAudio.mixed(48_000) }, following { model.ready() })
+        assertEquals("no model yet", Separation.QUICK, s.method.value)
+        runBlocking {
+            val window = launch(Dispatchers.IO) { s.downloadModel(model) }
+            assertTrue(withContext(Dispatchers.IO) { asked.await(10, java.util.concurrent.TimeUnit.SECONDS) })
+            window.cancelAndJoin()
+        }
+        go.countDown()
+        waitFor(what = "the best way chosen") { s.method.value == Separation.FULL }
+    }
+
+    @Test fun switchingSingOnLooksAgainAtWhatThisComputerCanDo() {
+        var here = false
+        val s = sing(SingTestAudio.FakeAudio { SingTestAudio.mixed(48_000) }, following { here })
+        here = true
+        s.setOn(true)
+        assertEquals(Separation.FULL, s.method.value)
+    }
+
+    /** Networks that are here when [ready] says so. */
+    private fun following(ready: () -> Boolean) = object : SingNetworks {
+        override val available get() = ready()
+        override fun load(way: Separation) = Networks(null, null, null)
+        override fun close() {}
+    }
+
+    /** 1.9.1 review: with Shuffle on, the song under the playing one was got ready, not the one that plays next. */
+    @Test fun theNextSongIsTheOneThatPlaysNext() {
+        val songs = listOf("a", "b", "c").map { SingTestAudio.song(it) }
+        val s = desktop.player.PlayerState(queue = songs, index = 0)
+        assertEquals(listOf("a", "b"), SingSetup.toPrepare(s).map { it.id })
+        assertEquals(listOf("a", "c"), SingSetup.toPrepare(s.copy(shuffle = true, order = listOf(0, 2, 1))).map { it.id })
+        assertEquals("the last one", listOf("b"), SingSetup.toPrepare(s.copy(index = 1, shuffle = true, order = listOf(0, 2, 1))).map { it.id })
+        assertEquals("nothing playing", emptyList<String>(), SingSetup.toPrepare(desktop.player.PlayerState()).map { it.id })
     }
 
     /** Networks that note when they're closed, and whether the model's files were still there then. */

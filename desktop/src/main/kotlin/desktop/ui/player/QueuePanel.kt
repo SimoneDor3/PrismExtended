@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -51,10 +52,12 @@ import kotlin.math.roundToInt
 /** How a queue's rows group under the headings: what's played, what plays now, and what's to come. */
 data class QueueSections(val played: List<Int>, val now: Int?, val upcoming: List<Int>) {
     companion object {
-        fun of(size: Int, current: Int): QueueSections {
-            val now = current.takeIf { it in 0 until size }
-            val cut = now ?: -1
-            return QueueSections((0 until size).filter { it < cut }, now, (0 until size).filter { it > cut })
+        fun of(size: Int, current: Int): QueueSections = of((0 until size).toList(), current)
+
+        /** [order]: the queue's places as they play (shuffled, not the list's own order). */
+        fun of(order: List<Int>, current: Int): QueueSections {
+            val at = order.indexOf(current)
+            return if (at < 0) QueueSections(emptyList(), null, order) else QueueSections(order.take(at), current, order.drop(at + 1))
         }
     }
 }
@@ -62,8 +65,8 @@ data class QueueSections(val played: List<Int>, val now: Int?, val upcoming: Lis
 /** Where a dragged row may land: played songs only among themselves (with "Move songs you've played"), the rest after the song playing. */
 fun queueDropTarget(from: Int, wanted: Int, size: Int, current: Int): Int {
     val last = size - 1
-    return if (current in 0..last && from < current) wanted.coerceIn(0, current - 1)
-    else wanted.coerceIn(if (current in 0..last) current + 1 else 0, last)
+    val (first, end) = if (current in 0..last && from < current) 0 to current - 1 else (if (current in 0..last) current + 1 else 0) to last
+    return if (first > end || from !in 0..last) from else wanted.coerceIn(first, end)
 }
 
 /** How many songs are still to come and how long they last ("4 songs · 13 min"), the phone's QueueEdit.summary. */
@@ -94,23 +97,35 @@ fun QueuePanel(
     smartPicks: Set<Int> = emptySet(),
     /** DJ mode's switch, its line and its flow, as on the phone's queue (desktop/sound, B20); null hides them. */
     dj: QueueDj? = null,
+    /** The play order (queue places) with Shuffle on; empty: the queue's own. */
+    order: List<Int> = emptyList(),
+    /** To look at, and to click a song to play it: nothing is moved or removed (another device's queue). */
+    readOnly: Boolean = false,
+    /** What an empty one says. */
+    emptyText: String = tr(R.string.d_player_queue_empty),
 ) {
     val colors = PrismDesktopTheme.colors
     val view = LocalAppSettings.current.view
     if (queue.isEmpty()) {
         Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(tr(R.string.d_player_queue_empty), style = MaterialTheme.typography.bodySmall, color = colors.fullPlayerMuted)
+            Text(emptyText, style = MaterialTheme.typography.bodySmall, color = colors.fullPlayerMuted)
         }
         return
     }
     val rowHeightPx = with(LocalDensity.current) { 58.dp.toPx() }
     var draggingIndex by remember { mutableStateOf<Int?>(null) }
     var dragOffsetY by remember { mutableFloatStateOf(0f) }
-    val sections = QueueSections.of(queue.size, currentIndex)
+    // What's next here is what really plays next (I409): the play order, as on the phone.
+    // (Kept: the panel is drawn again with every tick of the song, the queue rarely changes.)
+    val places = remember(order, queue) { if (order.size == queue.size) order else queue.indices.toList() }
+    val sections = remember(places, currentIndex) { QueueSections.of(places, currentIndex) }
+    val summary = remember(queue, sections) { queueSummary(sections.upcoming.map { queue[it] }) }
+    // The queue changed under a row being dragged (the next song began): its drag is over, and it goes back to its place.
+    LaunchedEffect(places, currentIndex) { draggingIndex = null; dragOffsetY = 0f }
 
     Column(modifier) {
         dj?.let { DjRow(it) }
-        if (view.queueLengths) queueSummary(sections.upcoming.map { queue[it] })?.let {
+        if (view.queueLengths && !readOnly) summary?.let {
             Text(it, style = MaterialTheme.typography.bodySmall, color = colors.fullPlayerMuted, maxLines = 1, modifier = Modifier.padding(bottom = 6.dp).testTag("queue_summary"))
         }
         LazyColumn(Modifier.fillMaxSize().testTag("queue_list"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -126,14 +141,17 @@ fun QueuePanel(
                     song = queue[index], index = index, current = index == currentIndex, played = played,
                     dragging = draggingIndex == index, dragOffsetY = if (draggingIndex == index) dragOffsetY else 0f,
                     showLength = view.queueLengths, tidy = view.queueTidy, pick = index in smartPicks,
-                    onClick = { onSkipTo(index) }, onRemove = if (index == currentIndex) null else ({ onRemoveAt(index) }),
-                    dragHandle = if (!canDrag || index == currentIndex) null else Modifier.pointerInput(index, queue.size, currentIndex) {
+                    handleRoom = !readOnly,
+                    onClick = { onSkipTo(index) }, onRemove = if (readOnly || index == currentIndex) null else ({ onRemoveAt(index) }),
+                    dragHandle = if (readOnly || !canDrag || index == currentIndex) null else Modifier.pointerInput(index, places, currentIndex) {
                         detectDragGestures(
                             onDragStart = { draggingIndex = index; dragOffsetY = 0f },
                             onDragEnd = {
                                 draggingIndex?.let { from ->
-                                    val target = queueDropTarget(from, from + (dragOffsetY / rowHeightPx).roundToInt(), queue.size, currentIndex)
-                                    if (target != from) onMove(from, target)
+                                    // Counted in rows as shown; [onMove] gets the two songs' queue places.
+                                    val row = places.indexOf(from)
+                                    val to = queueDropTarget(row, row + (dragOffsetY / rowHeightPx).roundToInt(), places.size, places.indexOf(currentIndex))
+                                    if (row >= 0 && to != row) onMove(from, places[to])
                                 }
                                 draggingIndex = null; dragOffsetY = 0f
                             },
@@ -152,7 +170,7 @@ fun QueuePanel(
                 rows(listOf(it), played = false)
             }
             if (sections.upcoming.isNotEmpty()) {
-                if (view.queueHeadings) heading("next", tr(R.string.next_in_queue))
+                if (view.queueHeadings && !readOnly) heading("next", tr(R.string.next_in_queue))
                 rows(sections.upcoming, played = false)
             }
         }
@@ -170,6 +188,8 @@ private fun QueueRow(
     showLength: Boolean,
     tidy: Boolean,
     pick: Boolean = false,
+    /** Room for the drag handle, also where there's none (so the covers line up). */
+    handleRoom: Boolean = true,
     onClick: () -> Unit,
     onRemove: (() -> Unit)?,
     dragHandle: Modifier?,
@@ -196,7 +216,7 @@ private fun QueueRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Box(Modifier.size(24.dp).then(dragHandle ?: Modifier).testTag(if (dragHandle != null) "queue_drag_$index" else "queue_nodrag_$index"), contentAlignment = Alignment.Center) {
+        if (handleRoom) Box(Modifier.size(24.dp).then(dragHandle ?: Modifier).testTag(if (dragHandle != null) "queue_drag_$index" else "queue_nodrag_$index"), contentAlignment = Alignment.Center) {
             if (dragHandle != null) Icon(PrismIcons.DragHandle, tr(R.string.d_player_drag_reorder), tint = colors.fullPlayerMuted, modifier = Modifier.size(14.dp))
         }
         CoverArt(thumbnail = desktop.data.extras.OwnCovers.artOf(song), seedKey = song.id, shape = shapes.rounded(8.dp), modifier = Modifier.size(40.dp))

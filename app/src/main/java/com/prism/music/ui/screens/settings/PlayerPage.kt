@@ -2,7 +2,6 @@ package com.prism.music.ui.screens.settings
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -59,7 +58,6 @@ import com.prism.music.ui.screens.RowButtons
 import com.prism.music.ui.screens.ScrubberStyleSample
 import com.prism.music.ui.screens.SettingEntry
 import com.prism.music.ui.screens.SettingNeeds
-import com.prism.music.ui.screens.SettingsSection
 import com.prism.music.ui.screens.ShowOption
 import com.prism.music.ui.screens.TimesSample
 import com.prism.music.ui.screens.TitleSample
@@ -208,7 +206,7 @@ internal fun PlayerLayoutRows() {
     ) { ButtonsPillSample(it, s.player.buttons) }
     val video = VideoControls.toMerged(s.view.videoControlsHide to s.view.videoButtonsHide)
     PickCardsRow(
-        tr(R.string.settings_player_controls_over_videos), VideoControls.choices(video), video, { it.label },
+        tr(R.string.settings_player_controls_over_videos), VideoControls.entries.toList(), video, { it.label },
         info = words(tr(R.string.while_a_music_video_plays_the), tr(R.string.buttons_on_videos_wait_for_a_tap_info)), changed = ch("video_controls_hide"),
         exampleScale = 1f,
         onPick = { v -> v.toStored().let { (controls, buttons) -> prefs.setVideoControlsHide(controls); prefs.setVideoButtonsHide(buttons) } },
@@ -332,7 +330,7 @@ internal fun PlayerCoverRows() {
     ) { prefs.setCanvasKinds(covers = it, videos = kinds.videos) }
     SheetRow(
         tr(R.string.canvas), canvasWords(s, powerSave),
-        changed = listOf("canvas_use_videos", "canvas_videos_cellular", "canvas_video_first", "canvas_lighter", "canvas_fills_background", "canvas_edge_cover", "canvas_brightness", "canvas_keep_controls", "canvas_lyrics", "canvas_spotify_first", "canvas_moves_in_saver").any { ch(it) },
+        changed = listOf("canvas_use_videos", "canvas_videos_cellular", "canvas_video_first", "canvas_lighter", "canvas_fills_background", "canvas_edge_cover", "canvas_brightness", "canvas_keep_controls", "canvas_lyrics", "canvas_spotify_first", "canvas_moves_in_saver", "canvas_moves_warm").any { ch(it) },
     ) { CanvasOptions() }
 }
 
@@ -407,6 +405,10 @@ internal fun CanvasOptions() {
     if (canvasAnyMoves(s, spotifyShown)) SwitchRow(
         tr(R.string.canvas_moves_in_saver), c.movesInSaver, info = tr(R.string.canvas_moves_in_saver_info), changed = ch("canvas_moves_in_saver"),
     ) { prefs.setCanvasMovesInSaver(it) }
+    // #779, #786: and on a warm phone ("critical" still holds them).
+    if (canvasAnyMoves(s, spotifyShown)) SwitchRow(
+        tr(R.string.canvas_moves_warm), c.movesWarm, info = tr(R.string.canvas_moves_warm_info), changed = ch("canvas_moves_warm"),
+    ) { prefs.setCanvasMovesWarm(it) }
 }
 
 /** #550: anything Canvas shows can move (so "Move in battery saver" has something to do). */
@@ -424,10 +426,15 @@ internal fun PlayerOnItRows() {
     // The player drawn as it is: every part a tap to hide or show it.
     SheetRow(
         tr(R.string.what_s_on_the_player), hiddenPartsWords(s), info = tr(R.string.tap_a_part_of_the_player_to_hide_or_show_it),
-        changed = ch("player_hidden_parts") || ch("show_playing_from_playlist"),
+        changed = ch("player_hidden_parts") || ch("show_playing_from_playlist") || ch("output_icon"),
     ) {
         val now = LocalAppSettings.current
         PlayerPartsPreview(now, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { part -> prefs.setPartShown(part, !now.shows(part)) }
+        // #846: the output's name, or only an icon for what it is (the preview above shows which).
+        if (now.shows(PlayerPart.OUTPUT)) ChoiceRow(
+            tr(R.string.output_as), listOf(false, true), now.view.outputIcon, { if (it) tr(R.string.output_as_icon) else tr(R.string.name) },
+            info = tr(R.string.output_as_info), changed = ch("output_icon"),
+        ) { prefs.setOutputIcon(it) }
         // I321 (#622, 1.8.9.6): "Playing from <playlist>" on the player and in the queue; tap opens the playlist.
         SwitchRow(
             tr(R.string.show_playing_from_playlist), now.player.showPlayingFromPlaylist,
@@ -503,7 +510,7 @@ private fun DeckOrder() {
             modifier = mod, grip = Modifier.dragHandle(),
         )
     }
-    if (order != DeckPart.entries) com.prism.music.ui.components.PrismTextButton({ prefs.setPlayerDeck(DeckPart.entries) }, Modifier.padding(start = 12.dp)) {
+    if (order != DeckPart.entries) PrismTextButton({ prefs.setPlayerDeck(DeckPart.entries) }, Modifier.padding(start = 12.dp)) {
         Text(tr(R.string.back_to_prism_s_order))
     }
 }
@@ -697,7 +704,7 @@ val playerLookKeys: List<String> = listOf(
     "player_title_align", "player_title_size", "player_title_weight", "player_title_scroll", "player_artist_links",
     "cover_size", "player_art_corners", "full_bleed_artwork", "video_full_bleed", "bleed_fit", "bleed_roomy", "art_shrink_on_pause",
     "cover_flight", "cover_flight_back", "canvas_fills_background", "canvas_brightness",
-    "player_hidden_parts", "player_handle", "show_playing_from", "show_playing_from_playlist", "player_shuffle_repeat", "hide_volume_bar", "show_output_device",
+    "player_hidden_parts", "player_handle", "show_playing_from", "show_playing_from_playlist", "player_shuffle_repeat", "hide_volume_bar", "show_output_device", "output_icon",
     "player_nav_band", "crossfade_mark", "blend_covers", "player_deck", "player_buttons",
     "panel_player", "queue_headings", "queue_dj_chip", "queue_lengths", "queue_played_moves", "queue_tidy",
     "visualizer", "visualizer_color", "immersive_art", "immersive_lyrics", "immersive_controls", "immersive_video",
@@ -835,6 +842,11 @@ val playerIndex: List<SettingEntry> by lazy {
                 page, g.cover, tr(R.string.canvas_moves_in_saver), tr(R.string.canvas_moves_in_saver_keywords),
                 needs = turnOn(tr(R.string.animated_covers) + " · " + tr(R.string.canvas)) { canvasAnyMoves(it, com.prism.music.data.spotify.SpotifySessionNow.on.value) },
             ),
+            // #779.
+            SettingEntry(
+                page, g.cover, tr(R.string.canvas_moves_warm), tr(R.string.canvas_moves_warm_keywords),
+                needs = turnOn(tr(R.string.animated_covers) + " · " + tr(R.string.canvas)) { canvasAnyMoves(it, com.prism.music.data.spotify.SpotifySessionNow.on.value) },
+            ),
             // On it: one editor for what's on the player (found by each part's name too).
             SettingEntry(
                 page, g.onIt, tr(R.string.what_s_on_the_player),
@@ -844,6 +856,8 @@ val playerIndex: List<SettingEntry> by lazy {
             ),
             // I321 (#622, 1.8.9.6).
             SettingEntry(page, g.onIt, tr(R.string.show_playing_from_playlist), tr(R.string.show_playing_from_playlist_keywords)),
+            // #846.
+            SettingEntry(page, g.onIt, tr(R.string.output_as), tr(R.string.output_as_keywords), needs = turnOn(tr(R.string.output_device)) { it.shows(PlayerPart.OUTPUT) }),
             SettingEntry(page, g.onIt, tr(R.string.under_the_title), tr(R.string.order_arrange_rearrange_move_current_lyric)),
             // One line for the row (1.8.4: it was listed twice), with both lines' search words.
             SettingEntry(

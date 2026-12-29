@@ -3,14 +3,11 @@ package desktop.player
 import com.prism.music.data.db.TransitionEntity
 import com.prism.music.playback.Transition
 import com.prism.music.playback.TransitionStyle
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 
 /**
  * Mix it yourself's saved transitions (milestone 5, B21), as the phone's TransitionStore keeps them: rows of the
  * database's `transitions` table by playlist ([TransitionEntity], the same columns), so a backup carries them between a
- * phone and a computer either way, and [exportJson] / [importJson] read and write the phone's own file of them
- * (`transitions.json`, `{"rows":[…]}`).
+ * phone and a computer either way (desktop.data.backup.BackupLibrary reads and writes them there).
  *
  * The player asks [cached] on its thread: from memory, for the playlist playing. With [loadOn] the playlist's rows are
  * read there, not on the asking thread (the player's never waits on the database): until they're in, it has none.
@@ -28,7 +25,6 @@ class TransitionBook(
         fun put(e: TransitionEntity)
         fun delete(playlistId: String, from: String, to: String)
         fun used(playlistId: String, from: String, to: String, at: Long) {}
-        fun all(): List<TransitionEntity>
     }
 
     private class Loaded(val playlistId: String, val rows: Map<Pair<String, String>, TransitionEntity>)
@@ -84,30 +80,7 @@ class TransitionBook(
         for (id in ids(playlistId)) runCatching { rows.used(id, from, to, at) }
     }
 
-    /** Every saved transition as the phone writes them (its backup's `transitions.json`). */
-    fun exportJson(): String = JSON.encodeToString(TransitionsFile.serializer(), TransitionsFile(rows.all()))
-
-    /** The phone's file of transitions read in: each row put in place (a newer one here is kept). How many went in. */
-    @Synchronized
-    fun importJson(json: String): Int {
-        val file = JSON.decodeFromString(TransitionsFile.serializer(), json)
-        var n = 0
-        for (r in file.rows) {
-            val here = rows.get(r.playlistId, r.fromId, r.toId)
-            if (here == null || here.changedAt <= r.changedAt) { rows.put(r); n++ }
-        }
-        loaded = null
-        return n
-    }
-
-    /** The phone's TransitionsFile: the same field, so the same file. */
-    @Serializable
-    data class TransitionsFile(val rows: List<TransitionEntity> = emptyList())
-
     companion object {
-        // The phone's own settings (InnerTube.json), so the file it writes and this one are the same.
-        private val JSON = Json { ignoreUnknownKeys = true; isLenient = true }
-
         /** A playlist is known by its YouTube id with and without "VL" (the phone keeps either): both are read. */
         fun ids(playlistId: String): List<String> =
             listOf(playlistId, if (playlistId.startsWith("VL")) playlistId.removePrefix("VL") else "VL$playlistId").distinct()
@@ -123,7 +96,6 @@ class TransitionBook(
             override fun put(e: TransitionEntity) { db.write { it.transitions().put(e) } }
             override fun delete(playlistId: String, from: String, to: String) { db.write { it.transitions().delete(playlistId, from, to) } }
             override fun used(playlistId: String, from: String, to: String, at: Long) { db.write { it.transitions().used(playlistId, from, to, at) } }
-            override fun all() = db.read { it.transitions().all() }
         })
     }
 }

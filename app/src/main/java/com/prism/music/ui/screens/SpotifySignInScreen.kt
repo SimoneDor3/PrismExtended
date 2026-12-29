@@ -30,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -171,6 +172,14 @@ fun SpotifyLoginScreen(onDone: () -> Unit, onBack: () -> Unit) {
             title = { Text(tr(R.string.spot_signin_title)) },
             navigationIcon = { IconButton(onClick = onBack) { Icon(PrismIcons.ArrowBack, tr(R.string.back)) } },
         )
+        val offlineMode = com.prism.music.ui.theme.LocalAppSettings.current.behavior.offlineMode ||
+            c.network.offlineMode.collectAsState().value
+        if (offlineMode) {
+            Column(Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(tr(R.string.offline_mode_on_hint), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            return@Column
+        }
         val browsing = !connecting && notFinished == null && failed == null
         if (progress < 1f && browsing) com.prism.music.ui.components.PrismProgressBar({ progress }, Modifier.fillMaxWidth(), height = 2.dp)
         Box(Modifier.fillMaxSize()) {
@@ -193,6 +202,7 @@ fun SpotifyLoginScreen(onDone: () -> Unit, onBack: () -> Unit) {
                         }
                         webViewClient = object : WebViewClient() {
                             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                                if (com.prism.music.data.OfflineMode.active) return SessionWeb.emptyResponse()
                                 SessionWeb.signInPageAnswer(request)?.let { return it }
                                 return super.shouldInterceptRequest(view, request)
                             }

@@ -51,6 +51,22 @@ class LibrarySearchTest {
     private fun find(q: String, f: LibFilter = LibFilter(), spellings: Map<String, String> = emptyMap()) =
         LibrarySearch.find(LibrarySearch.Index(entries(), spellings), q, f).map { it.item.id }
 
+    /** #835: a title that writes letters as digits is found by the word it spells, here as on Library's own tabs. */
+    @Test fun aTitleWithDigitsForLettersIsFoundByTheWordItSpells() {
+        val index = LibrarySearch.Index(
+            LibrarySearch.songEntries(listOf(s("z", "S0N6F0RMYD34TH", "An artist"), s("y", "1999", "Prince"), s("x", "Song for a song")), emptyList(), emptyList(), emptyList()),
+            emptyMap(),
+        )
+        fun ids(q: String) = LibrarySearch.find(index, q, LibFilter()).map { it.item.id }
+        assertEquals(listOf("z"), ids("songformydeath"))
+        assertEquals("with spaces", listOf("z"), ids("song for my death"))
+        assertEquals("with a word from another name", listOf("z"), ids("songformydeath artist"))
+        assertEquals("as written", listOf("z"), ids("s0n6f0rmyd34th"))
+        assertEquals("real numbers as before", listOf("y"), ids("1999"))
+        assertEquals("names as written come first", listOf("x", "z"), ids("song for"))
+        assertEquals(emptyList<String>(), ids("songformylife"))
+    }
+
     @Test fun everyKindSongsFirstBestFirst() {
         // Songs (titles starting with it first), then playlists, tags, artists, albums.
         assertEquals(listOf("c", "${Song.LOCAL_PREFIX}1", "a", "d", "PL1", "tag:bright"), find("bright"))

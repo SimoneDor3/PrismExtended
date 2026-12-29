@@ -217,8 +217,8 @@ class KeptPlaylists(private val c: AppContainer) {
         } else {
             val time = System.currentTimeMillis()
             if (!now && !PlaylistDownloads.readDue(reads.getLong(id, 0L), time)) return
-            reads.edit().putLong(id, time).apply()
-            c.ytm.playlistAll(id, notAll = { whole = false }).songs
+            // Read only once it has been: a failed read is tried again the next time, not an hour later.
+            c.ytm.playlistAll(id, notAll = { whole = false }).songs.also { reads.edit().putLong(id, time).apply() }
         }
         if (since != stops) return
         if (whole && songs.isNotEmpty()) synchronized(deletedLock) {

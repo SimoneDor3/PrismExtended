@@ -20,12 +20,21 @@ object MadeForYou {
      * A mix of few artists lets each of them more songs (a one-artist mix is mostly that artist, with new ones like
      * them), a mix of many keeps each to a handful.
      */
-    fun dailyRecipe(id: String, artists: Int): MixMaker.Recipe {
+    fun dailyRecipe(id: String, artists: Int, long: Boolean = false): MixMaker.Recipe {
         val size = 50
         val share = 0.5
         val perArtist = maxOf(4, kotlin.math.ceil(size * (1 - share) / artists.coerceAtLeast(1)).toInt() + 2)
-        return MixMaker.Recipe(id, size, share, seeds = 3, perArtist = perArtist)
+        return MixMaker.Recipe(id, size, share, seeds = 3, perArtist = perArtist, longTo = if (long) LONG_MIX else 0)
     }
+
+    /** "Songs in a mix: up to 100" (#577). */
+    const val LONG_MIX = 100
+
+    /** "Genre mixes" (#865): how many of the listener's top genres can have a mix; the first is Prism's own. */
+    val GENRE_MIXES = listOf(3, 6, 10)
+
+    /** The stored number of genre mixes as one of [GENRE_MIXES]. */
+    fun genreMixes(stored: Int): Int = stored.takeIf { it in GENRE_MIXES } ?: GENRE_MIXES.first()
 
     /** The time-of-day mix: 30 songs, mostly what's played at this time, with new ones like them. */
     val timeRecipe = MixMaker.Recipe(TIME, size = 30, freshShare = 0.4, seeds = 2, perArtist = 4)

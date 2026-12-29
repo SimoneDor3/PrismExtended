@@ -193,7 +193,8 @@ class YouTubeLive(
     fun reschedule() = keepScheduled(_on.value, who() != null, jobs)
 
     /** Signed out or another account: the next read is a new starting point. */
-    fun forget() {
+    @Synchronized fun forget() {
+        era++
         prefs.edit().remove(SNAPSHOT).apply()
         _lastCheck.value = null
     }
@@ -202,7 +203,11 @@ class YouTubeLive(
         runCatching { ImportFiles.json.decodeFromString(HistorySnapshot.serializer(), it) }.getOrNull()
     }
 
-    private fun save(s: HistorySnapshot) {
+    /** Counts [forget]s: a read under way at one doesn't bring its snapshot back. */
+    private var era = 0
+
+    @Synchronized private fun save(s: HistorySnapshot, began: Int) {
+        if (began != era) return
         prefs.edit().putString(SNAPSHOT, ImportFiles.json.encodeToString(HistorySnapshot.serializer(), s)).commit()
         _lastCheck.value = s.at
     }
@@ -222,6 +227,7 @@ class YouTubeLive(
 
     /** Reads the History page once and stores what's new on it (see the class); returns how many plays were stored. */
     suspend fun sync(): Int = lock.withLock {
+        val began = synchronized(this) { era }
         val who = who() ?: return@withLock 0
         val page = forTest?.history?.invoke() ?: read()
         val t = now()
@@ -237,17 +243,17 @@ class YouTubeLive(
             t <= before.at || t - before.at > MAX_GAP_MS -> "a new starting point after ${(t - before.at) / 3_600_000} h"
             else -> null
         }
-        if (why != null || before == null) { save(next); log("${entries.size} on the History page, $why"); return@withLock 0 }
+        if (why != null || before == null) { save(next, began); log("${entries.size} on the History page, $why"); return@withLock 0 }
         val k = HistoryDiff.newOnTop(before.entries.map { it.id }, entries.map { it.first.id })
-        if (k == null) { save(next); log("the History page changed beyond recognition: a new starting point"); return@withLock 0 }
-        if (k == 0) { save(next); return@withLock 0 }
+        if (k == null) { save(next, began); log("the History page changed beyond recognition: a new starting point"); return@withLock 0 }
+        if (k == 0) { save(next, began); return@withLock 0 }
         val fresh = entries.take(k)
         val times = HistoryDiff.times(fresh.map { it.first.section }, entries.getOrNull(k)?.first?.section, before.at, t, zone())
         val plays = fresh.mapIndexed { i, (_, song) -> song to times[i] }.filter { (s, _) -> !s.isEpisode && !s.isLocal && !s.isLive }
         val outside = withContext(Dispatchers.IO) { outsidePrism(plays, before.at, t) }
         val stored = withContext(Dispatchers.IO) { store(outside) }
         // Only once they're stored: a read that failed on the way compares with the last one again, its plays not lost.
-        save(next)
+        save(next, began)
         log("$k new at the top, ${plays.size - outside.size} were Prism's own or a Takeout's, $stored stored")
         stored
     }

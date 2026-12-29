@@ -80,7 +80,8 @@ class BlendExchange(
     private suspend fun acceptLoop(s: ServerSocket) {
         while (!s.isClosed) {
             val socket = runCatching { s.accept() }.getOrNull() ?: break
-            scope.launch { socket.use { handle(it) } }
+            // A phone that hangs up half way (or anything else going wrong with it) must not end the app.
+            scope.launch { runCatching { socket.use { handle(it) } } }
         }
     }
 
@@ -158,10 +159,17 @@ class BlendExchange(
             val line = text.lineSequence().firstOrNull { it.startsWith(HINT) }?.removePrefix(HINT)?.trim() ?: return null
             val parts = line.split(':')
             if (parts.size != 3) return null
-            val hosts = parts[0].split(',').map { it.trim() }.filter { it.matches(Regex("\\d{1,3}(\\.\\d{1,3}){3}")) }.take(4)
+            val hosts = parts[0].split(',').map { it.trim() }.filter(::isLocal).take(4)
             val port = parts[1].toIntOrNull()?.takeIf { it in 1..65535 } ?: return null
             val key = parts[2].takeIf { it.length in 8..64 && it.all { ch -> ch.isLetterOrDigit() || ch == '-' || ch == '_' } } ?: return null
             return if (hosts.isEmpty()) null else Hint(hosts, port, key)
+        }
+
+        /** An IPv4 address on a local network (or this phone): a scanned code can't send the taste code out to the internet. */
+        private fun isLocal(host: String): Boolean {
+            val n = host.split('.').map { if (it.length in 1..3 && it.all(Char::isDigit)) it.toInt() else return false }
+            if (n.size != 4 || n.any { it > 255 }) return false
+            return n[0] == 10 || n[0] == 127 || (n[0] == 172 && n[1] in 16..31) || (n[0] == 192 && n[1] == 168) || (n[0] == 169 && n[1] == 254)
         }
 
         /** This phone's private IPv4 addresses on its networks (Wi-Fi, a hotspot), at most three. */

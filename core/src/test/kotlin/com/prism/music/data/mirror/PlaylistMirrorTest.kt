@@ -1009,4 +1009,50 @@ class PlaylistMirrorTest {
         assertEquals(listOf("read $id"), yt.calls)
         assertEquals(listOf(vid(1)), own.ids("prism:a"))
     }
+
+    /** B5: a song that stays but whose row has no slot can't be moved there, so its place isn't sent at every sync. */
+    @Test fun aSlotlessSongMovedInPrismIsNotPushedAtEverySync() {
+        prism("prism:a", "Slots", 1, 2, 3)
+        val m = mirror()
+        sync(m)
+        val id = mirrorOf("prism:a")
+        yt.lists.getValue(id).items[1] = vid(2) to "-"
+        own.lists["prism:a"] = own.lists.getValue("prism:a").copy(songs = listOf(song(2), song(1), song(3)))
+        sync(m)
+        yt.calls.clear()
+        val r = sync(m)
+        assertEquals(0, r.pushed)
+        assertEquals(listOf("read $id"), yt.calls)
+        assertEquals("Prism keeps its own order", listOf(vid(2), vid(1), vid(3)), own.ids("prism:a"))
+        // The other songs' edits still go, past the one without a slot.
+        own.lists["prism:a"] = own.lists.getValue("prism:a").copy(songs = listOf(song(2), song(3), song(1), song(4)))
+        assertEquals(1, sync(m).pushed)
+        assertEquals(listOf(vid(3), vid(1), vid(4)), yt.ids(id).filter { it != vid(2) })
+        yt.calls.clear()
+        assertEquals(0, sync(m).pushed)
+        assertEquals(listOf("read $id"), yt.calls)
+    }
+
+    /** B5: once YouTube gives such a row its slot, what waited is done as usual: taken out, or put in its place. */
+    @Test fun aRowWhoseSlotComesLaterIsHandledAsUsual() {
+        prism("prism:a", "Slots", 1, 2, 3, 4)
+        val m = mirror()
+        sync(m)
+        val id = mirrorOf("prism:a")
+        val items = yt.lists.getValue(id).items
+        items[1] = vid(2) to "-"
+        items[3] = vid(4) to "-"
+        own.lists["prism:a"] = own.lists.getValue("prism:a").copy(songs = listOf(song(4), song(1), song(3)))
+        sync(m)
+        sync(m)
+        assertEquals(listOf(1, 2, 3, 4).map { vid(it) }, yt.ids(id))
+        items[1] = vid(2) to "slot-late-2"
+        items[3] = vid(4) to "slot-late-4"
+        assertEquals(1, sync(m).pushed)
+        assertEquals(listOf(4, 1, 3).map { vid(it) }, yt.ids(id))
+        assertEquals(listOf(4, 1, 3).map { vid(it) }, own.ids("prism:a"))
+        yt.calls.clear()
+        assertEquals(0, sync(m).pushed)
+        assertEquals(listOf("read $id"), yt.calls)
+    }
 }

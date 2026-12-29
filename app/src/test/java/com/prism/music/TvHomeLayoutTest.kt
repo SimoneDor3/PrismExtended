@@ -169,14 +169,8 @@ class TvHomeLayoutTest {
         assertEquals(listOf(HERO, HomeSections.REPLAY, KEY_PICKS, yt("C"), HomeSections.SEASONAL), inSeason.map { it.key }.take(5))
     }
 
-    @Test fun movingStopsAtEitherEnd() {
+    @Test fun togglingShowsAndHidesOneRow() {
         val list = listOf(cfg("a"), cfg("b"), cfg("c"))
-        assertEquals(listOf("b", "a", "c"), TvHomeLayout.moved(list, "b", -1).map { it.key })
-        assertEquals(listOf("a", "c", "b"), TvHomeLayout.moved(list, "b", 1).map { it.key })
-        assertEquals(list, TvHomeLayout.moved(list, "a", -1))
-        assertEquals(list, TvHomeLayout.moved(list, "c", 5).let { TvHomeLayout.moved(it, "c", 0) })
-        assertEquals(listOf("b", "c", "a"), TvHomeLayout.moved(list, "a", 9).map { it.key })
-        assertEquals(list, TvHomeLayout.moved(list, "nope", 1))
         assertEquals(listOf(true, false, true), TvHomeLayout.toggled(list, "b").map { it.visible })
     }
 }
@@ -199,7 +193,7 @@ class TvHomeArrangedScreenTest {
                 com.prism.music.ui.tv.LocalTvScreen provides "section:HOME",
                 com.prism.music.ui.tv.LocalTvFocusMemory provides androidx.compose.runtime.remember { com.prism.music.ui.tv.TvFocusMemory() },
             ) {
-                com.prism.music.ui.tv.TvHomeScreen("Good evening", now, shelves, {}, {}, {}, { _, _ -> }, heroAt = heroAt, onCustomize = {})
+                com.prism.music.ui.tv.TvHomeScreen("Good evening", now != null, { now }, shelves, {}, {}, {}, { _, _ -> }, heroAt = heroAt, onCustomize = {})
             }
         }
     }

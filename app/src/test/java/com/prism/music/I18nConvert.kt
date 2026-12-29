@@ -142,6 +142,7 @@ class I18nConvert {
         if (t.contains("://") || t.startsWith("www.") || t.startsWith("prism:") || t.startsWith("http")) return false
         if (Regex("^[a-z0-9_.:/#=?&{}%-]+$").matches(s.trim())) return false // keys, routes ("blend/{who}"), ids, SQL patterns
         if (Regex("^(PRAGMA|SELECT|INSERT|UPDATE|DELETE|CREATE|DROP|ALTER) ").containsMatchIn(t)) return false // SQL
+        if (Regex("; (Path|Domain)=").containsMatchIn(t)) return false // a cookie
         if (t.contains('|') && !t.contains(' ')) return false // stored values ("PHOTO|asset:…")
         if (Regex("^\\{\\}\\p{L}").containsMatchIn(s)) return false // names built from a value ("${name}Filled")
         if (Regex("^[A-Z0-9_]+$").matches(t)) return false // CONSTANT_NAMES and codes ("PRISM", "LIGHT")

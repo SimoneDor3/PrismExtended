@@ -63,6 +63,8 @@ class SkipFadeSessionTest {
         private var released = false
         private var volume = 1f
         private val listeners = ArrayList<Player.Listener>()
+        /** Runs inside each seek, as a real player's listeners do. */
+        var onSeek: () -> Unit = {}
 
         private fun ready() = prepared && !released && now() >= readyAt
         private fun running() = playWhenReady && ready()
@@ -76,6 +78,7 @@ class SkipFadeSessionTest {
 
         fun moveTo(i: Int, ms: Long) {
             index = i; base = ms; since = now(); readyAt = now() + restartMs
+            onSeek()
             tell()
             if (restartMs > 0) android.os.Handler(Looper.getMainLooper()).postDelayed({ tell() }, restartMs)
         }
@@ -172,6 +175,25 @@ class SkipFadeSessionTest {
     }
 
     private fun shownId() = session.currentMediaItem?.mediaId
+
+    /** #699: the service is told when Previous, pressed again, goes past the song the first press chose; not for other skips. */
+    @Test fun aSecondPreviousSaysItGoesBackPastTheFirstOnesSong() {
+        for ((first, then, back) in listOf(
+            Triple(SkipKind.PREVIOUS, SkipKind.PREVIOUS, true), Triple(SkipKind.NEXT, SkipKind.PREVIOUS, false), Triple(SkipKind.PREVIOUS, SkipKind.JUMP, false),
+        )) {
+            skip.stop("again")
+            main.items = listOf("a", "b", "c", "d").map { item(it) }
+            main.moveTo(2, 60_000)
+            run(700)
+            val told = ArrayList<Boolean>()
+            main.onSeek = { told += skip.cutBack }
+            assertTrue(skip.press(first, if (first == SkipKind.NEXT) 3 else 1))
+            assertTrue(skip.press(then, 0))
+            assertEquals("$first then $then", back, told.any { it })
+            assertFalse(skip.cutBack)
+            main.onSeek = {}
+        }
+    }
 
     @Test fun theSessionShowsTheChosenSongFromThePressAndStaysOnItThroughTheBlend() {
         assertTrue(skip.press(SkipKind.NEXT, 1))

@@ -24,6 +24,7 @@ class BackupPartsTest {
             "com.prism.music.AppContainer.DOWNLOAD_SOUNDS" to "download_sound_from",
             "com.prism.music.AppContainer.SYNC_ADDRESSES" to "sync_link_addresses",
             "com.prism.music.data.stream.WayMemory.PREFS" to "stream_ways",
+            "com.prism.music.family.FamilyLooks.PREFS" to "family_look",
             "com.prism.music.data.spotify.SpotifyStore.PREFS" to "spotify",
             "com.prism.music.data.spotify.SpotifyStore.AUTH_PREFS" to "spotify_auth",
             "RestoredInstall.PREFS" to "install",

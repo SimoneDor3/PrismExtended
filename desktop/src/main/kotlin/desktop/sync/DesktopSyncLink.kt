@@ -15,7 +15,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.Closeable
@@ -58,11 +61,13 @@ object DesktopSyncLink {
         addresses: com.prism.music.sync.link.SyncAddressBook = com.prism.music.sync.link.SyncAddressBook.Memory(),
         /** The port a phone that called in is taken to listen on, until one is known. */
         peerPort: Int = SyncIds.PORT,
+        /** The home card as another part already follows it (one look for both); null: it's followed here. */
+        card: StateFlow<SyncHome?>? = null,
     ): SyncNode = SyncNode(
         me = { pairings.device },
         kind = SyncIds.KIND_COMPUTER,
         pairings = syncPairings,
-        home = homeFlow(scope, homeNow, pollMs),
+        home = card ?: homeFlow(scope, homeNow, pollMs),
         discovery = { h -> finder(h.address)?.let(::FinderSyncDiscovery) },
         scope = scope,
         limits = limits,
@@ -89,17 +94,36 @@ object DesktopSyncLink {
     /**
      * Plugs this computer's sync ([sync]'s runner) into [node]: its requests go out over the link, the phone's come in to
      * it, every session starting with the account check, this computer's account being the sign-in's (its data sync id
-     * only); the engine forgets a pairing as it goes. The transport.
+     * only); the engine forgets a pairing as it goes. [live] answers the live view's requests; [once] takes what a phone hands over one time. The transport.
      */
-    fun plug(sync: DesktopSync, node: SyncNode, signIn: desktop.signin.SignInController, scope: CoroutineScope): com.prism.music.sync.link.SyncLinkTransport {
-        val store = signIn.store
-        val gate = com.prism.music.sync.link.SyncAccountGate(
+    fun plug(
+        sync: DesktopSync, node: SyncNode, signIn: desktop.signin.SignInController, scope: CoroutineScope,
+        live: com.prism.music.sync.live.LiveLink? = null, once: OnceHere? = null,
+    ): com.prism.music.sync.link.SyncLinkTransport {
+        seedAtPairing(node, signIn)
+        val answerer = once?.let { com.prism.music.sync.once.OnceAnswerer(signIn.syncPairings, it) }
+        return com.prism.music.sync.link.SyncLinkTransport.plug(sync.runner, node, gate(signIn), signIn.syncPairings, scope, live = live,
+            once = { peer, bytes -> answerer?.answer(peer, bytes) },
+        ) { System.err.println(it) }
+    }
+
+    private fun gate(signIn: desktop.signin.SignInController) = signIn.store.let { store ->
+        com.prism.music.sync.link.SyncAccountGate(
             { com.prism.music.sync.control.SyncAccount.identity(store.current() != null, store.current()?.dataSyncId) },
             signIn.syncPairings,
         )
-        seedAtPairing(node, signIn)
-        return com.prism.music.sync.link.SyncLinkTransport.plug(sync.runner, node, gate, signIn.syncPairings, scope) { System.err.println(it) }
     }
+
+    /** "Playing on your other device" on this computer (1.9.1), over [node]; [shown]: one of Prism's windows is showing. */
+    fun live(
+        node: SyncNode, signIn: desktop.signin.SignInController, player: desktop.player.PlayerController,
+        handoff: com.prism.music.connect.HandoffLocal, settings: com.prism.music.data.prefs.SettingsRepository,
+        shown: kotlinx.coroutines.flow.Flow<Boolean>, scope: CoroutineScope,
+    ) = com.prism.music.sync.live.LiveLink(
+        node, gate(signIn), signIn.syncPairings, handoff, DesktopLive(player, handoff, scope),
+        on = settings.flow.map { it.behavior.liveView }.stateIn(scope, SharingStarted.Eagerly, settings.current.behavior.liveView),
+        shown = shown, scope = scope, computers = false,
+    ).also { it.start() }
 
     /**
      * A sync pairing's first address, from the pairing itself: the QR carries this computer's sync port (`sp`), and a
@@ -114,11 +138,12 @@ object DesktopSyncLink {
     /** The home card as it is, looked at again every [pollMs] (Windows says nothing when it changes). */
     fun homeFlow(scope: CoroutineScope, homeNow: () -> NetworkCard.Home?, pollMs: Long): StateFlow<SyncHome?> {
         fun now() = runCatching { homeNow() }.getOrNull()?.let { SyncHome(it.address, it.prefix) }
-        val flow = MutableStateFlow(now())
+        // The first look too: listing Windows' network cards takes 100 ms and more, and this is called as the window opens.
+        val flow = MutableStateFlow<SyncHome?>(null)
         scope.launch(Dispatchers.IO) {
             while (isActive) {
-                delay(pollMs)
                 flow.value = now()
+                delay(pollMs)
             }
         }
         return flow

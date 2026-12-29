@@ -2,6 +2,7 @@ package com.prism.music.data.seasonal
 
 import com.prism.music.data.foryou.LocalRadio
 import com.prism.music.data.foryou.Variety
+import com.prism.music.data.innertube.InnerTubeException
 import com.prism.music.data.innertube.SearchFilter
 import com.prism.music.data.innertube.SearchRank
 import com.prism.music.data.innertube.YouTubeMusic
@@ -13,6 +14,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * How a holiday mix is made (1.8.0): each of its [HolidayMix.seeds] searched on YouTube Music signed out (the Songs
@@ -34,28 +36,34 @@ class HolidayMixMaker(private val sources: Sources, private val atOnce: Int = AT
     /** What one seed found, in YouTube's order ([lists]: the playlists it took them from, for a test to show). */
     data class Found(val seed: Seed, val songs: List<Song>, val lists: List<String> = emptyList())
 
-    suspend fun build(mix: HolidayMix, week: String): List<Song> = assemble(mix, find(mix), week)
+    suspend fun build(mix: HolidayMix, week: String, size: Int = SIZE): List<Song> = assemble(mix, find(mix), week, size)
 
     /**
      * Every seed of [mix], [atOnce] requests at a time; a seed that fails finds nothing (the rest still make the mix). A
      * playlist taken by one seed isn't taken again by the next (two seeds finding "Latin Jazz Christmas" first would
      * otherwise make a third of a jazz mix Latin). The playlist searches go first, so their playlists are read while the
      * song searches are still answering, and a seed's playlists are read side by side; what's found is the same, in
-     * the same order, however the answers come in.
+     * the same order, however the answers come in. Once YouTube refuses one of them (403, 429), the rest aren't sent: each
+     * would only keep the refusal going.
      */
     suspend fun find(mix: HolidayMix): List<Found> = coroutineScope {
         // The gate lets waiting requests in in turn, so the playlist searches, asked first, mostly go first.
         val gate = Semaphore(atOnce)
+        val refused = AtomicReference<InnerTubeException?>()
+        suspend fun <T> ask(send: suspend () -> T): T = gate.withPermit {
+            refused.get()?.let { throw it }
+            try { send() } catch (e: InnerTubeException) { if (e.code == 403 || e.code == 429) refused.set(e); throw e }
+        }
         val lists = mix.seeds.map { seed ->
             async {
                 if (!seed.playlist) emptyList<PlaylistItem>()
-                else runCatching { gate.withPermit { sources.playlists(seed.query) }.filter { listFits(mix, seed, it.title) } }.getOrDefault(emptyList())
+                else runCatching { ask { sources.playlists(seed.query) }.filter { listFits(mix, seed, it.title) } }.getOrDefault(emptyList())
             }
         }
         val songs = mix.seeds.map { seed ->
             async {
                 if (seed.playlist) emptyList<Song>()
-                else runCatching { gate.withPermit { sources.songs(seed.query, SONG_PAGES) } }.getOrDefault(emptyList())
+                else runCatching { ask { sources.songs(seed.query, SONG_PAGES) } }.getOrDefault(emptyList())
             }
         }
         // Which playlists each seed takes, in the seeds' order (only the playlist searches are waited for).
@@ -76,7 +84,7 @@ class HolidayMixMaker(private val sources: Sources, private val atOnce: Int = AT
                 else {
                     val mine = taken.await()[i]
                     val read = mine.map { p ->
-                        async { gate.withPermit { runCatching { sources.playlistSongs(p.id) }.getOrDefault(emptyList()) }.take(PER_PLAYLIST) }
+                        async { runCatching { ask { sources.playlistSongs(p.id) } }.getOrDefault(emptyList()).take(PER_PLAYLIST) }
                     }.awaitAll()
                     Found(seed, read.flatten(), mine.map { it.title })
                 }
@@ -96,9 +104,10 @@ class HolidayMixMaker(private val sources: Sources, private val atOnce: Int = AT
         /**
          * The mix from what its seeds [found]: each song weighed by how high and how often it came up (a playlist's
          * songs count as found there), the week's draw of [SIZE] of them (heavier ones likelier), then arranged so no
-         * artist comes more than [PER_ARTIST] times or twice running.
+         * artist comes more than [PER_ARTIST] times or twice running. A longer [size] ("up to 100", #577) adds more of
+         * what was found to that mix, with no more requests.
          */
-        fun assemble(mix: HolidayMix, found: List<Found>, week: String): List<Song> {
+        fun assemble(mix: HolidayMix, found: List<Found>, week: String, size: Int = SIZE): List<Song> {
             val weight = HashMap<String, Double>()
             val first = LinkedHashMap<String, Song>()
             for ((seed, songs) in found) {
@@ -116,7 +125,10 @@ class HolidayMixMaker(private val sources: Sources, private val atOnce: Int = AT
                 .sortedByDescending { it.second }.map { it.first }
             val arranged = Variety.arrange(drawn, emptyList(), SIZE, 0.0, PER_ARTIST) { it.primaryArtist.lowercase() }
             // Near the end only one artist may be left to take: one song shorter rather than the same artist twice running.
-            return arranged.filterIndexed { i, s -> i == 0 || !s.primaryArtist.equals(arranged[i - 1].primaryArtist, ignoreCase = true) }
+            val songs = arranged.filterIndexed { i, s -> i == 0 || !s.primaryArtist.equals(arranged[i - 1].primaryArtist, ignoreCase = true) }
+            if (size <= SIZE) return songs
+            val more = Variety.sample(pool, pool.size, Variety.daySeed(week, mix.id + "+"), sharpness = 1.4) { it.second }.map { it.first }
+            return Variety.extend(songs, more, emptyList(), size, { false }, { it.primaryArtist.lowercase() }, LocalRadio::sameSong)
         }
 
         /**

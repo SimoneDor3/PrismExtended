@@ -24,10 +24,14 @@ object DesktopImages {
         is java.io.File -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             runCatching { org.jetbrains.skia.Image.makeFromEncoded(data.readBytes()).toComposeImageBitmap() }.getOrNull()
         }
-        is String -> if (data.startsWith("http")) load?.invoke(data) else of(java.io.File(data.removePrefix("file:")))
+        is String -> if (data.startsWith("http")) load?.invoke(data) else of(localFile(data))
         else -> of(data.toString())
     }
 }
+
+/** A `file:` string as a file: a real URI (`%20` for a space), else `file:` and a plain path. */
+internal fun localFile(data: String): java.io.File =
+    runCatching { java.io.File(java.net.URI(data)) }.getOrNull()?.takeIf { it.isFile } ?: java.io.File(data.removePrefix("file:"))
 
 /** A loaded picture (Coil's Image). */
 class Image(val bitmap: ImageBitmap)

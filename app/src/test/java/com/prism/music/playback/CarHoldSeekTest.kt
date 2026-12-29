@@ -76,10 +76,13 @@ class CarHoldSeekTest {
     @Test fun switchOffNothingSeeks() {
         assertNull(holdSeekDelta(next, repeatCount = 1, on = false, stepSeconds = 10))
         val h = CarHoldSeek()
-        assertNull(h.command("car/1", true, 1_000, on = false, stepSeconds = 10).seekMs)
-        val second = h.command("car/1", true, 1_300, on = false, stepSeconds = 10)
+        val first = h.command("car/1", true, 1_000, on = false, stepSeconds = 10)
+        assertNull(first.seekMs)
+        assertEquals("switch off: immediate skip, no wait", 0L, first.waitMs)
+        val second = h.command("car/1", true, 1_500, on = false, stepSeconds = 10)
         assertTrue("still seen as a hold, for the log", second.hold)
         assertNull("but it skips, as before", second.seekMs)
+        assertEquals(0L, second.waitMs)
         assertNull(h.key(bt, next, down = true, repeatCount = 0, nowMs = 5_000, on = false, stepSeconds = 10)!!.seekMs)
         assertNull(h.key(bt, next, down = true, repeatCount = 1, nowMs = 5_100, on = false, stepSeconds = 10)!!.seekMs)
     }
@@ -93,30 +96,37 @@ class CarHoldSeekTest {
         assertFalse("nothing before", isCarHold(Long.MIN_VALUE, 1_000))
     }
 
-    @Test fun aCarsNextsCloseTogetherAreAHoldFromTheSecondOn() {
+    @Test fun aCarsNextsCloseTogetherWaitThenSeekAndThirdStartsOver() {
         val h = CarHoldSeek()
         val first = h.command("gearhead/1", forward = true, nowMs = 10_000, on = true, stepSeconds = 10)
-        assertFalse(first.hold); assertNull("the first skips", first.seekMs)
-        assertEquals(10_000L, h.command("gearhead/1", true, 10_300, true, 10).seekMs)
-        // And on while they keep coming that fast (each counts from the one before).
-        assertEquals(10_000L, h.command("gearhead/1", true, 10_650, true, 10).seekMs)
-        assertEquals(10_000L, h.command("gearhead/1", true, 11_000, true, 10).seekMs)
-        // Let go: the next press, later, skips again.
-        assertNull(h.command("gearhead/1", true, 11_600, true, 10).seekMs)
+        assertFalse(first.hold); assertNull("first waits instead of skipping", first.seekMs)
+        assertEquals(CarHoldSeek.COMMAND_HOLD_WAIT_MS, first.waitMs)
+        val second = h.command("gearhead/1", true, 10_500, true, 10)
+        assertTrue(second.hold); assertEquals(10_000L, second.seekMs); assertEquals(0L, second.waitMs)
+        assertFalse("pending press was consumed by the hold", h.takePendingCommand("gearhead/1", true, 10_000))
+        // A third press after a hold starts over (waits 600 ms).
+        val third = h.command("gearhead/1", true, 10_800, true, 10)
+        assertFalse(third.hold); assertNull(third.seekMs); assertEquals(CarHoldSeek.COMMAND_HOLD_WAIT_MS, third.waitMs)
+        assertTrue("if no fourth press comes, wait expires to a plain skip", h.takePendingCommand("gearhead/1", true, 10_800))
         // Previous goes back by the step.
-        h.command("gearhead/1", false, 20_000, true, 10)
-        assertEquals(-10_000L, h.command("gearhead/1", false, 20_250, true, 10).seekMs)
+        val prev1 = h.command("gearhead/1", false, 20_000, true, 10)
+        assertEquals(CarHoldSeek.COMMAND_HOLD_WAIT_MS, prev1.waitMs)
+        val prev2 = h.command("gearhead/1", false, 20_500, true, 10)
+        assertEquals(-10_000L, prev2.seekMs); assertEquals(0L, prev2.waitMs)
     }
 
     @Test fun pressesFarApartOrDifferentAreNoHold() {
         val h = CarHoldSeek()
         h.command("gearhead/1", true, 10_000, true, 10)
-        val late = h.command("gearhead/1", true, 10_600, true, 10)
-        assertFalse(late.hold); assertNull(late.seekMs); assertEquals(600L, late.gapMs)
+        val late = h.command("gearhead/1", true, 10_601, true, 10)
+        assertFalse(late.hold); assertNull(late.seekMs); assertEquals(601L, late.gapMs)
+        assertEquals(CarHoldSeek.COMMAND_HOLD_WAIT_MS, late.waitMs)
         // Next then previous: two presses, not a hold.
-        assertNull(h.command("gearhead/1", false, 10_800, true, 10).seekMs)
+        val dirChange = h.command("gearhead/1", false, 10_800, true, 10)
+        assertFalse(dirChange.hold); assertNull(dirChange.seekMs); assertEquals(CarHoldSeek.COMMAND_HOLD_WAIT_MS, dirChange.waitMs)
         // The same from another car controller: not a hold of this one.
-        assertNull(h.command("other/2", false, 10_900, true, 10).seekMs)
+        val otherCar = h.command("other/2", false, 10_900, true, 10)
+        assertFalse(otherCar.hold); assertNull(otherCar.seekMs); assertEquals(CarHoldSeek.COMMAND_HOLD_WAIT_MS, otherCar.waitMs)
     }
 
     @Test fun bluetoothKeysAHoldIsARepeatAPressWhileStillDownOrAQuickPressAgain() {
@@ -155,5 +165,18 @@ class CarHoldSeekTest {
         assertEquals("a forward hold never moves back", 199_500L, target(199_500, 10_000, 200_000))
         assertEquals("length unknown: a forward hold stays", 30_000L, target(30_000, 10_000, C.TIME_UNSET))
         assertEquals(0L, target(3_000, -10_000, C.TIME_UNSET))
+    }
+
+    @Test fun androidAutoTwoPresses500MsApartSeekOnceAndThirdStartsOver() {
+        val h = CarHoldSeek()
+        val first = h.command("gearhead/1", forward = true, nowMs = 10_000, on = true, stepSeconds = 10)
+        assertFalse(first.hold)
+        assertNull(first.seekMs)
+        val second = h.command("gearhead/1", forward = true, nowMs = 10_500, on = true, stepSeconds = 10)
+        assertTrue("500 ms apart is a hold on Android Auto", second.hold)
+        assertEquals(10_000L, second.seekMs)
+        val third = h.command("gearhead/1", forward = true, nowMs = 10_800, on = true, stepSeconds = 10)
+        assertFalse("a third press starts over", third.hold)
+        assertNull(third.seekMs)
     }
 }

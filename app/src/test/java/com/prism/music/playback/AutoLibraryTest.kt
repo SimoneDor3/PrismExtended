@@ -115,7 +115,7 @@ class AutoLibraryTest {
         val tiles = tree.children(MediaTree.ROOT).map { item ->
             String(android.util.Base64.decode(item.mediaMetadata.artworkUri!!.lastPathSegment!!, android.util.Base64.URL_SAFE))
         }
-        assertEquals(listOf("res:ic_auto_home", "res:ic_auto_foryou", "res:ic_auto_recent", "res:ic_auto_library"), tiles)
+        assertEquals(listOf("res:ic_auto_tab_home", "res:ic_auto_tab_foryou", "res:ic_auto_tab_recent", "res:ic_auto_tab_library"), tiles)
 
         // With Recent hidden: three folders.
         c.settings.setCarFolders("home,foryou,library")
@@ -183,6 +183,56 @@ class AutoLibraryTest {
         }
         val songs = MediaTree(c).children("ar:UCband").filter { it.mediaMetadata.isPlayable == true && it.mediaMetadata.isBrowsable != true && !it.mediaId.contains(":") }
         assertEquals(15, songs.size)
+    }
+
+    private fun page(id: String, title: String, ids: List<String>) = com.prism.music.data.model.CollectionPage(
+        id = id, kind = com.prism.music.data.model.CollectionKind.PLAYLIST, title = title, subtitle = "", thumbnail = null,
+        songs = ids.map { Song(it, "Song $it") },
+    )
+
+    private fun songIds(items: List<androidx.media3.common.MediaItem>) =
+        items.filter { it.mediaMetadata.isPlayable == true && it.mediaMetadata.isBrowsable != true && !it.mediaId.startsWith(MediaTree.SHUFFLE) }
+            .map { it.mediaId }.filter { it.startsWith("local:") || it.startsWith("gone") }
+
+    /** Without a signal a playlist or album lists the copy kept on the phone, of it the songs that play. */
+    @Test fun aKeptPlaylistOrAlbumOpensWithoutASignal() = runBlocking {
+        val c = app.container
+        youTubeAnswers(c) { _, _ -> throw java.io.IOException("no signal") }
+        c.offline.savePage("PLkept", page("PLkept", "Kept", listOf("local:1", "gone1", "local:2")))
+        c.offline.savePage("MPREkept", page("MPREkept", "Kept album", listOf("local:3")))
+        val tree = MediaTree(c)
+        assertEquals(listOf("local:1", "local:2"), songIds(tree.children("pl:VLPLkept")))
+        assertEquals(listOf("local:3"), songIds(tree.children("al:MPREkept")))
+    }
+
+    /** A long playlist is listed as far as the phone queues it, not cut at 200. */
+    @Test fun aLongPlaylistIsListedPastTwoHundredSongs() = runBlocking {
+        val c = app.container
+        fun rows(r: IntRange) = r.joinToString(",") { songRow("s$it") }
+        youTubeAnswers(c) { _, body ->
+            if ("\"continuation\"" in body) """{"x":[${rows(201..250)}]}"""
+            else """{"contents":{"x":{"musicPlaylistShelfRenderer":{"contents":[${rows(1..200)},
+                {"continuationItemRenderer":{"continuationEndpoint":{"continuationCommand":{"token":"more"}}}}]}}}}"""
+        }
+        val tree = MediaTree(c)
+        tree.children("pl:VLPLlong")
+        assertEquals(250, tree.folderOf("s1")?.second?.size)
+    }
+
+    /** A song in two lists plays on in the one opened last. */
+    @Test fun aSongInTwoListsPlaysOnInTheOneOpenedLast() = runBlocking {
+        val c = app.container
+        youTubeAnswers(c) { _, body ->
+            val other = if ("PLone" in body) "a" else "b"
+            """{"contents":{"x":{"musicPlaylistShelfRenderer":{"contents":[${songRow("shared")},${songRow(other)}]}}}}"""
+        }
+        val tree = MediaTree(c)
+        fun listed() = tree.folderOf("shared")!!.second.map { it.id }
+        tree.children("pl:VLPLone")
+        tree.children("pl:VLPLtwo")
+        assertEquals(listOf("shared", "b"), listed())
+        tree.children("pl:VLPLone")
+        assertEquals(listOf("shared", "a"), listed())
     }
 
     private fun waitFor(what: () -> Boolean) {

@@ -20,6 +20,9 @@ interface StreamPlatform {
 
     /** The JavaScript sandbox [PlayerJsSolver] runs YouTube's player code in. */
     val jsEngine: JsEngine
+
+    /** Where the player's code stays once [PlayerJsSolver] has prepared it; null: nowhere, it's prepared each run. */
+    val keptPlayers: KeptPlayers? get() = null
 }
 
 /**

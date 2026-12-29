@@ -44,9 +44,8 @@ class CompatibleEqualizerTest {
 
     private val ON = EqSettings(enabled = true, bands = List(10) { if (it == 1) 4f else 0f })
 
-    private fun playing(e: AudioEffects, s: EqSettings = ON, normalizationDb: Float = 0f) = e.also {
+    private fun playing(e: AudioEffects, s: EqSettings = ON) = e.also {
         it.attach(42)
-        if (normalizationDb != 0f) it.setNormalization(normalizationDb)
         it.apply(s)
         it.trackReady()
         settle()
@@ -111,15 +110,12 @@ class CompatibleEqualizerTest {
         e.shutdown()
     }
 
-    /** §12.6: with the equalizer off and only normalization asking for an effect, the bands and preamp left on the sliders stay out. */
-    @Test fun equalizerOffWithNormalizationAppliesNoBands() {
+    /** §12.6: with the equalizer off, the bands and preamp left on the sliders stay out. */
+    @Test fun equalizerOffAppliesNoBands() {
         val left = EqSettings(enabled = false, bands = List(10) { 5f }, preampDb = 2f)
-        assertArrayEquals(FloatArray(10) { -3f }, AudioEffects.legacyGainsDb(left, -3f), 0.001f)
-        // On, they're all there: band, preamp and normalization.
-        assertArrayEquals(FloatArray(10) { 4f }, AudioEffects.legacyGainsDb(left.copy(enabled = true), -3f), 0.001f)
-        // And the plain equalizer is made for normalization alone, in compatible mode.
-        playing(effects().apply { setCompatible(true) }, EqSettings(enabled = false), normalizationDb = -3f)
-        assertEquals(listOf("equalizer"), made())
+        assertArrayEquals(FloatArray(10), AudioEffects.legacyGainsDb(left), 0.001f)
+        // On, both are there.
+        assertArrayEquals(FloatArray(10) { 7f }, AudioEffects.legacyGainsDb(left.copy(enabled = true)), 0.001f)
     }
 
     @Test fun tenBandsAreCombinedOntoTheFewBands() {

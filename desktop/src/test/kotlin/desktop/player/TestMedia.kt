@@ -19,9 +19,10 @@ object TestMedia {
 
     private val made = HashMap<String, File>()
 
+    /** The file is named after [name] and what it's made with: one name asked for at two lengths is two files, whichever came first. */
     @Synchronized
-    fun file(name: String, vararg ffmpegArgs: String): File = made.getOrPut(name) {
-        val f = File(dir, name)
+    fun file(name: String, vararg ffmpegArgs: String): File = made.getOrPut(name + ffmpegArgs.joinToString("\u0000", "\u0000")) {
+        val f = File(dir, "${name.substringBeforeLast('.')}-${Integer.toHexString(ffmpegArgs.contentHashCode())}.${name.substringAfterLast('.')}")
         if (!f.isFile || f.length() == 0L) {
             val cmd = listOf("ffmpeg", "-y", "-hide_banner", "-loglevel", "error") + ffmpegArgs + f.path
             val p = try { ProcessBuilder(cmd).redirectErrorStream(true).start() } catch (e: Exception) {

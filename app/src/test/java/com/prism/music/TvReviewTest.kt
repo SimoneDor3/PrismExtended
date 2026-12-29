@@ -60,7 +60,7 @@ class TvReviewTest {
         compose.setContent {
             TvTheme(AppSettings()) {
                 CompositionLocalProvider(LocalTvScreen provides "lyrics") {
-                    TvLyricsPlace(now, lines, 0, androidx.compose.runtime.remember { mutableLongStateOf(0L) }, loading = lines.isEmpty(), unavailable = false, source = null, accent = null) {}
+                    TvLyricsPlace(now, lines, 0, androidx.compose.runtime.remember { mutableLongStateOf(0L) }, loading = lines.isEmpty(), unavailable = false, source = null) {}
                 }
             }
         }

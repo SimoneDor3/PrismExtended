@@ -42,9 +42,11 @@ import com.prism.music.data.model.BrowseItem
 import com.prism.music.data.model.PlaylistItem
 import com.prism.music.data.model.Song
 import com.prism.music.data.model.formatDuration
+import kotlinx.coroutines.delay
 import desktop.ui.components.CoverArt
 import desktop.ui.components.SongActions
 import desktop.ui.components.SongMenuButton
+import desktop.ui.components.loadResult
 import desktop.ui.components.onSecondaryClick
 import desktop.ui.state.Route
 import desktop.ui.state.SearchSections
@@ -116,10 +118,12 @@ fun SearchScreen(
             return@LaunchedEffect
         }
         uiState = SearchUiState.Loading
-        uiState = runCatching { searchSource.search(trimmed) }
+        // The box searches as you type: only a pause asks YouTube.
+        delay(250)
+        uiState = loadResult { searchSource.search(trimmed) }
             .fold(
                 onSuccess = { SearchUiState.Ready(it) },
-                onFailure = { SearchUiState.Error(it.message ?: tr(R.string.d_search_unreachable)) },
+                onFailure = { SearchUiState.Error(desktop.offline.offlineErrorMessage(it, tr(R.string.d_search_unreachable))) },
             )
     }
 

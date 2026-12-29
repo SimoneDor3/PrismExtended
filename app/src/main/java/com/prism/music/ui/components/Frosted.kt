@@ -134,6 +134,9 @@ data class ArtPalette(
     }
 }
 
+/** Told of a cover's colors when a screen has worked them out. The phone's family door listens; the Windows app has nobody to tell. */
+@Volatile var onArtPalette: ((url: String, palette: ArtPalette) -> Unit)? = null
+
 private val paletteCache = object : LinkedHashMap<String, ArtPalette>(0, 0.75f, true) {
     override fun removeEldestEntry(eldest: Map.Entry<String, ArtPalette>) = size > 48
 }
@@ -142,7 +145,7 @@ private val paletteCache = object : LinkedHashMap<String, ArtPalette>(0, 0.75f, 
 @Immutable
 class FrostImage(val image: ImageBitmap)
 
-private val frostCache = object : LinkedHashMap<String, FrostImage>(0, 0.75f, true) {
+internal val frostCache = object : LinkedHashMap<String, FrostImage>(0, 0.75f, true) {
     override fun removeEldestEntry(eldest: Map.Entry<String, FrostImage>) = size > 12
 }
 
@@ -166,7 +169,10 @@ fun rememberArtPalette(url: String?): ArtPalette? {
                 val p = Palette.from(bmp).maximumColorCount(16).generate()
                 val dominant = (p.dominantSwatch ?: p.mutedSwatch ?: p.vibrantSwatch)?.rgb?.let { Color(it) } ?: return@runCatching null
                 val vibrant = (p.vibrantSwatch ?: p.lightVibrantSwatch ?: p.darkVibrantSwatch)?.rgb?.let { Color(it) } ?: dominant
-                ArtPalette(vibrant, dominant).also { synchronized(paletteCache) { paletteCache[u] = it } }
+                ArtPalette(vibrant, dominant).also {
+                    synchronized(paletteCache) { paletteCache[u] = it }
+                    onArtPalette?.invoke(u, it)
+                }
             }.getOrNull()
         }
     }
@@ -178,7 +184,7 @@ fun rememberFrost(url: String?): FrostImage? {
     val context = LocalContext.current
     // As [rememberArtPalette]: looked up for every new picture, the old frost held until the new one is ready.
     val frost by produceState(url?.let { synchronized(frostCache) { frostCache[it] } }, url) {
-        val u = url ?: return@produceState
+        val u = url ?: run { value = null; return@produceState }
         synchronized(frostCache) { frostCache[u] }?.let { value = it; return@produceState }
         value = withContext(Dispatchers.Default) {
             runCatching {
@@ -372,8 +378,8 @@ internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawFrostedBackdro
         val scroll = heroScroll.coerceIn(0f, heroPx)
         val heroBottom = heroPx - scroll
         val imgTop = -scroll * (1f - parallax)
-        // Pure black keeps its deep settle; otherwise the picture's own colors carry the page (#47).
-        val field = if (palette == null || pureBlack || !bleed) null else palette.field(dark)
+        // Pure black on a dark page has returned above; otherwise the picture's own colors carry the page (#47).
+        val field = if (palette == null || !bleed) null else palette.field(dark)
         val settle = field?.last() ?: palette?.settle(dark) ?: bg
         drawRect(settle)
         if (img != null && shown > 0f) {
@@ -447,13 +453,12 @@ internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawFrostedBackdro
         // Keeps text readable: darker (or lighter) toward the bottom of the screen. Lighter-handed over the picture's
         // colors, which are kept dark (or light) enough to read on already.
         val wash = if (dark) Color.Black else Color.White
-        val k = if (dark && pureBlack) 1.25f else 1f
         val (a0, a1, a2) = when {
             field == null -> if (dark) Triple(0.12f, 0.30f, 0.55f) else Triple(0.30f, 0.52f, 0.70f)
             dark -> Triple(0.10f, 0.22f, 0.32f)
             else -> Triple(0.24f, 0.40f, 0.52f)
         }
-        drawRect(Brush.verticalGradient(0f to wash.copy(alpha = a0 * k), 0.45f to wash.copy(alpha = (a1 * k).coerceAtMost(0.9f)), 1f to wash.copy(alpha = (a2 * k).coerceAtMost(0.92f))))
+        drawRect(Brush.verticalGradient(0f to wash.copy(alpha = a0), 0.45f to wash.copy(alpha = a1), 1f to wash.copy(alpha = a2)))
 }
 
 /**

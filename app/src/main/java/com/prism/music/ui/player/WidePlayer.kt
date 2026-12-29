@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
@@ -104,22 +105,39 @@ internal fun WidePlayerContent(
     canvasSaved: Boolean,
     artRequest: ImageRequest,
     volume: PlayerVolume,
-    pane: PlayerPane,
+    /** Null: the second pane is closed (#891, a tablet only). */
+    pane: PlayerPane?,
     onPane: (PlayerPane) -> Unit,
     dismissGesture: Modifier,
     onMore: () -> Unit,
+    onArtFailed: () -> Unit = {},
     onLyricsSource: () -> Unit,
     onCollapse: () -> Unit,
     onSing: () -> Unit = {},
     onSingNeedsDownload: () -> Unit = onSing,
     /** The bottom row's buttons that open something over the player. */
     onButton: (com.prism.music.data.prefs.PlayerButton) -> Unit = {},
+    paneClosable: Boolean = false,
+    onPaneRest: () -> Unit = { onPane(PlayerPane.LYRICS) },
+    onPaneClose: () -> Unit = {},
+    /** Half-open like a laptop: the lyrics stand above the fold, where the cover is otherwise. */
+    tableLyrics: Boolean = false,
+    onTableLyrics: (Boolean) -> Unit = {},
 ) {
+    // #891: the tab (or Lyrics button) of the pane on show closes it.
+    val tapPane = { p: PlayerPane -> if (paneClosable && p == pane) onPaneClose() else onPane(p) }
     val c = LocalContainer.current
     val pc = c.player
     val settings by c.settings.flow.collectAsState()
     val window = LocalWindowLayout.current
     val density = LocalDensity.current
+    val tabletop = window.tabletop && window.hinge != null
+    val lyricsLit = pane == PlayerPane.LYRICS && (!tabletop || tableLyrics)
+    // Above the fold the cover is what rests there, so picking the lyrics has to ask for them.
+    val openLyrics = { onPane(PlayerPane.LYRICS); onTableLyrics(true) }
+    val toggleLyrics = {
+        if (!tabletop) tapPane(PlayerPane.LYRICS) else if (lyricsLit) onTableLyrics(false) else openLyrics()
+    }
 
     val pastStart by androidx.compose.runtime.remember { androidx.compose.runtime.derivedStateOf { position.value > 3000 } }
     val deck: @Composable (short: Boolean) -> Unit = { short ->
@@ -128,7 +146,7 @@ internal fun WidePlayerContent(
             if (settings.shows(PlayerPart.PROGRESS)) {
                 PlayheadScrubber(position, pc.shownDuration) {
                     if (!BestPartChip() && settings.showQuality) QualityLabel(Modifier.align(Alignment.Center), selected = pane == PlayerPane.STATS) {
-                        onPane(if (pane == PlayerPane.STATS) PlayerPane.LYRICS else PlayerPane.STATS)
+                        if (pane == PlayerPane.STATS) onPaneRest() else onPane(PlayerPane.STATS)
                     }
                 }
                 Spacer(Modifier.height(if (short) 2.dp else 8.dp))
@@ -143,9 +161,9 @@ internal fun WidePlayerContent(
             }
             Spacer(Modifier.height(if (short) 2.dp else 6.dp))
             if (settings.shows(PlayerPart.BUTTONS)) PlayerActionRow(
-                lyricsOpen = pane == PlayerPane.LYRICS, queueOpen = pane == PlayerPane.QUEUE, videoMode, videoAvailable,
-                onToggleLyrics = { onPane(PlayerPane.LYRICS) },
-                onToggleQueue = { onPane(if (pane == PlayerPane.QUEUE) PlayerPane.LYRICS else PlayerPane.QUEUE) },
+                lyricsOpen = lyricsLit, queueOpen = pane == PlayerPane.QUEUE, videoMode, videoAvailable,
+                onToggleLyrics = toggleLyrics,
+                onToggleQueue = { if (pane == PlayerPane.QUEUE) onPaneRest() else onPane(PlayerPane.QUEUE) },
                 onVideoMode = { pc.setVideoMode(it) },
                 episode = song.isEpisode,
                 onButton = onButton,
@@ -161,30 +179,39 @@ internal fun WidePlayerContent(
     }
 
     val hinge = window.hinge
-    if (window.tabletop && hinge != null) {
+    if (tabletop && hinge != null) {
         // Half-open like a laptop: the cover (or video) stands up above the fold, everything you touch lies below it.
         val foldTop = with(density) { hinge.top.toDp() }
         val foldBottom = with(density) { hinge.bottom.toDp() }
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxWidth().height(foldTop).windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp), contentAlignment = Alignment.Center) {
-                Box(Modifier.fillMaxHeight().then(dismissGesture), contentAlignment = Alignment.Center) {
-                    WideCover(song, videoMode, isPlaying, covered, canvas, canvasSaved, artRequest, lyricsState = lyricsState, onOpenLyrics = { onPane(PlayerPane.LYRICS) })
+                when {
+                    pane == PlayerPane.QUEUE -> InlineQueue(onRevealPlayer = {}, onHidePlayer = {}, modifier = Modifier.fillMaxSize(), onClose = onPaneRest, onCollapse = onCollapse)
+                    pane == PlayerPane.STATS -> NerdStatsPanel(Modifier.fillMaxSize())
+                    lyricsLit -> LyricsPanel(lyricsState, isPlaying && !covered, controlsOpen = true, onRevealControls = {}, onHideControls = {}, modifier = Modifier.fillMaxSize(), lyricsGround = false, onChangeSource = onLyricsSource)
+                    else -> Box(Modifier.fillMaxHeight().then(dismissGesture), contentAlignment = Alignment.Center) {
+                        WideCover(song, videoMode, isPlaying, covered, canvas, canvasSaved, artRequest, lyricsState = lyricsState, onOpenLyrics = openLyrics, onArtFailed = onArtFailed)
+                    }
                 }
             }
             Spacer(Modifier.height(foldBottom - foldTop))
             Column(Modifier.fillMaxWidth().weight(1f).windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 32.dp, vertical = 8.dp)) {
                 PlayerCredits(song, onMore, onCollapse)
                 Spacer(Modifier.height(4.dp))
-                CurrentLyricStrip(lyricsState, isPlaying && !covered) { }
+                CurrentLyricStrip(lyricsState, isPlaying && !covered, onClick = openLyrics)
                 deck(true)
             }
         }
         return
     }
 
-    Row(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+    // Closed, the tabs sit on their own line above the cover, so the pane can be brought back.
+    if (pane == null) PaneTabs(null, tapPane, Modifier.align(Alignment.End).padding(top = 8.dp, end = 24.dp))
+    Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
         // ---------------- The cover and the controls
-        BoxWithConstraints(Modifier.weight(if (window.shortLandscape) 0.5f else 0.46f).fillMaxHeight().padding(horizontal = 24.dp)) {
+        val side = if (pane == null) Modifier.widthIn(max = 640.dp).fillMaxWidth() else Modifier.weight(if (window.shortLandscape) 0.5f else 0.46f)
+        BoxWithConstraints(side.fillMaxHeight().padding(horizontal = 24.dp)) {
             val short = maxHeight < 520.dp
             Column(Modifier.fillMaxSize()) {
                 Box(Modifier.fillMaxWidth().height(if (short) 18.dp else 28.dp).then(dismissGesture)) {
@@ -197,14 +224,14 @@ internal fun WidePlayerContent(
                     // A phone on its side: a small cover beside the title, so the controls still fit underneath.
                     Row(Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         BoxWithConstraints(Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true), contentAlignment = Alignment.Center) {
-                            WideCover(song, videoMode, isPlaying, covered, canvas, canvasSaved, artRequest, maxSide = minOf(maxWidth, maxHeight), lyricsState = lyricsState, onOpenLyrics = { onPane(PlayerPane.LYRICS) })
+                            WideCover(song, videoMode, isPlaying, covered, canvas, canvasSaved, artRequest, maxSide = minOf(maxWidth, maxHeight), lyricsState = lyricsState, onOpenLyrics = { onPane(PlayerPane.LYRICS) }, onArtFailed = onArtFailed)
                         }
                         Spacer(Modifier.width(16.dp))
                         Box(Modifier.weight(1f)) { PlayerCredits(song, onMore, onCollapse) }
                     }
                 } else {
                     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        WideCover(song, videoMode, isPlaying, covered, canvas, canvasSaved, artRequest, maxSide = minOf(maxWidth, maxHeight), lyricsState = lyricsState, onOpenLyrics = { onPane(PlayerPane.LYRICS) })
+                        WideCover(song, videoMode, isPlaying, covered, canvas, canvasSaved, artRequest, maxSide = minOf(maxWidth, maxHeight), lyricsState = lyricsState, onOpenLyrics = { onPane(PlayerPane.LYRICS) }, onArtFailed = onArtFailed)
                     }
                     Spacer(Modifier.height(16.dp))
                     PlayerCredits(song, onMore, onCollapse)
@@ -216,10 +243,10 @@ internal fun WidePlayerContent(
         }
 
         // ---------------- Lyrics / Up next / Stats
-        Column(Modifier.weight(if (window.shortLandscape) 0.5f else 0.54f).fillMaxHeight().padding(start = 8.dp, end = 24.dp, top = 8.dp)) {
-            PaneTabs(pane, onPane, Modifier.padding(bottom = 6.dp))
+        if (pane != null) Column(Modifier.weight(if (window.shortLandscape) 0.5f else 0.54f).fillMaxHeight().padding(start = 8.dp, end = 24.dp, top = 8.dp).testTag("sidePane")) {
+            PaneTabs(pane, tapPane, Modifier.padding(bottom = 6.dp))
             Crossfade(pane, Modifier.weight(1f).fillMaxWidth(), animationSpec = tween(220), label = "pane") { p ->
-                when (p) {
+                Box(Modifier.fillMaxSize().testTag("sidePane/$p")) { when (p) {
                     PlayerPane.LYRICS -> Column(Modifier.fillMaxSize()) {
                         LyricsPanel(lyricsState, isPlaying && !covered, controlsOpen = true, onRevealControls = {}, onHideControls = {}, modifier = Modifier.weight(1f).fillMaxWidth(), lyricsGround = false, onChangeSource = onLyricsSource)
                         KaraokePanel(song, Modifier.padding(bottom = 6.dp))
@@ -228,15 +255,16 @@ internal fun WidePlayerContent(
                     }
                     PlayerPane.QUEUE -> InlineQueue(onRevealPlayer = {}, onHidePlayer = {}, modifier = Modifier.fillMaxSize(), onCollapse = onCollapse)
                     PlayerPane.STATS -> NerdStatsPanel(Modifier.fillMaxSize())
-                }
+                } }
             }
         }
+    }
     }
 }
 
 /** The cover (or the canvas, or the music video) at up to [maxSide], with the cover's own gestures: double-tap a half to seek, swipe to skip. */
 @Composable
-private fun WideCover(
+internal fun WideCover(
     song: Song,
     videoMode: Boolean,
     isPlaying: Boolean,
@@ -247,9 +275,12 @@ private fun WideCover(
     maxSide: Dp = Dp.Unspecified,
     lyricsState: LyricsState? = null,
     onOpenLyrics: () -> Unit = {},
+    onArtFailed: () -> Unit = {},
 ) {
     val c = LocalContainer.current
     val pc = c.player
+    // 1.9.1: the other device's cover in the live view: its gestures act there.
+    val away = com.prism.music.ui.player.live.LocalAwayPlayer.current
     val settings by c.settings.flow.collectAsState()
     val haptics = rememberHaptics()
     val scope = rememberCoroutineScope()
@@ -267,8 +298,10 @@ private fun WideCover(
                 if (seekStep <= 0) return@pointerInput
                 detectTapGestures(onDoubleTap = { at ->
                     val ahead = at.x > size.width / 2
+                    if (away != null && away.now.durationMs <= 0) return@detectTapGestures
                     haptics.gestureEnd()
-                    pc.seekBy(if (ahead) seekStep * 1000L else -seekStep * 1000L)
+                    val by = if (ahead) seekStep * 1000L else -seekStep * 1000L
+                    if (away != null) away.seekBy(by) else pc.seekBy(by)
                     seekFlash = SeekFlash(ahead, if (seekFlash?.ahead == ahead) seekFlash!!.steps + 1 else 1, System.nanoTime(), seekStep)
                 })
             }
@@ -279,8 +312,8 @@ private fun WideCover(
                     onDragStart = { total = 0f },
                     onDragCancel = { scope.launch { swipe.animateTo(0f) } },
                     onDragEnd = {
-                        if (total <= -threshold) { haptics.gestureEnd(); pc.next() }
-                        else if (total >= threshold) { haptics.gestureEnd(); pc.previous() }
+                        if (total <= -threshold) { haptics.gestureEnd(); if (away != null) away.next() else pc.next() }
+                        else if (total >= threshold) { haptics.gestureEnd(); if (away != null) away.previous() else pc.previous() }
                         scope.launch { swipe.animateTo(0f, spring(stiffness = Spring.StiffnessMediumLow)) }
                     },
                 ) { _, d ->
@@ -299,9 +332,9 @@ private fun WideCover(
             }
         } else {
             Box(Modifier.fillMaxSize().shadow(10.dp, shape).clip(shape).background(Color.Black.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
-                if (song.isLocal) com.prism.music.ui.components.LocalCoverFill(song)
+                if (song.isLocal || away != null && song.thumbnail == null) com.prism.music.ui.components.LocalCoverFill(song)
                 else Icon(PrismIcons.Song, null, tint = Color.White.copy(alpha = 0.35f), modifier = Modifier.size(40.dp))
-                AsyncImage(artRequest, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 1f - canvasCover })
+                AsyncImage(artRequest, null, onError = { onArtFailed() }, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 1f - canvasCover })
                 canvas?.let { clip -> CanvasPlayer(clip, canvasSaved, isPlaying, Modifier.fillMaxSize(), onCoverChanged = { canvasCover = it }, hold = covered) }
             }
         }
@@ -311,13 +344,13 @@ private fun WideCover(
 
 /** Lyrics · Up next · Stats over the second pane, in the player's white-on-dark. */
 @Composable
-private fun PaneTabs(pane: PlayerPane, onPane: (PlayerPane) -> Unit, modifier: Modifier) {
+internal fun PaneTabs(pane: PlayerPane?, onPane: (PlayerPane) -> Unit, modifier: Modifier, panes: List<PlayerPane> = PlayerPane.entries) {
     val haptics = rememberHaptics()
     Row(modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.10f)).border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(50)).padding(3.dp)) {
-        PlayerPane.entries.forEach { p ->
+        panes.forEach { p ->
             val on = p == pane
             Box(
-                Modifier.clip(RoundedCornerShape(50))
+                Modifier.testTag("paneTab/$p").clip(RoundedCornerShape(50))
                     .background(if (on) Color.White.copy(alpha = 0.18f) else Color.Transparent)
                     .then(if (on) Modifier.border(1.2.dp, com.prism.music.ui.theme.PrismTokens.spectrum, RoundedCornerShape(50)) else Modifier)
                     .clickable(onClickLabel = p.label) { haptics.tick(); onPane(p) }

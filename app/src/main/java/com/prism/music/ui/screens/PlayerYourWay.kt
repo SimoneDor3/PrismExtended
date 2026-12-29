@@ -255,6 +255,9 @@ fun PlayerPartsPreview(s: com.prism.music.data.prefs.AppSettings, modifier: Modi
         }
     }
     val tiny = 11.sp
+    // A picture of the player: at the normal text size, whatever the phone's (as in TimesSample).
+    val d = androidx.compose.ui.platform.LocalDensity.current
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, minOf(d.fontScale, 1f))) {
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         SampleScreen(Modifier.widthIn(max = 320.dp).fillMaxWidth().testTag("playerPartsPreview")) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -292,8 +295,9 @@ fun PlayerPartsPreview(s: com.prism.music.data.prefs.AppSettings, modifier: Modi
                                 }
                             }
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Spot(PlayerPart.TIMES) { Text("1:12", color = Color.White.copy(alpha = 0.6f), fontSize = tiny) }
-                                Spacer(Modifier.weight(1f))
+                                Spot(PlayerPart.TIMES) { Text("1:12", color = Color.White.copy(alpha = 0.6f), fontSize = tiny, maxLines = 1, softWrap = false) }
+                                // (The times first: what's between them gets the room left.)
+                                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                                 Spot(PlayerPart.BEST_PART) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(PrismIcons.Flame, null, Modifier.size(11.dp), tint = Color.White.copy(alpha = 0.8f))
@@ -301,19 +305,19 @@ fun PlayerPartsPreview(s: com.prism.music.data.prefs.AppSettings, modifier: Modi
                                     }
                                 }
                                 Spacer(Modifier.width(6.dp))
-                                Spot(PlayerPart.QUALITY) { Text(tr(R.string.sample_stream_quality), color = Color.White.copy(alpha = 0.6f), fontSize = tiny, maxLines = 1) }
+                                Spot(PlayerPart.QUALITY) { Text(tr(R.string.sample_stream_quality), color = Color.White.copy(alpha = 0.6f), fontSize = tiny, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
                                 // With Crossfade on: the mark where the next song comes in.
                                 if (s.mix.on) {
                                     Spacer(Modifier.width(6.dp))
                                     Spot(PlayerPart.CROSSFADE_MARK) {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             Box(Modifier.size(2.dp, 10.dp).background(Color.White.copy(alpha = 0.85f)))
-                                            Text(" " + tr(R.string.crossfade_mark), color = Color.White.copy(alpha = 0.6f), fontSize = tiny, maxLines = 1)
+                                            Text(" " + tr(R.string.crossfade_mark), color = Color.White.copy(alpha = 0.6f), fontSize = tiny, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                                         }
                                     }
                                 }
-                                Spacer(Modifier.weight(1f))
-                                Spot(PlayerPart.TIMES) { Text("−2:31", color = Color.White.copy(alpha = 0.6f), fontSize = tiny) }
+                                }
+                                Spot(PlayerPart.TIMES) { Text("−2:31", color = Color.White.copy(alpha = 0.6f), fontSize = tiny, maxLines = 1, softWrap = false) }
                             }
                         }
                         DeckPart.TRANSPORT -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
@@ -350,7 +354,9 @@ fun PlayerPartsPreview(s: com.prism.music.data.prefs.AppSettings, modifier: Modi
                 Spot(PlayerPart.OUTPUT) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(5.dp).clip(CircleShape).background(light))
-                        Text("  " + tr(R.string.this_phone) + "  ", color = Color.White.copy(alpha = 0.6f), fontSize = tiny, maxLines = 1)
+                        // #846: as the player shows it, the name or only an icon.
+                        if (s.view.outputIcon) Icon(PrismIcons.Phone, tr(R.string.this_phone), Modifier.padding(horizontal = 6.dp).size(11.dp), tint = Color.White.copy(alpha = 0.6f))
+                        else Text("  " + tr(R.string.this_phone) + "  ", color = Color.White.copy(alpha = 0.6f), fontSize = tiny, maxLines = 1)
                         Icon(PrismIcons.Cast, null, Modifier.size(10.dp), tint = Color.White.copy(alpha = 0.6f))
                     }
                 }
@@ -365,6 +371,7 @@ fun PlayerPartsPreview(s: com.prism.music.data.prefs.AppSettings, modifier: Modi
                 }
             }
         }
+    }
     }
 }
 
@@ -573,6 +580,10 @@ internal fun ArtistLinksSample(separate: Boolean) {
 
 @Composable
 internal fun TimesSample(times: PlayerTimes) {
+    // A picture of the player's times: the player keeps each on one line, so the picture does at the largest font too
+    // (round 3, A16: "−2:31" split into "−2:" and "31" at 2.0). It draws at the normal text size, whatever the phone's.
+    val d = androidx.compose.ui.platform.LocalDensity.current
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, minOf(d.fontScale, 1f))) {
     SampleScreen(Modifier.fillMaxWidth().height(44.dp)) {
         Column(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 9.dp)) {
             Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(Faint)) {
@@ -580,10 +591,11 @@ internal fun TimesSample(times: PlayerTimes) {
             }
             Spacer(Modifier.height(4.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(if (times == PlayerTimes.BOTH || times == PlayerTimes.ELAPSED) "1:12" else "", color = Color.White.copy(alpha = 0.6f), fontSize = 10.sp)
-                Text(if (times == PlayerTimes.BOTH || times == PlayerTimes.LEFT) "−2:31" else "", color = Color.White.copy(alpha = 0.6f), fontSize = 10.sp)
+                Text(if (times == PlayerTimes.BOTH || times == PlayerTimes.ELAPSED) "1:12" else "", color = Color.White.copy(alpha = 0.6f), fontSize = 10.sp, maxLines = 1, softWrap = false)
+                Text(if (times == PlayerTimes.BOTH || times == PlayerTimes.LEFT) "−2:31" else "", color = Color.White.copy(alpha = 0.6f), fontSize = 10.sp, maxLines = 1, softWrap = false)
             }
         }
+    }
     }
 }
 

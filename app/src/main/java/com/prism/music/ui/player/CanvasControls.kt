@@ -2,12 +2,17 @@ package com.prism.music.ui.player
 
 import android.content.Context
 import android.view.accessibility.AccessibilityManager
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import com.prism.music.R
+import com.prism.music.tr
 
 /** 1.8.6 Canvas, Full screen: how long the controls stay after the last touch. */
 internal const val CANVAS_CONTROLS_MS = 4_000L
@@ -113,6 +118,24 @@ internal fun canvasVideoPickShown(canvasOn: Boolean, useVideos: Boolean, isSong:
  * (a new install comes with them on, see `setOnboarded`). Never while Canvas is off.
  */
 internal fun canvasAsksOnce(canvasOn: Boolean, answered: Boolean, playerOpen: Boolean): Boolean = canvasOn && !answered && playerOpen
+
+/**
+ * The question itself ([canvasAsksOnce]). Either answer closes it at once: "Not now" stores the value the settings
+ * already show, so they never change and [asks] alone would keep it open (until 1.9.1 it could only be closed with Yes).
+ */
+@Composable
+internal fun CanvasVideosQuestion(asks: Boolean, onAnswer: (Boolean) -> Unit) {
+    var answered by remember { mutableStateOf(false) }
+    if (!asks || answered) return
+    val answer = { yes: Boolean -> answered = true; onAnswer(yes) }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = { answer(false) },
+        title = { Text(tr(R.string.canvas_ask_title)) },
+        text = { Text(tr(R.string.canvas_ask_text)) },
+        confirmButton = { com.prism.music.ui.components.PrismTextButton(onClick = { answer(true) }) { Text(tr(R.string.canvas_use_videos)) } },
+        dismissButton = { com.prism.music.ui.components.PrismTextButton(onClick = { answer(false) }) { Text(tr(R.string.not_now)) } },
+    )
+}
 
 /**
  * How much of the album cover shows on the player (0..1) while a canvas fills it (owner, 2026-11-13: "when canvas is

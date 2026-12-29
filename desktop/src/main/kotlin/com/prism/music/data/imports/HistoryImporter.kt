@@ -51,9 +51,8 @@ class HistoryImporter(private val db: DesktopDatabase) {
         private var first = Long.MAX_VALUE
         private var last = Long.MIN_VALUE
 
-        /** One play read from the download (the readers call back plainly). */
-        fun add(p: ParsedPlay) {
-            val key = ImportKeys.songKey(p.title, p.artist)
+        /** One play read from the download (the readers call back plainly), its song's [key] as the caller has it. */
+        fun add(p: ParsedPlay, key: String = ImportKeys.songKey(p.title, p.artist)) {
             if (prism != null && prism.absorbs(p, key)) { dropped++; return }
             if (stored.absorb(p, key, upgrades = false) != ImportedIndex.Hit.New) return
             plays++
@@ -293,31 +292,37 @@ class HistoryImporter(private val db: DesktopDatabase) {
  * name) at about the same time. Prism notes a play when it ends; the others, when it starts.
  */
 internal class PrismIndex private constructor(
-    private val byId: Map<String, MutableList<Long>>,
-    private val byKey: Map<String, MutableList<Long>>,
+    private val byId: Map<String, MutableList<Own>>,
+    private val byKey: Map<String, MutableList<Own>>,
 ) {
+    /** One of Prism's plays: when it ended, and how long before that it may have started. */
+    private class Own(val songId: String, val at: Long, val afterMs: Long)
+
     fun absorbs(p: ParsedPlay, key: String): Boolean {
         val list = (p.youtubeId?.let { byId[it] } ?: byKey[key]) ?: return false
-        val hit = list.indexOfFirst { it in (p.timestamp - BEFORE_MS)..(p.timestamp + AFTER_MS) }
+        val hit = list.indexOfFirst { p.timestamp in (it.at - it.afterMs)..(it.at + BEFORE_MS) }
         if (hit < 0) return false
         // Each of Prism's plays stands for one imported play at most (a song played twice running is two).
-        val ts = list.removeAt(hit)
-        if (p.youtubeId != null) byKey[key]?.remove(ts) else byId.values.forEach { it.remove(ts) }
+        val own = list.removeAt(hit)
+        if (p.youtubeId != null) byKey[key]?.remove(own) else byId[own.songId]?.remove(own)
         return true
     }
 
     companion object {
         const val BEFORE_MS = 3 * 60_000L
+        /** On top of the song's own length (a long mix ends long after it started). */
         const val AFTER_MS = 15 * 60_000L
 
         fun of(plays: List<com.prism.music.data.db.PrismPlayName>): PrismIndex {
-            val byId = HashMap<String, MutableList<Long>>()
-            val byKey = HashMap<String, MutableList<Long>>()
+            val byId = HashMap<String, MutableList<Own>>()
+            val byKey = HashMap<String, MutableList<Own>>()
+            val keysOf = HashMap<String, Set<String>>()
             plays.forEach { r ->
-                byId.getOrPut(r.songId) { ArrayList(2) } += r.timestamp
+                val own = Own(r.songId, r.timestamp, r.durationSec.coerceAtLeast(0) * 1000L + AFTER_MS)
+                byId.getOrPut(r.songId) { ArrayList(2) } += own
                 // By its main artist, and by its whole credit (Prism scrobbles "A, B" to Last.fm unless told not to).
-                val keys = setOf(ImportKeys.songKey(r.title, r.primaryArtist), ImportKeys.songKey(r.title, r.artistName))
-                keys.forEach { k -> byKey.getOrPut(k) { ArrayList(2) } += r.timestamp }
+                val keys = keysOf.getOrPut(r.songId) { setOf(ImportKeys.songKey(r.title, r.primaryArtist), ImportKeys.songKey(r.title, r.artistName)) }
+                keys.forEach { k -> byKey.getOrPut(k) { ArrayList(2) } += own }
             }
             return PrismIndex(byId, byKey)
         }

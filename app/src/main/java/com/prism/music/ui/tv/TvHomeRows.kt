@@ -17,6 +17,8 @@ data class TvHomeRow(val key: String, val title: String, val items: List<BrowseI
 
 /** Most cards a TV row holds (more is a long walk with a remote). */
 private const val ROW_SIZE = 20
+/** Made for you's: every mix there can be (the time's, six Daily Mixes, Release Radar, ten genres, three artists, offline). */
+private const val MIX_ROW_SIZE = 24
 /** The Speed dial row's size, as on the phone's Speed dial (#267). */
 private const val DIAL_SIZE = 18
 
@@ -89,7 +91,7 @@ fun tvSongRow(key: String, title: String, songs: List<Song>): TvOwnRow? =
  * as cards that play them; a mix with no songs is left out.
  */
 fun tvMixRow(title: String, mixes: List<com.prism.music.data.foryou.Mix>): TvOwnRow? {
-    val shown = mixes.filter { it.songs.isNotEmpty() }.distinctBy { it.id }.take(ROW_SIZE)
+    val shown = mixes.filter { it.songs.isNotEmpty() }.distinctBy { it.id }.take(MIX_ROW_SIZE)
     if (shown.isEmpty()) return null
     val items = shown.map { m -> PlaylistItem(TV_PLAY + "mix:" + m.id, m.title, m.subtitle, m.covers.firstOrNull(), isMix = true) }
     return TvOwnRow(TvHomeRow(HomeSections.MADE_FOR_YOU, title, items), shown.associate { m -> TV_PLAY + "mix:" + m.id to TvPlayList(m.title, m.songs) })

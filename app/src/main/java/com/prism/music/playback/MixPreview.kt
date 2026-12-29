@@ -121,7 +121,7 @@ class MixPreview(
                     a.release()
                     first = null
                     firstGone = true
-                }
+                } else if (a.playerError != null) break // Its place stands still from here: nothing would ever come after it.
             }
             if (b.playerError != null || b.playbackState == Player.STATE_ENDED || (b.playWhenReady && b.currentPosition >= plan.untilMs)) break
             delay(STEP_MS)

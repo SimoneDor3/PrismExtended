@@ -54,6 +54,19 @@ object HistorySearch {
     }
 
     /**
+     * Every distinct song in this phone's history (or every matching song when [query] is non-blank), newest play
+     * first, with no screen row limit (I437, #678).
+     */
+    suspend fun allSongs(dao: PlayEventDao, query: String, minMs: Long = 0): List<com.prism.music.data.model.Song> {
+        if (query.isBlank()) return dao.allHistorySongs(minMs).map { it.toSong() }
+        val ids = match(Index(dao.playedSongNames(minMs)), query)
+        if (ids.isEmpty()) return emptyList()
+        val rows = ids.chunked(CHUNK).flatMap { dao.historySongsOf(it, minMs) }
+        val ordered = if (ids.size <= CHUNK) rows else rows.sortedByDescending { it.lastAt }
+        return ordered.map { it.song.toSong() }
+    }
+
+    /**
      * One search box's worth: keeps the [Index] until the history changes ([version], the unfiltered list's latest
      * emission: a new play or a removal), so typing only matches.
      */

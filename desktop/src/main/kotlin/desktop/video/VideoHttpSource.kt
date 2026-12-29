@@ -1,5 +1,6 @@
 package desktop.video
 
+import com.prism.music.data.stream.LinkTries
 import desktop.player.ByteSource
 import desktop.player.LinkSource
 import desktop.player.StreamLink
@@ -22,15 +23,17 @@ class VideoHttpSource(
     private val chunk: Int = CHUNK,
     private val ahead: Int = 3,
     private val keep: Int = 8,
-    private val maxRefreshes: Int = 3,
+    private val maxRefreshes: Int = LinkTries.FRESH,
 ) : ByteSource {
     private val lock = Object()
     private val chunks = LinkedHashMap<Long, ByteArray>(16, 0.75f, true)
     private val fetching = HashSet<Long>()
     private var link: StreamLink = links.current()
     private var len = link.length
-    private var failure: IOException? = null
+    /** Pieces that couldn't be fetched, until their reader has been told: the next read asks again. */
+    private val failures = HashMap<Long, IOException>()
     private var refreshes = 0
+    private val renewing = Any()
     @Volatile private var closed = false
     private val calls = java.util.Collections.synchronizedSet(HashSet<Call>())
     private val pool = Executors.newFixedThreadPool(2) { r -> Thread(r, "PrismVideoNet").apply { isDaemon = true } }
@@ -62,10 +65,11 @@ class VideoHttpSource(
 
     private fun get(index: Long): ByteArray {
         synchronized(lock) {
+            failures.remove(index) // a fetch-ahead's, from before anyone wanted the piece
             while (true) {
                 if (closed) throw IOException("closed")
                 chunks[index]?.let { return it }
-                failure?.let { throw it }
+                failures.remove(index)?.let { throw it }
                 if (index !in fetching) { fetching += index; pool.execute { fetch(index) } }
                 lock.wait(100)
             }
@@ -112,12 +116,17 @@ class VideoHttpSource(
                 }
                 return
             } catch (e: Refused) {
-                val again = synchronized(lock) { refreshes++ < maxRefreshes }
-                if (!again) { fail(StreamRefusedException(e.code, "HTTP ${e.code}, still after $maxRefreshes new links"), index); return }
-                try {
-                    val fresh = links.refresh(e.code)
-                    synchronized(lock) { link = fresh }
-                } catch (x: Exception) { fail(x as? IOException ?: IOException(x), index); return }
+                // Two chunks are fetched at once: a link both were refused on is renewed once, by the first to say so.
+                val renewed = synchronized(renewing) {
+                    if (synchronized(lock) { link.url } != url) return@synchronized true
+                    if (refreshes++ >= maxRefreshes) { fail(StreamRefusedException(e.code, "HTTP ${e.code}, still after $maxRefreshes new links"), index); return@synchronized false }
+                    try {
+                        val fresh = links.refresh(e.code)
+                        synchronized(lock) { link = fresh }
+                        true
+                    } catch (x: Exception) { fail(x as? IOException ?: IOException(x), index); false }
+                }
+                if (!renewed) return
             } catch (e: IOException) {
                 if (closed) return
                 if (++tries >= 3) { fail(e, index); return }
@@ -127,7 +136,7 @@ class VideoHttpSource(
     }
 
     private fun fail(e: IOException, index: Long) = synchronized(lock) {
-        failure = e
+        failures[index] = e
         fetching -= index
         lock.notifyAll()
     }

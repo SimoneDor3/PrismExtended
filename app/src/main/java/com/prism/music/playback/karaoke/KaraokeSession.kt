@@ -31,10 +31,10 @@ object KaraokeGate {
         i.scoreOn && i.singOn && i.voice <= VOICE_OFF && i.playing && i.songId != null && i.visible && i.granted && i.scored
 }
 
-/** Where the song is, as last read from the player on its own thread, for the microphone's thread to run on from. */
-data class PlayClock(val songId: String?, val positionMs: Long, val atNanos: Long, val playing: Boolean) {
+/** Where the song is and how fast it plays, as last read from the player on its own thread, for the microphone's thread to run on from. */
+data class PlayClock(val songId: String?, val positionMs: Long, val atNanos: Long, val playing: Boolean, val speed: Float = 1f) {
     /** Where the song is at [nanos] (System.nanoTime). */
-    fun at(nanos: Long): Double = if (playing) positionMs + (nanos - atNanos) / 1e6 else positionMs.toDouble()
+    fun at(nanos: Long): Double = if (playing) positionMs + speed * ((nanos - atNanos) / 1e6) else positionMs.toDouble()
 }
 
 /**
@@ -99,6 +99,7 @@ class KaraokeSession(
         var sample = 0L
         // The song position at a mic sample, smoothed (the player's position is read every 100 ms and wobbles).
         var offsetMs = Double.NaN
+        var speed = 1f
         var frames = 0
         var lastIndex = -1
         var lastSung = Float.NaN
@@ -113,9 +114,11 @@ class KaraokeSession(
                 val hz = pitch.analyse()
                 // The frame's centre: LEN/2 samples after its start, which is the newest sample less LEN - 1.
                 val centre = base + k - (KaraokePitch.LEN - 1) + KaraokePitch.LEN / 2
-                val micMs = centre / 16.0
                 val c = clock()
                 if (c.songId != songId || !c.playing) continue
+                // How much of the song goes by while the microphone hears this much; at another speed it's placed afresh.
+                if (c.speed != speed) { speed = c.speed; offsetMs = Double.NaN }
+                val micMs = centre / 16.0 * speed
                 val raw = c.at(baseNanos + ((centre - base) * 1_000_000_000L) / KaraokePitch.RATE)
                 if (offsetMs.isNaN() || kotlin.math.abs(raw - (micMs + offsetMs)) > SEEK_MS) offsetMs = raw - micMs
                 else offsetMs += 0.05 * (raw - (micMs + offsetMs))

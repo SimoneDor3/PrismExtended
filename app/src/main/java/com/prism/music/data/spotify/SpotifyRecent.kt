@@ -30,14 +30,12 @@ class SpotifyRecent(
         fresh.forEach { session.add(toParsed(it)) }
         val stats = session.finish()
         SpotifyQueue.remember(db, fresh.map { it.track })
-        store.prefs.edit().putLong(LAST_SYNC, System.currentTimeMillis()).apply()
         return stats.stored
     }
 
     companion object {
         /** A play and a data download's play of the same song this close (or this close to its end) are one. */
         const val TWIN_MS = 2 * 60_000L
-        const val LAST_SYNC = "recent_last_sync"
 
         fun toParsed(p: RecentPlay) = ParsedPlay(
             timestamp = p.playedAt, playedMs = p.track.durationMs, title = p.track.title, artist = p.track.artist,

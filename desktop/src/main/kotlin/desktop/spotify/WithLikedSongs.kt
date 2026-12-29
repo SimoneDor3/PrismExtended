@@ -24,6 +24,8 @@ class WithLikedSongs(
     /** How many liked songs there are (one small read). */
     private val likedCount: suspend () -> Int,
 ) : SpotifyLibrary by inner {
+    override fun leftOut(id: String) = if (id == LIKED_ID) !likesOn() else !playlistsOn()
+
     override suspend fun playlists(maxPages: Int): List<SpotifyPlaylist> {
         val lists = if (playlistsOn()) inner.playlists(maxPages) else emptyList()
         if (!likesOn()) return lists

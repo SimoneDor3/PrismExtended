@@ -160,9 +160,7 @@ private fun LazyListScope.exploreShelves(shelves: List<Shelf>, name: String, ope
         }
         item(key = "$name:$place:h") {
             val nav = LocalNavigator.current
-            SectionHeader(shelf.title, strapline = shelf.strapline, onMore = shelf.moreBrowseId?.let { id ->
-                { if (id.startsWith("VL")) nav.go(Routes.playlist(id)) else nav.go(Routes.browse(id, shelf.moreParams, shelf.title)) }
-            })
+            SectionHeader(shelf.title, strapline = shelf.strapline, onMore = shelfMoreRoute(shelf)?.let { route -> { nav.go(route) } })
         }
         val songs = shelf.items.filterIsInstance<SongItem>().map { it.song }
         if (songs.size == shelf.items.size && songs.none { it.isVideo }) {

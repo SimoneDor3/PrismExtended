@@ -56,6 +56,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.DateFormat
 import java.util.Date
+import android.content.Context
+import java.io.File
 
 private val page = SettingsPageId.BACKUP_ABOUT
 
@@ -88,14 +90,19 @@ fun BackupAboutPage(bottomPadding: Dp, find: String? = null, showBack: Boolean =
         checkNow = { c.updates.checkNow() },
         shareDiagnostics = {
             scope.launch {
-                val file = withContext(Dispatchers.IO) {
+                sendDiagnostics(context) {
                     AudioDiagnostics.export(context, diagnosticsAbout(AudioDiagnostics.about(c), AudioDiagnostics.canvas(c), SelfTestText.last))
                 }
-                val uri = FileProvider.getUriForFile(context, "${context.packageName}.share", file)
-                context.startActivity(Intent.createChooser(diagnosticsShareIntent(uri), tr(R.string.share_diagnostics)))
             }
         },
     )
+}
+
+/** Writes the diagnostics file ([export]) and opens the share sheet with it. A full phone can't write it: nothing opens. */
+internal suspend fun sendDiagnostics(context: Context, export: suspend () -> File) {
+    val file = withContext(Dispatchers.IO) { runCatching { export() }.getOrNull() } ?: return
+    val uri = FileProvider.getUriForFile(context, "${context.packageName}.share", file)
+    context.startActivity(Intent.createChooser(diagnosticsShareIntent(uri), tr(R.string.share_diagnostics)))
 }
 
 /**

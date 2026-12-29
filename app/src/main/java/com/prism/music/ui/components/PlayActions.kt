@@ -64,16 +64,20 @@ sealed interface Playable {
     ) : Playable
 }
 
+/** [target]'s songs, or null after saying why not: they didn't load, or there are fewer than [atLeast] ([few]). */
+private suspend fun songsOrSay(c: AppContainer, context: android.content.Context, target: Playable, title: String, atLeast: Int = 1, few: () -> String = { "" }): Pair<List<Song>, QueueSource>? {
+    val loaded = runCatching { whileLoading(context, title) { songsFor(c, target, shuffle = false, mix = false) } }.getOrNull()
+    if (loaded != null && loaded.first.size >= atLeast) return loaded
+    Toast.makeText(context, if (loaded == null) tr(R.string.couldn_t_load, title) else few(), Toast.LENGTH_SHORT).show()
+    return null
+}
+
 /**
  * [target]'s songs after the current one ([next]) or at the end of the queue, then a note saying so (the menu's Play
  * next / Add to queue, and a release swiped on New from your artists, #248).
  */
 fun queuePlayable(c: AppContainer, context: android.content.Context, target: Playable, title: String, next: Boolean) = c.scope.launch(Dispatchers.Main) {
-    val loaded = runCatching { whileLoading(context, title) { songsFor(c, target, shuffle = false, mix = false) } }.getOrNull()
-    if (loaded == null || loaded.first.isEmpty()) {
-        Toast.makeText(context, if (loaded == null) tr(R.string.couldn_t_load, title) else tr(R.string.nothing_to_play_in, title), Toast.LENGTH_SHORT).show()
-        return@launch
-    }
+    val loaded = songsOrSay(c, context, target, title) { tr(R.string.nothing_to_play_in, title) } ?: return@launch
     if (next) c.player.playNext(loaded.first, loaded.second) else c.player.addToQueue(loaded.first, loaded.second)
     // (Was English in every language until 1.7.9.2.)
     Toast.makeText(context, com.prism.music.data.model.songCount(loaded.first.size) + " · " + (if (next) tr(R.string.playing_next) else tr(R.string.added_to_queue)), Toast.LENGTH_SHORT).show()
@@ -231,23 +235,21 @@ fun PlayActionsSheet(target: Playable, extra: List<SheetItem> = emptyList(), ext
         // Played in the order that blends best, mixed and beat-matched (DJ mode).
         val djSet = if (item is ArtistItem) emptyList() else listOf(ActionItem(PrismIcons.Album, tr(R.string.play_as_a_dj_set)) {
             c.scope.launch(Dispatchers.Main) {
-                val loaded = runCatching { whileLoading(context, title) { songsFor(c, target, shuffle = false, mix = false) } }.getOrNull()
-                if (loaded == null || loaded.first.size < 2) {
-                    Toast.makeText(context, if (loaded == null) tr(R.string.couldn_t_load, title) else tr(R.string.a_dj_set_needs_more_than), Toast.LENGTH_SHORT).show()
-                    return@launch
-                }
+                val loaded = songsOrSay(c, context, target, title, atLeast = 2) { tr(R.string.a_dj_set_needs_more_than) } ?: return@launch
                 c.player.playDjSet(loaded.first, loaded.second)
             }
         })
         // Every song of it into one of your playlists, as a song's menu does for one (Reddit R8).
         val addTo = if (item is ArtistItem) emptyList() else listOf(ActionItem(PrismIcons.PlaylistAdd, tr(R.string.add_to_playlist), keepOpen = true) {
             c.scope.launch(Dispatchers.Main) {
-                val loaded = runCatching { whileLoading(context, title) { songsFor(c, target, shuffle = false, mix = false) } }.getOrNull()
-                if (loaded == null || loaded.first.isEmpty()) {
-                    Toast.makeText(context, if (loaded == null) tr(R.string.couldn_t_load, title) else tr(R.string.nothing_to_add_in, title), Toast.LENGTH_SHORT).show()
-                    return@launch
-                }
+                val loaded = songsOrSay(c, context, target, title) { tr(R.string.nothing_to_add_in, title) } ?: return@launch
                 adding = loaded.first
+            }
+        })
+        // The same songs at the same time for friends anywhere (1.9.1, #423): a link made of these songs.
+        val party = if (item is ArtistItem) emptyList() else listOf(ActionItem(PrismIcons.Link, tr(R.string.party_link_title)) {
+            c.scope.launch(Dispatchers.Main) {
+                songsOrSay(c, context, target, title, atLeast = 0)?.let { c.together.making.value = it.first }
             }
         })
         // A YouTube playlist, copied whole into a Prism playlist of your own (H7; signed in or not).
@@ -274,6 +276,25 @@ fun PlayActionsSheet(target: Playable, extra: List<SheetItem> = emptyList(), ext
                 }) else emptyList()
             )
         }.orEmpty()
+        // I399: pin or unpin this album, artist, or playlist on Home's Speed dial.
+        val speedDialPinned by c.library.speedDialPinned.collectAsState()
+        val speedDial = item?.let { com.prism.music.data.SpeedDialPin.from(it) }?.let { dialPin ->
+            val on = speedDialPinned.any { it.id == dialPin.id }
+            listOf(ActionItem(
+                if (on) PrismIcons.PinFilled else PrismIcons.Pin,
+                if (on) tr(R.string.remove_from_speed_dial) else tr(R.string.add_to_speed_dial),
+                active = on,
+            ) {
+                if (on) {
+                    c.library.removeFromSpeedDial(dialPin.id)
+                    Toast.makeText(context, tr(R.string.removed_from_speed_dial), Toast.LENGTH_SHORT).show()
+                } else {
+                    val max = com.prism.music.ui.screens.speedDialMaxTiles(c.settings.current.home.speedDialRows)
+                    if (c.library.pinToSpeedDial(dialPin, max)) Toast.makeText(context, tr(R.string.added_to_speed_dial), Toast.LENGTH_SHORT).show()
+                    else Toast.makeText(context, tr(R.string.speed_dial_is_full), Toast.LENGTH_SHORT).show()
+                }
+            })
+        }.orEmpty()
         // #407: an icon on the Home screen that starts it playing (Samsung Routines can run it too).
         val home = if (item is PlaylistItem && com.prism.music.AppShortcuts.canPin(context)) listOf(ActionItem(PrismIcons.Play, tr(R.string.add_to_home_screen)) {
             com.prism.music.AppShortcuts.pin(context, item)
@@ -282,9 +303,9 @@ fun PlayActionsSheet(target: Playable, extra: List<SheetItem> = emptyList(), ext
             coverFor = CoverFor.OfAlbum(item.id, item.title, item.thumbnail, c.covers.albumKey(item.id))
         }) else emptyList()
         if (extraTitle != null) {
-            ActionGroup(null, addTo + djSet + copy + pin + home + cover + remove) { runAction(it, close) }
+            ActionGroup(null, addTo + djSet + party + copy + pin + speedDial + home + cover + remove) { runAction(it, close) }
             ActionGroup(extraTitle, extra.map { it.toAction() }) { runAction(it, close) }
-        } else ActionGroup(null, addTo + djSet + copy + pin + home + cover + extra.map { it.toAction() } + remove) { runAction(it, close) }
+        } else ActionGroup(null, addTo + djSet + party + copy + pin + speedDial + home + cover + extra.map { it.toAction() } + remove) { runAction(it, close) }
     }
 }
 
@@ -375,7 +396,7 @@ private fun PlaylistItem.pagedOnYouTube() = !com.prism.music.data.PrismLibrary.i
     !(isMix || (id.startsWith("RD") && !com.prism.music.data.innertube.YouTubeMusic.isEpisodeList(id)))
 
 /** As many songs of a playlist as a queue takes. */
-private const val PLAYLIST_QUEUE_LIMIT = 1000
+internal const val PLAYLIST_QUEUE_LIMIT = 1000
 
 /**
  * The start of the queue for [target]: a long playlist's first page and the way to the rest (#356), the songs of
@@ -437,7 +458,7 @@ private suspend fun songsFor(c: AppContainer, target: Playable, shuffle: Boolean
 }
 
 /** [load]ed from YouTube, else the copy of the page kept on the phone ([com.prism.music.data.OfflineLibrary]). */
-private suspend fun orKept(c: AppContainer, id: String, load: suspend () -> com.prism.music.data.model.CollectionPage): com.prism.music.data.model.CollectionPage =
+internal suspend fun orKept(c: AppContainer, id: String, load: suspend () -> com.prism.music.data.model.CollectionPage): com.prism.music.data.model.CollectionPage =
     try { load() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { c.offline.page(id) ?: c.offline.page("VL$id") ?: throw e }
 
 private suspend fun radio(c: AppContainer, videoId: String?, playlistId: String, params: String?, title: String): Pair<List<Song>, QueueSource> {

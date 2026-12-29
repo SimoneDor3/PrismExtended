@@ -1,26 +1,28 @@
 <div align="center">
 
-<img src="docs/readme/banner.webp" width="100%" alt="Prism: your music, refracted. A free, open-source YouTube Music app for Android phones, TVs and Windows.">
+<img src="docs/readme/banner.webp" width="100%" alt="Prism Music: your music, refracted. A free, open-source YouTube Music app for Android phones, TVs and Windows.">
 
 <br>
 
-<a href="../../releases/latest/download/Prism.apk"><img src="docs/readme/btn-android.png" height="56" alt="Download Prism for Android"></a>&nbsp;
-<a href="#on-a-tv"><img src="docs/readme/btn-tv.png" height="56" alt="Install Prism on Android TV"></a>&nbsp;
-<a href="#on-a-computer-preview"><img src="docs/readme/btn-windows.png" height="56" alt="Prism for Windows, a preview"></a>
+<a href="../../releases/latest/download/Prism.apk"><img src="docs/readme/btn-android.png" height="56" alt="Download Prism Music for Android"></a>&nbsp;
+<a href="#on-a-tv"><img src="docs/readme/btn-tv.png" height="56" alt="Install Prism Music on Android TV"></a>&nbsp;
+<a href="#on-a-computer-preview"><img src="docs/readme/btn-windows.png" height="56" alt="Prism Music for Windows, a preview"></a>
 
 <br>
 
 [![Latest release](https://img.shields.io/github/v/release/Yigder/Prism?style=flat-square&label=latest&color=7c4dff)](../../releases/latest)
 ![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3ddc84?style=flat-square&logo=android&logoColor=white)
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue?style=flat-square)](LICENSE)
-[![Support on Ko-fi](https://img.shields.io/badge/Ko--fi-support%20Prism-ff5e5b?style=flat-square&logo=ko-fi&logoColor=white)](https://ko-fi.com/yigder)
+[![Support on Ko-fi](https://img.shields.io/badge/Ko--fi-support%20Prism%20Music-ff5e5b?style=flat-square&logo=ko-fi&logoColor=white)](https://ko-fi.com/yigder)
 
 **[What's new](../../releases/latest)** &nbsp;·&nbsp; **[Guide](docs/GUIDE.md)** &nbsp;·&nbsp; **[All changes](CHANGELOG.md)** &nbsp;·&nbsp; **[Watch the film](../../releases/download/v1.8.6/Prism-1.8.6-film.mp4)**
 
 </div>
 
 > [!NOTE]
-> Prism is an independent, unofficial app. It is not affiliated with, endorsed by, or connected to Google, YouTube or YouTube Music.
+> Prism Music is an independent, unofficial app. It is not affiliated with, endorsed by, or connected to Google, YouTube or YouTube Music.
+>
+> The app was called Prism until now. In version 1.9.1 it still shows that name; the app itself gets the new one in 1.9.2.
 
 ## Highlights
 
@@ -36,7 +38,7 @@ From ten sources, with translations and pronunciation for languages like Korean,
 <img src="docs/readme/hl-sing.webp" width="100%" alt="Sing, with the voice taken out of the song">
 
 ### Sing
-Takes the singer's voice out of the real track, on your phone, so you can sing along. Prism can even score how close you are.
+Takes the singer's voice out of the real track, on your phone, so you can sing along. Prism Music can even score how close you are.
 </td>
 <td width="33%" valign="top">
 <img src="docs/readme/hl-canvas.webp" width="100%" alt="Prism Canvas: a loop of the song's video fills the player">
@@ -67,31 +69,37 @@ Colors, fonts, backgrounds and player layouts. Save them as a Look, share it, or
 </tr>
 </table>
 
-## New in 1.9.0
+## New in 1.9.1
 
-Prism, everywhere: Prism comes to your computer, and your music follows you.
+Together: hear the same music as your friends, next to you or far away.
 
-- **Prism for Windows (preview):** your library, lyrics and downloads on a computer, signed in from your phone.
-- **Phone and computer in sync at home:** pair them once with a QR code, and your playlists, Looks, settings and Replay stay the same on both, straight over your Wi-Fi.
-- **Your playlists on every device:** Prism can keep its playlists in your YouTube account (off until you turn it on).
-- **Swipe feed (preview):** songs new to you, each starting at its best part.
-- **Score my singing (preview):** Sing scores how close you are to the song's own voice.
-- **Skip AI-made songs:** leave AI artists out of the music Prism picks for you (off until you turn it on).
-- **More for your car, TV and speakers:** choose Android Auto's folders, all of an artist's top songs in the car, lyrics over the blurred cover on TV.
+- **Listen Together, in step:** friends on the same Wi-Fi hear the same moment of the song, on phones and computers.
+- **Party by link:** send friends anywhere a link with your songs and a start time. Everyone's Prism Music plays them together, about a second or two apart.
+- **Guests without Prism Music:** friends on your Wi-Fi scan a code and suggest songs from their browser. You say yes or no.
+- **What's playing on your other device:** with your phone and computer paired, each shows the other's music and can take it over.
+- **Offline mode:** one switch keeps Prism Music off the internet. Your downloads still play.
+- **Less mobile data:** at Low quality with the screen off, songs use less than half the data they did.
+- **Lighter on Windows:** what you can't see stops while Prism Music is minimized, and covers are sharp and kept for next time.
 
-There's still no Prism server: it all runs on your phone and computer. See every change in the [changelog](CHANGELOG.md).
+<p align="center">
+<img src="docs/screenshots/191-listen-together.jpg" width="24%" alt="Listen Together: who is in step, and who added which song">
+<img src="docs/screenshots/191-party-guest.jpg" width="24%" alt="A guest without Prism Music, in a browser: what's playing, and a search to suggest a song">
+<img src="docs/screenshots/191-offline-mode.jpg" width="24%" alt="Offline mode, on">
+</p>
+
+There's still no Prism Music server: it all runs on your phone and computer. See every change in the [changelog](CHANGELOG.md).
 
 ## On every screen
 
 <table>
 <tr>
 <td width="50%" valign="top">
-<img src="docs/readme/dev-tv.webp" width="100%" alt="Prism on a TV: the full-screen player">
+<img src="docs/readme/dev-tv.webp" width="100%" alt="Prism Music on a TV: the full-screen player">
 
 **On your TV.** Big lyrics, music videos and Sing, with screens made for a remote. Your phone can be the remote too, and sign the TV in for you.
 </td>
 <td width="50%" valign="top">
-<img src="docs/readme/dev-car.webp" width="100%" alt="Prism on Android Auto, the sung line shown in place of the song title">
+<img src="docs/readme/dev-car.webp" width="100%" alt="Prism Music on Android Auto, the sung line shown in place of the song title">
 
 **In your car.** Your library, your mixes and lyrics on the Android Auto screen. Play on Chromecast, Google TV and other speakers too.
 </td>
@@ -119,23 +127,23 @@ On an Android TV or Google TV, type code **8986606** into the Downloader app. Or
 
 ### On a computer (preview)
 
-Download **Prism-Setup-1.9.0-preview.msi** from the [latest release](../../releases/latest) and run it. The preview isn't signed yet, so Windows may warn you: choose More info, then Run anyway. Then sign it in from your phone with Prism Connect.
+Download **Prism-Setup-1.9.1-preview.msi** from the [latest release](../../releases/latest) and run it. The preview isn't signed yet, so Windows may warn you: choose More info, then Run anyway. Then sign it in from your phone with Prism Connect.
 
 <details>
 <summary><b>Android says "App was denied access"</b></summary>
 <br>
 
-The optional lock screen player and the optional floating lyrics need a permission called "Display over other apps". From Android 13, Android may refuse it at first, because Prism doesn't come from a store. To allow it:
+The optional lock screen player and the optional floating lyrics need a permission called "Display over other apps". From Android 13, Android may refuse it at first, because Prism Music doesn't come from a store. To allow it:
 
-1. Open Prism's App info page, and tap ⋮ at the top right.
+1. Open Prism Music's App info page, and tap ⋮ at the top right.
 2. Tap **Allow restricted settings**.
 3. Go back and allow the permission.
 
-Prism walks you through this on the setting's page. It uses the permission only to bring its player up on your lock screen and, if you turn on floating lyrics, to show their small bubble over other apps. Nothing else is ever drawn over other apps, and turning floating lyrics off takes the bubble away at once.
+Prism Music walks you through this on the setting's page. It uses the permission only to bring its player up on your lock screen and, if you turn on floating lyrics, to show their small bubble over other apps. Nothing else is ever drawn over other apps, and turning floating lyrics off takes the bubble away at once.
 </details>
 
 <details>
-<summary><b>Prism isn't in Android Auto's list</b></summary>
+<summary><b>Prism Music isn't in Android Auto's list</b></summary>
 <br>
 
 Android Auto hides apps that don't come from the Play Store. Open Android Auto's settings, tap the version number about 10 times, then in the ⋮ menu → Developer settings turn on **Unknown sources**.
@@ -150,55 +158,55 @@ Android Auto hides apps that don't come from the Play Store. Open Android Auto's
 | | |
 |---|---|
 | **Lock screen player** | Turn it on to see the cover, controls and lyrics on your lock screen. |
-| **Offline** | Download songs with their lyrics and covers. Prism can also download songs you'll likely play next, and it plays your own music files. Artist pages work offline too. |
+| **Offline** | Download songs with their lyrics and covers. Prism Music can also download songs you'll likely play next, and it plays your own music files. Offline mode keeps Prism Music off the internet altogether. |
 | **Sound** | Equalizer, headphone correction, even volume between songs, crossfades, speed and pitch, and lossless playback of your own files. |
 | **DJ mode** | Puts your queue in an order where each song blends into the next. |
-| **Play anywhere** | Send music to Chromecast, Google TV and other speakers and TVs on your Wi-Fi. Control Prism from a browser, or move playback to another phone. |
-| **Listen together** | Phones on the same Wi-Fi play in step, and friends can add songs to your queue. Make a shared Blend playlist with a friend from a QR code. |
+| **Play anywhere** | Send music to Chromecast, Google TV and other speakers and TVs on your Wi-Fi. Control Prism Music from a browser, or move playback to another phone. |
+| **Listen together** | Phones and computers on the same Wi-Fi play in step, and friends can add songs, even from a browser. A party link does it for friends far away. Make a shared Blend playlist with a friend from a QR code. |
 | **Music videos** | Switch any song to its official video in one tap, with the lyrics still in sync. |
 | **Find songs** | Find out what song is playing around you. |
 | **Podcasts** | Speed control, skip buttons, a memory of where you stopped, and video where the show has it. |
 | **No account needed** | Make playlists and save albums without signing in. Or sign in to sync your likes, playlists, albums and artists with YouTube Music. |
 | **Bring your history** | Bring in your plays and playlists from Spotify's data download, YouTube Music or Last.fm. They stay on your phone. |
-| **Connect other services** | Optional Last.fm scrobbling and Discord status. Spotify connects through a free developer app you make yourself, not a regular Spotify sign-in, and Prism walks you through it. |
-| **Your language** | Prism comes in 31 languages. They were translated by AI (Claude), so [corrections are welcome](CONTRIBUTING.md#translations). |
-| **Slower phones** | Performance mode is one switch that makes Prism much lighter to run. |
+| **Connect other services** | Optional Last.fm scrobbling and Discord status. Spotify connects through a free developer app you make yourself, not a regular Spotify sign-in, and Prism Music walks you through it. |
+| **Your language** | Prism Music comes in 31 languages. They were translated by AI (Claude), so [corrections are welcome](CONTRIBUTING.md#translations). |
+| **Slower phones** | Performance mode is one switch that makes Prism Music much lighter to run. |
 
 </details>
 
 ## Privacy
 
-There is no Prism server and no tracking. Your history, recommendations, downloads and settings stay on your phone. If you sign in, your session is stored only inside the app.
+There is no Prism Music server and no tracking. Your history, recommendations, downloads and settings stay on your phone. If you sign in, your session is stored only inside the app.
 
 <details>
-<summary><b>What Prism connects to</b></summary>
+<summary><b>What Prism Music connects to</b></summary>
 <br>
 
-Prism connects directly from your phone to YouTube Music, to lyric services, and to a few music services for genres and release dates. A few features also send what they need to work:
+Prism Music connects directly from your phone to YouTube Music, to lyric services, and to a few music services for genres and release dates. A few features also send what they need to work:
 
 - **Song recognition** sends an audio fingerprint to Shazam, never the sound itself.
 - **Lyrics translation** and some pronunciation guides send the lyrics' text to Google Translate.
 - **Share to LRCLIB** sends lyrics you synced yourself to [LRCLIB](https://lrclib.net), only when you tap it. It shows you everything first: the song's title, artist, album, length and the lyrics. No account and nothing about you.
 - **Extras you turn on,** such as Last.fm, Spotify, Discord, Wikipedia bios and RSS podcasts, talk to those services.
 
-Listen Together, Blend and moving playback to another phone only talk to other devices on your Wi-Fi, and only while they're open.
+Listen Together, Blend and moving playback to another phone only talk to other devices on your Wi-Fi, and only while they're open. A party link holds only the songs and the start time, and goes only to the people you send it to.
 
-The only thing Prism draws over other apps is the floating lyrics bubble, and only while you have that setting on (it's off until you turn it on). Turn it off and the bubble goes at once.
+The only thing Prism Music draws over other apps is the floating lyrics bubble, and only while you have that setting on (it's off until you turn it on). Turn it off and the bubble goes at once.
 </details>
 
-## Support Prism
+## Support Prism Music
 
-Prism is free, and I build it in my spare time. If you enjoy it, you can buy me a coffee on **[Ko-fi](https://ko-fi.com/yigder)**. Every tip helps, and none is expected.
+Prism Music is free, and I build it in my spare time. If you enjoy it, you can buy me a coffee on **[Ko-fi](https://ko-fi.com/yigder)**. Every tip helps, and none is expected.
 
-<a href="https://ko-fi.com/yigder"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-Ko--fi-ff5e5b?style=for-the-badge&logo=ko-fi&logoColor=white" alt="Support Prism on Ko-fi"></a>
+<a href="https://ko-fi.com/yigder"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-Ko--fi-ff5e5b?style=for-the-badge&logo=ko-fi&logoColor=white" alt="Support Prism Music on Ko-fi"></a>
 
 ## Help out
 
-Bug reports and ideas are welcome in [Issues](../../issues). To build Prism or send a change, see [CONTRIBUTING.md](CONTRIBUTING.md).
+Bug reports and ideas are welcome in [Issues](../../issues). To build Prism Music or send a change, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Credits
 
-Prism doesn't copy artwork, fonts or code from other apps, but many of its ideas and sources come from elsewhere.
+Prism Music doesn't copy artwork, fonts or code from other apps, but many of its ideas and sources come from elsewhere.
 
 <details>
 <summary><b>Ideas, sources and code</b></summary>
@@ -215,7 +223,7 @@ Prism doesn't copy artwork, fonts or code from other apps, but many of its ideas
 - **Music and song info:** YouTube Music. Genres from Apple's iTunes Search API and Deezer. Release dates from Deezer.
 - **Lyrics:** [Better Lyrics](https://betterlyrics.org), NetEase, KuGou, LyricsPlus, Bini, [LRCLIB](https://lrclib.net), Unison, Genius and YouTube Music. Lyrics belong to their rights holders.
 - **Animated covers:** Apple Music, Tidal and the ViVi Music canvas list.
-- **Playlist import:** handed off to [TuneMyMusic](https://www.tunemymusic.com), a separate service. Prism shares nothing with it.
+- **Playlist import:** handed off to [TuneMyMusic](https://www.tunemymusic.com), a separate service. Prism Music shares nothing with it.
 - **Signed-in playback:** [yt-dlp's EJS solver](https://github.com/yt-dlp/ejs) (Unlicense), with [meriyah](https://github.com/meriyah/meriyah) and [astring](https://github.com/davidbonnet/astring).
 - **Song recognition:** Shazam's service, with the fingerprint code ported from [SongRec](https://github.com/marin-m/SongRec) (GPL-3.0).
 - **Sing:** Deezer's [Spleeter](https://github.com/deezer/spleeter) model (MIT), converted by [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), on [ONNX Runtime](https://github.com/microsoft/onnxruntime).
@@ -232,6 +240,6 @@ All trademarks belong to their owners.
 
 Copyright (C) 2026 Yigder
 
-Prism is free software: you can redistribute it and/or modify it under the terms of the [GNU General Public License](LICENSE) as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. It is distributed in the hope that it will be useful, but without any warranty; see the license for details.
+Prism Music is free software: you can redistribute it and/or modify it under the terms of the [GNU General Public License](LICENSE) as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. It is distributed in the hope that it will be useful, but without any warranty; see the license for details.
 
-The license covers Prism's own code. The libraries it's built with keep their own licenses. Music, artwork, lyrics and the YouTube and YouTube Music names belong to their respective owners, and Prism is not affiliated with Google or YouTube.
+The license covers Prism Music's own code. The libraries it's built with keep their own licenses. Music, artwork, lyrics and the YouTube and YouTube Music names belong to their respective owners, and Prism Music is not affiliated with Google or YouTube.

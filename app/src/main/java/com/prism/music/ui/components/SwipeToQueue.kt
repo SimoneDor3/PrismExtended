@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -56,8 +56,10 @@ fun SwipeToQueue(song: Song, modifier: Modifier = Modifier, content: @Composable
     val c = LocalContainer.current
     val context = LocalContext.current
     val together by c.together.state.collectAsState()
+    val guest = together as? com.prism.music.playback.together.TogetherState.Guest
+    // As a guest, a row that can't go into the host's queue doesn't swipe (as Select many leaves it out).
+    if (guest != null && !SelectionPlan.maySuggest(song)) { androidx.compose.foundation.layout.Box(modifier) { content() }; return }
     SwipeToQueue({ next ->
-        val guest = (together as? com.prism.music.playback.together.TogetherState.Guest)?.takeIf { !song.isLocal }
         val text = if (guest != null) {
             c.together.suggest(song, next = next)
             tr(R.string.sent_to, guest.hostName)
@@ -100,7 +102,7 @@ fun SwipeToQueue(onQueue: (next: Boolean) -> Unit, modifier: Modifier = Modifier
             val armed = abs(x) >= mark
             Row(
                 Modifier.matchParentSize(),
-                horizontalArrangement = if (next) Arrangement.Start else Arrangement.End,
+                horizontalArrangement = if (next) Arrangement.Absolute.Left else Arrangement.Absolute.Right,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(
@@ -109,7 +111,7 @@ fun SwipeToQueue(onQueue: (next: Boolean) -> Unit, modifier: Modifier = Modifier
                         .width(with(density) { abs(x).toDp() })
                         .background(if (armed) scheme.primary else scheme.surfaceContainerHighest)
                         .padding(horizontal = 18.dp),
-                    horizontalArrangement = if (next) Arrangement.Start else Arrangement.End,
+                    horizontalArrangement = if (next) Arrangement.Absolute.Left else Arrangement.Absolute.Right,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     val ink = if (armed) scheme.onPrimary else scheme.onSurfaceVariant
@@ -128,7 +130,7 @@ fun SwipeToQueue(onQueue: (next: Boolean) -> Unit, modifier: Modifier = Modifier
         }
         Box(
             Modifier
-                .offset { IntOffset(offset.roundToInt(), 0) }
+                .absoluteOffset { IntOffset(offset.roundToInt(), 0) }
                 .draggable(
                     rememberDraggableState { d ->
                         val before = offset

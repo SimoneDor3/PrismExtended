@@ -11,6 +11,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody
+import okhttp3.ResponseBody.Companion.asResponseBody
 import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Buffer
 import okio.BufferedSource
@@ -18,12 +19,15 @@ import okio.ForwardingSource
 import okio.buffer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.io.IOException
 import java.net.SocketTimeoutException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * Release check C49 (1.8.8.5): a connection that is cut, or a read that times out, partway through a song. The read
@@ -69,8 +73,10 @@ class StreamCutMidSongTest {
         Response.Builder().request(req).protocol(Protocol.HTTP_1_1).code(200).message("OK").body(body).build()
     }
 
-    private fun source(breakFrom: Long?, failure: () -> IOException = { IOException("unexpected end of stream") }): OkHttpDataSource {
-        val server = googlevideo(breakFrom, failure)
+    private fun source(breakFrom: Long?, failure: () -> IOException = { IOException("unexpected end of stream") }): OkHttpDataSource =
+        source(googlevideo(breakFrom, failure))
+
+    private fun source(server: Interceptor): OkHttpDataSource {
         val chunkClient = OkHttpClient.Builder().addInterceptor(server).build()
         val http = OkHttpClient.Builder().addInterceptor(YouTubeStreamInterceptor(chunkClient, chunk)).addInterceptor(server).build()
         return OkHttpDataSource.Factory(http).createDataSource()
@@ -112,4 +118,53 @@ class StreamCutMidSongTest {
 
     @Test(timeout = 20_000) fun aReadThatTimesOutPartwayFailsAsTheNetworkAndAReopenAtThePlaceReadsOn() =
         cutThenResume { SocketTimeoutException("timeout") }
+
+    /** [chain]'s answer from googlevideo, and the byte it starts at. */
+    private fun whole(chain: Interceptor.Chain): Pair<Long, Response> =
+        chain.request().url.queryParameter("range")!!.substringBefore('-').toLong() to googlevideo(null) { IOException() }.intercept(chain)
+
+    /** Pieces that come without a byte in them were asked for again without end, and the song never failed nor went on. */
+    @Test(timeout = 20_000) fun aServerSendingNothingFailsAsTheNetwork() {
+        val (got, e) = read(source(Interceptor { chain ->
+            val (from, resp) = whole(chain)
+            if (from < 2 * chunk) resp else resp.newBuilder().body(ByteArray(0).toResponseBody(null)).build()
+        }), 0)
+        assertEquals("what came is delivered", 2 * chunk, got)
+        if (e == null) fail("the end was taken for the song's end")
+        assertNull("$e", httpCode(e!!))
+    }
+
+    /** One piece coming empty isn't the end of the song. */
+    @Test(timeout = 20_000) fun anEmptyPieceIsAskedForAgain() {
+        val once = java.util.concurrent.atomic.AtomicBoolean(true)
+        val (got, e) = read(source(Interceptor { chain ->
+            val (from, resp) = whole(chain)
+            if (from != 2 * chunk || !once.getAndSet(false)) resp else resp.newBuilder().body(ByteArray(0).toResponseBody(null)).build()
+        }), 0)
+        assertNull("$e", e)
+        assertEquals(clen, got)
+    }
+
+    /** A skip while the next piece is awaited: its answer comes with nobody to read it, and kept its connection. */
+    @Test(timeout = 20_000) fun aReadGivenUpWhileWaitingClosesTheAnswer() {
+        val asked = CountDownLatch(1); val go = CountDownLatch(1); val closed = CountDownLatch(1)
+        val s = source(Interceptor { chain ->
+            val (from, resp) = whole(chain)
+            if (from != 2 * chunk) return@Interceptor resp
+            asked.countDown()
+            go.await()
+            val body = object : ForwardingSource(Buffer().write(ByteArray(chunk.toInt()))) {
+                override fun close() { closed.countDown(); super.close() }
+            }.buffer()
+            resp.newBuilder().body(body.asResponseBody(null, chunk)).build()
+        })
+        var failure: IOException? = null
+        val reader = Thread { failure = read(s, 0).second }.apply { start() }
+        assertTrue(asked.await(10, TimeUnit.SECONDS))
+        reader.interrupt()
+        reader.join(10_000)
+        assertTrue("the read ends: $failure", failure != null)
+        go.countDown()
+        assertTrue("the late answer is closed", closed.await(5, TimeUnit.SECONDS))
+    }
 }

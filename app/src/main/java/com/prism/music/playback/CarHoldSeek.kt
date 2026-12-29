@@ -13,17 +13,23 @@ import android.view.KeyEvent
  *   repeat count 0 and no times, either as "pressed" again and again before one "released", or as quick press-release
  *   pairs. So a hold is a repeat count, or the same key pressed again while still down, or again within [WINDOW_MS].
  * - Android Auto's wheel and screen buttons come as the car controller's next / previous ([command]), with no repeat
- *   count at all: the same command from the same car again within [WINDOW_MS] counts as a hold.
+ *   count at all: a real car sends two commands about 500 ms apart for a hold and one for a single press. With the
+ *   switch on, the first press is held for [COMMAND_HOLD_WAIT_MS] (600 ms) before skipping; a second one from the same
+ *   car in that time is a hold (no skip, one seek by the hold step), and a third press starts over. With no second
+ *   press in [COMMAND_HOLD_WAIT_MS], it performs a plain skip at the end of the wait. With the switch off there is no
+ *   wait and every press skips immediately.
  *
- * In both cases the first press has already skipped by the time a hold can be seen, and a fast double tap can't be told
- * apart from a hold (the switch's ⓘ says so). Nothing here starts playback: it only says how far to seek.
+ * Over Bluetooth the first press has already skipped by the time a hold can be seen; on Android Auto waiting
+ * [COMMAND_HOLD_WAIT_MS] avoids skipping before seeking (the switch's ⓘ says so). Nothing here starts playback: it only
+ * says whether to wait, skip, or seek.
  */
 class CarHoldSeek {
     /**
-     * What one press comes to: whether it is part of a [hold], [seekMs] to move in the song (null: the press does what it
-     * always did, as with the switch off), the [gapMs] since the last press of the same, and [why], for the log.
+     * What one press comes to: whether it is part of a [hold], [seekMs] to move in the song (null: not a seek),
+     * [gapMs] since the last press of the same, [why] for the log, and [waitMs] to hold a first Android Auto press
+     * before skipping (0: act immediately).
      */
-    data class Press(val hold: Boolean, val seekMs: Long?, val gapMs: Long?, val why: String)
+    data class Press(val hold: Boolean, val seekMs: Long?, val gapMs: Long?, val why: String, val waitMs: Long = 0L)
 
     /** One key source's last press: which key, when, whether it is still down, and whether this source sends releases at all. */
     private class KeySource {
@@ -38,6 +44,7 @@ class CarHoldSeek {
     private var commandFrom: String? = null
     private var commandDirection = 0
     private var commandAt = NEVER
+    private var commandPending = false
 
     /**
      * A media key from [from] (its controller's package and uid), [down] or up, seen at [nowMs] (uptime). Up only ends a
@@ -81,22 +88,56 @@ class CarHoldSeek {
     }
 
     /**
-     * A next ([forward]) or previous from a car controller ([from]: its package and uid) at [nowMs] (uptime): a hold when
-     * the same one came from the same car within [WINDOW_MS] of the last, and so on while they keep coming that fast.
+     * A next ([forward]) or previous from a car controller ([from]: its package and uid) at [nowMs] (uptime).
+     * With [on] true, a first press waits [COMMAND_HOLD_WAIT_MS] before skipping; a second one from the same car in the
+     * same direction within [COMMAND_HOLD_WAIT_MS] is a hold (no skip, one seek by the hold step) and clears the pending
+     * state so a third press starts over. With [on] false, there is no wait and every press skips immediately.
      */
     fun command(from: String, forward: Boolean, nowMs: Long, on: Boolean, stepSeconds: Int): Press {
         val direction = if (forward) 1 else -1
         val same = from == commandFrom && direction == commandDirection && commandAt != NEVER
         val gap = if (same) nowMs - commandAt else null
-        val hold = same && isCarHold(commandAt, nowMs)
-        commandFrom = from; commandDirection = direction; commandAt = nowMs
-        val why = if (hold) "again within $WINDOW_MS ms" else "a single press"
-        return Press(hold, if (on && hold) direction * stepMs(stepSeconds) else null, gap, why)
+        if (!on) {
+            val hold = same && gap != null && gap in 0..COMMAND_HOLD_WAIT_MS
+            commandFrom = from; commandDirection = direction; commandAt = nowMs; commandPending = false
+            val why = if (hold) "again within $COMMAND_HOLD_WAIT_MS ms" else "a single press"
+            return Press(hold, null, gap, why, waitMs = 0L)
+        }
+        val hold = same && commandPending && gap != null && gap in 0..COMMAND_HOLD_WAIT_MS
+        if (hold) {
+            // A hold consumes the pending press; a third press after this starts over.
+            clearPendingCommand()
+            return Press(true, direction * stepMs(stepSeconds), gap, "again within $COMMAND_HOLD_WAIT_MS ms", waitMs = 0L)
+        }
+        commandFrom = from; commandDirection = direction; commandAt = nowMs; commandPending = true
+        return Press(false, null, gap, "waiting $COMMAND_HOLD_WAIT_MS ms for hold", waitMs = COMMAND_HOLD_WAIT_MS)
+    }
+
+    /**
+     * Consumes the pending Android Auto press scheduled at [atMs] when its [COMMAND_HOLD_WAIT_MS] wait ends. Returns
+     * true if that press was still pending (so the caller should perform the plain skip); false if it was already
+     * cancelled by a hold or replaced.
+     */
+    fun takePendingCommand(from: String, forward: Boolean, atMs: Long): Boolean {
+        val direction = if (forward) 1 else -1
+        if (!commandPending || commandFrom != from || commandDirection != direction || commandAt != atMs) return false
+        clearPendingCommand()
+        return true
+    }
+
+    /** Drops any pending Android Auto press (e.g. on service teardown). */
+    fun clearPendingCommand() {
+        commandFrom = null
+        commandDirection = 0
+        commandAt = NEVER
+        commandPending = false
     }
 
     companion object {
-        /** Presses closer than this are a hold (a person tapping on purpose is rarely faster). */
+        /** Bluetooth/key presses closer than this are a hold (a person tapping on purpose is rarely faster). */
         const val WINDOW_MS = 400L
+        /** Android Auto: hold a first next/previous press this long to see if a second (~500 ms later) makes it a hold. */
+        const val COMMAND_HOLD_WAIT_MS = 600L
         /**
          * A key pressed again with no release in between is still held, unless its last press was this long ago (a lost
          * release; Bluetooth repeats a held key's "pressed" well within this).

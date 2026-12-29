@@ -9,6 +9,8 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -42,6 +44,9 @@ class DesktopShellUiTest {
     val rule = createComposeRule()
 
     private val emptySearch = SearchSource { SearchSections() }
+
+    /** The box searches as you type, after a short pause: what it finds is waited for. */
+    private fun shown(text: String) = rule.waitUntil(5_000) { rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
 
     @Test
     fun sidebarNavigationAndHistoryBackForward() {
@@ -95,7 +100,7 @@ class DesktopShellUiTest {
 
         rule.onNodeWithTag("sidebar_search_input").performClick()
         rule.onNodeWithTag("sidebar_search_input").performTextInput("midnight")
-        rule.waitForIdle()
+        shown("Midnight Signal")
 
         rule.onNodeWithTag("screen_search").assertIsDisplayed()
         rule.onNodeWithText("Midnight Signal").assertIsDisplayed()
@@ -143,15 +148,15 @@ class DesktopShellUiTest {
 
         rule.onNodeWithTag("sidebar_search_input").performClick()
         rule.onNodeWithTag("sidebar_search_input").performTextInput("test")
-        rule.onNodeWithTag("search_loading").assertIsDisplayed()
+        rule.waitUntil(5_000) { rule.onAllNodesWithTag("search_loading").fetchSemanticsNodes().isNotEmpty() }
 
         gate.complete(SearchSections())
-        rule.waitForIdle()
+        rule.waitUntil(5_000) { rule.onAllNodesWithTag("search_error").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithTag("search_error").assertIsDisplayed()
 
         fail = false
         rule.onNodeWithTag("search_retry").performClick()
-        rule.waitForIdle()
+        shown("Recovered Track")
         rule.onNodeWithText("Recovered Track").assertIsDisplayed()
     }
 
@@ -248,7 +253,6 @@ class DesktopShellUiTest {
                 PrismDesktopShell(
                     player = player,
                     searchSource = emptySearch,
-                    miniPlayerOpen = miniOpen,
                     onToggleMiniPlayer = { miniOpen = !miniOpen },
                 )
             }

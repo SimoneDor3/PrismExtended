@@ -1,13 +1,17 @@
 package desktop.offline
 
 import com.prism.music.data.OfflineLibrary
+import com.prism.music.data.model.AlbumItem
 import com.prism.music.data.model.AlbumRef
 import com.prism.music.data.model.ArtistRef
 import com.prism.music.data.model.CollectionKind
 import com.prism.music.data.model.CollectionPage
+import com.prism.music.data.model.PlaylistItem
 import com.prism.music.data.model.Song
 import com.prism.music.data.model.SongItem
 import desktop.data.EmptyMusicSource
+import desktop.data.LibraryData
+import desktop.data.LibraryPart
 import desktop.data.MusicSource
 import desktop.player.Track
 import desktop.player.TrackOpener
@@ -96,6 +100,31 @@ class OfflineModeTest {
         val shelves = source(here, liked = listOf(song("d2"), song("notHere"))).home()
         assertEquals(listOf("d1", "d2"), shelves[0].items.map { it.id })
         assertEquals(listOf("d2"), shelves[1].items.map { (it as SongItem).id })
+    }
+
+    @Test fun aPartOfTheLibraryThatFailsKeepsWhatWasKeptOfIt() = runBlocking {
+        val mine = PlaylistItem("PLmine", "Made-up mine", "", null)
+        val album = AlbumItem("MPREb_1", "Made-up Album", "Nobody Real", null)
+        val newer = AlbumItem("MPREb_2", "Made-up Newer", "Nobody Real", null)
+        var gives = LibraryData(playlists = listOf(mine), albums = listOf(album))
+        val youtube = object : MusicSource by EmptyMusicSource {
+            override suspend fun library(): LibraryData = gives
+        }
+        val src = OfflineMusicSource(youtube, OfflineLibrary(android.content.Context(tmp.root)), { emptyList() }, { online }, { listOf(song("l1")) })
+        src.library()
+        // The playlists' and likes' requests failed; the albums came in.
+        gives = LibraryData(albums = listOf(newer), failed = setOf(LibraryPart.PLAYLISTS, LibraryPart.LIKES))
+        val shown = src.library()
+        assertEquals(listOf("PLmine"), shown.playlists.map { it.id })
+        assertEquals(listOf("l1"), shown.likedSongs.map { it.id })
+        assertEquals(listOf("MPREb_2"), shown.albums.map { it.id })
+        online = false
+        assertEquals("the kept copy isn't emptied", listOf("PLmine"), src.library().playlists.map { it.id })
+        assertEquals(listOf("MPREb_2"), src.library().albums.map { it.id })
+        // One the account really has none of now is empty.
+        online = true
+        gives = LibraryData(albums = listOf(newer))
+        assertTrue(src.library().playlists.isEmpty())
     }
 
     @Test fun aFileWhoseDecoderFailsHardIsLeftClosed() {

@@ -62,6 +62,7 @@ fun ConnectOverlays(connect: DesktopConnect?) {
             dismissButton = { TextButton({ handoff.submitCode(null) }) { Text(tr(R.string.cancel)) } },
         )
     }
+    PartyLinkDialogs(connect.together, connect::inBackground, ::toClipboard)
     Notice(connect)
 }
 
@@ -84,6 +85,11 @@ private fun Notice(connect: DesktopConnect) {
             Text(t, color = MaterialTheme.colorScheme.inverseOnSurface, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
         }
     }
+}
+
+/** [text] on the clipboard. */
+internal fun toClipboard(text: String) {
+    runCatching { java.awt.Toolkit.getDefaultToolkit().systemClipboard.setContents(java.awt.datatransfer.StringSelection(text), null) }
 }
 
 private const val NOTICE_MS = 5_000L

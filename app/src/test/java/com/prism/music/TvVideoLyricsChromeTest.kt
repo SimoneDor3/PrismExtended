@@ -74,7 +74,7 @@ class TvVideoLyricsChromeTest {
             CompositionLocalProvider(LocalTvFocusMemory provides remember { TvFocusMemory() }, LocalTvScreen provides "video/lyrics") {
                 TvLyricsPlace(
                     TvNow("Song", "Artist", null, null, 0.3f, "1:00", "3:20", playing = playing, hasLyrics = true),
-                    lines, 2, remember { mutableLongStateOf(8_500L) }, loading = false, unavailable = false, source = null, accent = null,
+                    lines, 2, remember { mutableLongStateOf(8_500L) }, loading = false, unavailable = false, source = null,
                     onPlayPause = { plays++ }, overVideo = overVideo,
                     // A stand-in for the song's timing (it reads the player).
                     timingPanel = { r -> Box(Modifier.size(100.dp).focusRequester(r).testTag("$TAG_LYRICS/nudge").focusable()) },

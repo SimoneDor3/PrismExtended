@@ -15,6 +15,7 @@ import com.prism.music.data.foryou.RecFeedback
 import com.prism.music.data.innertube.YouTubeMusic
 import com.prism.music.data.meta.MetaRepository
 import com.prism.music.data.model.AlbumItem
+import com.prism.music.data.model.albumsFirst
 import com.prism.music.data.model.ArtistItem
 import com.prism.music.data.model.Related
 import com.prism.music.data.model.Song
@@ -154,6 +155,8 @@ class ForYouService(
             heard: com.prism.music.playback.SessionHeard? = null,
             /** Songs' measured loudness (the player's): a radio tuned by energy goes by it. */
             loudness: desktop.player.LoudnessStore? = null,
+            /** Whether YouTube Music can be reached: mixes made without it don't count as the day's. Null: always. */
+            network: desktop.offline.DesktopNetwork? = null,
         ): ForYouService {
             val ctx = FilePrefsContext.shared(File(dataDir, "prefs"))
             val feedback = RecFeedback(ctx)
@@ -166,8 +169,8 @@ class ForYouService(
             // Smart Shuffle's picks: radios of the queue's own songs, with the phone's rules (SmartPicks).
             (player as? desktop.player.DesktopPlayer)?.smartSource = SmartPicks(radio, feedback, exclusions, disliked, SmartPicks.recentFrom(database))
             val sources = { YouTubeMixSources(ytm, radio) }
-            val forYou = ForYou(database, sources, ctx, feedback, exclusions, disliked, genres)
-            val discover = Discover(database, forYou, sources, ctx, disliked)
+            val forYou = ForYou(database, sources, ctx, feedback, exclusions, disliked, genres, online = { network == null || network.isOnline() || network.isOfflineMode() })
+            val discover = Discover(database, forYou, sources, ctx, disliked, online = { network == null || network.isOnline() })
             val own = OwnRadio(database, feedback, exclusions, disliked, genres)
             val feeder = RadioFeeder(
                 radio, own, database, feedback, exclusions, disliked,
@@ -228,7 +231,7 @@ class YouTubeMixSources(private val ytm: YouTubeMusic, private val radio: RadioS
         val top = shelves.firstOrNull { s -> s.items.any { it is SongItem && !it.song.isVideo } }?.items.orEmpty().filterIsInstance<SongItem>().map { it.song }
         val all = shelves.flatMap { it.items }.filterIsInstance<AlbumItem>()
         // Albums, where it can tell: a single is mostly its hit.
-        val albums = all.filter { it.subtitle.contains("Album") }.ifEmpty { all }
+        val albums = all.albumsFirst()
         Discovery.Catalog(top, albums)
     }
 

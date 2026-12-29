@@ -17,9 +17,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -28,6 +29,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -39,6 +41,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.prism.music.R
 import com.prism.music.data.model.AlbumItem
@@ -51,6 +54,7 @@ import com.prism.music.data.prefs.LibraryTile
 import com.prism.music.data.prefs.LibraryView
 import com.prism.music.tr
 import com.prism.music.trp
+import desktop.ui.components.loadResult
 import desktop.data.LibraryData
 import desktop.data.ListeningData
 import desktop.data.MusicSource
@@ -168,11 +172,11 @@ fun LibraryScreen(
 
     LaunchedEffect(isLoggedIn, musicSource, retryTick, playlistsVersion) {
         if (!isLoggedIn) return@LaunchedEffect
-        uiState = LibraryUiState.Loading
-        uiState = runCatching { musicSource.library() }
+        if (uiState !is LibraryUiState.Ready) uiState = LibraryUiState.Loading
+        uiState = loadResult { musicSource.library() }
             .fold(
                 onSuccess = { LibraryUiState.Ready(it) },
-                onFailure = { LibraryUiState.Error(it.message ?: tr(R.string.d_library_error)) },
+                onFailure = { LibraryUiState.Error(desktop.offline.offlineErrorMessage(it, tr(R.string.d_library_error))) },
             )
     }
     // Spotify's playlists while "Your playlists" is on (B6), and whether this account has uploads (B9: the tile).
@@ -180,6 +184,7 @@ fun LibraryScreen(
     val spotifyItems = remember(spotifyShown) { spotifyShown.map { it.item } }
     val hasUploads by (extras.uploads?.has ?: remember { kotlinx.coroutines.flow.MutableStateFlow(false) }).collectAsState()
     LaunchedEffect(isLoggedIn, extras.uploads) { if (isLoggedIn) extras.uploads?.check() }
+    val offline = desktop.offline.LocalOffline.current != null
     val history by produceState(emptyList<desktop.data.Played>(), listening, selectedTab) {
         if (selectedTab == LibraryTab.HISTORY) value = runCatching { listening.plays() }.getOrDefault(emptyList()).sortedByDescending { it.at }
     }
@@ -195,8 +200,14 @@ fun LibraryScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(text = tr(R.string.library), style = MaterialTheme.typography.displaySmall, color = colors.material.onSurface)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(text = tr(R.string.library), style = MaterialTheme.typography.displaySmall, color = colors.material.onSurface, maxLines = 1, softWrap = false)
+            // In a narrow page the buttons wrap to a second line (at the end), with a gap after the heading, instead of squeezing.
+            @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+            androidx.compose.foundation.layout.FlowRow(
+                modifier = Modifier.weight(1f, fill = false).padding(start = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalArrangement = Arrangement.spacedBy(8.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
                 if (onOpenPodcasts != null) {
                     SecondaryActionButton(label = tr(R.string.podcasts), icon = PhoneIcons.named("Podcasts"), onClick = onOpenPodcasts, tag = "library_podcasts")
                 }
@@ -274,6 +285,7 @@ fun LibraryScreen(
                     val shown = if (!songActions.enabled) data.likedSongs else data.likedSongs.filter { it.id in likedIds || it.id !in seenLiked }
                     mergeLikedVideos(shown, settings.mergeLikedVideos)
                 }
+                val places = LibraryTab.entries.associateWith { key(it) { rememberLazyListState() } }
                 val empty = when (selectedTab) {
                     LibraryTab.PLAYLISTS -> data.isEmpty && spotifyItems.isEmpty() && !(isLoggedIn && hasUploads) && smartLists.isEmpty()
                     LibraryTab.SONGS -> likedSongs.isEmpty()
@@ -294,77 +306,77 @@ fun LibraryScreen(
                 } else if (selectedTab == LibraryTab.SONGS) {
                     LikedSongsList(likedSongs, onPlaySongs, tap, onShuffleSongs, onNavigate, songActions, Modifier.weight(1f).fillMaxWidth().testTag("library_songs"))
                 } else {
-                    Column(
-                        modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).testTag("library_${selectedTab.name.lowercase()}"),
-                        verticalArrangement = Arrangement.spacedBy(spacing.md),
-                    ) {
-                        when (selectedTab) {
-                            LibraryTab.PLAYLISTS -> {
-                                val asList = libraryAsList(settings, LibraryTab.PLAYLISTS)
-                                val tiles = libraryTiles(settings, tabs, data, likedSongs.size, onNavigate, onNewPlaylist.takeIf { isLoggedIn }, isLoggedIn && hasUploads, desktop.offline.LocalOffline.current != null) { picked = it }
-                                val shownPlaylists = data.playlists + spotifyItems
-                                val playlists = @Composable {
-                                    if (smartLists.isNotEmpty()) {
-                                        Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("library_smart_playlists")) {
-                                            Text(tr(R.string.smart_playlist), style = MaterialTheme.typography.titleMedium, color = colors.material.onSurface)
-                                            smartLists.forEach { smart ->
-                                                ListRow(
-                                                    title = smart.title,
-                                                    subtitle = trp(R.plurals.n_songs, smart.songs.size),
-                                                    tag = "library_smart_${smart.id}",
-                                                    onClick = { onNavigate(Route.SmartPlaylist(smart.id, smart.title)) },
-                                                ) {
-                                                    Box(Modifier.size(52.dp).clip(PrismDesktopTheme.shapes.smallArt).background(colors.tileSurface), contentAlignment = Alignment.Center) {
-                                                        Icon(PhoneIcons.named("AutoAwesome"), null, Modifier.size(22.dp), tint = colors.material.primary)
+                    val historySongs = remember(history) { history.map { it.song }.filter { !it.unavailable } }
+                    val gap = spacing.md
+                    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                        val across = rememberAcross(maxWidth.value)
+                        // Only what's on screen is made, covers included: a library can hold thousands. Each tab keeps its own place.
+                        LazyColumn(Modifier.fillMaxSize().testTag("library_${selectedTab.name.lowercase()}"), places.getValue(selectedTab)) {
+                            when (selectedTab) {
+                                LibraryTab.PLAYLISTS -> {
+                                    val asList = libraryAsList(settings, LibraryTab.PLAYLISTS)
+                                    val tiles = libraryTiles(settings, tabs, data, likedSongs.size, onNavigate, onNewPlaylist.takeIf { isLoggedIn }, isLoggedIn && hasUploads, offline) { picked = it }
+                                    fun playlists() {
+                                        if (smartLists.isNotEmpty()) item {
+                                            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = gap).testTag("library_smart_playlists")) {
+                                                Text(tr(R.string.smart_playlist), style = MaterialTheme.typography.titleMedium, color = colors.material.onSurface)
+                                                smartLists.forEach { smart ->
+                                                    ListRow(
+                                                        title = smart.title,
+                                                        subtitle = trp(R.plurals.n_songs, smart.songs.size),
+                                                        tag = "library_smart_${smart.id}",
+                                                        onClick = { onNavigate(Route.SmartPlaylist(smart.id, smart.title)) },
+                                                    ) {
+                                                        Box(Modifier.size(52.dp).clip(PrismDesktopTheme.shapes.smallArt).background(colors.tileSurface), contentAlignment = Alignment.Center) {
+                                                            Icon(PhoneIcons.named("SmartShuffle"), null, Modifier.size(22.dp), tint = colors.material.primary)
+                                                        }
                                                     }
                                                 }
                                             }
                                         }
+                                        browseItems(data.playlists + spotifyItems, asList, across, gap, "library_playlists", tap, onNavigate)
                                     }
-                                    if (shownPlaylists.isNotEmpty()) ItemsView(shownPlaylists, asList, "library_playlists", tap, onNavigate)
+                                    fun tilesView() { if (tiles.isNotEmpty()) item { Box(Modifier.padding(bottom = gap)) { TilesView(tiles, asList, across) } } }
+                                    if (settings.library.playlistsFirst) { playlists(); tilesView() } else { tilesView(); playlists() }
                                 }
-                                val tilesView = @Composable { if (tiles.isNotEmpty()) TilesView(tiles, asList) }
-                                if (settings.library.playlistsFirst) { playlists(); tilesView() } else { tilesView(); playlists() }
-                            }
-                            LibraryTab.SONGS -> Unit // above: a list that builds only its rows on screen
-                            LibraryTab.ALBUMS -> ItemsView(data.albums, libraryAsList(settings, LibraryTab.ALBUMS), "library_albums", tap, onNavigate)
-                            LibraryTab.ARTISTS -> ItemsView(data.artists, libraryAsList(settings, LibraryTab.ARTISTS), "library_artists", tap, onNavigate)
-                            LibraryTab.TAGS -> {
-                                Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.testTag("library_tags_list")) {
-                                    tagSummaries.forEach { summary ->
-                                        ListRow(
-                                            title = summary.tag,
-                                            subtitle = trp(R.plurals.n_songs, summary.songs),
-                                            tag = "library_tag_${summary.tag}",
-                                            onClick = { onNavigate(Route.TagPage(summary.tag)) },
-                                        ) {
-                                            Box(Modifier.size(52.dp).clip(PrismDesktopTheme.shapes.smallArt).background(colors.tileSurface), contentAlignment = Alignment.Center) {
-                                                Icon(PhoneIcons.named("Tag"), null, Modifier.size(22.dp), tint = colors.material.primary)
-                                            }
+                                LibraryTab.SONGS -> Unit // above: LikedSongsList
+                                LibraryTab.ALBUMS -> browseItems(data.albums, libraryAsList(settings, LibraryTab.ALBUMS), across, gap, "library_albums", tap, onNavigate)
+                                LibraryTab.ARTISTS -> browseItems(data.artists, libraryAsList(settings, LibraryTab.ARTISTS), across, gap, "library_artists", tap, onNavigate)
+                                LibraryTab.TAGS -> rows(tagSummaries.size, 6.dp, gap, "library_tags_list") { i ->
+                                    val summary = tagSummaries[i]
+                                    ListRow(
+                                        title = summary.tag,
+                                        subtitle = trp(R.plurals.n_songs, summary.songs),
+                                        tag = "library_tag_${summary.tag}",
+                                        onClick = { onNavigate(Route.TagPage(summary.tag)) },
+                                    ) {
+                                        Box(Modifier.size(52.dp).clip(PrismDesktopTheme.shapes.smallArt).background(colors.tileSurface), contentAlignment = Alignment.Center) {
+                                            Icon(PhoneIcons.named("Tag"), null, Modifier.size(22.dp), tint = colors.material.primary)
                                         }
                                     }
                                 }
-                            }
-                            LibraryTab.HISTORY -> {
-                                val songs = remember(history) { history.map { it.song } }
-                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    history.forEachIndexed { idx, p ->
-                                        TrackRow(
-                                            index = idx, song = p.song, showIndex = false, showCover = true,
-                                            onClick = { tap(songs.filter { !it.unavailable }, songs.filter { !it.unavailable }.indexOfFirst { it.id == p.song.id }.coerceAtLeast(0)) },
-                                            songActions = songActions,
-                                            modifier = Modifier.testTag("library_history_$idx"),
-                                        )
-                                    }
+                                LibraryTab.HISTORY -> rows(history.size, 6.dp, gap, "library_history_list") { idx ->
+                                    val song = history[idx].song
+                                    TrackRow(
+                                        index = idx, song = song, showIndex = false, showCover = true,
+                                        onClick = { tap(historySongs, historySongs.indexOfFirst { it.id == song.id }.coerceAtLeast(0)) },
+                                        songActions = songActions,
+                                        modifier = Modifier.testTag("library_history_$idx"),
+                                    )
                                 }
                             }
+                            item { Spacer(Modifier.height(spacing.lg)) }
                         }
-                        Spacer(Modifier.height(spacing.lg))
                     }
                 }
             }
         }
     }
+}
+
+/** [count] rows, [gap] apart and [after] below the last one; [tag] on the first. */
+private fun LazyListScope.rows(count: Int, gap: Dp, after: Dp, tag: String, row: @Composable (Int) -> Unit) = items(count, contentType = { tag }) { i ->
+    Box(Modifier.fillMaxWidth().padding(bottom = if (i < count - 1) gap else after).then(if (i == 0) Modifier.testTag(tag) else Modifier)) { row(i) }
 }
 
 @Composable
@@ -390,6 +402,7 @@ private fun LikedSongsList(
                 },
                 onArtistClick = { ref -> ref.id?.takeIf { it.isNotBlank() }?.let { aid -> onNavigate(Route.Artist(aid, ref.name)) } },
                 songActions = songActions,
+                listSize = likedSongs.size,
                 modifier = Modifier.testTag("library_song_${song.id}"),
             )
         }
@@ -410,7 +423,8 @@ private fun libraryTiles(
     return s.library.tiles.filter { it in desktopTiles }.mapNotNull { t ->
         when (t) {
             LibraryTile.LIKED -> LibraryTileItem("library_tile_liked", tr(R.string.liked_songs), sub(trp(R.plurals.n_songs, likedCount)), PhoneIcons.named("Heart")) {
-                if (LibraryTab.SONGS in tabs) openTab(LibraryTab.SONGS) else openTab(LibraryTab.PLAYLISTS)
+                if (LibraryTab.SONGS in tabs) openTab(LibraryTab.SONGS)
+                else onNavigate(Route.PlaylistPage(desktop.ui.chrome.LIKED_PLAYLIST_ID, tr(R.string.liked_songs)))
             }
             LibraryTile.REPLAY -> LibraryTileItem("library_tile_replay", tr(R.string.replay_2), sub(tr(R.string.your_listening_recap)), PhoneIcons.named("Replay")) { onNavigate(Route.Replay) }
             LibraryTile.HISTORY -> if (LibraryTab.HISTORY !in tabs) null else
@@ -443,7 +457,7 @@ private fun rememberAcross(maxWidthDp: Float): Int {
 }
 
 @Composable
-private fun TilesView(tiles: List<LibraryTileItem>, asList: Boolean) {
+private fun TilesView(tiles: List<LibraryTileItem>, asList: Boolean, across: Int) {
     val colors = PrismDesktopTheme.colors
     val shapes = PrismDesktopTheme.shapes
     if (asList) {
@@ -458,9 +472,8 @@ private fun TilesView(tiles: List<LibraryTileItem>, asList: Boolean) {
         }
         return
     }
-    BoxWithConstraints(Modifier.fillMaxWidth().testTag("library_tiles")) {
-        val across = rememberAcross(maxWidth.value)
-        GridRows(tiles, across) { t ->
+    Column(Modifier.fillMaxWidth().testTag("library_tiles"), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        tiles.chunked(across).forEach { row -> GridRow(row, across) { t ->
             Column(Modifier.fillMaxWidth().clickable(onClick = t.onClick).testTag(t.key)) {
                 Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(shapes.tile).background(colors.tileSurface), contentAlignment = Alignment.Center) {
                     Icon(t.icon, null, Modifier.size(40.dp), tint = colors.material.primary)
@@ -469,31 +482,31 @@ private fun TilesView(tiles: List<LibraryTileItem>, asList: Boolean) {
                 Text(t.title, style = MaterialTheme.typography.titleSmall, color = colors.material.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (t.subtitle.isNotBlank()) Text(t.subtitle, style = MaterialTheme.typography.bodySmall, color = colors.material.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-        }
+        } }
     }
 }
 
 /** Playlists, albums or artists as a grid of covers (Covers across) or a list of rows, with details under each or not. */
-@Composable
-private fun ItemsView(items: List<BrowseItem>, asList: Boolean, tagPrefix: String, onPlaySongs: (List<Song>, Int) -> Unit, onNavigate: (Route) -> Unit) {
-    val settings = PrismDesktopTheme.settings
-    val colors = PrismDesktopTheme.colors
-    val shapes = PrismDesktopTheme.shapes
-    val details = settings.library.subtitles
+private fun LazyListScope.browseItems(
+    items: List<BrowseItem>, asList: Boolean, across: Int, after: Dp, tagPrefix: String,
+    onPlaySongs: (List<Song>, Int) -> Unit, onNavigate: (Route) -> Unit,
+) {
     val open: (BrowseItem) -> Unit = { openBrowseItem(it, emptyList(), onPlaySongs, onNavigate) }
     if (asList) {
-        Column(Modifier.testTag("${tagPrefix}_list"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            items.forEach { item ->
-                ListRow(item.title, if (details) item.subtitle else "", "${tagPrefix}_item_${item.id}", onClick = { open(item) }) {
-                    CoverArt(item.thumbnail, item.id.ifBlank { item.title }, shape = if (item is ArtistItem) shapes.pill else shapes.smallArt, modifier = Modifier.size(52.dp), contentDescription = item.title)
-                }
+        rows(items.size, 6.dp, after, "${tagPrefix}_list") { i ->
+            val item = items[i]
+            val shapes = PrismDesktopTheme.shapes
+            ListRow(item.title, if (PrismDesktopTheme.settings.library.subtitles) item.subtitle else "", "${tagPrefix}_item_${item.id}", onClick = { open(item) }) {
+                CoverArt(item.thumbnail, item.id.ifBlank { item.title }, shape = if (item is ArtistItem) shapes.pill else shapes.smallArt, modifier = Modifier.size(52.dp), contentDescription = item.title)
             }
         }
         return
     }
-    BoxWithConstraints(Modifier.fillMaxWidth().testTag("${tagPrefix}_grid")) {
-        val across = rememberAcross(maxWidth.value)
-        GridRows(items, across) { item ->
+    val lines = items.chunked(across)
+    rows(lines.size, 18.dp, after, "${tagPrefix}_grid") { i ->
+        val colors = PrismDesktopTheme.colors
+        val shapes = PrismDesktopTheme.shapes
+        GridRow(lines[i], across) { item ->
             val artist = item is ArtistItem
             Column(
                 Modifier.fillMaxWidth().clickable { open(item) }.testTag("${tagPrefix}_item_${item.id}"),
@@ -502,7 +515,7 @@ private fun ItemsView(items: List<BrowseItem>, asList: Boolean, tagPrefix: Strin
                 CoverArt(item.thumbnail, item.id.ifBlank { item.title }, shape = if (artist) shapes.pill else shapes.tile, modifier = Modifier.fillMaxWidth().aspectRatio(1f), contentDescription = item.title)
                 Spacer(Modifier.height(8.dp))
                 Text(item.title, style = MaterialTheme.typography.titleSmall, color = colors.material.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (details && item.subtitle.isNotBlank()) Text(
+                if (PrismDesktopTheme.settings.library.subtitles && item.subtitle.isNotBlank()) Text(
                     item.subtitle, style = MaterialTheme.typography.bodySmall, color = colors.material.onSurfaceVariant, maxLines = 1,
                     overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("${tagPrefix}_subtitle_${item.id}"),
                 )
@@ -512,14 +525,10 @@ private fun ItemsView(items: List<BrowseItem>, asList: Boolean, tagPrefix: Strin
 }
 
 @Composable
-private fun <T> GridRows(items: List<T>, across: Int, cell: @Composable (T) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        items.chunked(across).forEach { row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                row.forEach { Box(Modifier.weight(1f)) { cell(it) } }
-                repeat(across - row.size) { Spacer(Modifier.weight(1f)) }
-            }
-        }
+private fun <T> GridRow(row: List<T>, across: Int, cell: @Composable (T) -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        row.forEach { Box(Modifier.weight(1f)) { cell(it) } }
+        repeat(across - row.size) { Spacer(Modifier.weight(1f)) }
     }
 }
 

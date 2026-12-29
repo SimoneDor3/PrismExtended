@@ -52,6 +52,35 @@ class LyricsMissTest {
     private var settings = AppSettings(lyrics = com.prism.music.data.prefs.LyricsPrefs(order = listOf(LyricsSource.APPLE, LyricsSource.LRCLIB)), preferSynced = true)
     private val repo = LyricsRepository(http, dao, YouTubeMusic(InnerTube(http, { settings })), { settings })
 
+    @Test fun aRefusalForNowIsNotKeptAsAMiss() = runBlocking {
+        for (code in listOf(403, 429)) {
+            network = { ok(it, "no", code) }
+            for (src in listOf(LyricsSource.LRCLIB, LyricsSource.LYRICSPLUS)) {
+                assertNull(repo.fetch(song, src))
+                assertNull("$src's HTTP $code was kept as \"not found\"", rows["${song.id}|${src.name}"])
+            }
+        }
+    }
+
+    @Test fun theInstrumentalNoticeIsNotShownAsLyrics() = runBlocking {
+        network = { ok(it, """{"trackName":"My Song","artistName":"Me","duration":200,"syncedLyrics":"[00:00.00]纯音乐，请欣赏"}""") }
+        assertNull(repo.fetch(song, LyricsSource.LRCLIB))
+    }
+
+    @Test fun aRefusedTimedLyricsRequestStillGivesThePlainText() = runBlocking {
+        network = { req ->
+            val body = okio.Buffer().also { req.body?.writeTo(it) }.readUtf8()
+            when {
+                req.url.encodedPath.endsWith("/next") -> ok(req, """{"watchNextTabbedResultsRenderer":{"tabs":[{"tabRenderer":{"endpoint":{"browseEndpoint":{"browseId":"MPLYt_x"}}}}]}}""")
+                "ANDROID_MUSIC" in body -> ok(req, "{}", 400)
+                req.url.encodedPath.endsWith("/browse") -> ok(req, """{"musicDescriptionShelfRenderer":{"description":{"runs":[{"text":"Plain words"}]}}}""")
+                else -> ok(req, "<html></html>")
+            }
+        }
+        val l = repo.fetch(song, LyricsSource.YTMUSIC)
+        assertEquals("Plain words", l?.lines?.first { !it.isGap }?.text)
+    }
+
     @Test fun networkTroubleIsNotKeptAsAMiss() = runBlocking {
         for (src in listOf(LyricsSource.LRCLIB, LyricsSource.APPLE, LyricsSource.LYRICSPLUS)) {
             assertNull(repo.fetch(song, src))

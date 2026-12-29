@@ -212,9 +212,6 @@ class SoundEffects(rate: Int = 48_000) : SoundStage {
     /** The headphone correction ([profile] null: none) at [strength] 0..1. Any thread; it crossfades in over 20 ms. */
     fun setCorrection(profile: EqProfile?, strength: Float) { wantedCorrection = profile to strength.coerceIn(0f, 1f) }
 
-    /** Whether Prism Spatial is shaping the sound now (or still gliding out). */
-    val spatialEngaged: Boolean get() = spatial.engaged
-
     override fun process(data: FloatArray, frames: Int, rate: Int) {
         val c = wantedCorrection
         if (c != appliedCorrection) { correction.configure(c.first, c.second); appliedCorrection = c }

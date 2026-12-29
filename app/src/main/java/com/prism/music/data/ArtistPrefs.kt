@@ -18,27 +18,42 @@ class ArtistPrefs(context: Context) {
     private val prefs = context.getSharedPreferences("artist_prefs", Context.MODE_PRIVATE)
     private val listSerializer = ListSerializer(FavoriteArtist.serializer())
 
-    val favorites = MutableStateFlow(
-        prefs.getString("favorites", null)?.let { runCatching { InnerTube.json.decodeFromString(listSerializer, it) }.getOrNull() } ?: emptyList()
-    )
+    val favorites = MutableStateFlow(readFavorites())
 
     /** Artist id -> signature style key. */
-    val signatures = MutableStateFlow(
-        prefs.all.filterKeys { it.startsWith(SIG) }.mapNotNull { (k, v) -> (v as? String)?.let { k.removePrefix(SIG) to it } }.toMap()
-    )
+    val signatures = MutableStateFlow(readSignatures())
 
     /** Reads the saved choices again (after "Bring your Prism" merged a phone's into them, 1.8.0). */
     fun reload() {
-        favorites.value = prefs.getString("favorites", null)?.let { runCatching { InnerTube.json.decodeFromString(listSerializer, it) }.getOrNull() } ?: emptyList()
-        signatures.value = prefs.all.filterKeys { it.startsWith(SIG) }.mapNotNull { (k, v) -> (v as? String)?.let { k.removePrefix(SIG) to it } }.toMap()
-        colors.value = prefs.all.filterKeys { it.startsWith(COL) }.mapNotNull { (k, v) -> (v as? Int)?.let { k.removePrefix(COL) to it } }.toMap()
+        favorites.value = readFavorites()
+        signatures.value = readSignatures()
+        colors.value = readColors()
     }
+
+    private fun readFavorites(): List<FavoriteArtist> =
+        prefs.getString("favorites", null)?.let { runCatching { InnerTube.json.decodeFromString(listSerializer, it) }.getOrNull() } ?: emptyList()
+
+    private fun readSignatures(): Map<String, String> =
+        prefs.all.filterKeys { it.startsWith(SIG) }.mapNotNull { (k, v) -> (v as? String)?.let { k.removePrefix(SIG) to it } }.toMap()
+
+    private fun readColors(): Map<String, Int> =
+        prefs.all.filterKeys { it.startsWith(COL) }.mapNotNull { (k, v) -> (v as? Int)?.let { k.removePrefix(COL) to it } }.toMap()
 
     fun isFavorite(id: String) = favorites.value.any { it.id == id }
 
     fun setFavorite(artist: FavoriteArtist, on: Boolean) {
         val rest = favorites.value.filterNot { it.id == artist.id }
         val next = if (on) listOf(artist.copy(at = System.currentTimeMillis())) + rest else rest
+        favorites.value = next
+        prefs.edit().putString("favorites", InnerTube.json.encodeToString(listSerializer, next)).apply().also { com.prism.music.sync.SyncSignal.changed() }
+    }
+
+    /** Stars [artists] in one go, the last one first (as when they're starred one by one). */
+    fun star(artists: List<FavoriteArtist>) {
+        if (artists.isEmpty()) return
+        val now = System.currentTimeMillis()
+        val ids = artists.mapTo(HashSet()) { it.id }
+        val next = artists.asReversed().distinctBy { it.id }.map { it.copy(at = now) } + favorites.value.filterNot { it.id in ids }
         favorites.value = next
         prefs.edit().putString("favorites", InnerTube.json.encodeToString(listSerializer, next)).apply().also { com.prism.music.sync.SyncSignal.changed() }
     }
@@ -77,9 +92,7 @@ class ArtistPrefs(context: Context) {
     }
 
     /** Artist id -> their page's color (1.7.2), picked from the page's ⋯ menu; unset = the photo's. */
-    val colors = MutableStateFlow(
-        prefs.all.filterKeys { it.startsWith(COL) }.mapNotNull { (k, v) -> (v as? Int)?.let { k.removePrefix(COL) to it } }.toMap()
-    )
+    val colors = MutableStateFlow(readColors())
 
     fun setColor(id: String, color: Int?) {
         colors.value = if (color == null) colors.value - id else colors.value + (id to color)

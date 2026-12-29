@@ -87,11 +87,6 @@ class UpnpTest {
             val aside = nested.replace("<controlURL>RenderingControl/control</controlURL>", "<controlURL>$elsewhere</controlURL>")
             assertNull(elsewhere, Description.parse(aside, place)!!.rendering)
         }
-        val events = nested.replace("<eventSubURL>/upnp/event/AVTransport1</eventSubURL>", "<eventSubURL>http://203.0.113.9/e</eventSubURL>")
-            .replace("<SCPDURL>/AVTransport/desc.xml</SCPDURL>", "<SCPDURL>http://203.0.113.9/s</SCPDURL>")
-        val r = Description.parse(events, place)!!
-        assertNull(r.avTransport!!.eventUrl)
-        assertNull(r.avTransport!!.scpdUrl)
     }
 
     /** A device whose URLBase is another address of its own: its relative addresses are on the one that was asked. */

@@ -17,7 +17,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.prism.music.R
 import com.prism.music.data.HistoryPause
-import com.prism.music.data.PlayCount
 import com.prism.music.tr
 import com.prism.music.ui.components.PrismTextButton
 import com.prism.music.ui.components.pane

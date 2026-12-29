@@ -6,7 +6,8 @@ import com.prism.music.data.lyrics.UserLyricsStore
 class UserLyricsKind(private val lyrics: () -> UserLyricsStore?) : RegisterKind {
     override val name = SyncKinds.USER_LYRICS
 
-    override fun rows(): Map<String, String>? = lyrics()?.all()?.filter { (id, lrc) -> ok(id, lrc) }
+    // A file that can't be read now is "unknown", not "none": none would take them off the other device.
+    override fun rows(): Map<String, String>? = runCatching { lyrics()?.all() }.getOrNull()?.filter { (id, lrc) -> ok(id, lrc) }
 
     override fun applyIncoming(changed: Map<String, String?>) {
         if (changed.isEmpty()) return

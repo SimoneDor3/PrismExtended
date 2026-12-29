@@ -33,7 +33,7 @@ class Habits(
 data class Personality(val name: String, val line: String)
 
 object ReplayStats {
-    val weekdays = listOf(tr(R.string.monday), tr(R.string.tuesday), tr(R.string.wednesday), tr(R.string.thursday), tr(R.string.friday), tr(R.string.saturday), tr(R.string.sunday))
+    val weekdays get() = listOf(tr(R.string.monday), tr(R.string.tuesday), tr(R.string.wednesday), tr(R.string.thursday), tr(R.string.friday), tr(R.string.saturday), tr(R.string.sunday))
 
     fun hourLabel(h: Int): String = when (h) {
         0 -> tr(R.string.t_12_am); 12 -> tr(R.string.t_12_pm)

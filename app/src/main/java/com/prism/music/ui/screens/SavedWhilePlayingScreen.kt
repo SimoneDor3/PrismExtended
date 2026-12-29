@@ -15,7 +15,9 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -39,11 +41,13 @@ import com.prism.music.ui.LocalNavigator
 import com.prism.music.ui.components.EmptyState
 import com.prism.music.ui.components.LoadingState
 import com.prism.music.ui.components.RoundAction
+import com.prism.music.ui.components.SheetItem
 import com.prism.music.ui.components.SongRow
 import com.prism.music.ui.components.SwipeToQueue
 import com.prism.music.ui.components.pageTitleStyle
 import com.prism.music.ui.theme.LocalContainer
 import com.prism.music.ui.theme.PrismIcons
+import kotlinx.coroutines.launch
 
 /**
  * Library → Saved while playing (#159): songs in the song cache whole, so they play without a connection
@@ -54,7 +58,10 @@ fun SavedWhilePlayingScreen(bottomPadding: Dp) {
     val c = LocalContainer.current
     val nav = LocalNavigator.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val songs by produceState<List<Song>?>(null) {
+    // Goes up when a song was removed here; one marked Not for me goes by itself.
+    var looks by remember { mutableIntStateOf(0) }
+    val notForMe by c.library.dislikedIds.collectAsState()
+    val songs by produceState<List<Song>?>(null, looks, notForMe) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { value = SavedWhilePlaying.orNone { SavedWhilePlaying.list(c) } }
     }
     val source = QueueSource(QueueKind.LIBRARY, tr(R.string.saved_while_playing))
@@ -85,7 +92,11 @@ fun SavedWhilePlayingScreen(bottomPadding: Dp) {
             list.isEmpty() -> EmptyState(PrismIcons.DownloadDone, tr(R.string.saved_while_playing_none_title), tr(R.string.saved_while_playing_none_body))
             else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 8.dp, top = 4.dp, end = 8.dp, bottom = bottomPadding + 16.dp)) {
                 itemsIndexed(list, key = { _, s -> s.id }) { i, s ->
-                    SwipeToQueue(s) { SongRow(s) { c.player.playTapped(list, i, source) } }
+                    val remove = SheetItem(PrismIcons.Delete, tr(R.string.remove)) {
+                        // (Prism's own scope: leaving the page at once doesn't keep the song.)
+                        c.scope.launch { SavedWhilePlaying.remove(c.playerCache, c.versions.picks.value.mapValues { it.value.id }, s.id); looks++ }
+                    }
+                    SwipeToQueue(s) { SongRow(s, extraActions = listOf(remove)) { c.player.playTapped(list, i, source) } }
                 }
             }
         }

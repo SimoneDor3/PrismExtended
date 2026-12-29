@@ -51,6 +51,8 @@ private data class RState(
     val output: String,
     val source: String,
     val lyricShift: Long,
+    /** Another number: the lyrics picked for a song changed, and the page asks for them again. */
+    val lyricPicks: Int,
     val canNext: Boolean,
     val canPrevious: Boolean,
     val queue: List<RItem>,
@@ -105,7 +107,7 @@ class WebRemote(private val app: Application, private val c: AppContainer) : Rem
             merge(
                 pc.currentSong.map { 0 }, pc.isPlaying.map { 1 }, pc.buffering.map { 2 }, pc.queue.map { 3 }, pc.upNext.map { 4 },
                 pc.shuffle.map { 5 }, pc.repeatMode.map { 6 }, pc.jumps.map { 7 }, c.queue.smartShuffle.map { 8 }, c.cast.state.map { 9 },
-                pc.lyricShift.map { 10 },
+                pc.lyricShift.map { 10 }, c.lyrics.picks.map { 11 },
             ).collect { bump() }
         }
         Log.i(TAG, "web remote on port ${server.port}")
@@ -117,6 +119,7 @@ class WebRemote(private val app: Application, private val c: AppContainer) : Rem
         watch = null
         server.stop()
         _running.value = false
+        pageLeft()
     }
 
     // ------------------------------------------------------------ Changes
@@ -126,9 +129,34 @@ class WebRemote(private val app: Application, private val c: AppContainer) : Rem
 
     private fun bump() = synchronized(lock) { version++; lock.notifyAll() }
 
-    override fun awaitChange(seen: Long, timeoutMs: Long): Long = synchronized(lock) {
-        if (version == seen && timeoutMs > 0) lock.wait(timeoutMs)
-        version
+    private var pageGone: kotlinx.coroutines.Job? = null
+    private var asks = 0
+
+    /** A page is open: it shows the lyrics ([AppContainer.lyricsSeen]) until it has asked for nothing for a while. */
+    private fun pageAsks() = synchronized(this) {
+        pageGone?.cancel()
+        c.lyricsSeen(this, true)
+        val ask = ++asks
+        pageGone = scope.launch {
+            kotlinx.coroutines.delay(PAGE_GONE_MS)
+            // Asked again just now: that one's own wait counts.
+            synchronized(this@WebRemote) { if (ask == asks) pageLeft() }
+        }
+    }
+
+    private fun pageLeft() = synchronized(this) {
+        asks++
+        pageGone?.cancel()
+        pageGone = null
+        c.lyricsSeen(this, false)
+    }
+
+    override fun awaitChange(seen: Long, timeoutMs: Long): Long {
+        pageAsks()
+        return synchronized(lock) {
+            if (version == seen && timeoutMs > 0) lock.wait(timeoutMs)
+            version
+        }
     }
 
     // ------------------------------------------------------------ What the page sees
@@ -146,7 +174,9 @@ class WebRemote(private val app: Application, private val c: AppContainer) : Rem
 
     private fun <T> onMain(block: () -> T): T = runBlocking(Dispatchers.Main) { block() }
 
-    override fun state(): String = onMain {
+    override fun state(): String = json.encodeToString(RState.serializer(), stateNow())
+
+    private fun stateNow(): RState = onMain {
         val pc = c.player
         val queue = pc.queue.value
         val idx = pc.currentIndex.value
@@ -156,7 +186,7 @@ class WebRemote(private val app: Application, private val c: AppContainer) : Rem
         if (current != null && idx in queue.indices) items += RItem(idx, rsong(current), "now")
         pc.upNext.value.take(150).forEach { i -> queue.getOrNull(i)?.let { items += RItem(i, rsong(it.song), "next") } }
         val cast = c.cast.state.value as? CastState.Casting
-        json.encodeToString(RState.serializer(), RState(
+        RState(
             song = current?.let(::rsong),
             positionMs = pc.position,
             durationMs = pc.duration,
@@ -169,10 +199,11 @@ class WebRemote(private val app: Application, private val c: AppContainer) : Rem
             output = cast?.renderer?.name ?: tr(R.string.this_phone_2),
             source = c.queue.source.value.title,
             lyricShift = pc.lyricShift.value,
+            lyricPicks = c.lyrics.picks.value,
             canNext = pc.hasNext.value,
             canPrevious = current != null,
             queue = items,
-        ))
+        )
     }
 
     private fun volume(): Int {
@@ -256,7 +287,8 @@ class WebRemote(private val app: Application, private val c: AppContainer) : Rem
 
     override fun lyrics(): String {
         val song = onMain { c.player.currentSong.value } ?: return """{"id":null,"synced":false,"lines":[]}"""
-        synchronized(this) { if (lyricsFor == song.id) lyricsJson?.let { return it } }
+        val key = "${c.lyrics.picks.value}|${song.id}"
+        synchronized(this) { if (lyricsFor == key) lyricsJson?.let { return it } }
         val l = if (song.isEpisode || song.isLive) null else runCatching { runBlocking(Dispatchers.IO) { withTimeoutOrNull(20_000) { c.lyrics.auto(song) } } }.getOrNull()
         val out = json.encodeToString(RLyrics.serializer(), RLyrics(
             id = song.id,
@@ -271,8 +303,8 @@ class WebRemote(private val app: Application, private val c: AppContainer) : Rem
                 )
             },
         ))
-        // Kept for the song (the page asks again after each reconnect); a miss is asked again next time.
-        if (l != null) synchronized(this) { lyricsFor = song.id; lyricsJson = out }
+        // Kept for the song until others are picked (the page asks again after each reconnect); a miss is asked again next time.
+        if (l != null) synchronized(this) { lyricsFor = key; lyricsJson = out }
         return out
     }
 
@@ -283,5 +315,5 @@ class WebRemote(private val app: Application, private val c: AppContainer) : Rem
         return "image/jpeg" to bytes
     }
 
-    private companion object { const val TAG = "PrismRemote" }
+    private companion object { const val TAG = "PrismRemote"; const val PAGE_GONE_MS = 15_000L }
 }

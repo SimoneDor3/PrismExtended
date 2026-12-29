@@ -3,7 +3,6 @@ package com.prism.music.data
 import com.prism.music.R
 import com.prism.music.tr
 import android.content.Context
-import android.content.Intent
 import android.net.Uri
 import com.prism.music.AppContainer
 import com.prism.music.BuildConfig
@@ -18,6 +17,7 @@ import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
+import com.prism.music.AppLanguage
 
 /** The parts a backup can hold (1.7.8, #149: settings can be shared without your listening or your sign-in). */
 enum class BackupPart(val label: String, val detail: String) {
@@ -95,11 +95,7 @@ class Backup(private val c: AppContainer) {
                 zip.write(TransitionStore.exportJson(c.transitions.export()).toByteArray())
                 zip.closeEntry()
             }
-            filesToBackUp(parts).forEach { f ->
-                zip.putNextEntry(ZipEntry(f.relativeTo(data).invariantSeparatorsPath))
-                f.inputStream().use { it.copyTo(zip) }
-                zip.closeEntry()
-            }
+            filesToBackUp(parts).forEach { f -> addFile(zip, f.relativeTo(data).invariantSeparatorsPath, f) }
         }
     }
 
@@ -154,18 +150,15 @@ class Backup(private val c: AppContainer) {
             val m = manifest ?: error(tr(R.string.that_file_isn_t_a_prism_2))
             if (!fromPrism(m) || m.bring) error(tr(R.string.that_file_isn_t_a_prism_2))
             if (m.format > FORMAT) error(tr(R.string.that_backup_is_from_a_newer))
+            // Room empties a database newer than the one it knows: the history here would go, and the backup's with it.
+            val theirs = if (BackupPart.HISTORY in m.partSet()) databaseVersion(File(staging, "databases/$DB")) else null
+            if (theirs != null && theirs > c.db.openHelper.readableDatabase.version) error(tr(R.string.that_backup_is_from_a_newer))
             File(staging, MANIFEST).writeText(InnerTube.json.encodeToString(BackupManifest.serializer(), m))
         } catch (e: Throwable) {
             staging.deleteRecursively()
             throw e
         }
-        restart()
-    }
-
-    private fun restart() {
-        val launch = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName) ?: return
-        ctx.startActivity(Intent.makeRestartActivityTask(launch.component).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        Runtime.getRuntime().exit(0)
+        AppLanguage.restart(ctx)
     }
 
     /** After a restore: puts the backup's settings in place (a backup since 1.7.8 holds them as values; see [export]). */
@@ -228,6 +221,8 @@ class Backup(private val c: AppContainer) {
         private const val MANIFEST = "prism-backup.json"
         private const val SETTINGS_ENTRY = "settings.json"
         private const val STAGING = "restore_pending"
+        /** In the staging folder once what the backup replaces is gone: a restore cut short after that only goes on. */
+        private const val CLEARED = "cleared"
         private const val REDOWNLOAD = "restore_downloads.json"
         /** A restored backup's settings, waiting for the settings store to open after the restart. */
         private const val RESTORED_SETTINGS = "restore_settings.json"
@@ -246,15 +241,39 @@ class Backup(private val c: AppContainer) {
             File(data, "databases").listFiles()?.forEach { f ->
                 if ((BackupPart.HISTORY in parts && f.name.startsWith(DB)) || (BackupPart.DOWNLOADS in parts && f.name.startsWith(EXO_DB))) keep += f
             }
-            File(data, "shared_prefs").listFiles()?.forEach { f -> if (prefsPart(f.name.removeSuffix(".xml")) in parts) keep += f }
+            File(data, "shared_prefs").listFiles()?.forEach { f -> if (prefsPart(prefsName(f)) in parts) keep += f }
             filesDir.walkTopDown()
                 .onEnter { dir -> dir == filesDir || filePart(dir.relativeTo(filesDir).invariantSeparatorsPath.substringBefore('/')) in parts }
                 .filter { it.isFile && (it.parentFile != filesDir || filePart(it.name) in parts) }
                 // A restore's tags and transitions not read in yet: the database's are written above instead.
                 .filter { ("files/" + it.relativeTo(filesDir).invariantSeparatorsPath).let { p -> p != TAGS_ENTRY && p != TRANSITIONS_ENTRY } }
+                // Files half written, and a damaged library kept aside ([PrismLibrary]): nothing to restore.
+                .filterNot { it.name.endsWith(".tmp") || it.name.endsWith(".part") || it.name == PrismLibrary.DAMAGED }
                 .forEach { keep += it }
             return keep
         }
+
+        /** A preferences file's name. "x.xml.bak" is Android's good copy of "x.xml" while that one is being written. */
+        private fun prefsName(f: File) = f.name.removeSuffix(".bak").removeSuffix(".xml")
+
+        /** Writes [f] into the backup as [name]; one that went away since the files were listed is left out. */
+        internal fun addFile(zip: ZipOutputStream, name: String, f: File) {
+            val input = try { f.inputStream() } catch (e: java.io.FileNotFoundException) { if (f.exists()) throw e else return }
+            input.use {
+                zip.putNextEntry(ZipEntry(name))
+                it.copyTo(zip)
+                zip.closeEntry()
+            }
+        }
+
+        /** The version Room gave the database in [f] (SQLite's user_version, in the file's header); null when it isn't one. */
+        internal fun databaseVersion(f: File): Int? = runCatching {
+            java.io.DataInputStream(f.inputStream()).use { s ->
+                val header = ByteArray(64).also { s.readFully(it) }
+                if (header.decodeToString(0, 15) != "SQLite format 3") null else java.nio.ByteBuffer.wrap(header).getInt(60)
+            }
+        }.getOrNull()
+
         private val SETTINGS_MAP = MapSerializer(String.serializer(), String.serializer())
 
         private const val BRING_HISTORY = "bring/history.json"
@@ -326,6 +345,8 @@ class Backup(private val c: AppContainer) {
 
         /** Saved preferences by part; anything not named here counts as Settings. Some never go in a backup (null). */
         private val PREFS_PARTS: Map<String, BackupPart?> = buildMap {
+            // The look shared with other Prism apps: a restored one would be older than theirs.
+            put(com.prism.music.family.FamilyLooks.PREFS, null)
             // playlist_covers (with files/covers below) holds songs' and albums' own covers too (#305, 1.8.1).
             listOf("artist_prefs", "artist_thumbs", "playlist_covers", "library_order", "blend", "liked_playlist", "recent_collections", "song_versions")
                 .forEach { put(it, BackupPart.LIBRARY) }
@@ -360,6 +381,9 @@ class Backup(private val c: AppContainer) {
             listOf("discord", "connect_remote", "connect_handoff").forEach { put(it, null) }
             // 1.9.0: sync's computers' last addresses on this phone's home network.
             put(com.prism.music.AppContainer.SYNC_ADDRESSES, null)
+            // Likes not on the account yet, and the ones sync brought: songs, not settings. Restored by someone else (or
+            // much later), they'd be sent to that account.
+            listOf("like_waiting", "sync_received_likes").forEach { put(it, null) }
             // The song cache's formats describe this phone's cache, which a backup doesn't carry.
             put("cache_formats", null)
             // What this sitting's mixes have played (1.8.2): over within hours, nothing a restored phone would want.
@@ -380,7 +404,7 @@ class Backup(private val c: AppContainer) {
         private val FILE_PARTS: Map<String, BackupPart?> = buildMap {
             listOf("library", "blends", "covers", "offline", "artwork").forEach { put(it, BackupPart.LIBRARY) }
             // 1.8.1: imports/ holds the library a data download is still bringing over (its plays are in the database).
-            listOf("rewind", "waves", "queue.json", "imports", com.prism.music.data.lyrics.UserLyricsStore.DIR).forEach { put(it, BackupPart.HISTORY) }
+            listOf("rewind", "waves", "queue.json", "queue-place.json", "imports", com.prism.music.data.lyrics.UserLyricsStore.DIR).forEach { put(it, BackupPart.HISTORY) }
             put("account", BackupPart.ACCOUNTS)
             // What the Spotify connection read (which Prism playlists show which Spotify ones, the likes' sync state).
             put(com.prism.music.data.spotify.Spotify.DIR, BackupPart.ACCOUNTS)
@@ -394,7 +418,7 @@ class Backup(private val c: AppContainer) {
             put(STORE_DIR, null)
             // The playback diagnostics and crash logs name songs and the account's state; Canvas clips and their index
             // are a cache of videos, fetched again.
-            listOf("diagnostics", "crashes", "canvas_clips", "canvas_index.json").forEach { put(it, null) }
+            listOf("diagnostics", "crashes", "canvas_clips", "canvas_index.json", "spotify_canvas.json").forEach { put(it, null) }
             // 1.8.7 §3.2: the music videos' songs as YouTube and Prism's matches paired them, learned again when missing.
             // (The listener's picks go with the Library, download stand-ins with the Downloads, in their own files.)
             put(com.prism.music.data.meta.PlaysAs.DIR, null)
@@ -434,34 +458,42 @@ class Backup(private val c: AppContainer) {
                 val data = files.parentFile!!
                 val whole = m.parts == null
                 val parts = m.partSet()
+                // Cut short after the clearing (a flat battery): what's here is the backup's already, so it only goes on.
+                val cleared = File(staging, CLEARED)
+                val clear = !cleared.exists()
                 // Tags are the library's, kept in the database: a restore of the history alone keeps this phone's.
-                if (BackupPart.HISTORY in parts && BackupPart.LIBRARY !in parts) TagStore.readFrom(File(data, "databases/$DB"))?.let { mine ->
+                if (clear && BackupPart.HISTORY in parts && BackupPart.LIBRARY !in parts) TagStore.readFrom(File(data, "databases/$DB"))?.let { mine ->
                     File(files, "library").mkdirs()
                     File(files, "library/" + TagStore.PENDING).writeText(InnerTube.json.encodeToString(TagsFile.serializer(), mine))
                 }
                 // So are the playlists' transitions (1.8.8): the same, so this phone's stay with its playlists.
-                if (BackupPart.HISTORY in parts && BackupPart.LIBRARY !in parts) TransitionStore.readFrom(File(data, "databases/$DB"))?.let { mine ->
+                if (clear && BackupPart.HISTORY in parts && BackupPart.LIBRARY !in parts) TransitionStore.readFrom(File(data, "databases/$DB"))?.let { mine ->
                     File(files, "library").mkdirs()
                     File(files, "library/" + TransitionStore.PENDING).writeText(TransitionStore.exportJson(mine))
                 }
                 // Out with what the backup replaces.
-                File(data, "databases").listFiles()?.forEach {
-                    if ((BackupPart.HISTORY in parts && it.name.startsWith(DB)) || (BackupPart.DOWNLOADS in parts && it.name.startsWith(EXO_DB))) it.delete()
-                }
-                File(data, "shared_prefs").listFiles()?.forEach { if (whole || prefsPart(it.name.removeSuffix(".xml")) in parts) it.delete() }
-                // A backup from before 1.7.8 brings the settings store's own file; a newer one, its values (below).
-                if (whole) File(data, "datastore").deleteRecursively()
-                files.listFiles()?.forEach { f ->
-                    if (f.name == STAGING) return@forEach
-                    if (whole) { if (m.withDownloads || filePart(f.name) != BackupPart.DOWNLOADS) f.deleteRecursively() }
-                    else if (filePart(f.name) in parts) f.deleteRecursively()
+                if (clear) {
+                    File(data, "databases").listFiles()?.forEach {
+                        if ((BackupPart.HISTORY in parts && it.name.startsWith(DB)) || (BackupPart.DOWNLOADS in parts && it.name.startsWith(EXO_DB))) it.delete()
+                    }
+                    File(data, "shared_prefs").listFiles()?.forEach { if (whole || prefsPart(prefsName(it)) in parts) it.delete() }
+                    // A backup from before 1.7.8 brings the settings store's own file; a newer one, its values (below).
+                    if (whole) File(data, "datastore").deleteRecursively()
+                    files.listFiles()?.forEach { f ->
+                        if (f.name == STAGING) return@forEach
+                        if (whole) { if (m.withDownloads || filePart(f.name) != BackupPart.DOWNLOADS) f.deleteRecursively() }
+                        else if (filePart(f.name) in parts) f.deleteRecursively()
+                    }
+                    runCatching { cleared.createNewFile() }
                 }
                 // A backup by parts never brings the settings store's own file. One made by 1.7.8 to 1.8.6 with
                 // "Settings" ticked did (#498): restored, it would sign this phone in as whoever made the backup.
                 if (!whole) File(staging, "files/$STORE_DIR").deleteRecursively()
+                // Nor the likes waiting in one made up to 1.9.0: they'd go to the account signed in here.
+                if (!whole) listOf("like_waiting", "sync_received_likes").forEach { File(staging, "shared_prefs/$it.xml").delete() }
                 // In with the backup.
                 val settingsFile = File(staging, SETTINGS_ENTRY)
-                staging.walkTopDown().filter { it.isFile && it != manifestFile && it != settingsFile }.forEach { f ->
+                staging.walkTopDown().filter { it.isFile && it != manifestFile && it != settingsFile && it != cleared }.forEach { f ->
                     val target = File(data, f.relativeTo(staging).path)
                     target.parentFile?.mkdirs()
                     if (!f.renameTo(target)) { f.copyTo(target, overwrite = true); f.delete() }
@@ -477,6 +509,8 @@ class Backup(private val c: AppContainer) {
                 // each other device only adds (the restored copy deletes nothing there).
                 File(files, SYNC_DIR).deleteRecursively()
             }
+            // The manifest first: with it still there and [CLEARED] already gone, the next start would clear it all again.
+            manifestFile.delete()
             staging.deleteRecursively()
         }
     }

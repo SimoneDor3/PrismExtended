@@ -74,4 +74,31 @@ class BlendExchangeTest {
         assertNull(BlendExchange.parseHint("PRISMBLENDX:192.168.1.5:80:k"))
         assertTrue(BlendExchange.parseHint("just a code") == null)
     }
+
+    /** A code that can't be taken in (a full disk, say) must not take the app down from the listening thread. */
+    @Test
+    fun aFailureTakingTheCodeInStaysInside() = runBlocking {
+        val uncaught = java.util.concurrent.atomic.AtomicReference<Throwable>()
+        val before = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { _, e -> uncaught.set(e) }
+        val a = BlendExchange({ _, _ -> error("no room") }, { "Ay" })
+        try {
+            a.open(codeA)
+            val scanned = "$codeA\n${BlendExchange.HINT}127.0.0.1:${a.listeningPort!!}:${a.currentKey!!}"
+            BlendExchange({ _, _ -> Blends.Import.NotACode }, { "Bee" }).sendBack(scanned, codeB)
+            Thread.sleep(300)
+            assertNull(uncaught.get())
+        } finally {
+            a.close()
+            Thread.setDefaultUncaughtExceptionHandler(before)
+        }
+    }
+
+    /** The other phone is on the same network: a code naming an address out on the internet is not sent to. */
+    @Test
+    fun onlyLocalAddressesAreTaken() {
+        assertNull(BlendExchange.parseHint("PRISMBLENDX:8.8.8.8:80:abcdefgh12"))
+        val h = BlendExchange.parseHint("PRISMBLENDX:172.32.0.1,172.20.0.2,169.254.3.4:80:abcdefgh12")!!
+        assertEquals(listOf("172.20.0.2", "169.254.3.4"), h.hosts)
+    }
 }

@@ -144,9 +144,9 @@ object KaraokeReference {
         notes.zipWithNext().filter { (a, b) -> kotlin.math.abs(b.midi - a.midi) >= 1f && b.start - (a.start + a.length) <= maxGap }
 
     /** How many of the tune's steps a minute: under [MIN_STEPS_PER_MINUTE], it's mostly spoken (rap) and not scored. */
-    fun stepsPerMinute(ref: FloatArray): Double {
+    fun stepsPerMinute(ref: FloatArray, steps: List<Pair<Note, Note>> = steps(notes(ref))): Double {
         val minutes = ref.size * KaraokePitch.FRAME_MS / 60_000.0
-        return if (minutes <= 0) 0.0 else steps(notes(ref)).size / minutes
+        return if (minutes <= 0) 0.0 else steps.size / minutes
     }
 
     internal fun median(v: FloatArray, n: Int): Float {

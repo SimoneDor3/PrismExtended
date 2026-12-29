@@ -38,6 +38,9 @@ object PlayerLook {
         else -> maxOf(420.dp, coverSide(layout, size) + 80.dp)
     }
 
+    /** In a narrow window (under 1000 dp wide) the column is no wider than 380 dp: its controls need about that, and the lyrics the rest. */
+    fun narrowColumn(width: Dp, narrow: Boolean): Dp = if (narrow) minOf(width, 380.dp) else width
+
     /** A Full width cover keeps square corners (the phone's: it meets the screen's sides). */
     fun fullWidthCover(s: AppSettings): Boolean = s.coverSize == CoverSize.FULL && s.shapes.player == CoverShape.ROUNDED &&
         s.player.layout != PlayerLayout.VINYL && s.player.layout != PlayerLayout.CASSETTE

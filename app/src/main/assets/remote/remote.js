@@ -172,6 +172,7 @@
 
   function render(s) {
     const songChanged = !state || (state.song && state.song.s.id) !== (s.song && s.song.s.id);
+    const lyricsChanged = state && state.lyricPicks !== s.lyricPicks;
     state = s;
     stateAt = performance.now();
     const song = s.song;
@@ -202,7 +203,7 @@
     if (performance.now() - volumeDragAt > 1500 && s.volume >= 0) { vol.value = s.volume; fill(vol); }
     $('dur').textContent = fmt(s.durationMs);
     renderQueue(s);
-    if (songChanged) loadLyrics(song ? song.s.id : null);
+    if (songChanged || lyricsChanged) loadLyrics(song ? song.s.id : null);
   }
 
   function fill(range) {

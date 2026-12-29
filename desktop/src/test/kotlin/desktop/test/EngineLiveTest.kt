@@ -54,6 +54,24 @@ class EngineLiveTest {
         solver.close()
     }
 
+    /** I419: today's player, prepared once and kept, solves the same from the kept copy in a context without EJS. */
+    @Test fun theKeptPlayerSolvesAsTheOnePreparedJustNow() {
+        val dir = java.nio.file.Files.createTempDirectory("player-js").toFile()
+        try {
+            fun solver(kept: Boolean) = PlayerJsSolver(net.http, desktop.core.V8JsEngine(), if (kept) com.prism.music.data.stream.KeptPlayers(dir) else null)
+            val sig = ("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789").repeat(2).take(106)
+            val fresh = solver(kept = false).let { s -> s.solve(s.currentPlayer().first, sig, "ZdZIqFPQK-Ty8wId").also { s.close() } }
+            val first = solver(kept = true).let { s -> s.solve(s.currentPlayer().first, sig, "ZdZIqFPQK-Ty8wId").also { s.close() } }
+            assertEquals(1, dir.listFiles()!!.size)
+            val started = System.nanoTime()
+            val again = solver(kept = true).let { s -> s.solve(s.currentPlayer().first, sig, "ZdZIqFPQK-Ty8wId").also { s.close() } }
+            println("kept player: ${(System.nanoTime() - started) / 1_000_000} ms with the id looked up, ${dir.listFiles()!!.single().length()} bytes")
+            assertEquals(fresh, first)
+            assertEquals(fresh, again)
+            assertTrue(fresh.first != sig && fresh.second != "ZdZIqFPQK-Ty8wId")
+        } finally { dir.deleteRecursively() }
+    }
+
     @Test fun lyricsFromAWordSyncedAndALineSyncedSource() = runBlocking {
         val song = firstSong("Dua Lipa Levitating")
         val repo = LyricsRepository(net.http, MemoryLyricsDao(), ytm, { settings.current })

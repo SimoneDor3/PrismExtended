@@ -214,6 +214,12 @@ class HomeSectionsRulesTest {
         assertFalse(again.due())
     }
 
+    @Test fun aLookNoPageAnsweredStaysDue() = runBlocking {
+        val r = NewReleases(File(tmp.root, "release_radar.json"), { error("offline") }, pageGapMs = 0, now = { now })
+        assertEquals(0, r.refresh(listOf(NewReleases.Artist("UC1", "Made-up Artist"))))
+        assertTrue(r.due())
+    }
+
     @Test fun kindsYearsAndTheWatchList() {
         assertEquals("Single" to 2026, NewReleases.kindAndYear("Single • 2026"))
         assertEquals("Album" to 2024, NewReleases.kindAndYear("2024"))
@@ -248,6 +254,25 @@ class HomeSectionsRulesTest {
             // Out of its season: nothing.
             again.clock = Clock.fixed(LocalDate.of(2026, 7, 1).atStartOfDay(ZoneOffset.UTC).toInstant(), ZoneOffset.UTC)
             assertNull(again.mix(mix.id))
+        } finally { scope.cancel() }
+    }
+
+    @Test fun aHolidayMixThatCantBeMadeAheadStopsTheRestForHours() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            var builds = 0
+            val day = LocalDate.of(2026, 12, 12)
+            fun store() = HolidayMixesStore(File(tmp.root, "seasonal3"), scope, { _, _ -> builds++; emptyList() }, aheadAfterMs = 0, betweenMs = 0)
+                .also { it.clock = Clock.fixed(day.atStartOfDay(ZoneOffset.UTC).toInstant(), ZoneOffset.UTC) }
+            val s = store()
+            repeat(3) { kotlinx.coroutines.withTimeout(5_000) { s.makeAhead(HolidayMixes.on(day)).join() } }
+            kotlinx.coroutines.withTimeout(5_000) { store().makeAhead(HolidayMixes.on(day)).join() }
+            assertEquals("the first one only, once (I346)", 1, builds)
+            // Nor by a pin on Home; a mix the listener opens is still asked for.
+            assertNull(kotlinx.coroutines.withTimeout(5_000) { store().mixForPin(HolidayMixes.on(day)[1].id) })
+            assertEquals(1, builds)
+            assertNull(kotlinx.coroutines.withTimeout(5_000) { store().mix(HolidayMixes.on(day)[1].id) })
+            assertEquals(2, builds)
         } finally { scope.cancel() }
     }
 

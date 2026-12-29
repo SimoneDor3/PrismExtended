@@ -34,6 +34,8 @@ import java.io.File
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "xxhdpi", application = android.app.Application::class)
 class ReplayWidgetRenderTest {
+    companion object { @org.junit.BeforeClass @JvmStatic fun englishLabels() = EnglishLabels.read() }
+
     private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
     private val density get() = context.resources.displayMetrics.density
 

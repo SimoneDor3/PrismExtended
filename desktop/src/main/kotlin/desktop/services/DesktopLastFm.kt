@@ -84,6 +84,9 @@ class DesktopLastFm(
         _connecting.value = Connecting.IDLE
     }
 
+    /** Connects with the session the listener's phone handed over ([LastFm.adopt]); a connecting under way here stops. */
+    fun adopt(name: String, key: String): Boolean = client.adopt(name, key).also { if (it) cancel() }
+
     /** Last.fm's page asking the listener to let Prism scrobble, for [token]. */
     fun authPage(token: String): String =
         "https://www.last.fm/api/auth/?api_key=" + enc(apiKey) + "&token=" + enc(token)

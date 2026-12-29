@@ -104,10 +104,12 @@ class SongVersions(private val prefs: SharedPreferences) {
 
         private val BRACKETS = Regex("\\s*[(\\[][^)\\]]*[)\\]]")
         private val DASH = Regex("\\s+[-–—]\\s+.*$")
+        private val NOT_LETTERS = Regex("[^\\p{L}\\p{N}]")
+        private val SLASHES = Regex("[/|]+")
 
         /** A title without its brackets and " - Remastered"-style tails, letters and digits only. */
         fun bare(title: String): String =
-            title.replace(BRACKETS, " ").replace(DASH, "").lowercase().replace(Regex("[^\\p{L}\\p{N}]"), "")
+            title.replace(BRACKETS, " ").replace(DASH, "").lowercase().replace(NOT_LETTERS, "")
 
         /**
          * The other recordings of [song] among search [results]: the same title (brackets and tails aside), not the song
@@ -121,7 +123,7 @@ class SongVersions(private val prefs: SharedPreferences) {
             fun byArtist(s: Song) = s.artists.any { a -> a.name.lowercase().let { n -> mine.any { it in n || n in it } } }
             val asked = com.prism.music.data.innertube.SearchRank.norm(song.title)
             // "sped up//nightcore": slashes would join the words, so they part them first.
-            fun knockoff(s: Song) = com.prism.music.data.innertube.SearchRank.knockoffMarks(s.title.replace(Regex("[/|]+"), " "), asked).isNotEmpty()
+            fun knockoff(s: Song) = com.prism.music.data.innertube.SearchRank.knockoffMarks(s.title.replace(SLASHES, " "), asked).isNotEmpty()
             return results.asSequence()
                 .filter { it.id != song.id && !it.isLive && !it.isEpisode && bare(it.title) == want }
                 .distinctBy { it.id }

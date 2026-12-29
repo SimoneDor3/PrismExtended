@@ -172,18 +172,26 @@ object SearchRank {
      * The first number in [text] with its size word ("189M plays", "189 M reproducciones", "7963만회 재생",
      * "79 Mio. Wiedergaben", "조회수 28만회", "443.157 Aufrufe"); 0 when there's none.
      */
-    internal fun count(text: String): Long {
-        val m = audienceRegex.find(text) ?: return 0
+    internal fun count(text: String): Long = countIn(text, java.util.Locale.getDefault().language)
+
+    /** [count] for a page in [language]: a few size words mean something else there. */
+    internal fun countIn(text: String, language: String): Long {
+        // French, Swedish and others write "52 M" and "789 000" with non-breaking spaces.
+        val m = audienceRegex.find(text.replace('\u00A0', ' ').replace('\u202F', ' ')) ?: return 0
         val raw = m.groupValues[1]
         // "72,5" / "7.25" are decimals, "789 000" / "1,234" thousands.
-        val number = Regex("[.,](\\d{1,2})$").find(raw)?.let { d ->
-            (raw.dropLast(d.value.length).replace(Regex("[.,  ]"), "") + "." + d.groupValues[1]).toDoubleOrNull()
-        } ?: raw.replace(Regex("[.,  ]"), "").toDoubleOrNull() ?: return 0
+        val number = decimalTail.find(raw)?.let { d ->
+            (raw.dropLast(d.value.length).replace(separators, "") + "." + d.groupValues[1]).toDoubleOrNull()
+        } ?: raw.replace(separators, "").toDoubleOrNull() ?: return 0
         val unit = m.groupValues[2].lowercase().trimEnd('.')
-        val mult = audienceUnits.entries.firstOrNull { (k, _) -> unit.startsWith(k) }?.value ?: 1.0
+        val mult = localUnits[language]?.get(unit)
+            ?: audienceUnits.entries.firstOrNull { (k, _) -> unit.startsWith(k) }?.value ?: 1.0
         return (number * mult).toLong()
     }
 
+    private val decimalTail = Regex("[.,](\\d{1,2})$")
+    private val separators = Regex("[.,  ]")
+    private val fourDigits = Regex("\\d{4}")
     // Letters plus combining marks: Thai "ล้าน" and Hindi "लाख" carry vowel signs.
     private val audienceRegex = Regex("(\\d[\\d.,  ]*\\d|\\d)\\s*([\\p{L}\\p{M}.]*)")
     private val audienceUnits = linkedMapOf(
@@ -191,8 +199,21 @@ object SearchRank {
         "mrd" to 1e9, "bn" to 1e9, "億" to 1e8, "亿" to 1e8, "억" to 1e8, "crore" to 1e7, "क" to 1e7, "lakh" to 1e5, "लाख" to 1e5,
         "mil" to 1e3, "mio" to 1e6, "mln" to 1e6, "млн" to 1e6, "mn" to 1e6, "mi" to 1e6, "jt" to 1e6, "tr" to 1e6, "ล้าน" to 1e6,
         "مليون" to 1e6, "ألف" to 1e3, "萬" to 1e4, "万" to 1e4, "만" to 1e4, "тыс" to 1e3, "тис" to 1e3, "tys" to 1e3, "tsd" to 1e3,
-        "rb" to 1e3, "k" to 1e3, "m" to 1e6, "b" to 1e9,
+        "rb" to 1e3, "k" to 1e3, "mld" to 1e9, "md" to 1e9, "m" to 1e6, "b" to 1e9,
+        "млрд" to 1e9, "tis" to 1e3, "χιλ" to 1e3, "εκ" to 1e6, "δισ" to 1e9, "مليار" to 1e9, "พัน" to 1e3, "หมื่น" to 1e4,
+        "แสน" to 1e5, "천" to 1e3, "हज" to 1e3, "ह\u095B" to 1e3, "هزار" to 1e3, "میلیون" to 1e6, "میلیارد" to 1e9, "ہزار" to 1e3,
+        "لاکھ" to 1e5, "کروڑ" to 1e7, "ملین" to 1e6, "بلین" to 1e9, "ارب" to 1e9,
     )
+    /** Short words that clash between languages, matched whole. "in" is Indonesian's older code. */
+    private val localUnits: Map<String, Map<String, Double>> = run {
+        val indonesian = mapOf("m" to 1e9)
+        val millionMil = mapOf("mil" to 1e6)
+        mapOf(
+            "tr" to mapOf("b" to 1e3, "mr" to 1e9), "cs" to millionMil, "sk" to millionMil, "ro" to millionMil + ("mii" to 1e3),
+            "id" to indonesian, "in" to indonesian, "vi" to mapOf("n" to 1e3, "t" to 1e9), "hu" to mapOf("e" to 1e3),
+            "ms" to mapOf("j" to 1e6), "pt" to mapOf("mm" to 1e9), "sv" to mapOf("tn" to 1e3),
+        )
+    }
 
     /** How strongly each kind of result answers an exact match. */
     private fun weight(item: BrowseItem): Double = when (item) {
@@ -352,7 +373,7 @@ object SearchRank {
 
     /** The year in an album's subtitle ("Album • Buddy DML • 2026") is this year or last. */
     private fun isNew(item: BrowseItem): Boolean {
-        val year = item.subtitle.split(" • ").lastOrNull { it.trim().matches(Regex("\\d{4}")) }?.trim()?.toInt() ?: return false
+        val year = item.subtitle.split(" • ").lastOrNull { it.trim().matches(fourDigits) }?.trim()?.toInt() ?: return false
         return year >= java.time.Year.now().value - 1
     }
 
@@ -383,6 +404,35 @@ object SearchRank {
      */
     private const val SONG_OVER_ARTIST = 30
 
+    /** Words meaning the listener searched for a video on purpose (I421). */
+    private val videoIntent = setOf("video", "live", "clip")
+
+    /** Whether [query] asks for a video of [song]: not when the word is the song's own ("Live Forever", "Video Games"). */
+    internal fun wantsVideo(query: String, song: String): Boolean {
+        val own = norm(song).split(' ').toSet()
+        return norm(query).split(' ').any { it in videoIntent && it !in own }
+    }
+
+    /**
+     * The song matching music video [v]: same title (also handling "Artist - Title" video titles and open "ft." tails)
+     * by one of its artists (or featured in "(feat. …)").
+     */
+    private fun songForVideo(v: SongItem, songs: List<SongItem>): SongItem? {
+        val by = v.song.artists.map { norm(it.name) }.filter { it.isNotBlank() }.toSet()
+        val byIds = v.song.artists.mapNotNull { it.id?.takeIf(String::isNotBlank) }.toSet()
+        val stripped = v.title.replace(openFeat, "")
+        val vCore = core(stripped)
+        val dashTitle = stripped.split(" - ", limit = 2).takeIf { it.size == 2 }?.let { (lead, tail) ->
+            if (norm(lead) in by || by.any { it in norm(lead) }) core(tail) else null
+        }?.takeIf { it.isNotEmpty() }
+        return songs.firstOrNull { s ->
+            !s.song.isVideo && core(s.title).let { sc -> sc == vCore || (dashTitle != null && sc == dashTitle) } && (
+                s.song.artists.any { norm(it.name) in by || (it.id != null && it.id in byIds) } ||
+                    featuredNames(s.title).any { it in by }
+                )
+        }
+    }
+
     /** The section YouTube's card belongs in. */
     private fun kindOf(item: BrowseItem): SearchFilter? = when (item) {
         is ArtistItem -> SearchFilter.ARTISTS
@@ -407,20 +457,8 @@ object SearchRank {
         // song results have it: Prism opens videos in video mode, and most searches are for the music.
         val q = norm(query)
         val songs = results.firstOrNull { it.first == SearchFilter.SONGS }?.second.orEmpty().filterIsInstance<SongItem>()
-        // The video's song: the same title by one of its artists ("Shallow"'s video lists Bradley Cooper; the song
-        // Lady Gaga and Bradley Cooper; I320 #588: collective releases like Starboy's "Soco" credit Wizkid in "(feat. …)"
-        // and video cards like "Old Town Road (Official Movie) ft. Billy Ray Cyrus" carry open "ft." tails).
-        val asSong = (card as? SongItem)?.takeIf { it.song.isVideo }?.let { v ->
-            val by = v.song.artists.map { norm(it.name) }.filter { it.isNotBlank() }.toSet()
-            val byIds = v.song.artists.mapNotNull { it.id?.takeIf(String::isNotBlank) }.toSet()
-            val vCore = core(v.title.replace(openFeat, ""))
-            songs.firstOrNull { s ->
-                core(s.title) == vCore && (
-                    s.song.artists.any { norm(it.name) in by || (it.id != null && it.id in byIds) } ||
-                        featuredNames(s.title).any { it in by }
-                    )
-            }
-        }
+        // The video's song: the same title by one of its artists, unless the listener asked for a video on purpose.
+        val asSong = (card as? SongItem)?.takeIf { it.song.isVideo }?.let { songForVideo(it, songs) }?.takeUnless { wantsVideo(query, it.title) }
         // The most played song of exactly this title, as YouTube's song search shows them.
         val hit = songs.filter { exactSong(q, it) && it.plays != null }.maxByOrNull { it.plays!! }
         val cardPlays = (asSong ?: card as? SongItem)?.let { c -> songs.firstOrNull { it.id == c.id }?.plays ?: c.plays }
@@ -449,6 +487,11 @@ object SearchRank {
             })
         }
         var top = scored.flatMap { (_, items, scores) -> items.zip(scores).take(3) }.maxByOrNull { it.second }?.first
+        // I421 (#872): when the top result is a video and a matching song is among the results, show the song first
+        // unless the listener searched for a video on purpose.
+        (top as? SongItem)?.takeIf { it.song.isVideo }?.let { v ->
+            songForVideo(v, songs)?.takeUnless { wantsVideo(query, it.title) }?.let { top = it }
+        }
         (top as? ArtistItem)?.let { a ->
             val audience = audience(a.subtitle)
             val plays = hit?.plays ?: 0

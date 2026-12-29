@@ -82,7 +82,7 @@ class Discovery(private val sources: Sources) {
      * favorites ([MixMaker.discover]), an artist or two each. Songs it offered in the last weeks only come back when there's
      * too little else.
      */
-    suspend fun newToYou(l: Listener, week: String): Made {
+    suspend fun newToYou(l: Listener, week: String, size: Int = NEW_SIZE): Made {
         val seed = Variety.daySeed(week, "new_to_you")
         val seeds = seedSongs(l, seed)
         if (seeds.isEmpty()) return Made(emptyList(), emptyList())
@@ -95,10 +95,20 @@ class Discovery(private val sources: Sources) {
         val recipe = MixMaker.Recipe("new_to_you", NEW_SIZE, freshShare = 1.0, seeds = seeds.size, perArtist = 2)
         // A wider draw than the mix needs, for [arrange] to spread its artists.
         val want = NEW_SIZE * 3
-        var pool = maker.discover(seeds, recipe, taste, artists, seed, exclude = l.lastWeeks, want = want)
-        if (pool.size < NEW_SIZE) pool = maker.discover(seeds, recipe, taste, artists, seed, exclude = emptySet(), want = want)
-        return Made(spread(pool, NEW_SIZE, 2), seeds.map { it.title })
+        val found = maker.gather(seeds, recipe, artists)
+        var pool = maker.draw(found, taste, artists, seed, l.lastWeeks, want)
+        if (pool.size < NEW_SIZE) pool = maker.draw(found, taste, artists, seed, emptySet(), want)
+        var songs = spread(pool, NEW_SIZE, 2)
+        // Longer (#577): more of what the same seeds turned up, none of it offered these last days or weeks.
+        if (size > NEW_SIZE) {
+            val more = maker.draw(found, taste, artists, seed + 2, l.lastWeeks, Int.MAX_VALUE).filter { l.servedDaysAgo(it.id) !in 1..2 }
+            songs = longer(songs, more, size)
+        }
+        return Made(songs, seeds.map { it.title })
     }
+
+    private fun longer(songs: List<Song>, more: List<Song>, size: Int) =
+        Variety.extend(songs, emptyList(), more, size, { true }, { it.primaryArtist.lowercase() }, LocalRadio::sameSong)
 
     /** A week's seeds: favorites drawn by how much they're loved, an artist each; a starred artist's top song if there are too few. */
     private suspend fun seedSongs(l: Listener, seed: Long): List<Song> {
@@ -118,7 +128,7 @@ class Discovery(private val sources: Sources) {
      * top songs nor the album's standouts ([CollectionPage.popularIds]), from a couple of albums each. No live takes,
      * remixes or other versions ([ImportKeys.versionMarks]), and the artist has to be on the track.
      */
-    suspend fun deepCuts(l: Listener, week: String): Made {
+    suspend fun deepCuts(l: Listener, week: String, size: Int = DEEP_SIZE): Made {
         val seed = Variety.daySeed(week, "deep_cuts")
         val artists = Variety.sample(l.artists.take(TOP_ARTISTS), ARTISTS_A_WEEK, seed) { it.weight * (1.0 - l.artistDoubt(it.name)) }
         if (artists.isEmpty()) return Made(emptyList(), emptyList())
@@ -150,7 +160,12 @@ class Discovery(private val sources: Sources) {
         val pool = (if (fresh.size >= DEEP_SIZE) fresh else known)
         val drawn = Variety.sample(pool, DEEP_SIZE * 3, seed + 1, weight = ::weigh).map { it.first }
         val perArtist = maxOf(3, DEEP_SIZE / maxOf(1, drawn.map { it.primaryArtist.lowercase() }.distinct().size) + 1)
-        return Made(spread(drawn, DEEP_SIZE, perArtist), artists.map { it.name })
+        var songs = spread(drawn, DEEP_SIZE, perArtist)
+        if (size > DEEP_SIZE) {
+            val rested = fresh.filter { l.servedDaysAgo(it.first.id) !in 1..2 }
+            songs = longer(songs, Variety.sample(rested, rested.size, seed + 2, weight = ::weigh).map { it.first }, size)
+        }
+        return Made(songs, artists.map { it.name })
     }
 
     /** [Variety.arrange] with its artist limit raised only as far as it takes to fill the mix. */

@@ -15,6 +15,7 @@ import com.prism.music.data.lyrics.CachedLyrics
 import com.prism.music.data.lyrics.LyricsCache
 import com.prism.music.data.stream.JsContext
 import com.prism.music.data.stream.JsEngine
+import com.prism.music.data.stream.KeptPlayers
 import com.prism.music.data.stream.JsScriptException
 import com.prism.music.data.stream.StreamPlatform
 import com.prism.music.playback.AudioDiagnostics
@@ -96,6 +97,8 @@ class DesktopStreamPlatform(
     private val context: android.content.Context,
     override val jsEngine: JsEngine = V8JsEngine(),
 ) : StreamPlatform {
+    override val keptPlayers: KeptPlayers by lazy { KeptPlayers(java.io.File(context.cacheDir, "player-js")) }
+
     @Volatile private var network: Pair<Long, String>? = null
 
     override fun isMetered(): Boolean = false

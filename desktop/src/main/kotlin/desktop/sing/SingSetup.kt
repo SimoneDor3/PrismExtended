@@ -11,6 +11,7 @@ import com.prism.music.data.stream.StreamResolver
 import desktop.player.DesktopPlayer
 import desktop.player.PlayerController
 import desktop.player.PlayerPrefs
+import desktop.player.PlayerState
 import desktop.recognize.DesktopRecognizer
 import desktop.recognize.JavaSoundMicrophone
 import desktop.recognize.MicPrivacy
@@ -66,7 +67,7 @@ object SingSetup {
         val stages = if (desktop == null) emptyMap() else desktop.engine.decks.associateWith { deck ->
             VocalStage(sing, { key -> desktop.songOfKey(key)?.takeIf { sing.canSing(it) }?.id }, desktop.engine.rate).also { deck.songStage = it }
         }
-        val upcoming = player.state.map { s -> listOfNotNull(s.current, s.queue.getOrNull(s.index + 1)) }
+        val upcoming = player.state.map(::toPrepare)
             .distinctUntilChanged { a, b -> a.map { it.id } == b.map { it.id } }
         val job: Job = scope.launch {
             combine(upcoming, sing.on, settings.map { it.singAlwaysReady }.distinctUntilChanged()) { songs, on, ahead -> Triple(songs, on, ahead) }
@@ -78,6 +79,9 @@ object SingSetup {
             sing.close()
         }
     }
+
+    /** The playing song and the one that plays after it (with Shuffle on, not the one under it in the queue). */
+    internal fun toPrepare(s: PlayerState): List<Song> = listOfNotNull(s.current, s.coming.firstOrNull()?.let(s.queue::getOrNull))
 
     /** Song recognition with this computer's microphone (opened only when the listener asks), Shazam and YouTube Music. */
     fun recognize(

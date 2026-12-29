@@ -64,6 +64,8 @@ data class SkipNow(
     /** C14 (1.8.9.5 check): each one's loudest sample lately (linear, before its volume, [LevelMeter.peak]); NaN when not known. */
     val mainPeak: Float = Float.NaN,
     val headPeak: Float = Float.NaN,
+    /** The song left is over (or out of the queue) and the main player went on without it, or stands at the queue's end. */
+    val ranOn: Boolean = false,
 )
 
 /** What to do now; null and false fields leave things as they are. */
@@ -199,6 +201,11 @@ class SkipFadeRules(private val curve: () -> CrossfadeCurve = { CrossfadeCurve.E
         lastAt = now
     }
 
+    /** The queue changed under the run: the chosen song's place is [index] now, -1 when it's no longer in it. */
+    fun retarget(index: Int) {
+        if (active) target = index
+    }
+
     private fun reset() {
         phase = Phase.IDLE
         target = -1; warm = false; progress = 0f
@@ -217,6 +224,8 @@ class SkipFadeRules(private val curve: () -> CrossfadeCurve = { CrossfadeCurve.E
         val age = r.now - pressAt
         // Whatever happened, [LIMIT_MS] after the press all is normal.
         if (age >= LIMIT_MS) return finishNow(r, "the ${LIMIT_MS / 1000.0} s limit (${phase.name.lowercase()})", s)
+        // Taken out of the queue before the move ([retarget]): there's nowhere to go, the main player's own song plays on.
+        if (target < 0 && (phase == Phase.LOADING || phase == Phase.FADING)) return finishNow(r, "the chosen song left the queue", s)
         when (phase) {
             Phase.IDLE -> Unit
             Phase.FADE_OUT -> {
@@ -231,6 +240,7 @@ class SkipFadeRules(private val curve: () -> CrossfadeCurve = { CrossfadeCurve.E
             }
             Phase.LOADING -> {
                 s.headPlay = r.mainWants
+                if (r.ranOn) return finishNow(r, "the song left ended while the chosen one loaded", s)
                 when {
                     r.headFailed -> { s.plain = true; s.mainVolume = 1f; return end(s, r, "the chosen song didn't load: a plain skip", clean = false) }
                     age >= LOAD_LIMIT_MS -> { s.plain = true; s.mainVolume = 1f; return end(s, r, "the chosen song wasn't ready in ${LOAD_LIMIT_MS / 1000} s: a plain skip", clean = false) }
@@ -249,6 +259,9 @@ class SkipFadeRules(private val curve: () -> CrossfadeCurve = { CrossfadeCurve.E
             Phase.FADING -> {
                 s.headPlay = r.mainWants
                 if (r.headFailed) { s.plain = true; s.mainVolume = 1f; return end(s, r, "the chosen song stopped in the fade: a plain skip", clean = false) }
+                // The song left ended before the fade did (Next in its last seconds): the main player went on to its next
+                // song, as loud as the fade had left it, over the chosen one. It's silenced and moved now, as at the fade's end.
+                if (r.ranOn && r.mainWants && !r.headPlaying) return finishNow(r, "the song left ended as the chosen one stopped to load", s)
                 // Only music counts: a pause (or either one loading) holds the fade where it is.
                 if (r.headPlaying && r.mainPlaying) fadedMs += r.now - lastAt
                 lastAt = r.now
@@ -266,7 +279,7 @@ class SkipFadeRules(private val curve: () -> CrossfadeCurve = { CrossfadeCurve.E
                 val room = fullScale(outgoing, head, r.mainPeak, r.headPeak)
                 s.headVolume = head * room
                 s.mainVolume = outgoing * room
-                if (p >= 1f) {
+                if (p >= 1f || r.ranOn) {
                     s.headVolume = 1f
                     s.mainVolume = 0f
                     seekLeadMs = if (warm) leadWarmMs else leadColdMs
@@ -376,8 +389,9 @@ class SkipFadeRules(private val curve: () -> CrossfadeCurve = { CrossfadeCurve.E
         s.target = target
         when (phase) {
             Phase.FADE_OUT -> s.then = true
-            Phase.LOADING -> s.plain = true
-            Phase.FADING -> if (r.headPlaying && !r.headFailed) s.moveMs = r.headPos else s.plain = true
+            // (There already when it went on to it by itself: not started over.)
+            Phase.LOADING -> s.plain = target >= 0 && r.mainIndex != target
+            Phase.FADING -> if (target >= 0) { if (r.headPlaying && !r.headFailed) s.moveMs = r.headPos else s.plain = true }
             else -> Unit
         }
         s.mainVolume = 1f

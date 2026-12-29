@@ -83,7 +83,7 @@ class HomeLibraryPageTest : HomePagesHarness() {
         assertBudgets("defaults")
         // The ledger's layout with a fresh install's settings.
         assertEquals(groups, groupTitles())
-        assertEquals(listOf(5, 2, 2, 7, 6, 1), groupSizes()) // 1.8.9.6 I318: Lists gained "Playlist length"
+        assertEquals(listOf(6, 2, 2, 7, 6, 1), groupSizes()) // 1.8.9.6 I318: Lists gained "Playlist length"; #804: Home "Music videos on Home"
         assertEquals("nothing differs from how Prism comes", 0, changedRows())
         // No group is named as the page; the jump chips are there (four or more groups).
         assertTrue(groupTitles().none { it == SettingsPageId.HOME_LIBRARY.title })
@@ -269,22 +269,22 @@ class HomeLibraryPageTest : HomePagesHarness() {
         p.setLibraryTiles(d.library.tiles + LibraryTile.HISTORY); p.setLibraryTabView("ALBUMS", LibraryView.GRID); p.setLibraryColumns(LibraryColumns.THREE)
         p.setLibrarySubtitles(!d.library.subtitles); p.setLibraryHiddenTabs(setOf("HISTORY")); p.setLibraryHideButtons(setOf("LINK")); p.setLibraryStartTab("ALBUMS"); p.setMergeLikedVideos(!d.mergeLikedVideos)
         p.setPlaylistGenres(!d.behavior.playlistGenres); p.setFullWidthPictures(FullWidthPictures.ALBUMS_AND_PLAYLISTS); p.setLocatePlaying(true); p.setListRows(ListRows.LINES)
-        p.setArtistBio(!d.behavior.artistBio)
+        p.setArtistBio(!d.behavior.artistBio); p.setHomeSquareVideos(true)
         until("everything changed") { it.behavior.artistBio != d.behavior.artistBio && it.home.continueLine != d.home.continueLine && it.home.speedDialRows == 5 }
         showAt(PAGE)
         assertBudgets("everything changed")
-        assertEquals(listOf(5, 2, 2, 7, 6, 1), groupSizes())
+        assertEquals(listOf(6, 2, 2, 7, 6, 1), groupSizes())
         // Every row but the link to Customize Home (a screen of its own) differs, and says so.
         // 21 since 1.8.9.6: Library's buttons (I167 rest) joined.
-        assertEquals(21, changedRows())
+        assertEquals(22, changedRows())
         // The root's line is live and short.
         val line = SettingsPageId.HOME_LIBRARY.value(stored)
         assertTrue(line, t(R.string.hl_view_mixed) in line && line.length <= 30)
         assertTrue(SettingsPageId.HOME_LIBRARY.value(d), LibraryView.LIST.label in SettingsPageId.HOME_LIBRARY.value(d))
 
         val lines = resetLines(confirm = true)
-        // 21 since 1.8.9.6, as above: every changed row has its reset line.
-        assertEquals(lines.joinToString("\n"), 21, lines.size)
+        // 22 since #804, as above: every changed row has its reset line.
+        assertEquals(lines.joinToString("\n"), 22, lines.size)
         assertTrue(lines.toString(), lines.any { it.startsWith("$fullWidth: ${FullWidthPictures.ALBUMS_AND_PLAYLISTS.label} → ${FullWidthPictures.PLAYLISTS.label}") })
         until("the reset") { it.behavior == d.behavior && it.view == d.view }
         until("the reset") {

@@ -95,11 +95,11 @@ fun SpotifyFollowedSheet(p: SpotifyPlaylist, onDismiss: () -> Unit) {
             },
             ActionItem(
                 PrismIcons.Sync, tr(R.string.spot_refresh_now), keepOpen = true,
-                value = when { refreshing -> tr(R.string.spot_refreshing); refreshed -> tr(R.string.spot_refreshed); else -> null },
+                value = when { refreshing -> tr(R.string.spot_refreshing); refreshed == true -> tr(R.string.spot_refreshed); refreshed == false -> tr(R.string.spot_session_bring_failed); else -> null },
             ) {
                 if (!refreshing) {
                     refreshing = true
-                    scope.launch { c.spotify.refreshPlaylistsNow().join(); refreshing = false; refreshed = true }
+                    scope.launch { refreshed = c.spotify.refreshPlaylistsNow().await(); refreshing = false }
                 }
             },
         )) { runAction(it, close) }

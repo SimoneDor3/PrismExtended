@@ -89,7 +89,10 @@ private fun linkErrorMessage(error: SpotifyLink.Outcome.Error): String = when (e
  * and when signed into YouTube Music also hands off to TuneMyMusic for other services.
  */
 @Composable
-fun ImportScreen(bottomPadding: Dp) {
+fun ImportScreen(
+    bottomPadding: Dp,
+    fetchLink: (suspend (String) -> SpotifyLink.Outcome)? = null,
+) {
     val c = LocalContainer.current
     val nav = LocalNavigator.current
     val settings = LocalAppSettings.current
@@ -122,7 +125,7 @@ fun ImportScreen(bottomPadding: Dp) {
         message = null
         loading = true
         fetchJob = scope.launch {
-            val outcome = c.imports.fetchSpotifyLink(trimmed)
+            val outcome = fetchLink?.invoke(trimmed) ?: c.imports.fetchSpotifyLink(trimmed)
             loading = false
             when (outcome) {
                 is SpotifyLink.Outcome.Loaded -> {

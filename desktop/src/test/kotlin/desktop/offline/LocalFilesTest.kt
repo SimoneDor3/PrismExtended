@@ -132,6 +132,28 @@ class LocalFilesTest {
         assertEquals("one read, once it went quiet", 1, lib.scans.get() - before)
     }
 
+    /** A drive unplugged: its songs aren't shown, but are kept, and it is found again by itself when it's back. */
+    @Test fun aFolderThatWentAwayIsKeptAndComesBackByItself() {
+        val music = tmp.newFolder("drive")
+        mp3().copyTo(File(music, "a.mp3"))
+        val data = tmp.newFolder("away-data")
+        val lib = LocalLibrary(data, scope, watch = false, awayLookMs = 200).also { opened += it }
+        lib.addFolder(music)
+        assertTrue(waitFor { lib.tracks.value.size == 1 && !lib.scanning.value })
+        val unplugged = File(tmp.root, "drive-unplugged")
+        assertTrue(waitFor { music.renameTo(unplugged) })
+        lib.scan()
+        assertTrue("not shown while it's away", lib.tracks.value.isEmpty())
+        assertTrue("still kept", "a.mp3" in File(data, "local_files.json").readText())
+        assertTrue(unplugged.renameTo(music))
+        assertTrue("back by itself", waitFor { lib.tracks.value.size == 1 })
+        // Taken out of the list while it is away, its songs go for good.
+        assertTrue(waitFor { !lib.scanning.value && music.renameTo(unplugged) })
+        lib.scan()
+        lib.removeFolder(music.path)
+        assertTrue(waitFor { "a.mp3" !in File(data, "local_files.json").readText() })
+    }
+
     @Test fun eventsLostByTheWatchReadTheFoldersAgain() {
         val music = tmp.newFolder("overflow")
         mp3().copyTo(File(music, "first.mp3"))

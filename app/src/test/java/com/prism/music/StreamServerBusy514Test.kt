@@ -131,7 +131,8 @@ class StreamServerBusy514Test {
         assertEquals(clen, got)
     }
 
-    @Test fun a403IsRetriedOnceAsBefore() {
+    /** I430 (1.9.1): a refused link stays refused (live, 0 of 21 repeats got through), so a 403 isn't asked again. */
+    @Test fun a403IsNotAskedAgain() {
         val g = Googlevideo(10, 403, 403, 403)
         val http = OkHttpClient.Builder().addInterceptor(YouTubeStreamInterceptor()).addInterceptor(g.interceptor).build()
         val s = OkHttpDataSource.Factory(http).createDataSource()
@@ -141,7 +142,7 @@ class StreamServerBusy514Test {
         } catch (e: IOException) {
             assertEquals(403, httpCode(e))
         }
-        assertEquals("one quick retry, as in 1.8.7", 2, g.asked.get())
+        assertEquals("asked once: the player asks for a fresh link next", 1, g.asked.get())
     }
 
     // ------------------------------------------------------------------ the resolver: another client next
