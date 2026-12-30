@@ -382,7 +382,7 @@
           "children": [
             {
               "role": "group",
-              "key": "song-row-track-1",
+              "key": "song-row-track-00001",
               "actions": [
                 "context-menu",
                 "scroll-into-view"
@@ -396,7 +396,7 @@
               "children": [
                 {
                   "role": "button",
-                  "key": "song-track-1",
+                  "key": "song-track-00001",
                   "name": "Get Lucky by Daft Punk, Pharrell Williams, 6:09",
                   "actions": [
                     "click",
@@ -419,7 +419,7 @@
                       "bounds": [
                         196.0,
                         261.5,
-                        938.0,
+                        902.0,
                         17.0
                       ]
                     }
@@ -427,7 +427,22 @@
                 },
                 {
                   "role": "button",
-                  "key": "song-more-track-1",
+                  "key": "song-like-track-00001",
+                  "name": "Remove from liked songs: Get Lucky",
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    1114.0,
+                    243.0,
+                    36.0,
+                    36.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "song-more-track-00001",
                   "name": "More for Get Lucky",
                   "hasPopup": "menu",
                   "states": [
@@ -449,7 +464,7 @@
             },
             {
               "role": "group",
-              "key": "song-row-track-2",
+              "key": "song-row-track-00002",
               "actions": [
                 "context-menu",
                 "scroll-into-view"
@@ -463,7 +478,7 @@
               "children": [
                 {
                   "role": "button",
-                  "key": "song-track-2",
+                  "key": "song-track-00002",
                   "name": "Instant Crush by Daft Punk, Julian Casablancas, 5:37",
                   "actions": [
                     "click",
@@ -486,7 +501,7 @@
                       "bounds": [
                         196.0,
                         319.5,
-                        938.0,
+                        902.0,
                         17.0
                       ]
                     }
@@ -494,7 +509,22 @@
                 },
                 {
                   "role": "button",
-                  "key": "song-more-track-2",
+                  "key": "song-like-track-00002",
+                  "name": "Remove from liked songs: Instant Crush",
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    1114.0,
+                    301.0,
+                    36.0,
+                    36.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "song-more-track-00002",
                   "name": "More for Instant Crush",
                   "hasPopup": "menu",
                   "states": [
@@ -516,7 +546,7 @@
             },
             {
               "role": "group",
-              "key": "song-row-track-3",
+              "key": "song-row-track-00003",
               "actions": [
                 "context-menu",
                 "scroll-into-view"
@@ -530,7 +560,7 @@
               "children": [
                 {
                   "role": "button",
-                  "key": "song-track-3",
+                  "key": "song-track-00003",
                   "name": "Lose Yourself to Dance by Daft Punk, 5:53",
                   "actions": [
                     "click",
@@ -546,7 +576,22 @@
                 },
                 {
                   "role": "button",
-                  "key": "song-more-track-3",
+                  "key": "song-like-track-00003",
+                  "name": "Remove from liked songs: Lose Yourself to Dance",
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    1114.0,
+                    359.0,
+                    36.0,
+                    36.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "song-more-track-00003",
                   "name": "More for Lose Yourself to Dance",
                   "hasPopup": "menu",
                   "states": [
@@ -568,7 +613,7 @@
             },
             {
               "role": "group",
-              "key": "song-row-track-4",
+              "key": "song-row-track-00004",
               "actions": [
                 "context-menu",
                 "scroll-into-view"
@@ -582,7 +627,7 @@
               "children": [
                 {
                   "role": "button",
-                  "key": "song-track-4",
+                  "key": "song-track-00004",
                   "name": "Giorgio by Moroder by Daft Punk, 9:04",
                   "actions": [
                     "click",
@@ -598,7 +643,22 @@
                 },
                 {
                   "role": "button",
-                  "key": "song-more-track-4",
+                  "key": "song-like-track-00004",
+                  "name": "Remove from liked songs: Giorgio by Moroder",
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    1114.0,
+                    417.0,
+                    36.0,
+                    36.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "song-more-track-00004",
                   "name": "More for Giorgio by Moroder",
                   "hasPopup": "menu",
                   "states": [
@@ -620,7 +680,7 @@
             },
             {
               "role": "group",
-              "key": "song-row-track-5",
+              "key": "song-row-track-00005",
               "actions": [
                 "context-menu",
                 "scroll-into-view"
@@ -634,7 +694,7 @@
               "children": [
                 {
                   "role": "button",
-                  "key": "song-track-5",
+                  "key": "song-track-00005",
                   "name": "Within by Daft Punk, 3:48",
                   "actions": [
                     "click",
@@ -650,7 +710,22 @@
                 },
                 {
                   "role": "button",
-                  "key": "song-more-track-5",
+                  "key": "song-like-track-00005",
+                  "name": "Remove from liked songs: Within",
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    1114.0,
+                    475.0,
+                    36.0,
+                    36.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "song-more-track-00005",
                   "name": "More for Within",
                   "hasPopup": "menu",
                   "states": [
@@ -672,7 +747,7 @@
             },
             {
               "role": "group",
-              "key": "song-row-track-6",
+              "key": "song-row-track-00006",
               "actions": [
                 "context-menu",
                 "scroll-into-view"
@@ -686,7 +761,7 @@
               "children": [
                 {
                   "role": "button",
-                  "key": "song-track-6",
+                  "key": "song-track-00006",
                   "name": "Doin' it Right by Daft Punk, Panda Bear, 4:11",
                   "actions": [
                     "click",
@@ -709,7 +784,7 @@
                       "bounds": [
                         196.0,
                         551.5,
-                        938.0,
+                        902.0,
                         17.0
                       ]
                     }
@@ -717,7 +792,22 @@
                 },
                 {
                   "role": "button",
-                  "key": "song-more-track-6",
+                  "key": "song-like-track-00006",
+                  "name": "Remove from liked songs: Doin' it Right",
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    1114.0,
+                    533.0,
+                    36.0,
+                    36.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "song-more-track-00006",
                   "name": "More for Doin' it Right",
                   "hasPopup": "menu",
                   "states": [
@@ -739,7 +829,7 @@
             },
             {
               "role": "group",
-              "key": "song-row-track-7",
+              "key": "song-row-track-00007",
               "actions": [
                 "context-menu",
                 "scroll-into-view"
@@ -753,7 +843,7 @@
               "children": [
                 {
                   "role": "button",
-                  "key": "song-track-7",
+                  "key": "song-track-00007",
                   "name": "Fragments of Time by Daft Punk, Todd Edwards, 4:39",
                   "actions": [
                     "click",
@@ -776,7 +866,7 @@
                       "bounds": [
                         196.0,
                         609.5,
-                        938.0,
+                        902.0,
                         17.0
                       ]
                     }
@@ -784,7 +874,22 @@
                 },
                 {
                   "role": "button",
-                  "key": "song-more-track-7",
+                  "key": "song-like-track-00007",
+                  "name": "Remove from liked songs: Fragments of Time",
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    1114.0,
+                    591.0,
+                    36.0,
+                    36.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "song-more-track-00007",
                   "name": "More for Fragments of Time",
                   "hasPopup": "menu",
                   "states": [
@@ -806,7 +911,7 @@
             },
             {
               "role": "group",
-              "key": "song-row-track-8",
+              "key": "song-row-track-00008",
               "actions": [
                 "context-menu",
                 "scroll-into-view"
@@ -820,7 +925,7 @@
               "children": [
                 {
                   "role": "button",
-                  "key": "song-track-8",
+                  "key": "song-track-00008",
                   "name": "Touch by Daft Punk, Paul Williams, 8:18",
                   "actions": [
                     "click",
@@ -843,7 +948,7 @@
                       "bounds": [
                         196.0,
                         667.5,
-                        938.0,
+                        902.0,
                         17.0
                       ]
                     }
@@ -851,7 +956,22 @@
                 },
                 {
                   "role": "button",
-                  "key": "song-more-track-8",
+                  "key": "song-like-track-00008",
+                  "name": "Remove from liked songs: Touch",
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    1114.0,
+                    649.0,
+                    36.0,
+                    36.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "song-more-track-00008",
                   "name": "More for Touch",
                   "hasPopup": "menu",
                   "states": [

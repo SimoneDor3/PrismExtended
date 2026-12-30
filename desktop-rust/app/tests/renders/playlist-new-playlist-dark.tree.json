@@ -266,6 +266,27 @@
           ]
         },
         {
+          "role": "button",
+          "key": "page-edit",
+          "name": "Edit details",
+          "hasPopup": "dialog",
+          "states": [
+            "collapsed"
+          ],
+          "actions": [
+            "click",
+            "focus",
+            "expand",
+            "scroll-into-view"
+          ],
+          "bounds": [
+            418.7,
+            524.0,
+            48.0,
+            48.0
+          ]
+        },
+        {
           "role": "group",
           "key": "page-foot",
           "actions": [

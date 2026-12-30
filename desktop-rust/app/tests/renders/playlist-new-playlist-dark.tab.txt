@@ -6,6 +6,7 @@ page-pin
 page-more
 page-play
 page-shuffle
+page-edit
 page-filter
 page-sort
 page-add-songs

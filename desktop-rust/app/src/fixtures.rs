@@ -87,8 +87,9 @@ impl Port for FakePort {
         self.searched.lock().unwrap().push(ask);
     }
 
-    fn pages(&self, ask: prism_core::pages::Ask) {
+    fn pages(&self, ask: prism_core::pages::Ask) -> u64 {
         self.paged.lock().unwrap().push(ask);
+        self.number.load(std::sync::atomic::Ordering::Relaxed)
     }
 
     fn art(&self, url: &str, side: u32) -> Option<Pixels> {
@@ -175,6 +176,14 @@ pub const RENDERS: &[&str] = &[
     "playlist-default-dark",
     "playlist-loading-dark",
     "playlist-new-playlist-dark",
+    "playlist-song-menu-dark",
+    "playlist-moving-dark",
+    "playlist-add-dark",
+    "playlist-edit-dark",
+    "playlist-edit-account-dark",
+    "playlist-delete-dark",
+    "library-new-playlist-dark",
+    "player-song-menu-dark",
 ];
 
 /// The mockups' songs: title, artist and the cover's two colours.
@@ -218,7 +227,7 @@ pub fn songs() -> Vec<Song> {
         }),
         duration_sec: 261,
         thumbnail: Some(format!("https://covers.test/{i}")),
-        ..Song::new(format!("song-{i}"), (*title).to_owned())
+        ..Song::new(format!("song-{i:06}"), (*title).to_owned())
     };
     SONGS.iter().enumerate().map(song).collect()
 }
@@ -233,7 +242,7 @@ pub fn playing() -> engine::State {
     };
     queue.start(songs(), 0, source, false);
     engine::State {
-        song: Some("song-0".into()),
+        song: Some("song-000000".into()),
         phase: engine::Phase::Playing,
         paused: false,
         position: 124.4,
@@ -274,6 +283,14 @@ fn player(name: &str, s: State) -> State {
         "home-mini-player-dark" => with_player(s, None, plain(), |_| {}),
         "player-up-next-dark" => with_player(s, up_next, plain(), |_| {}),
         "player-no-lyrics-dark" => with_player(s, lyrics, plain(), |_| {}),
+        "player-song-menu-dark" => {
+            let mut s = with_player(s, up_next, plain(), |_| {});
+            if let Some(song) = s.player.song().cloned() {
+                let more = "player-more";
+                s.open_menu(Menu::Song(Box::new(song)), more.into(), more.into());
+            }
+            s
+        }
         "player-loading-dark" => with_player(s, up_next, plain(), |p| {
             p.phase = engine::Phase::Loading;
             p.position = 0.0;
@@ -401,7 +418,9 @@ pub fn state(name: &str) -> Option<State> {
     });
     if let Some((page, place)) = page {
         let s = with_player(s, None, PlayerPrefs::default(), |_| {});
-        return Some(opened(s, place, page));
+        let mut s = opened(s, place, page);
+        over_playlist(name, &mut s);
+        return Some(s);
     }
     Some(player(name, s))
 }
@@ -414,6 +433,45 @@ fn place(kind: &str) -> Option<Place> {
         "playlist" => Place::Playlist("prism:late".into()),
         _ => return None,
     })
+}
+
+/// What stands over the playlist of render [name]: its menu, a dialog, or a song on its way.
+fn over_playlist(name: &str, s: &mut State) {
+    if !name.starts_with("playlist-") {
+        return;
+    }
+    let mut now = (*s.pages.now).clone();
+    now.yours = Arc::new(library(|_| {}));
+    now.library.lists = vec![library::OwnList {
+        id: "prism:late".into(),
+        title: "Late night drive".into(),
+        songs: 8,
+    }];
+    let mut snap = s.last.clone();
+    snap.pages = Arc::new(now);
+    let song = Box::new(page_songs().remove(1));
+    let more = "song-more-track-00002";
+    let on_page = |s: &mut State, menu| s.open_menu(menu, "page-more".into(), "page-more".into());
+    match name {
+        "playlist-song-menu-dark" => {
+            s.observe(&snap, NOW);
+            let row = "song-track-00002";
+            s.open_menu(Menu::Song(song), more.into(), row.into());
+        }
+        "playlist-moving-dark" => s.pages.grab = Some((song.id, 90.0)),
+        "playlist-add-dark" => {
+            s.observe(&snap, NOW);
+            s.open_menu(Menu::Lists(vec![*song]), more.into(), more.into());
+        }
+        "playlist-edit-dark" | "playlist-edit-account-dark" => {
+            s.edit_page("page-edit".into(), "page-edit".into());
+        }
+        "playlist-delete-dark" => {
+            let item = library::item(&own_list(page_songs()).page);
+            on_page(s, Menu::Delete(item));
+        }
+        _ => {}
+    }
 }
 
 /// Page [place] in the `state` of a render's name.
@@ -432,6 +490,15 @@ fn page(place: &Place, state: &str) -> Option<Page> {
             Place::Folder(_) | Place::Uploads | Place::Shelf { .. } => return None,
         },
         "new-playlist-dark" => Page::Collection(Arc::new(own_list(Vec::new()))),
+        "edit-account-dark" => {
+            let mut list = own_list(page_songs());
+            list.page.id = "VLPL-0".into();
+            list.page.privacy = Some("UNLISTED".into());
+            Page::Collection(Arc::new(list))
+        }
+        "song-menu-dark" | "moving-dark" | "add-dark" | "edit-dark" | "delete-dark" => {
+            Page::Collection(Arc::new(own_list(page_songs())))
+        }
         _ => return None,
     })
 }
@@ -502,6 +569,7 @@ fn account() -> Account {
         ],
         liked: page_songs(),
         uploads: false,
+        ..Account::default()
     }
 }
 
@@ -597,6 +665,9 @@ fn in_library(name: &str, s: State) -> State {
             s.rearrange();
             s.library.grab = Some(crate::library::Grab { from: 2, dy: 90.0 });
         }
+        "new-playlist-dark" => {
+            s.open_menu(Menu::NewList, "tile-new".into(), "tile-new".into());
+        }
         "options-dark" => {
             let key = "library-options";
             s.open_menu(Menu::Options, key.into(), key.into());
@@ -635,7 +706,7 @@ pub fn page_songs() -> Vec<Song> {
         }),
         duration_sec,
         thumbnail: Some(format!("https://covers.test/{i}")),
-        ..Song::new(format!("track-{i}"), title.into())
+        ..Song::new(format!("track-{i:05}"), title.into())
     };
     vec![
         song(1, "Get Lucky", Some("Pharrell Williams"), 369),
@@ -676,6 +747,7 @@ fn collection(id: &str, kind: CollectionKind, title: &str, songs: Vec<Song>) -> 
         paging: Paging::Idle,
         popular: Default::default(),
         more: Vec::new(),
+        twice: false,
     }
 }
 
@@ -692,7 +764,7 @@ pub fn album_page() -> Collection {
          Creative Commons Attribution CC-BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/legalcode)"
             .into(),
     );
-    c.popular = ["track-1".to_owned()].into();
+    c.popular = ["track-00001".to_owned()].into();
     c.more = vec![album(3, "Discovery"), album(4, "Homework")];
     c
 }
@@ -705,6 +777,7 @@ pub fn own_list(songs: Vec<Song>) -> Collection {
     };
     let mut c = collection("prism:late", CollectionKind::Playlist, title, songs);
     c.page.subtitle = "Prism playlist".into();
+    c.page.owned = true;
     c.page.thumbnail = Some("https://covers.test/5".into());
     c
 }
@@ -727,7 +800,7 @@ pub fn artist_page() -> Artist {
             id: Some("artist-1".into()),
         }],
         thumbnail: Some(format!("https://covers.test/{i}")),
-        ..Song::new(format!("top-{i}"), (*title).into())
+        ..Song::new(format!("top-{i:07}"), (*title).into())
     });
     let shelf = |title: &str, items| Shelf {
         title: title.into(),
@@ -788,7 +861,7 @@ fn found_song(i: usize, title: &str, artists: &[&str], duration_sec: u32) -> Bro
             artists: artists.iter().map(artist).collect(),
             duration_sec,
             thumbnail: Some(format!("https://covers.test/{i}")),
-            ..Song::new(format!("found-{i}"), title.into())
+            ..Song::new(format!("found-{i:05}"), title.into())
         },
         plays: None,
     }

@@ -8,9 +8,11 @@
 use crate::account::PREFS_STORE;
 use crate::db::{Db, DbError};
 use crate::library::{LONGEST_NAME, SONG, is_own, plain, song};
+use crate::like_waiting::{self, Waiting};
 use crate::liked_merge;
 use crate::sync::merge::{Typed, decode, favorites, pref, put_pref, same_playlist};
 use crate::ytm::model::{BrowseItem, Song};
+use crate::ytm::music::LikedRead;
 use crate::ytm::search_rank::norm;
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
@@ -122,6 +124,138 @@ pub struct Account {
     pub liked: Vec<Song>,
     /// It has music of its own there.
     pub uploads: bool,
+    /// Likes and unlikes that no reading of the account has shown yet.
+    pub waiting: Waiting,
+    /// The playlists and albums just put in or taken out here, which the account's lists may not say yet.
+    pub changes: Vec<Change>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Change {
+    pub at: i64,
+    pub item: BrowseItem,
+    /// It was put in.
+    pub here: bool,
+}
+
+/// How long a change made here stands without YouTube's lists saying the same (`LibraryRepository.PENDING_MS`).
+const PENDING_MS: i64 = 10 * 60_000;
+
+fn is_album(item: &BrowseItem) -> bool {
+    matches!(item, BrowseItem::Album { .. })
+}
+
+impl Account {
+    /// The account's playlists as just read, with what was changed here since
+    /// (`LibraryRepository.mergePending`).
+    pub fn playlists_came(&mut self, all: Vec<BrowseItem>, now_ms: i64) {
+        self.playlists = self.merged(all, false, now_ms);
+    }
+
+    pub fn albums_came(&mut self, all: Vec<BrowseItem>, now_ms: i64) {
+        self.albums = self.merged(all, true, now_ms);
+    }
+
+    fn merged(&mut self, mut all: Vec<BrowseItem>, albums: bool, now_ms: i64) -> Vec<BrowseItem> {
+        let listed: HashSet<String> = all.iter().map(|i| plain(i.id()).to_owned()).collect();
+        self.changes.retain(|c| {
+            let said = listed.contains(plain(c.item.id())) == c.here;
+            is_album(&c.item) != albums || !said && now_ms - c.at <= PENDING_MS
+        });
+        for c in self.changes.iter().filter(|c| is_album(&c.item) == albums) {
+            match c.here {
+                true => all.insert(0, c.item.clone()),
+                false => all.retain(|i| plain(i.id()) != plain(c.item.id())),
+            }
+        }
+        all
+    }
+
+    fn list_of(&mut self, item: &BrowseItem) -> &mut Vec<BrowseItem> {
+        match is_album(item) {
+            true => &mut self.albums,
+            false => &mut self.playlists,
+        }
+    }
+
+    fn changed(&mut self, item: &BrowseItem, here: bool, now_ms: i64) {
+        self.changes
+            .retain(|c| plain(c.item.id()) != plain(item.id()));
+        self.changes.push(Change {
+            at: now_ms,
+            item: item.clone(),
+            here,
+        });
+    }
+
+    /// A playlist or an album comes to the top of its list.
+    pub fn put(&mut self, item: BrowseItem, now_ms: i64) {
+        self.changed(&item, true, now_ms);
+        let list = self.list_of(&item);
+        list.retain(|i| plain(i.id()) != plain(item.id()));
+        list.insert(0, item);
+    }
+
+    /// Takes one out, and says where it was, for [Account::put_back].
+    pub fn take_out(&mut self, item: &BrowseItem, now_ms: i64) -> Option<usize> {
+        self.changed(item, false, now_ms);
+        let list = self.list_of(item);
+        let at = list
+            .iter()
+            .position(|i| plain(i.id()) == plain(item.id()))?;
+        list.remove(at);
+        Some(at)
+    }
+
+    /// YouTube didn't take it out.
+    pub fn put_back(&mut self, item: BrowseItem, at: Option<usize>) {
+        self.changes
+            .retain(|c| plain(c.item.id()) != plain(item.id()));
+        let list = self.list_of(&item);
+        if let Some(at) = at
+            && list.iter().all(|i| plain(i.id()) != plain(item.id()))
+        {
+            list.insert(at.min(list.len()), item);
+        }
+    }
+
+    /// YouTube didn't put it in.
+    pub fn forget(&mut self, id: &str) {
+        let other = |i: &BrowseItem| plain(i.id()) != plain(id);
+        self.changes.retain(|c| other(&c.item));
+        self.playlists.retain(other);
+        self.albums.retain(other);
+    }
+
+    pub fn rename(&mut self, id: &str, name: &str) {
+        let made = self.changes.iter_mut().map(|c| &mut c.item);
+        for item in self.playlists.iter_mut().chain(made) {
+            if let BrowseItem::Playlist { id: its, title, .. } = item
+                && plain(its) == plain(id)
+            {
+                *title = name.into();
+            }
+        }
+    }
+
+    /// The account's likes as just read. What was liked or unliked here and isn't there yet stays as the listener set it.
+    pub fn likes_came(&mut self, read: LikedRead, now_ms: i64) -> like_waiting::Settle {
+        let ids = |all: &[Song]| all.iter().map(|s| s.id.clone()).collect::<HashSet<_>>();
+        let remote = ids(&read.songs);
+        let settled = like_waiting::settle(&self.waiting, &remote, now_ms, read.complete);
+        self.waiting = settled.still.clone();
+        let set = |s: &Song| settled.still.get(&s.id).map(|w| w.liked);
+        let before = std::mem::replace(&mut self.liked, read.songs);
+        self.liked.retain(|s| set(s) != Some(false));
+        let others = before.into_iter().filter(|s| !remote.contains(&s.id));
+        let (waiting, others): (Vec<_>, Vec<_>) = others.partition(|s| set(s) == Some(true));
+        self.liked.splice(0..0, waiting);
+        if !read.complete {
+            // Only the start of them came: what was here after it is still liked, as far as is known.
+            self.liked.extend(others);
+        }
+        settled
+    }
 }
 
 /// `PlaylistFolder`.
@@ -157,6 +291,8 @@ pub struct Yours {
     pub folders: Vec<Folder>,
     /// The liked songs, the one liked last first.
     pub songs: Vec<Song>,
+    /// The ids of all of them, those that don't show too.
+    pub liked: HashSet<String>,
     pub albums: Vec<BrowseItem>,
     /// The starred ones first.
     pub artists: Vec<BrowseItem>,
@@ -535,6 +671,7 @@ pub fn read(
         Some(a) => a.liked.clone(),
         None => liked(db)?,
     };
+    let ids = songs.iter().map(|s| s.id.clone()).collect();
     songs.retain(shown);
     let kept = kept(db)?;
     if !matches!(kept.get(MERGE_VIDEOS), Some(Typed::Bool(false))) {
@@ -572,6 +709,7 @@ pub fn read(
         albums: distinct(albums),
         artists: distinct(stars.chain(theirs.artists.iter().cloned()).chain(of_songs)),
         starred,
+        liked: ids,
         uploads: theirs.uploads,
         plays: plays(db, now_ms)?,
         counts,

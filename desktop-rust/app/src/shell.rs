@@ -117,11 +117,20 @@ pub(crate) fn prism_icon(name: &'static str, svg: &'static str) -> Icon {
     Icon::svg(name, body.leak())
 }
 
+/// The filled one of an icon that says `data-filled="solid"`.
+pub(crate) fn solid_icon(_: &'static str, svg: &'static str) -> Icon {
+    let svg = svg.replacen("fill=\"none\"", "fill=\"currentColor\"", 1);
+    prism_icon("solid", svg.leak())
+}
+
 /// `glyph!(HOME, "Home")`: the icon `design/icons/Home.svg`.
 macro_rules! glyph {
     ($name:ident, $file:literal) => {
+        glyph!($name, $file, crate::shell::prism_icon);
+    };
+    ($name:ident, $file:literal, $made:path) => {
         pub(crate) static $name: std::sync::LazyLock<rune::Icon> = std::sync::LazyLock::new(|| {
-            crate::shell::prism_icon(
+            $made(
                 $file,
                 include_str!(concat!(
                     env!("CARGO_MANIFEST_DIR"),

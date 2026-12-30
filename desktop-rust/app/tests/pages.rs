@@ -2,7 +2,7 @@
 //! headless, with a fake core.
 
 use prism_core::library::OwnList;
-use prism_core::pages::{self, Ask, Collection, How, Page, Place, Radio, Started};
+use prism_core::pages::{self, Ask, Collection, How, NewList, Page, Place, Radio, Started};
 use prism_core::player::queue::Kind;
 use prism_core::search::{Paging, Trouble};
 use prism_core::ytm::model::{BrowseItem, Song};
@@ -40,6 +40,7 @@ fn list() -> Place {
 fn yt_list(songs: Vec<Song>) -> Collection {
     let mut c = own_list(songs);
     c.page.id = "VLPL1".into();
+    c.page.owned = false;
     c
 }
 
@@ -327,7 +328,7 @@ fn f004_ac003_play_shuffle_and_a_song_play_the_album() {
     assert_eq!(s.source.origin.as_deref(), Some("OLAK-ram"));
     d.click("page-shuffle");
     assert!(d.started().shuffle);
-    d.click("song-track-3");
+    d.click("song-track-00003");
     let s = d.started();
     assert_eq!((s.songs.len(), s.from, s.shuffle), (8, 2, false));
 }
@@ -340,7 +341,7 @@ fn f004_ac003_a_playlist_plays_as_it_shows() {
     // "Fragments of Time" alone has both words.
     d.click("page-play");
     let s = d.started();
-    assert_eq!(ids(&s.songs), ["track-7"]);
+    assert_eq!(ids(&s.songs), ["track-00007"]);
     assert_eq!(
         (s.source.kind, s.source.origin.as_deref()),
         (Kind::Playlist, Some("PL1"))
@@ -353,10 +354,17 @@ fn f004_ac003_a_playlist_plays_as_it_shows() {
     let modes = ["Original order", "Title", "Artist", "Duration", "Album"];
     assert_eq!(d.menu(), modes);
     d.choose("Duration");
-    d.click("song-track-5");
+    d.click("song-track-00005");
     let s = d.started();
     let by_length = [
-        "track-5", "track-6", "track-7", "track-2", "track-3", "track-1", "track-8", "track-4",
+        "track-00005",
+        "track-00006",
+        "track-00007",
+        "track-00002",
+        "track-00003",
+        "track-00001",
+        "track-00008",
+        "track-00004",
     ];
     assert_eq!((ids(&s.songs), s.from), (by_length.to_vec(), 0));
     d.click(FILTER);
@@ -407,7 +415,7 @@ fn f004_ac003_the_rest_of_a_long_list_joins_what_plays() {
 #[test]
 fn f004_ac003_an_artists_play_goes_on_into_the_whole_list() {
     let whole = || -> Vec<Song> {
-        let more = (8..40).map(|i| Song::new(format!("top-{i}"), format!("t{i}")));
+        let more = (8..40).map(|i| Song::new(format!("top-{i:07}"), format!("t{i}")));
         artist_page().top.into_iter().chain(more).collect()
     };
     let page = |paging, all| {
@@ -446,7 +454,7 @@ fn f004_ac003_an_artist_plays_shuffles_and_starts_a_radio() {
         (s.songs.len(), s.from, &*s.source.title),
         (8, 0, "Dua Lipa: Top songs")
     );
-    d.click("song-top-3");
+    d.click("song-top-0000003");
     assert_eq!(d.started().from, 3);
     d.click("page-shuffle");
     let (_, from, title) = d.radio();
@@ -532,7 +540,7 @@ fn f004_ac003_a_mix_among_the_results_plays() {
 #[test]
 fn f004_ac003_a_songs_menu_does_what_androids_does() {
     let mut d = desk_at(album(), collection(album_page()));
-    let open = |d: &mut Desk| d.click("song-more-track-2");
+    let open = |d: &mut Desk| d.click("song-more-track-00002");
     open(&mut d);
     // Not "Go to album": this is it.
     assert_eq!(
@@ -541,8 +549,10 @@ fn f004_ac003_a_songs_menu_does_what_androids_does() {
             "Play next",
             "Add to queue",
             "Start radio",
+            "Add to liked songs",
             "Add to playlist",
-            "Go to artist"
+            "Go to artist",
+            "Not for me"
         ]
     );
     let second = vec![page_songs()[1].clone()];
@@ -563,7 +573,7 @@ fn f004_ac003_a_songs_menu_does_what_androids_does() {
 #[test]
 fn f004_ac003_the_menus_work_from_the_keyboard() {
     let mut d = desk_at(album(), collection(album_page()));
-    d.rt.update(|_, tx| tx.focus("song-track-2", true));
+    d.rt.update(|_, tx| tx.focus("song-track-00002", true));
     d.frame();
     let shift = Mods {
         shift: true,
@@ -573,25 +583,25 @@ fn f004_ac003_the_menus_work_from_the_keyboard() {
     assert_eq!(d.focus(), Some("menu-0"));
     d.key(Key::Down);
     d.key(Key::Enter);
-    assert!(matches!(&d.asked()[..], [player::Ask::AddToQueue(s)] if s[0].id == "track-2"));
-    assert_eq!(d.focus(), Some("song-track-2"));
+    assert!(matches!(&d.asked()[..], [player::Ask::AddToQueue(s)] if s[0].id == "track-00002"));
+    assert_eq!(d.focus(), Some("song-track-00002"));
     d.key_with(Key::Function(10), shift);
     d.key(Key::Escape);
     // Escape closed the menu, not the page.
     assert!(!d.shows("popup"));
-    assert_eq!((d.places().len(), d.focus()), (1, Some("song-track-2")));
+    assert_eq!((d.places().len(), d.focus()), (1, Some("song-track-00002")));
 }
 
 #[test]
 fn f004_ac003_a_right_click_opens_the_songs_menu() {
     let mut d = desk_at(album(), collection(album_page()));
-    let [x, y, w, h] = d.rt.presented("song-track-4").expect("a row").0;
+    let [x, y, w, h] = d.rt.presented("song-track-00004").expect("a row").0;
     d.rt.secondary_down(x + w / 2.0, y + h / 2.0);
     d.rt.secondary_up(x + w / 2.0, y + h / 2.0);
     d.frame();
     assert!(d.shows("popup"));
     d.choose("Play next");
-    assert!(matches!(&d.asked()[..], [player::Ask::PlayNext(s)] if s[0].id == "track-4"));
+    assert!(matches!(&d.asked()[..], [player::Ask::PlayNext(s)] if s[0].id == "track-00004"));
 }
 
 #[test]
@@ -622,7 +632,7 @@ fn f004_ac003_the_pages_menu_queues_all_of_it_and_starts_its_radio() {
     d.typing("touch");
     d.click(MORE);
     d.choose("Play next");
-    assert!(matches!(&d.asked()[..], [player::Ask::PlayNext(s)] if ids(s) == ["track-8"]));
+    assert!(matches!(&d.asked()[..], [player::Ask::PlayNext(s)] if ids(s) == ["track-00008"]));
     // Half of a list that is still coming is not queued.
     let mut c = yt_list(page_songs());
     c.paging = Paging::Coming;
@@ -644,7 +654,7 @@ fn f004_ac003_songs_go_to_a_playlist_or_a_new_one() {
         }];
     });
     let second = vec![page_songs()[1].clone()];
-    d.click("song-more-track-2");
+    d.click("song-more-track-00002");
     d.choose("Add to playlist");
     d.click("list-prism:late");
     assert_eq!(d.paged(), [Ask::AddTo("prism:late".into(), second)]);
@@ -657,7 +667,11 @@ fn f004_ac003_songs_go_to_a_playlist_or_a_new_one() {
     assert_eq!(d.focus(), Some("new-list-name"));
     d.typing("Road q");
     d.key(Key::Enter);
-    assert_eq!(d.paged(), [Ask::AddToNew("Road q".into(), page_songs())]);
+    let new = NewList {
+        name: "Road q".into(),
+        privacy: "PRIVATE".into(),
+    };
+    assert_eq!(d.paged(), [Ask::AddToNew(new, page_songs())]);
     assert!(d.asked().is_empty(), "the player's keys are the field's");
 }
 
@@ -711,7 +725,8 @@ fn f004_ac002_under_an_albums_songs_are_its_versions_and_more_of_its_artist() {
     let tree = d.tree();
     let at = |t: &str| tree.find(t).unwrap_or_else(|| panic!("no {t}"));
     assert!(
-        at("track-8") < at("Other versions") && at("Other versions") < at("More from Daft Punk")
+        at("track-00008") < at("Other versions")
+            && at("Other versions") < at("More from Daft Punk")
     );
     d.click("page-more-by-all");
     assert_eq!(d.places()[1], &Place::Artist("of-Daft Punk".into()));
@@ -814,4 +829,294 @@ fn f004_ac002_the_smallest_window_holds_every_button() {
             assert!(x >= 88.0 && x + w <= 840.0, "{key}: {x} + {w}");
         }
     }
+}
+
+// ---------------------------------------------------------------- changing things
+
+fn own() -> Place {
+    Place::Playlist("prism:late".into())
+}
+
+fn on_track(n: usize) -> String {
+    format!("song-track-{n:05}")
+}
+
+fn titles(d: &Desk) -> Vec<String> {
+    let p = &d.rt.state.pages;
+    (0..p.rows())
+        .filter_map(|i| p.row(i))
+        .map(|(_, s)| s.id.clone())
+        .collect()
+}
+
+#[test]
+fn f003_ac005_a_heart_pressed_twice_at_once_likes_and_unlikes() {
+    let mut d = desk_at(album(), collection(album_page()));
+    // The core answers neither before the second.
+    d.click("song-like-track-00002");
+    d.click("song-like-track-00002");
+    let song = || Box::new(page_songs()[1].clone());
+    assert_eq!(
+        d.paged(),
+        [Ask::Like(song(), true), Ask::Like(song(), false)]
+    );
+}
+
+#[test]
+fn f003_ac003_a_songs_menu_says_what_the_listener_thinks_of_it() {
+    let mut d = desk_at(album(), collection(album_page()));
+    d.core(|c| {
+        Arc::make_mut(&mut c.yours).liked = ["track-00002".to_owned()].into();
+        c.library.disliked = Arc::new(["track-00003".to_owned()].into());
+    });
+    d.click("song-more-track-00002");
+    assert!(d.menu().contains(&"Remove from liked songs".into()));
+    d.choose("Not for me");
+    let song = |i: usize| Box::new(page_songs()[i].clone());
+    assert_eq!(d.paged(), [Ask::Dislike(song(1), true)]);
+    d.click("song-more-track-00003");
+    d.choose("Not for me");
+    assert_eq!(d.paged(), [Ask::Dislike(song(2), false)]);
+    // Not in a playlist of the listener's: nothing to remove it from.
+    d.click("song-more-track-00003");
+    assert!(!d.menu().contains(&"Remove from this playlist".into()));
+}
+
+#[test]
+fn f003_ac003_a_song_leaves_its_playlist_from_its_menu() {
+    let mut d = desk_at(own(), collection(own_list(page_songs())));
+    d.click("song-more-track-00002");
+    d.choose("Remove from this playlist");
+    assert_eq!(d.paged(), [Ask::Remove(own(), "track-00002".into())]);
+}
+
+#[test]
+fn f003_ac003_songs_move_with_alt_and_the_arrows() {
+    let mut d = desk_at(own(), collection(own_list(page_songs())));
+    let first = on_track(1);
+    d.rt.update(move |_, tx| tx.focus(first, true));
+    d.frame();
+    d.key_with(Key::Down, ALT);
+    // At once, before the core has answered.
+    assert_eq!(
+        titles(&d)[..3],
+        ["track-00002", "track-00001", "track-00003"]
+    );
+    d.key_with(Key::Down, ALT);
+    assert_eq!(
+        titles(&d)[..3],
+        ["track-00002", "track-00003", "track-00001"]
+    );
+    assert_eq!(d.focus(), Some(&*on_track(1)));
+    let to = |before: &str| Ask::Reorder {
+        place: own(),
+        song: "track-00001".into(),
+        before: Some(before.into()),
+    };
+    assert_eq!(d.paged(), [to("track-00003"), to("track-00004")]);
+    // The last place has none after it, and past it is nowhere.
+    let last = on_track(8);
+    d.rt.update(move |_, tx| tx.focus(last, true));
+    d.frame();
+    d.key_with(Key::Down, ALT);
+    assert!(d.paged().is_empty());
+}
+
+#[test]
+fn f003_ac003_songs_move_by_their_handle_only_as_the_playlist_has_them() {
+    let mut d = desk_at(own(), collection(own_list(page_songs())));
+    let [x, y, w, h] = d.rt.presented("song-drag-track-00002").expect("a handle").0;
+    let (x, y) = (x + w / 2.0, y + h / 2.0);
+    d.rt.pointer_move(x, y);
+    d.rt.pointer_down(x, y);
+    d.rt.pointer_move(x, y + 116.0);
+    d.frame();
+    assert_eq!(d.rt.state.pages.aside(3), -58.0);
+    d.rt.pointer_up(x, y + 116.0);
+    d.frame();
+    assert_eq!(
+        titles(&d)[1..4],
+        ["track-00003", "track-00004", "track-00002"]
+    );
+    assert_eq!(
+        d.paged(),
+        [Ask::Reorder {
+            place: own(),
+            song: "track-00002".into(),
+            before: Some("track-00005".into()),
+        }]
+    );
+    d.click(FILTER);
+    d.typing("lucky");
+    assert!(!d.shows("song-drag-track-00001"));
+    // Someone else's.
+    let d = desk_at(list(), collection(yt_list(page_songs())));
+    assert!(!d.shows("song-drag-track-00001") && !d.shows("page-edit"));
+}
+
+#[test]
+fn f003_ac003_a_playlist_is_edited_from_its_page() {
+    let mut c = own_list(page_songs());
+    c.page.id = "VLPL1".into();
+    c.page.description = Some("For the road".into());
+    c.page.privacy = Some("PUBLIC".into());
+    let mut d = desk_at(list(), collection(c));
+    assert!(!d.shows("page-save"), "it is the listener's own");
+    d.click("page-edit");
+    assert_eq!(d.focus(), Some("details-name"));
+    d.typing("!");
+    d.click("privacy-UNLISTED");
+    d.click("popup-save");
+    let said = d.paged();
+    let [
+        Ask::Describe {
+            title: Some(title),
+            about: None,
+            privacy,
+            ..
+        },
+    ] = &said[..]
+    else {
+        panic!("{said:?}");
+    };
+    assert!(
+        title.contains('!') && title.contains("Late night drive"),
+        "{title}"
+    );
+    assert_eq!(privacy.as_deref(), Some("UNLISTED"));
+    // One of Prism's own can be opened by nobody else.
+    let mut d = desk_at(own(), collection(own_list(page_songs())));
+    d.click("page-edit");
+    assert!(!d.shows("privacy-PUBLIC"));
+    d.click("popup-cancel");
+    assert!(!d.shows("popup") && d.paged().is_empty());
+}
+
+#[test]
+fn f003_ac003_a_playlist_is_deleted_only_after_asking() {
+    let mut d = desk_at(own(), collection(own_list(page_songs())));
+    d.click(MORE);
+    d.choose("Delete playlist");
+    assert!(d.paged().is_empty());
+    // The first thing Enter reaches is not the one that can't be undone.
+    assert_eq!(d.focus(), Some("popup-cancel"));
+    d.click("popup-delete");
+    let asked = d.paged();
+    assert!(
+        matches!(&asked[..], [Ask::Delete(i), ..] if i.id() == "prism:late"),
+        "{asked:?}"
+    );
+    assert!(d.places().is_empty(), "its page went with it");
+}
+
+#[test]
+fn f003_ac005_the_accounts_own_playlists_take_songs_too() {
+    let mut d = desk_at(album(), collection(album_page()));
+    let list = |id: &str, owned| BrowseItem::Playlist {
+        id: id.into(),
+        title: id.into(),
+        subtitle: "Playlist • 3 songs".into(),
+        thumbnail: None,
+        is_mix: false,
+        seed_video_id: None,
+        params: None,
+        owned,
+    };
+    d.core(|c| {
+        let yours = Arc::make_mut(&mut c.yours);
+        yours.signed_in = true;
+        yours.playlists = vec![list("VLPL1", true), list("VLPL2", false)];
+    });
+    d.click("song-more-track-00002");
+    d.choose("Add to playlist");
+    assert!(!d.shows("list-VLPL2"), "someone else's");
+    d.click("list-VLPL1");
+    let song = vec![page_songs()[1].clone()];
+    assert_eq!(d.paged(), [Ask::AddTo("VLPL1".into(), song)]);
+}
+
+#[test]
+fn f003_ac005_an_older_state_of_the_core_does_not_undo_a_newer_press() {
+    let mut d = desk_at(own(), collection(own_list(page_songs())));
+    let answers = |d: &Desk, n| d.port.number.store(n, std::sync::atomic::Ordering::Relaxed);
+    answers(&d, 1);
+    d.click("song-like-track-00001");
+    answers(&d, 2);
+    d.click("song-like-track-00002");
+    let first = on_track(1);
+    d.rt.update(move |_, tx| tx.focus(first, true));
+    d.frame();
+    answers(&d, 3);
+    d.key_with(Key::Down, ALT);
+    let liked = |d: &Desk| {
+        let liked = &d.rt.state.pages.now.yours.liked;
+        ["track-00001", "track-00002"].map(|id| liked.contains(id))
+    };
+    // What the core shows after the first of the three.
+    d.core(|c| {
+        c.handled = 1;
+        Arc::make_mut(&mut c.yours).liked = ["track-00001".to_owned()].into();
+    });
+    assert_eq!(liked(&d), [true, true]);
+    assert_eq!(titles(&d)[..2], ["track-00002", "track-00001"]);
+    // Once it has handled them all, its word goes.
+    d.core(|c| c.handled = 3);
+    assert_eq!(liked(&d), [true, false]);
+    assert_eq!(titles(&d)[..2], ["track-00001", "track-00002"]);
+}
+
+#[test]
+fn f003_ac003_a_held_song_is_dropped_itself_when_the_order_changes_under_it() {
+    let mut d = desk_at(own(), collection(own_list(page_songs())));
+    let [x, y, w, h] = d.rt.presented("song-drag-track-00002").expect("a handle").0;
+    let (x, y) = (x + w / 2.0, y + h / 2.0);
+    d.rt.pointer_move(x, y);
+    d.rt.pointer_down(x, y);
+    d.rt.pointer_move(x, y + 58.0);
+    d.frame();
+    let mut songs = page_songs();
+    songs.swap(0, 1);
+    d.came(own(), collection(own_list(songs)));
+    d.paged();
+    d.rt.pointer_up(x, y + 58.0);
+    d.frame();
+    let asked = d.paged();
+    assert!(
+        matches!(&asked[..], [Ask::Reorder { song, .. }] if song == "track-00002"),
+        "{asked:?}"
+    );
+}
+
+#[test]
+fn f003_ac005_a_new_playlist_for_songs_can_be_shared_too() {
+    let mut d = desk_at(album(), collection(album_page()));
+    d.core(|c| Arc::make_mut(&mut c.yours).signed_in = true);
+    d.click("song-more-track-00002");
+    d.choose("Add to playlist");
+    assert!(!d.shows("privacy-UNLISTED"));
+    d.typing("Road");
+    d.click("privacy-UNLISTED");
+    d.click("new-list");
+    let asked = d.paged();
+    assert!(
+        matches!(&asked[..], [Ask::AddToNew(new, _)] if new.privacy == "UNLISTED" && new.name == "Road"),
+        "{asked:?}"
+    );
+}
+
+#[test]
+fn f003_ac003_not_for_me_in_the_player_goes_on_to_the_next_song() {
+    let mut d = desk_at(album(), collection(album_page()));
+    d.click("mini");
+    d.click("player-more");
+    d.asked();
+    d.choose("Not for me");
+    assert_eq!(d.asked(), [player::Ask::Next]);
+    assert!(matches!(&d.paged()[..], [Ask::Dislike(_, true)]));
+    // Taken back, it only is.
+    let song = d.rt.state.player.song().unwrap().id.clone();
+    d.core(|c| c.library.disliked = Arc::new([song].into()));
+    d.click("player-more");
+    d.choose("Not for me");
+    assert!(d.asked().is_empty());
 }

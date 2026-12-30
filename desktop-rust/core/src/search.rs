@@ -126,6 +126,19 @@ pub enum Trouble {
     Other,
 }
 
+impl Trouble {
+    /// What the listener can know about it.
+    pub fn reason(self) -> Option<&'static str> {
+        match self {
+            Trouble::Offline => Some("There is no network connection."),
+            Trouble::Refused => {
+                Some("YouTube Music is turning away requests from this network for now.")
+            }
+            Trouble::Other => None,
+        }
+    }
+}
+
 pub(crate) fn trouble(e: &YtError) -> Trouble {
     match e {
         _ if !net::online() => Trouble::Offline,

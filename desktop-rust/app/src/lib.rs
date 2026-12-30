@@ -59,7 +59,8 @@ pub trait Port: Send + Sync {
     /// What comes of it is in [Snapshot::search].
     fn search(&self, ask: prism_core::search::Ask);
     /// What comes of it is in [Snapshot::pages].
-    fn pages(&self, ask: prism_core::pages::Ask);
+    /// The number of the ask, which [prism_core::pages::State::handled] reaches once its result shows.
+    fn pages(&self, ask: prism_core::pages::Ask) -> u64;
     /// A cover, `side` px square, once it is here ([Snapshot::covers] tells).
     fn art(&self, url: &str, side: u32) -> Option<Pixels>;
     /// The colours the player takes from a cover, likewise; `Some(None)` when the cover couldn't be had.
@@ -354,7 +355,9 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
         // White, as everything on the cover's colours: an accent could be lost on them.
         cx.focus_ring(2.0, 3.0, theme::Srgb::from_argb(0xffff_ffff).to_rune());
         let page = screens::player::view(s, cx.window_size());
-        return shell::window_over(&s.scheme, screens::player::backdrop(s), page);
+        return shell::window_over(&s.scheme, screens::player::backdrop(s), page)
+            .children(screens::pages::toast(s, &s.scheme))
+            .children(screens::pages::popup(s, &s.scheme));
     }
     let scheme = if home { &s.scheme } else { &*SCHEME };
     cx.focus_ring(2.0, 3.0, scheme.primary.to_rune());

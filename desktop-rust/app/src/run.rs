@@ -22,6 +22,7 @@ use prism_core::ytm::client::Locale;
 use prism_core::ytm::model::Song;
 use prism_core::ytm::music::Music;
 use rune::Pixels;
+use std::collections::HashSet;
 use std::ffi::OsStr;
 use std::fmt;
 use std::io;
@@ -133,6 +134,8 @@ pub struct Services {
     prefs: Mutex<PlayerPrefs>,
     search: Search,
     pages: Pages,
+    /// The songs that aren't for the listener, as the player was last told.
+    disliked: Mutex<Arc<HashSet<String>>>,
     /// Something was asked of the player, or came for Search or a page: the next look doesn't wait for [POLL].
     news: Arc<News>,
 }
@@ -235,6 +238,7 @@ impl Services {
             prefs: Mutex::default(),
             search,
             pages,
+            disliked: Mutex::default(),
             news,
         })
     }
@@ -377,6 +381,17 @@ impl Services {
         ))
     }
 
+    /// Tells the player which songs aren't for the listener, when that changed.
+    fn steer(&self, pages: &pages::State) {
+        let now = &pages.library.disliked;
+        let mut told = self.disliked.lock().unwrap_or_else(PoisonError::into_inner);
+        if self.player.get().is_some() && *told != *now {
+            *told = now.clone();
+            let now = now.clone();
+            self.edit(|q| q.set_disliked(now));
+        }
+    }
+
     /// What the UI shows, read now. A new account picture is fetched once, on its own thread.
     pub fn snapshot(&self) -> Snapshot {
         let code = self.pc.code();
@@ -407,6 +422,8 @@ impl Services {
             }
             p.avatar.clone()
         };
+        let pages = self.pages.state();
+        self.steer(&pages);
         Snapshot {
             pair: self.pc.pair_state(),
             link: code.as_deref().and_then(|c| self.link_for(c)),
@@ -418,7 +435,7 @@ impl Services {
             prefs: self.player_prefs(),
             covers: self.covers.revision(),
             search: self.search.state(),
-            pages: self.pages.state(),
+            pages,
         }
     }
 }
@@ -455,8 +472,8 @@ impl Port for Services {
         self.search.ask(ask);
     }
 
-    fn pages(&self, ask: pages::Ask) {
-        self.pages.ask(ask);
+    fn pages(&self, ask: pages::Ask) -> u64 {
+        self.pages.ask(ask)
     }
 
     fn art(&self, url: &str, side: u32) -> Option<Pixels> {

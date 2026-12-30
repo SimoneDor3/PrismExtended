@@ -368,7 +368,7 @@
               "children": [
                 {
                   "role": "group",
-                  "key": "song-row-top-0",
+                  "key": "song-row-top-0000000",
                   "actions": [
                     "context-menu",
                     "scroll-into-view"
@@ -382,7 +382,7 @@
                   "children": [
                     {
                       "role": "button",
-                      "key": "song-top-0",
+                      "key": "song-top-0000000",
                       "name": "1. Levitating by Dua Lipa",
                       "actions": [
                         "click",
@@ -413,7 +413,22 @@
                     },
                     {
                       "role": "button",
-                      "key": "song-more-top-0",
+                      "key": "song-like-top-0000000",
+                      "name": "Add to liked songs: Levitating",
+                      "actions": [
+                        "click",
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        543.0,
+                        464.0,
+                        36.0,
+                        36.0
+                      ]
+                    },
+                    {
+                      "role": "button",
+                      "key": "song-more-top-0000000",
                       "name": "More for Levitating",
                       "hasPopup": "menu",
                       "states": [
@@ -435,7 +450,7 @@
                 },
                 {
                   "role": "group",
-                  "key": "song-row-top-1",
+                  "key": "song-row-top-0000001",
                   "actions": [
                     "context-menu",
                     "scroll-into-view"
@@ -449,7 +464,7 @@
                   "children": [
                     {
                       "role": "button",
-                      "key": "song-top-1",
+                      "key": "song-top-0000001",
                       "name": "2. Don't Start Now by Dua Lipa",
                       "actions": [
                         "click",
@@ -480,7 +495,22 @@
                     },
                     {
                       "role": "button",
-                      "key": "song-more-top-1",
+                      "key": "song-like-top-0000001",
+                      "name": "Add to liked songs: Don't Start Now",
+                      "actions": [
+                        "click",
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        1114.0,
+                        464.0,
+                        36.0,
+                        36.0
+                      ]
+                    },
+                    {
+                      "role": "button",
+                      "key": "song-more-top-0000001",
                       "name": "More for Don't Start Now",
                       "hasPopup": "menu",
                       "states": [
@@ -517,7 +547,7 @@
               "children": [
                 {
                   "role": "group",
-                  "key": "song-row-top-2",
+                  "key": "song-row-top-0000002",
                   "actions": [
                     "context-menu",
                     "scroll-into-view"
@@ -531,7 +561,7 @@
                   "children": [
                     {
                       "role": "button",
-                      "key": "song-top-2",
+                      "key": "song-top-0000002",
                       "name": "3. Houdini by Dua Lipa",
                       "actions": [
                         "click",
@@ -562,7 +592,22 @@
                     },
                     {
                       "role": "button",
-                      "key": "song-more-top-2",
+                      "key": "song-like-top-0000002",
+                      "name": "Add to liked songs: Houdini",
+                      "actions": [
+                        "click",
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        543.0,
+                        522.0,
+                        36.0,
+                        36.0
+                      ]
+                    },
+                    {
+                      "role": "button",
+                      "key": "song-more-top-0000002",
                       "name": "More for Houdini",
                       "hasPopup": "menu",
                       "states": [
@@ -584,7 +629,7 @@
                 },
                 {
                   "role": "group",
-                  "key": "song-row-top-3",
+                  "key": "song-row-top-0000003",
                   "actions": [
                     "context-menu",
                     "scroll-into-view"
@@ -598,7 +643,7 @@
                   "children": [
                     {
                       "role": "button",
-                      "key": "song-top-3",
+                      "key": "song-top-0000003",
                       "name": "4. New Rules by Dua Lipa",
                       "actions": [
                         "click",
@@ -629,7 +674,22 @@
                     },
                     {
                       "role": "button",
-                      "key": "song-more-top-3",
+                      "key": "song-like-top-0000003",
+                      "name": "Add to liked songs: New Rules",
+                      "actions": [
+                        "click",
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        1114.0,
+                        522.0,
+                        36.0,
+                        36.0
+                      ]
+                    },
+                    {
+                      "role": "button",
+                      "key": "song-more-top-0000003",
                       "name": "More for New Rules",
                       "hasPopup": "menu",
                       "states": [
@@ -666,7 +726,7 @@
               "children": [
                 {
                   "role": "group",
-                  "key": "song-row-top-4",
+                  "key": "song-row-top-0000004",
                   "actions": [
                     "context-menu",
                     "scroll-into-view"
@@ -680,7 +740,7 @@
                   "children": [
                     {
                       "role": "button",
-                      "key": "song-top-4",
+                      "key": "song-top-0000004",
                       "name": "5. Physical by Dua Lipa",
                       "actions": [
                         "click",
@@ -711,7 +771,22 @@
                     },
                     {
                       "role": "button",
-                      "key": "song-more-top-4",
+                      "key": "song-like-top-0000004",
+                      "name": "Add to liked songs: Physical",
+                      "actions": [
+                        "click",
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        543.0,
+                        580.0,
+                        36.0,
+                        36.0
+                      ]
+                    },
+                    {
+                      "role": "button",
+                      "key": "song-more-top-0000004",
                       "name": "More for Physical",
                       "hasPopup": "menu",
                       "states": [
@@ -733,7 +808,7 @@
                 },
                 {
                   "role": "group",
-                  "key": "song-row-top-5",
+                  "key": "song-row-top-0000005",
                   "actions": [
                     "context-menu",
                     "scroll-into-view"
@@ -747,7 +822,7 @@
                   "children": [
                     {
                       "role": "button",
-                      "key": "song-top-5",
+                      "key": "song-top-0000005",
                       "name": "6. Training Season by Dua Lipa",
                       "actions": [
                         "click",
@@ -778,7 +853,22 @@
                     },
                     {
                       "role": "button",
-                      "key": "song-more-top-5",
+                      "key": "song-like-top-0000005",
+                      "name": "Add to liked songs: Training Season",
+                      "actions": [
+                        "click",
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        1114.0,
+                        580.0,
+                        36.0,
+                        36.0
+                      ]
+                    },
+                    {
+                      "role": "button",
+                      "key": "song-more-top-0000005",
                       "name": "More for Training Season",
                       "hasPopup": "menu",
                       "states": [
@@ -815,7 +905,7 @@
               "children": [
                 {
                   "role": "group",
-                  "key": "song-row-top-6",
+                  "key": "song-row-top-0000006",
                   "actions": [
                     "context-menu",
                     "scroll-into-view"
@@ -829,7 +919,7 @@
                   "children": [
                     {
                       "role": "button",
-                      "key": "song-top-6",
+                      "key": "song-top-0000006",
                       "name": "7. Dance The Night by Dua Lipa",
                       "actions": [
                         "click",
@@ -860,7 +950,22 @@
                     },
                     {
                       "role": "button",
-                      "key": "song-more-top-6",
+                      "key": "song-like-top-0000006",
+                      "name": "Add to liked songs: Dance The Night",
+                      "actions": [
+                        "click",
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        543.0,
+                        638.0,
+                        36.0,
+                        36.0
+                      ]
+                    },
+                    {
+                      "role": "button",
+                      "key": "song-more-top-0000006",
                       "name": "More for Dance The Night",
                       "hasPopup": "menu",
                       "states": [
@@ -882,7 +987,7 @@
                 },
                 {
                   "role": "group",
-                  "key": "song-row-top-7",
+                  "key": "song-row-top-0000007",
                   "actions": [
                     "context-menu",
                     "scroll-into-view"
@@ -896,7 +1001,7 @@
                   "children": [
                     {
                       "role": "button",
-                      "key": "song-top-7",
+                      "key": "song-top-0000007",
                       "name": "8. One Kiss by Dua Lipa",
                       "actions": [
                         "click",
@@ -927,7 +1032,22 @@
                     },
                     {
                       "role": "button",
-                      "key": "song-more-top-7",
+                      "key": "song-like-top-0000007",
+                      "name": "Add to liked songs: One Kiss",
+                      "actions": [
+                        "click",
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        1114.0,
+                        638.0,
+                        36.0,
+                        36.0
+                      ]
+                    },
+                    {
+                      "role": "button",
+                      "key": "song-more-top-0000007",
                       "name": "More for One Kiss",
                       "hasPopup": "menu",
                       "states": [

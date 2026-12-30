@@ -5,7 +5,7 @@ use crate::covers::{MEDIUM, SMALL};
 use crate::pages::opens;
 use crate::player::time;
 use crate::screens::player::{MINI_SPACE, button, figures, spectrum, style};
-use crate::search::{BOX, FAILED, FILTERS, PAGE, Pick, SEARCHES_SHOWN, nothing, playable, reason};
+use crate::search::{BOX, FAILED, FILTERS, PAGE, Pick, SEARCHES_SHOWN, nothing, playable};
 use crate::shell::{self, Dest, glyph, spinner};
 use crate::theme::{Scheme, ToRune, TypeRole, type_style, ui};
 use prism_core::search::{Ask, Found, LONGEST, Paging, Results, Trouble, is_video};
@@ -658,7 +658,7 @@ fn failed(look: &Look, why: Trouble) -> El {
 pub(crate) fn didnt_load(look: &Look, what: &str, why: Trouble) -> El {
     message(
         look,
-        match reason(why) {
+        match why.reason() {
             Some(why) => format!("{what}\n{why}"),
             None => what.into(),
         },

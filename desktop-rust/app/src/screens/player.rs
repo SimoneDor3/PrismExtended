@@ -2,18 +2,21 @@
 
 use crate::State;
 use crate::covers::{LARGE, SMALL};
+use crate::pages::{Menu, PLAYER_MORE, like_words};
 use crate::player::{
     Ask, Background, Grab, HEADING, Layout, MINI, PLAY, Pane, Player, QUEUE, ROW, Row, SEEK_STEP,
     Times, TitleAlign, UNDO, row_key, time,
 };
+use crate::screens::pages::{MORE_ICON, heart_icon, is_open};
 use crate::shell::{TITLE_BAR, glyph};
 use crate::theme::{Scheme, ToRune, ui};
 use prism_core::player::queue::{Item, Repeat};
+use prism_core::stream::is_video_id;
 use prism_core::ytm::model::Song;
 use rune::tok::TextStyle;
 use rune::{
-    Align, Color, Cursor, Curve, Drag, Easing, El, GrowthSpec, Icon, LiveRegion, LoopSpec, Phase,
-    ScrollSpec, SurfaceFit, Transition, Tx, col, el, icon, row, text,
+    Align, Color, Cursor, Curve, Drag, Easing, El, GrowthSpec, HasPopup, Icon, LiveRegion,
+    LoopSpec, Phase, ScrollSpec, SurfaceFit, Transition, Tx, col, el, icon, row, text,
 };
 use std::f32::consts::{FRAC_PI_2, PI};
 
@@ -237,7 +240,7 @@ pub fn view(s: &State, window: (f32, f32)) -> El {
     let controls = || {
         col()
             .w_full()
-            .child(meta(p, song))
+            .child(meta(s, song))
             .child(seek_line(p))
             .child(transport(p))
             .child(panes(p))
@@ -309,7 +312,9 @@ fn playing_from(list: &str) -> String {
     format!("Playing from {list}")
 }
 
-fn meta(p: &Player, song: &Song) -> El {
+/// The title and the artist, and beside them like and ⋯.
+fn meta(s: &State, song: &Song) -> El {
+    let p = &s.player;
     let center = p.prefs.title_align == TitleAlign::Center;
     let k = p.prefs.title_scale;
     let line = |t: El| {
@@ -320,9 +325,9 @@ fn meta(p: &Player, song: &Song) -> El {
         tracking: -0.3 * k,
         ..style(30.0 * k, 300.0, 36.0 * k)
     };
-    col()
-        .w_full()
-        .mt(24.0)
+    let words = col()
+        .grow(1.0)
+        .min_w(0.0)
         .child(line(
             text(song.title.clone())
                 .key("player-title")
@@ -335,7 +340,38 @@ fn meta(p: &Player, song: &Song) -> El {
                 .key("player-artist")
                 .font(style(18.0 * k, 400.0, 24.0 * k))
                 .color(white(INK_LOW)),
-        ))
+        ));
+    let liked = s.pages.liked(song);
+    let like = is_video_id(&song.id).then(|| {
+        let song = song.clone();
+        button("player-like", like_words(liked))
+            .size(44.0, 44.0)
+            .radius(ui::PILL)
+            .fill(white(0.07))
+            .hover_fill(white(0.14))
+            .child(heart_icon(liked, 20.0))
+            .on_press(move |s: &mut State| s.like(song.clone(), !liked))
+    });
+    let menu = Menu::Song(Box::new(song.clone()));
+    let more = button(PLAYER_MORE, format!("More for {}", song.title))
+        .has_popup(HasPopup::Menu)
+        .expanded(is_open(s, &menu))
+        .size(44.0, 44.0)
+        .radius(ui::PILL)
+        .fill(white(0.07))
+        .hover_fill(white(0.14))
+        .child(icon(&MORE_ICON, 20.0))
+        .on_press(move |s: &mut State| {
+            s.open_menu(menu.clone(), PLAYER_MORE.into(), PLAYER_MORE.into());
+        });
+    row()
+        .w_full()
+        .mt(24.0)
+        .gap(8.0)
+        .items_center()
+        .child(words)
+        .children(like)
+        .child(more)
 }
 
 fn seek_line(p: &Player) -> El {

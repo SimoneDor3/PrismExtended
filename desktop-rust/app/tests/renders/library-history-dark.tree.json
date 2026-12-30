@@ -382,7 +382,7 @@
               "children": [
                 {
                   "role": "button",
-                  "key": "played-1-track-1",
+                  "key": "played-1-track-00001",
                   "name": "Get Lucky by Daft Punk, Pharrell Williams, 6:09",
                   "actions": [
                     "click",
@@ -405,7 +405,7 @@
                       "bounds": [
                         196.0,
                         293.5,
-                        938.0,
+                        902.0,
                         17.0
                       ]
                     }
@@ -413,7 +413,22 @@
                 },
                 {
                   "role": "button",
-                  "key": "played-1-more-track-1",
+                  "key": "played-1-like-track-00001",
+                  "name": "Remove from liked songs: Get Lucky",
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    1114.0,
+                    275.0,
+                    36.0,
+                    36.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "played-1-more-track-00001",
                   "name": "More for Get Lucky",
                   "hasPopup": "menu",
                   "states": [
@@ -449,7 +464,7 @@
               "children": [
                 {
                   "role": "button",
-                  "key": "played-2-track-2",
+                  "key": "played-2-track-00002",
                   "name": "Instant Crush by Daft Punk, Julian Casablancas, 5:37",
                   "actions": [
                     "click",
@@ -472,7 +487,7 @@
                       "bounds": [
                         196.0,
                         351.5,
-                        938.0,
+                        902.0,
                         17.0
                       ]
                     }
@@ -480,7 +495,22 @@
                 },
                 {
                   "role": "button",
-                  "key": "played-2-more-track-2",
+                  "key": "played-2-like-track-00002",
+                  "name": "Remove from liked songs: Instant Crush",
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    1114.0,
+                    333.0,
+                    36.0,
+                    36.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "played-2-more-track-00002",
                   "name": "More for Instant Crush",
                   "hasPopup": "menu",
                   "states": [
@@ -516,7 +546,7 @@
               "children": [
                 {
                   "role": "button",
-                  "key": "played-3-track-3",
+                  "key": "played-3-track-00003",
                   "name": "Lose Yourself to Dance by Daft Punk, 5:53",
                   "actions": [
                     "click",
@@ -532,7 +562,22 @@
                 },
                 {
                   "role": "button",
-                  "key": "played-3-more-track-3",
+                  "key": "played-3-like-track-00003",
+                  "name": "Remove from liked songs: Lose Yourself to Dance",
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    1114.0,
+                    391.0,
+                    36.0,
+                    36.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "played-3-more-track-00003",
                   "name": "More for Lose Yourself to Dance",
                   "hasPopup": "menu",
                   "states": [
@@ -583,7 +628,7 @@
               "children": [
                 {
                   "role": "button",
-                  "key": "played-5-track-4",
+                  "key": "played-5-track-00004",
                   "name": "Giorgio by Moroder by Daft Punk, 9:04",
                   "actions": [
                     "click",
@@ -599,7 +644,22 @@
                 },
                 {
                   "role": "button",
-                  "key": "played-5-more-track-4",
+                  "key": "played-5-like-track-00004",
+                  "name": "Remove from liked songs: Giorgio by Moroder",
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    1114.0,
+                    501.0,
+                    36.0,
+                    36.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "played-5-more-track-00004",
                   "name": "More for Giorgio by Moroder",
                   "hasPopup": "menu",
                   "states": [
@@ -635,7 +695,7 @@
               "children": [
                 {
                   "role": "button",
-                  "key": "played-6-track-5",
+                  "key": "played-6-track-00005",
                   "name": "Within by Daft Punk, 3:48",
                   "actions": [
                     "click",
@@ -651,7 +711,22 @@
                 },
                 {
                   "role": "button",
-                  "key": "played-6-more-track-5",
+                  "key": "played-6-like-track-00005",
+                  "name": "Remove from liked songs: Within",
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    1114.0,
+                    559.0,
+                    36.0,
+                    36.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "played-6-more-track-00005",
                   "name": "More for Within",
                   "hasPopup": "menu",
                   "states": [
@@ -702,7 +777,7 @@
               "children": [
                 {
                   "role": "button",
-                  "key": "played-8-track-6",
+                  "key": "played-8-track-00006",
                   "name": "Doin' it Right by Daft Punk, Panda Bear, 4:11",
                   "actions": [
                     "click",
@@ -725,7 +800,7 @@
                       "bounds": [
                         196.0,
                         687.5,
-                        938.0,
+                        902.0,
                         17.0
                       ]
                     }
@@ -733,7 +808,22 @@
                 },
                 {
                   "role": "button",
-                  "key": "played-8-more-track-6",
+                  "key": "played-8-like-track-00006",
+                  "name": "Remove from liked songs: Doin' it Right",
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    1114.0,
+                    669.0,
+                    36.0,
+                    36.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "played-8-more-track-00006",
                   "name": "More for Doin' it Right",
                   "hasPopup": "menu",
                   "states": [

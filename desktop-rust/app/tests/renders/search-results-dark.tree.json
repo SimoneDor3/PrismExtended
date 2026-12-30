@@ -419,7 +419,7 @@
             },
             {
               "role": "button",
-              "key": "found-found-1",
+              "key": "found-found-00001",
               "name": "Get Lucky, Daft Punk, Pharrell Williams",
               "actions": [
                 "click",
@@ -450,7 +450,7 @@
             },
             {
               "role": "button",
-              "key": "found-found-2",
+              "key": "found-found-00002",
               "name": "Instant Crush, Daft Punk, Julian Casablancas",
               "actions": [
                 "click",
@@ -481,7 +481,7 @@
             },
             {
               "role": "button",
-              "key": "found-found-3",
+              "key": "found-found-00003",
               "name": "Lose Yourself to Dance, Daft Punk",
               "actions": [
                 "click",
@@ -512,7 +512,7 @@
             },
             {
               "role": "button",
-              "key": "found-found-4",
+              "key": "found-found-00004",
               "name": "Giorgio by Moroder, Daft Punk",
               "actions": [
                 "click",

@@ -1,0 +1,196 @@
+{
+  "role": "window",
+  "bounds": [
+    0.0,
+    0.0,
+    1280.0,
+    800.0
+  ],
+  "children": [
+    {
+      "role": "dialog",
+      "key": "popup",
+      "name": "Edit playlist",
+      "states": [
+        "modal"
+      ],
+      "bounds": [
+        146.7,
+        104.0,
+        320.0,
+        414.0
+      ],
+      "children": [
+        {
+          "role": "heading",
+          "name": "Edit playlist",
+          "level": 2,
+          "bounds": [
+            152.7,
+            110.0,
+            308.0,
+            38.0
+          ]
+        },
+        {
+          "role": "text-input",
+          "key": "details-name",
+          "name": "Name",
+          "value": "Late night drive",
+          "placeholder": "Name",
+          "states": [
+            "focused"
+          ],
+          "actions": [
+            "click",
+            "focus",
+            "set-value",
+            "replace-selected-text",
+            "set-text-selection"
+          ],
+          "bounds": [
+            166.7,
+            160.0,
+            280.0,
+            20.0
+          ],
+          "selection": [
+            1,
+            16,
+            1,
+            16
+          ]
+        },
+        {
+          "role": "multiline-text-input",
+          "key": "details-about",
+          "name": "Description",
+          "value": "",
+          "placeholder": "Description",
+          "actions": [
+            "click",
+            "focus",
+            "set-value",
+            "replace-selected-text",
+            "set-text-selection"
+          ],
+          "bounds": [
+            166.7,
+            212.0,
+            280.0,
+            80.0
+          ]
+        },
+        {
+          "role": "radio-group",
+          "key": "privacy",
+          "name": "Who can open it",
+          "bounds": [
+            152.7,
+            312.0,
+            308.0,
+            150.0
+          ],
+          "children": [
+            {
+              "role": "radio-button",
+              "key": "privacy-PRIVATE",
+              "name": "Private, Only you can see it",
+              "states": [
+                "unchecked"
+              ],
+              "actions": [
+                "click",
+                "focus"
+              ],
+              "bounds": [
+                152.7,
+                312.0,
+                308.0,
+                50.0
+              ]
+            },
+            {
+              "role": "radio-button",
+              "key": "privacy-UNLISTED",
+              "name": "Unlisted, Anyone with the link can open it",
+              "states": [
+                "checked"
+              ],
+              "actions": [
+                "click",
+                "focus"
+              ],
+              "bounds": [
+                152.7,
+                362.0,
+                308.0,
+                50.0
+              ]
+            },
+            {
+              "role": "radio-button",
+              "key": "privacy-PUBLIC",
+              "name": "Public, Anyone can find it and open it",
+              "states": [
+                "unchecked"
+              ],
+              "actions": [
+                "click",
+                "focus"
+              ],
+              "bounds": [
+                152.7,
+                412.0,
+                308.0,
+                50.0
+              ]
+            }
+          ]
+        },
+        {
+          "role": "button",
+          "key": "popup-cancel",
+          "name": "Cancel",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            313.8,
+            475.0,
+            62.6,
+            28.0
+          ]
+        },
+        {
+          "role": "button",
+          "key": "popup-save",
+          "name": "Save",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            384.5,
+            470.0,
+            70.2,
+            38.0
+          ]
+        }
+      ]
+    },
+    {
+      "role": "status",
+      "states": [
+        "live-polite"
+      ],
+      "bounds": [
+        0.0,
+        0.0,
+        1.0,
+        1.0
+      ]
+    }
+  ]
+}

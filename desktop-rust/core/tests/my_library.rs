@@ -596,3 +596,50 @@ fn f003_ac002_the_accounts_history_comes_when_asked_for() {
     let days: Vec<_> = days.iter().map(|(d, s)| (d.as_str(), s.len())).collect();
     assert_eq!(days, [("Today", 2), ("Last week", 1)]);
 }
+
+fn own_list(id: &str) -> BrowseItem {
+    BrowseItem::Playlist {
+        id: id.into(),
+        title: id.into(),
+        subtitle: String::new(),
+        thumbnail: None,
+        is_mix: false,
+        seed_video_id: None,
+        params: None,
+        owned: true,
+    }
+}
+
+#[test]
+fn f003_ac005_parity_a_new_playlist_shows_ten_minutes_before_youtube_lists_it() {
+    let f: serde_json::Value =
+        serde_json::from_str(include_str!("fixtures/parity/library_changes.json")).unwrap();
+    let text = |v: &serde_json::Value| v.as_str().unwrap().to_owned();
+    let texts = |v: &serde_json::Value| v.as_array().unwrap().iter().map(text).collect::<Vec<_>>();
+    let now = 1_000_000_000;
+    let mut a = Account::default();
+    for m in f["made"].as_array().unwrap() {
+        a.put(own_list(&text(&m["id"])), now - m["ms"].as_i64().unwrap());
+    }
+    let fetched = texts(&f["fetched"]);
+    a.playlists_came(fetched.iter().map(|id| own_list(id)).collect(), now);
+    let shown: Vec<_> = a.playlists.iter().map(|i| i.id().to_owned()).collect();
+    assert_eq!(shown, texts(&f["shown"]));
+    let mut still: Vec<_> = a.changes.iter().map(|c| c.item.id().to_owned()).collect();
+    still.sort();
+    assert_eq!(still, texts(&f["still"]));
+}
+
+#[test]
+fn f003_ac005_a_playlist_taken_out_stays_out_for_ten_minutes_at_most() {
+    let list = own_list("PL");
+    let mut a = Account {
+        playlists: vec![list.clone()],
+        ..Account::default()
+    };
+    a.take_out(&list, 0);
+    a.playlists_came(vec![list.clone()], 600_000);
+    assert!(a.playlists.is_empty());
+    a.playlists_came(vec![list.clone()], 600_001);
+    assert_eq!(a.playlists, [list]);
+}

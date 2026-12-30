@@ -368,13 +368,13 @@ fn f004_ac001_results_are_grouped_with_a_top_result() {
     );
     for key in [
         "search-top",
-        "found-found-1",
-        "found-found-4",
+        "found-found-00001",
+        "found-found-00004",
         "card-album-0",
     ] {
         assert!(d.shows(key), "{key}");
     }
-    assert!(!d.shows("found-found-5") && !d.shows("search-waiting"));
+    assert!(!d.shows("found-found-00005") && !d.shows("search-waiting"));
     d.searched();
     d.click("all-Songs");
     assert_eq!(d.finds(), [find("daft punk", Songs)]);
@@ -386,7 +386,7 @@ fn f004_ac001_a_song_beside_the_top_result_plays_with_the_others_after_it() {
     d.find("daft punk");
     d.answer(found());
     d.searched();
-    d.click("found-found-2");
+    d.click("found-found-00002");
     let songs = found_songs().into_iter().filter_map(|i| match i {
         BrowseItem::Song { song, .. } => Some(song),
         _ => None,
@@ -410,8 +410,8 @@ fn f004_ac001_a_chip_searches_among_its_kind() {
     assert!(d.shows("search-waiting") && !d.shows("search-top"));
     d.click("filter-Songs");
     d.answer(Found::List(found_songs()));
-    d.click("found-found-5");
-    assert!(matches!(&d.asked()[..], [player::Ask::Radio(s)] if s.id == "found-5"));
+    d.click("found-found-00005");
+    assert!(matches!(&d.asked()[..], [player::Ask::Radio(s)] if s.id == "found-00005"));
 }
 
 #[test]
@@ -580,7 +580,7 @@ fn f004_ac001_the_page_fits_the_smallest_window_and_a_large_one() {
             "search-line",
             "filter-Podcasts",
             "search-top",
-            "found-found-1",
+            "found-found-00001",
         ] {
             let [x, _, w, _] = d.rt.presented(key).expect(key).0;
             assert!(x >= 128.0 && x + w <= size.0 - 40.0, "{key} in {size:?}");

@@ -2,20 +2,20 @@
 //! open over each other, their songs as sorted and searched, what a press plays, and every page's menus, Library's too.
 
 use crate::covers::LookOptions;
-use crate::library::{COLUMN_CHOICES, COLUMNS, songs_of};
+use crate::library::{COLUMN_CHOICES, COLUMNS, Grab, ROW, songs_of};
 use crate::player::{self, Start};
-use crate::search::reason;
 use crate::shell::Dest;
 use crate::theme::{Srgb, scheme_from_seed};
 use crate::{Port, Screen, State, library};
-use prism_core::library::{is_mix, is_own, is_saved, plain};
-use prism_core::my_library::{self, Folder, ORDER_STORE, Tab, Yours};
-use prism_core::pages::{Ask, Collection, How, Page, Place, Radio};
+use prism_core::library::{self as kept, is_mix, is_own, is_saved, plain};
+use prism_core::my_library::{self, Folder, ORDER_STORE, Tab, Yours, count_of};
+use prism_core::pages::{Ask, Collection, How, NewList, Page, Place, Radio};
 use prism_core::player::queue::{Kind, Source};
 use prism_core::search::Paging;
+use prism_core::stream::is_video_id;
 use prism_core::sync::merge::Typed;
 use prism_core::ytm::model::{BrowseItem, CollectionKind, CollectionPage, Song};
-use rune::{LiveRegion, TextEdit, Tx};
+use rune::{Key, KeyEvent, LiveRegion, TextEdit, Tx};
 use std::cell::Cell;
 use std::collections::HashSet;
 use std::rc::Rc;
@@ -23,6 +23,8 @@ use std::sync::Arc;
 
 pub const BACK: &str = "page-back";
 pub const MORE: &str = "page-more";
+/// The ⋯ of the player.
+pub const PLAYER_MORE: &str = "player-more";
 pub const FILTER: &str = "page-filter";
 pub const SORT: &str = "page-sort";
 /// How long a word about what was done stays.
@@ -107,7 +109,18 @@ pub enum Menu {
     Link,
     /// The name of a playlist to be made.
     NewList,
+    /// The top page's name, description and who can open it.
+    Edit,
+    /// Asks before a playlist is deleted.
+    Delete(BrowseItem),
 }
+
+/// Who can open a playlist of the account's: YouTube's word, Prism's, and what it means (`PlaylistPrivacy`).
+pub const PRIVACIES: [(&str, &str, &str); 3] = [
+    ("PRIVATE", "Private", "Only you can see it"),
+    ("UNLISTED", "Unlisted", "Anyone with the link can open it"),
+    ("PUBLIC", "Public", "Anyone can find it and open it"),
+];
 
 pub struct Popup {
     pub menu: Menu,
@@ -116,6 +129,12 @@ pub struct Popup {
     pub back: String,
     /// The new playlist's or folder's name, or the link.
     pub name: TextEdit,
+    /// The description of the playlist being edited.
+    pub about: TextEdit,
+    /// Of [PRIVACIES].
+    pub privacy: &'static str,
+    /// The three as the dialog opened with them.
+    pub was: (String, String, &'static str),
     /// What was typed can't be used.
     pub wrong: bool,
 }
@@ -127,6 +146,14 @@ pub enum Act {
     AddToQueue,
     Radio,
     AddToPlaylist,
+    Like(bool),
+    /// "Not for me", or no longer.
+    Dislike(bool),
+    /// Out of the playlist whose page this is, by the song's id.
+    Remove(String),
+    Edit,
+    /// Deletes a playlist, or takes something out of the library.
+    Delete(BrowseItem),
     Open(Place),
     Pin,
     Sort(Sort),
@@ -186,6 +213,11 @@ pub struct Pages {
     number: u64,
     awaited: bool,
     joining: Option<Joining>,
+    /// The song of the top page that the pointer holds, to move it.
+    /// By its id, as its place may change meanwhile; and how far it has gone.
+    pub grab: Option<(String, f32)>,
+    /// What the listener changed here, by the ask's number, until the core has handled it.
+    ahead: Vec<(u64, Ahead)>,
     /// For the screen reader, once.
     pub said: Option<String>,
 }
@@ -231,8 +263,51 @@ impl Pages {
     }
 
     pub fn saved(&self) -> bool {
-        let page = self.collection();
-        page.is_some_and(|c| is_saved(&self.now.library, &c.page))
+        let Some(page) = self.collection().map(|c| &c.page) else {
+            return false;
+        };
+        let yours = &self.now.yours;
+        let listed = || {
+            let mut all = yours.playlists.iter().chain(&yours.albums);
+            all.any(|i| plain(i.id()) == plain(&page.id))
+        };
+        is_saved(&self.now.library, page)
+            || yours.signed_in && page.saved_to_library.unwrap_or_else(listed)
+    }
+
+    /// The top page is a playlist of the listener's.
+    pub fn owned(&self) -> Option<&CollectionPage> {
+        let page = self.collection().map(|c| &c.page);
+        page.filter(|p| p.owned && p.kind == CollectionKind::Playlist)
+    }
+
+    /// Its songs can be moved: they show as the playlist has them.
+    pub fn movable(&self) -> bool {
+        let plainly = |o: &Open| o.sort == Sort::Original && o.filter.text.trim().is_empty();
+        self.owned().is_some() && self.top().is_some_and(plainly) && self.rows() > 1
+    }
+
+    /// The held song's row now.
+    fn held(&self) -> Option<Grab> {
+        let (song, dy) = self.grab.as_ref().filter(|_| self.movable())?;
+        let mut rows = (0..self.rows()).filter_map(|i| self.row(i));
+        let from = rows.position(|(_, s)| s.id == *song)?;
+        Some(Grab { from, dy: *dy })
+    }
+
+    /// Where the held song would land.
+    fn landing(&self) -> Option<(usize, usize)> {
+        let grab = self.held()?;
+        let to = grab
+            .from
+            .saturating_add_signed((grab.dy / ROW).round() as isize);
+        Some((grab.from, to.min(self.rows() - 1)))
+    }
+
+    /// How far row `i` stands aside for the held one, or has been carried itself.
+    pub fn aside(&self, i: usize) -> f32 {
+        let landing = self.landing();
+        landing.map_or(0.0, |to| crate::library::stands_aside(i, to, self.held()))
     }
 
     /// The top page can have its own section on Home.
@@ -277,6 +352,25 @@ impl Pages {
         self.rows = rows;
     }
 
+    pub fn liked(&self, song: &Song) -> bool {
+        self.now.yours.liked.contains(&song.id)
+    }
+
+    /// The playlists that songs can go to, each with its id, name and size.
+    pub fn takes_songs(&self) -> Vec<(&str, &str, String)> {
+        let own = self.now.library.lists.iter();
+        let own = own.map(|l| (&*l.id, &*l.title, count_of(l.songs, "song")));
+        let theirs = self.now.yours.playlists.iter().filter(|i| {
+            matches!(i, BrowseItem::Playlist { id, owned: true, is_mix: false, .. } if !is_own(id))
+        });
+        let theirs = theirs.map(|i| {
+            let under = i.subtitle();
+            let under = under.trim_start_matches("Playlist • ").to_owned();
+            (i.id(), i.title(), under)
+        });
+        own.chain(theirs).collect()
+    }
+
     /// The lines of the menu that is open.
     pub fn lines(&self) -> Vec<Line> {
         let line = |label: &str, act: Act| Line {
@@ -292,7 +386,23 @@ impl Pages {
                 out.push(line("Play next", Act::PlayNext));
                 out.push(line("Add to queue", Act::AddToQueue));
                 out.push(line("Start radio", Act::Radio));
+                let theirs = is_video_id(&song.id);
+                if theirs {
+                    let liked = self.liked(song);
+                    out.push(line(like_words(liked), Act::Like(!liked)));
+                }
                 out.push(line("Add to playlist", Act::AddToPlaylist));
+                // From its row, not from the player over the page.
+                let row = self
+                    .popup
+                    .as_ref()
+                    .is_some_and(|p| p.back == song_key(&song.id));
+                if self.owned().is_some() && row {
+                    out.push(line(
+                        "Remove from this playlist",
+                        Act::Remove(song.id.clone()),
+                    ));
+                }
                 let artist = song.artists.iter().find_map(|a| a.id.clone());
                 let album = song.album.as_ref().and_then(|a| a.id.clone());
                 let artist = artist.map(|id| ("Go to artist", Place::Artist(id)));
@@ -301,6 +411,13 @@ impl Pages {
                     if self.top().is_none_or(|open| place != open.place) {
                         out.push(line(label, Act::Open(place)));
                     }
+                }
+                if theirs {
+                    let not = self.now.library.disliked.contains(&song.id);
+                    out.push(Line {
+                        chosen: Some(not),
+                        ..line("Not for me", Act::Dislike(!not))
+                    });
                 }
             }
             Some(Menu::Page) => {
@@ -325,6 +442,10 @@ impl Pages {
                 if self.pins() {
                     out.push(line(pin, Act::Pin));
                 }
+                if let Some(page) = self.owned() {
+                    out.push(line("Edit details", Act::Edit));
+                    out.push(line("Delete playlist", Act::Delete(kept::item(page))));
+                }
             }
             Some(Menu::Sort) => {
                 let now = self.top().map(|o| o.sort);
@@ -342,6 +463,7 @@ impl Pages {
                         .into_iter()
                         .map(|(l, act)| line(l, act)),
                 );
+                out.extend(leave_line(&self.now, item).map(|l| line(l, Act::Delete(item.clone()))));
             }
             Some(Menu::Folder(f)) => {
                 let any = !yours.lists_in(f).is_empty();
@@ -390,9 +512,23 @@ impl Pages {
                     line(&label, Act::Hide(i.id().into(), false))
                 }));
             }
-            Some(Menu::Lists(_) | Menu::Folders(_) | Menu::Link | Menu::NewList) | None => {}
+            Some(
+                Menu::Lists(_)
+                | Menu::Folders(_)
+                | Menu::Link
+                | Menu::NewList
+                | Menu::Edit
+                | Menu::Delete(_),
+            )
+            | None => {}
         }
         out
+    }
+
+    /// Shows what the listener changed at once: the next change, or a second press, may come before the core has answered.
+    pub(crate) fn go_ahead(&mut self, ask: u64, change: Ahead) {
+        change.make(Arc::make_mut(&mut self.now));
+        self.ahead.push((ask, change));
     }
 
     /// Takes what the core has now, and says what to ask the player for because of it, and whether anything shown changed.
@@ -405,8 +541,13 @@ impl Pages {
         let mut asks = Vec::new();
         let toast = self.toast.take_if(|(_, until)| now_ms >= *until).is_some();
         let mut changed = toast;
-        if !Arc::ptr_eq(&self.now, now) && self.now != *now {
-            let before = std::mem::replace(&mut self.now, now.clone());
+        self.ahead.retain(|(n, _)| *n > now.handled);
+        let mut new = now.clone();
+        for (_, change) in &self.ahead {
+            change.make(Arc::make_mut(&mut new));
+        }
+        if !Arc::ptr_eq(&self.now, &new) && self.now != new {
+            let before = std::mem::replace(&mut self.now, new);
             changed = true;
             if before.word.0 != now.word.0 {
                 self.tell(now.word.1.clone(), now_ms);
@@ -438,7 +579,7 @@ impl Pages {
             Page::Artist(a) => a.page.name.clone(),
             Page::Items(i) => i.title.clone(),
             Page::Failed(why) => {
-                let why = reason(*why).unwrap_or_default();
+                let why = why.reason().unwrap_or_default();
                 format!("{} {why}", didnt_load(&open.place))
             }
             Page::Gone => gone(&open.place).into(),
@@ -474,7 +615,7 @@ impl Pages {
                 None
             }
             Err(why) => {
-                let why = reason(why).map_or(String::new(), |r| format!(" {r}"));
+                let why = why.reason().map_or(String::new(), |r| format!(" {r}"));
                 self.tell(format!("That didn't start.{why}"), now_ms);
                 None
             }
@@ -562,6 +703,71 @@ fn place_lines(yours: &Yours, item: &BrowseItem) -> Vec<(&'static str, Act)> {
         out.push(("Hide from Library", Act::Hide(id, true)));
     }
     out
+}
+
+pub fn like_words(liked: bool) -> &'static str {
+    match liked {
+        true => "Remove from liked songs",
+        false => "Add to liked songs",
+    }
+}
+
+/// How something in the library leaves it. An album that is only there for its liked songs can't.
+fn leave_line(now: &prism_core::pages::State, item: &BrowseItem) -> Option<&'static str> {
+    let (yours, id) = (&now.yours, item.id());
+    match item {
+        BrowseItem::Playlist { owned: true, .. } => Some("Delete playlist"),
+        BrowseItem::Playlist { .. } => {
+            let mut all = yours.playlists.iter();
+            all.any(|i| i.id() == id).then_some("Remove from library")
+        }
+        BrowseItem::Album { .. } => {
+            let there = yours.signed_in && yours.albums.iter().any(|i| i.id() == id);
+            (there || now.library.albums.contains(id)).then_some("Remove from library")
+        }
+        _ => None,
+    }
+}
+
+/// A change that shows before the core has made it.
+#[derive(Debug, Clone)]
+pub(crate) enum Ahead {
+    Like(String, bool),
+    Move {
+        place: Place,
+        song: String,
+        before: Option<String>,
+    },
+    Keep(String, Typed),
+}
+
+impl Ahead {
+    fn make(&self, now: &mut prism_core::pages::State) {
+        match self {
+            Ahead::Like(song, on) => {
+                let liked = &mut Arc::make_mut(&mut now.yours).liked;
+                match on {
+                    true => liked.insert(song.clone()),
+                    false => liked.remove(song),
+                };
+            }
+            Ahead::Move {
+                place,
+                song,
+                before,
+            } => {
+                // Only where the core will do the same.
+                if let Some((_, Page::Collection(c))) =
+                    now.pages.iter_mut().find(|(p, _)| p == place)
+                    && (is_own(place.id()) || c.paging == Paging::Idle && !c.twice)
+                {
+                    let songs = &mut Arc::make_mut(c).page.songs;
+                    kept::move_before(songs, |s| &s.id, song, before.as_deref());
+                }
+            }
+            Ahead::Keep(key, value) => Arc::make_mut(&mut now.yours).set(key, value.clone()),
+        }
+    }
 }
 
 /// The tabs and tiles that Library can show, each of them on or off.
@@ -707,6 +913,7 @@ impl State {
     /// Back to the page of the rail under them all.
     pub(crate) fn close_pages(&mut self) {
         self.pages.open.clear();
+        self.pages.grab = None;
         self.pages.popup = None;
     }
 
@@ -912,8 +1119,121 @@ impl State {
             anchor,
             back,
             name: TextEdit::default(),
+            about: TextEdit::default(),
+            privacy: PRIVACIES[0].0,
+            was: Default::default(),
             wrong: false,
         });
+    }
+
+    /// Edit on a playlist of the listener's: what it says now, to be changed.
+    pub(crate) fn edit_page(&mut self, anchor: String, back: String) {
+        let Some(page) = self.pages.owned() else {
+            return;
+        };
+        let (name, about) = (page.title.clone(), page.description.clone());
+        let mut known = PRIVACIES.iter().map(|(p, ..)| *p);
+        let privacy = known
+            .find(|p| page.privacy.as_deref() == Some(p))
+            .unwrap_or(PRIVACIES[0].0);
+        self.open_menu(Menu::Edit, anchor, back);
+        if let Some(p) = &mut self.pages.popup {
+            p.name = TextEdit::new(&name);
+            p.about = TextEdit::new(about.unwrap_or_default());
+            p.privacy = privacy;
+            p.was = (p.name.text.clone(), p.about.text.clone(), privacy);
+        }
+    }
+
+    pub(crate) fn save_details(&mut self) {
+        let (Some(popup), Some(open)) = (self.pages.popup.take(), self.pages.top()) else {
+            return;
+        };
+        // Only what was changed: the rest may have changed under the dialog.
+        let (name, about, privacy) = (&popup.name.text, &popup.about.text, popup.privacy);
+        let ask = Ask::Describe {
+            place: open.place.clone(),
+            title: (*name != popup.was.0).then(|| name.clone()),
+            about: (*about != popup.was.1).then(|| about.clone()),
+            privacy: (privacy != popup.was.2).then(|| privacy.into()),
+        };
+        self.port.pages(ask);
+    }
+
+    /// Deletes what the open dialog is about. Its page, if it is the one that shows, closes.
+    pub(crate) fn delete_it(&mut self, tx: &mut Tx) {
+        let Some(Menu::Delete(item)) = self.pages.popup.take().map(|p| p.menu) else {
+            return;
+        };
+        let its = |p: &CollectionPage| plain(&p.id) == plain(item.id());
+        let shows = self.pages.owned().is_some_and(its);
+        self.port.pages(Ask::Delete(item));
+        if shows {
+            self.go_back(tx);
+        }
+    }
+
+    pub(crate) fn like(&mut self, song: Song, on: bool) {
+        let change = Ahead::Like(song.id.clone(), on);
+        let ask = self.port.pages(Ask::Like(Box::new(song), on));
+        self.pages.go_ahead(ask, change);
+    }
+
+    // ------------------------------------------------------------ moving the songs of a playlist
+
+    /// Moves row `from` to `to`, and says where it went.
+    fn move_song(&mut self, from: usize, to: usize) -> Option<usize> {
+        let p = &self.pages;
+        let to = to.min(p.rows().checked_sub(1)?);
+        if !p.movable() || from == to {
+            return None;
+        }
+        let place = p.top()?.place.clone();
+        let song = p.row(from)?.1.id.clone();
+        let next = if to < from { to } else { to + 1 };
+        let before = p.row(next).map(|(_, s)| s.id.clone());
+        let ask = Ask::Reorder {
+            place: place.clone(),
+            song: song.clone(),
+            before: before.clone(),
+        };
+        let ask = self.port.pages(ask);
+        let change = Ahead::Move {
+            place,
+            song,
+            before,
+        };
+        self.pages.go_ahead(ask, change);
+        self.pages.arrange();
+        Some(to)
+    }
+
+    pub(crate) fn drop_song(&mut self) {
+        let landing = self.pages.landing();
+        self.pages.grab = None;
+        if let Some((from, to)) = landing {
+            self.move_song(from, to);
+        }
+    }
+
+    /// Alt with an arrow moves the song that has the focus.
+    pub(crate) fn move_key(&mut self, i: usize, ev: &KeyEvent, tx: &mut Tx) -> bool {
+        let to = match ev.key {
+            Key::Down if ev.mods.alt => i + 1,
+            Key::Up if ev.mods.alt => i.saturating_sub(1),
+            _ => return false,
+        };
+        let count = self.pages.rows();
+        if let Some(to) = self.move_song(i, to) {
+            let word = format!("Moved to {} of {count}", to + 1);
+            tx.announce(word, LiveRegion::Polite);
+            if let (Some(open), Some((_, song))) = (self.pages.top(), self.pages.row(to)) {
+                let key = song_key(&song.id);
+                tx.scroll_into_view_in(scroll_key(&open.place), key.clone());
+                tx.focus_when_shown(key, true);
+            }
+        }
+        true
     }
 
     /// The songs the open menu is about.
@@ -936,11 +1256,19 @@ impl State {
                 Menu::Folder(folder) => self.gather_folder(folder, how),
                 _ => {}
             },
-            Act::PinHere(id, on) => self.port.pages(Ask::PinHere(id, on)),
+            Act::PinHere(id, on) => {
+                self.port.pages(Ask::PinHere(id, on));
+            }
             Act::MoveTo(list) => self.open_menu(Menu::Folders(list), popup.anchor, popup.back),
-            Act::TakeOut(list) => self.port.pages(Ask::MoveTo(list, None)),
-            Act::Hide(id, on) => self.port.pages(Ask::Hide(id, on)),
-            Act::TakeApart(folder) => self.port.pages(Ask::TakeApart(folder)),
+            Act::TakeOut(list) => {
+                self.port.pages(Ask::MoveTo(list, None));
+            }
+            Act::Hide(id, on) => {
+                self.port.pages(Ask::Hide(id, on));
+            }
+            Act::TakeApart(folder) => {
+                self.port.pages(Ask::TakeApart(folder));
+            }
             Act::SortBy(tab, name) => {
                 let name = Typed::Str(name.into());
                 self.port
@@ -976,7 +1304,45 @@ impl State {
             Act::AddToPlaylist => {
                 self.open_menu(Menu::Lists(songs), popup.anchor, popup.back);
             }
-            Act::Open(place) => self.open_page(place, Some(popup.back), tx),
+            Act::Like(on) => {
+                if let Menu::Song(song) = popup.menu {
+                    self.like(*song, on);
+                }
+            }
+            Act::Dislike(on) => {
+                if let Menu::Song(song) = popup.menu {
+                    let plays = self.player.song().is_some_and(|now| now.id == song.id);
+                    self.port.pages(Ask::Dislike(song, on));
+                    // From the player, as on Android: on to the next.
+                    if on
+                        && plays
+                        && popup.back == PLAYER_MORE
+                        && !self.player.now.queue.upcoming().is_empty()
+                    {
+                        self.ask(player::Ask::Next);
+                    }
+                }
+            }
+            Act::Remove(song) => {
+                if let Some(open) = self.pages.top() {
+                    self.port.pages(Ask::Remove(open.place.clone(), song));
+                }
+            }
+            Act::Edit => self.edit_page(popup.anchor, popup.back),
+            Act::Delete(item) => match item {
+                BrowseItem::Playlist { owned: true, .. } => {
+                    self.open_menu(Menu::Delete(item), popup.anchor, popup.back);
+                }
+                item => {
+                    self.port.pages(Ask::Delete(item));
+                }
+            },
+            Act::Open(place) => {
+                if self.player.open {
+                    self.close_player(false, tx);
+                }
+                self.open_page(place, Some(popup.back), tx);
+            }
             Act::Pin => self.pin_page(),
             Act::Sort(sort) => {
                 if let Some(open) = self.pages.open.last_mut() {
@@ -987,7 +1353,7 @@ impl State {
         }
     }
 
-    /// Adds the picker's songs to one of Prism's playlists, or, without one, to a new one of the name typed.
+    /// Adds the picker's songs to one of the playlists, or, without one, to a new one of the name typed.
     pub(crate) fn add_to(&mut self, list: Option<String>) {
         let Some(popup) = self.pages.popup.take() else {
             return;
@@ -995,7 +1361,13 @@ impl State {
         if let Menu::Lists(songs) = popup.menu {
             self.port.pages(match list {
                 Some(list) => Ask::AddTo(list, songs),
-                None => Ask::AddToNew(popup.name.text.clone(), songs),
+                None => Ask::AddToNew(
+                    NewList {
+                        name: popup.name.text.clone(),
+                        privacy: popup.privacy.into(),
+                    },
+                    songs,
+                ),
             });
         }
     }

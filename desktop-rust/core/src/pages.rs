@@ -6,7 +6,8 @@
 //! `design/artist.md` has it.
 
 use crate::db::{Db, DbError};
-use crate::library::{self, Library, is_own, pin_key};
+use crate::library::{self, Library, is_mix, is_own, pin_key};
+use crate::like_waiting::Settle;
 use crate::my_library::{self, Account, Folder, Tab, Yours};
 use crate::net;
 use crate::player::queue;
@@ -19,9 +20,14 @@ use crate::ytm::model::{
 use crate::ytm::model::{newest_first, popular_tracks};
 use crate::ytm::music::Music;
 use std::collections::HashSet;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
+
+mod writes;
+
+pub use writes::{LONGEST_ABOUT, LONGEST_NAME};
 
 /// The longest one answer of YouTube takes.
 const LIMIT: Duration = Duration::from_secs(25);
@@ -111,14 +117,35 @@ pub enum Ask {
         from: Radio,
         source: queue::Source,
     },
-    /// Into this PC's library, or out of it.
+    /// Into the account's library, or this PC's when no one is signed in; or out of it.
     Save(Place, bool),
     Star(Place, bool),
     Pin(Place, bool),
-    /// To one of Prism's own playlists, by its id.
+    /// To one of the listener's playlists, Prism's or the account's, by its id.
     AddTo(String, Vec<Song>),
-    /// The same, to a new one of this name.
-    AddToNew(String, Vec<Song>),
+    /// The same, to a new one.
+    AddToNew(NewList, Vec<Song>),
+    Like(Box<Song>, bool),
+    /// "Not for me", or no longer.
+    Dislike(Box<Song>, bool),
+    /// Takes the song with this id out of a playlist of the listener's.
+    Remove(Place, String),
+    /// Moves a song there, just before another or to the end.
+    Reorder {
+        place: Place,
+        song: String,
+        before: Option<String>,
+    },
+    Describe {
+        place: Place,
+        /// `None` for each that stays as it is.
+        title: Option<String>,
+        about: Option<String>,
+        /// The account's only, as in [NewList].
+        privacy: Option<String>,
+    },
+    /// Deletes a playlist of the listener's; anything else is only taken out of the library.
+    Delete(BrowseItem),
     /// Library shows: it is read, and the account's part too when that is not from just now.
     Shown,
     /// Reads the account's library again.
@@ -139,12 +166,20 @@ pub enum Ask {
     /// To the top of its tab in Library, by its id or [Folder::pin].
     PinHere(String, bool),
     Hide(String, bool),
-    NewList(String),
+    NewList(NewList),
     /// A folder of this name with a playlist in it.
     NewFolder(String, String),
     /// A playlist into a folder, or out of every one.
     MoveTo(String, Option<String>),
     TakeApart(String),
+}
+
+/// A playlist to be made: in the account, or on this PC when no one is signed in.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct NewList {
+    pub name: String,
+    /// "PRIVATE", "UNLISTED" or "PUBLIC", in the account.
+    pub privacy: String,
 }
 
 /// What songs that were asked for are for.
@@ -181,6 +216,8 @@ pub struct State {
     pub radio: Option<Started>,
     /// What came of the last change, for the listener; its number grows.
     pub word: (u64, String),
+    /// How many of the asks this shows the result of, see [Pages::ask].
+    pub handled: u64,
 }
 
 impl State {
@@ -227,6 +264,8 @@ pub struct Collection {
     pub popular: HashSet<String>,
     /// "More by …": the albums and singles of an album's artist.
     pub more: Vec<BrowseItem>,
+    /// A song is in it more than once; it shows once.
+    pub twice: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -248,6 +287,7 @@ struct Shared {
     clock: Clock,
     state: Mutex<Arc<State>>,
     account: Mutex<Reader>,
+    writes: Mutex<writes::Writes>,
     /// Called after every change of the state.
     changed: Box<dyn Fn() + Send + Sync>,
 }
@@ -264,6 +304,7 @@ struct Reader {
 /// The pages' worker. Dropping it ends what it is doing.
 pub struct Pages {
     asks: UnboundedSender<Ask>,
+    asked: AtomicU64,
     shared: Arc<Shared>,
 }
 
@@ -274,8 +315,10 @@ impl Pages {
         clock: Clock,
         changed: impl Fn() + Send + Sync + 'static,
     ) -> std::io::Result<Pages> {
+        let (writes, jobs) = writes::Writes::new();
         let shared = Arc::new(Shared {
             db,
+            writes: Mutex::new(writes),
             music,
             clock,
             state: Mutex::default(),
@@ -289,14 +332,19 @@ impl Pages {
         let worker = shared.clone();
         std::thread::Builder::new()
             .name("pages".into())
-            .spawn(move || rt.block_on(run(&worker, inbox)))?;
-        Ok(Pages { asks, shared })
+            .spawn(move || rt.block_on(run(&worker, inbox, jobs)))?;
+        Ok(Pages {
+            asks,
+            asked: AtomicU64::new(0),
+            shared,
+        })
     }
 
-    /// Returns at once; what comes of it is in [Pages::state].
-    pub fn ask(&self, ask: Ask) {
+    /// Returns at once, with the ask's number; what comes of it is in [Pages::state], from [State::handled] on.
+    pub fn ask(&self, ask: Ask) -> u64 {
         // It is there as long as `self` is.
         let _ = self.asks.send(ask);
+        self.asked.fetch_add(1, Ordering::Relaxed) + 1
     }
 
     pub fn state(&self) -> Arc<State> {
@@ -308,8 +356,9 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-async fn run(shared: &Arc<Shared>, mut inbox: UnboundedReceiver<Ask>) {
+async fn run(shared: &Arc<Shared>, mut inbox: UnboundedReceiver<Ask>, jobs: writes::Jobs) {
     shared.read_library();
+    tokio::spawn(writes::run(shared.clone(), jobs));
     let mut radio: Option<tokio::task::JoinHandle<()>> = None;
     while let Some(ask) = inbox.recv().await {
         let me = shared.clone();
@@ -345,10 +394,29 @@ async fn run(shared: &Arc<Shared>, mut inbox: UnboundedReceiver<Ask>) {
             Ask::Save(place, on) => shared.save(&place, on),
             Ask::Star(place, on) => shared.star(&place, on),
             Ask::Pin(place, on) => shared.pin(&place, on),
-            Ask::AddTo(list, songs) => shared.add(&songs, |_, _| Ok(list)),
-            Ask::AddToNew(name, songs) => {
-                shared.add(&songs, |db, now| library::new_list(db, &name, now));
-            }
+            Ask::AddTo(list, songs) => match shared.signed_in() {
+                Some(music) if !is_own(&list) => shared.add_there(music, list, &songs),
+                _ => shared.add(&songs, |_, _| Ok(list)),
+            },
+            Ask::AddToNew(NewList { name, privacy }, songs) => match shared.signed_in() {
+                Some(music) => shared.new_there(music, &name, &privacy, &songs),
+                None => shared.add(&songs, |db, now| library::new_list(db, &name, now)),
+            },
+            Ask::Like(song, on) => shared.like(*song, on, true),
+            Ask::Dislike(song, on) => shared.dislike(*song, on),
+            Ask::Remove(place, song) => shared.remove(place, song),
+            Ask::Reorder {
+                place,
+                song,
+                before,
+            } => shared.reorder(place, song, before),
+            Ask::Describe {
+                place,
+                title,
+                about,
+                privacy,
+            } => shared.describe(place, title, about, privacy),
+            Ask::Delete(item) => shared.delete(item),
             Ask::Shown => {
                 shared.read_yours();
                 if let Some(music) = shared.begin_sync(false) {
@@ -388,9 +456,12 @@ async fn run(shared: &Arc<Shared>, mut inbox: UnboundedReceiver<Ask>) {
                     my_library::hide(db, &id, on, now).map(|()| true)
                 });
             }
-            Ask::NewList(name) => shared.arrange(Some("Playlist made"), |db, now| {
-                library::new_list(db, &name, now).map(|_| true)
-            }),
+            Ask::NewList(NewList { name, privacy }) => match shared.signed_in() {
+                Some(music) => shared.new_there(music, &name, &privacy, &[]),
+                None => shared.arrange(Some("Playlist made"), |db, now| {
+                    library::new_list(db, &name, now).map(|_| true)
+                }),
+            },
             Ask::NewFolder(name, list) => shared
                 .arrange(Some("Moved to a new folder"), |db, now| {
                     my_library::new_folder(db, &name, &list, now).map(|()| true)
@@ -410,6 +481,7 @@ async fn run(shared: &Arc<Shared>, mut inbox: UnboundedReceiver<Ask>) {
                 });
             }
         }
+        shared.change(|s| s.handled += 1);
     }
 }
 
@@ -428,10 +500,15 @@ async fn at_most<T>(
 async fn start_radio(me: Arc<Shared>, number: u64, from: Radio, source: queue::Source) {
     let music = (me.music)();
     let asked = music.radio(from.video.as_deref(), &from.list, from.params.as_deref());
-    let songs = within(asked).await.map_err(|e| {
+    let mut songs = within(asked).await.map_err(|e| {
         eprintln!("Prism: a radio didn't start: {e}");
         trouble(&e)
     });
+    if let Ok(songs) = &mut songs {
+        // The one that was asked for stays (`filterRadio`).
+        let disliked = me.state().library.disliked.clone();
+        songs.retain(|s| from.video.as_ref() == Some(&s.id) || !disliked.contains(&s.id));
+    }
     me.change(|s| {
         s.radio = Some(Started {
             number,
@@ -460,16 +537,15 @@ async fn gather(me: Arc<Shared>, number: u64, from: Vec<Place>, source: queue::S
             _ => Ok(Vec::new()),
         };
         match page {
-            Ok(page) => songs.extend(page),
+            Ok(page) => songs.extend(page.into_iter().filter(me.shows(place.id()))),
             Err(e) => {
                 eprintln!("Prism: some songs of a list didn't load: {e}");
                 why = Some(trouble(&e));
             }
         }
     }
-    let hide = me.hides_explicit();
     let mut ids = HashSet::new();
-    songs.retain(|s| !(hide && s.explicit) && ids.insert(s.id.clone()));
+    songs.retain(|s| ids.insert(s.id.clone()));
     let songs = match why {
         Some(why) if songs.is_empty() => Err(why),
         _ => Ok(songs),
@@ -492,11 +568,15 @@ async fn sync(me: Arc<Shared>, music: Arc<Music>) {
     let whole = LIST_LIMIT;
     let playlists = async {
         let read = at_most(whole, music.library_playlists()).await;
-        me.came(&music, Tab::Playlists, read, |a, all| a.playlists = all);
+        me.came(&music, Tab::Playlists, read, |a, all| {
+            a.playlists_came(all, me.now());
+        });
     };
     let albums = async {
         let read = at_most(whole, music.library_albums()).await;
-        me.came(&music, Tab::Albums, read, |a, all| a.albums = all);
+        me.came(&music, Tab::Albums, read, |a, all| {
+            a.albums_came(all, me.now());
+        });
     };
     let artists = async {
         let read = at_most(whole, music.library_artists()).await;
@@ -504,14 +584,22 @@ async fn sync(me: Arc<Shared>, music: Arc<Music>) {
     };
     let liked = async {
         let read = at_most(whole, music.liked_songs(MOST_LIKED)).await;
+        let mut settled = Settle::default();
         me.came(&music, Tab::Songs, read, |a, read| {
-            let before = std::mem::replace(&mut a.liked, read.songs);
-            if !read.complete {
-                // Only the start of them came: what was here after it is still liked, as far as is known.
-                let ids: HashSet<String> = a.liked.iter().map(|s| s.id.clone()).collect();
-                let rest = before.into_iter().filter(|s| !ids.contains(&s.id));
-                a.liked.extend(rest);
+            settled = a.likes_came(read, me.now());
+        });
+        for (id, on) in settled.resend {
+            me.send_like(music.clone(), id, on);
+        }
+        // `R.plurals.likes_not_on_youtube`.
+        me.say(match settled.given_up.len() {
+            0 => return,
+            1 => {
+                "YouTube Music didn't save 1 of your likes. It stays as you set it in Prism.".into()
             }
+            n => format!(
+                "YouTube Music didn't save {n} of your likes. They stay as you set them in Prism."
+            ),
         });
     };
     let uploads = async {
@@ -626,7 +714,6 @@ fn more_by(artist: ArtistPage, album: &str) -> Vec<BrowseItem> {
 /// The pages of a long playlist after its first (`LiveCollection`).
 async fn rest(me: Arc<Shared>, place: Place, token: String) {
     let music = (me.music)();
-    let hide = me.hides_explicit();
     let mut token = Some(token);
     let mut seen = HashSet::new();
     let mut empty = 0;
@@ -654,17 +741,13 @@ async fn rest(me: Arc<Shared>, place: Place, token: String) {
         };
         empty = if chunk.songs.is_empty() { empty + 1 } else { 0 };
         let mut count = MOST_SONGS;
+        let next = chunk.next.clone();
         me.edit(&place, |c| {
-            let mut ids: HashSet<String> = c.page.songs.iter().map(|s| s.id.clone()).collect();
-            let fresh = chunk.songs.into_iter();
-            let fresh = fresh.filter(|s| !(hide && s.explicit) && ids.insert(s.id.clone()));
-            c.page.songs.extend(fresh);
-            c.page.set_video_ids.extend(chunk.set_video_ids);
-            c.page.next = chunk.next.clone();
+            me.join(c, chunk);
             count = c.page.songs.len();
         });
         if count < MOST_SONGS && empty < 3 {
-            token = chunk.next;
+            token = next;
         }
     }
     me.edit(&place, |c| {
@@ -1024,20 +1107,53 @@ impl Shared {
         });
     }
 
-    fn collection(&self, mut page: CollectionPage) -> Page {
+    /// Which songs of an album or a playlist show. A mix is made for the listener: what isn't for them stays out of it,
+    /// where a list that someone put together stays whole (`filterDisliked`).
+    fn shows(&self, id: &str) -> impl Fn(&Song) -> bool + use<> {
         let hide = self.hides_explicit();
-        let mut ids = HashSet::new();
-        page.songs
-            .retain(|s| !(hide && s.explicit) && ids.insert(s.id.clone()));
-        Page::Collection(Arc::new(Collection {
-            paging: match page.next {
+        let disliked = is_mix(id).then(|| self.state().library.disliked.clone());
+        move |s| !(hide && s.explicit) && !disliked.as_ref().is_some_and(|ids| ids.contains(&s.id))
+    }
+
+    fn collection(&self, page: CollectionPage) -> Page {
+        Page::Collection(Arc::new(self.collected(page)))
+    }
+
+    /// The page with its songs that show, each once.
+    fn collected(&self, mut page: CollectionPage) -> Collection {
+        let first = PlaylistChunk {
+            songs: std::mem::take(&mut page.songs),
+            next: page.next.take(),
+            set_video_ids: Default::default(),
+        };
+        let mut all = Collection {
+            paging: match first.next {
                 Some(_) => Paging::Coming,
                 None => Paging::Idle,
             },
             popular: popular_tracks(&page.track_plays),
             more: Vec::new(),
+            twice: false,
             page,
-        }))
+        };
+        self.join(&mut all, first);
+        all
+    }
+
+    /// Puts a further part of a playlist behind what is here.
+    fn join(&self, c: &mut Collection, chunk: PlaylistChunk) {
+        let mut ids: HashSet<String> = c.page.songs.iter().map(|s| s.id.clone()).collect();
+        for song in chunk.songs.into_iter().filter(self.shows(&c.page.id)) {
+            match ids.insert(song.id.clone()) {
+                true => c.page.songs.push(song),
+                false => c.twice = true,
+            }
+        }
+        for (id, slot) in chunk.set_video_ids {
+            // Of a song that is in it twice, the first.
+            c.page.set_video_ids.entry(id).or_insert(slot);
+        }
+        c.page.next = chunk.next;
     }
 
     /// The token to go on from, once a page of `place` failed.
@@ -1056,28 +1172,6 @@ impl Shared {
 
     fn say(&self, word: String) {
         self.change(|s| s.word = (s.word.0 + 1, word));
-    }
-
-    fn save(&self, place: &Place, on: bool) {
-        if let Some(Page::Collection(c)) = self.state().page(place) {
-            let done = match on {
-                true => "Saved to your library",
-                false => "Removed from your library",
-            };
-            self.arrange(Some(done), |db, now| {
-                library::save(db, &c.page, on, now).map(|()| true)
-            });
-        }
-    }
-
-    fn star(&self, place: &Place, on: bool) {
-        if let Some(Page::Artist(a)) = self.state().page(place) {
-            let done = match on {
-                true => format!("Following {}", a.page.name),
-                false => format!("No longer following {}", a.page.name),
-            };
-            self.arrange(Some(&done), |db, now| library::star(db, &a.page, on, now));
-        }
     }
 
     fn pin(&self, place: &Place, on: bool) {
@@ -1110,10 +1204,7 @@ impl Shared {
         self.read_yours();
         if let Ok((id, Some(1..))) = &added {
             // Its page, if it is one of those kept.
-            let page = self.read("a playlist", |db| library::own_page(db, id));
-            if let Some(Page::Collection(new)) = page.map(|p| self.collection(p)) {
-                self.edit(&Place::Playlist(id.clone()), |c| *c = (*new).clone());
-            }
+            self.show_own(id);
         }
         let state = self.state();
         let name = |id: &str| {
@@ -1121,9 +1212,7 @@ impl Shared {
             list.map_or("the playlist", |l| l.title.as_str()).to_owned()
         };
         self.say(match added {
-            Ok((id, Some(0))) => format!("Already in {}", name(&id)),
-            Ok((id, Some(1))) => format!("Added to {}", name(&id)),
-            Ok((id, Some(n))) => format!("Added {n} songs to {}", name(&id)),
+            Ok((id, Some(n))) => writes::added(&name(&id), n, 0),
             Ok((_, None)) => "That playlist is no longer here.".into(),
             Err(e) => {
                 eprintln!("Prism: songs could not be added to a playlist: {e}");

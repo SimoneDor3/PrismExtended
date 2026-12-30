@@ -5,7 +5,8 @@ use crate::State;
 use crate::covers::LARGE;
 use crate::library::{COLUMNS, NO_LINK};
 use crate::pages::{
-    Act, BACK, FILTER, MORE, Menu, Open, Popup, SORT, didnt_load, gone, opens, scroll_key,
+    Act, BACK, FILTER, MORE, Menu, Open, PRIVACIES, Popup, SORT, didnt_load, gone, like_words,
+    opens, scroll_key,
 };
 use crate::player::time;
 use crate::screens::library::items_page;
@@ -20,13 +21,14 @@ use crate::theme::{Scheme, ToRune, ui};
 use prism_core::about::{CreditPart, split_credit};
 use prism_core::library::{LONGEST_NAME, is_mix, is_own};
 use prism_core::my_library::count_of;
-use prism_core::pages::{Artist, Collection, Page, Place};
+use prism_core::pages::{self, Artist, Collection, Page, Place};
 use prism_core::search::{Paging, Trouble};
+use prism_core::stream::is_video_id;
 use prism_core::ytm::model::{BrowseItem, CollectionKind, CollectionPage, Shelf, Song};
 use rune::tok::TextStyle;
 use rune::{
-    Align, Color, El, GrowthSpec, HasPopup, Icon, Key, PointerButton, ScrollSpec, Side, SurfaceFit,
-    Tx, col, el, icon, row, text, text_input,
+    Align, Color, Cursor, El, GrowthSpec, HasPopup, Icon, Key, Phase, PointerButton, ScrollSpec,
+    Side, SurfaceFit, Tx, col, el, icon, row, text, text_input,
 };
 use std::f32::consts::PI;
 
@@ -43,13 +45,22 @@ glyph!(STAR, "Star");
 glyph!(RADIO, "Radio");
 glyph!(ADD, "Add");
 glyph!(CHECK, "Check");
+glyph!(EDIT, "Edit");
+glyph!(HANDLE, "DragHandle");
+glyph!(HEART, "Heart");
+glyph!(HEART_FILLED, "Heart", crate::shell::solid_icon);
 
 /// An album's row; a playlist's, with its cover, is [ROW].
 const TRACK: f32 = 49.0;
+/// What a song that can be moved is held by, at the end of its row.
+const HELD: f32 = 40.0;
 const BANNER: f32 = 328.0;
 /// An artist's top songs before "Show all".
 const TOP_SHOWN: usize = 10;
 pub(crate) const WARN: u32 = 0xffd3a1;
+/// What can't be undone; white on it has 5.6:1.
+const DANGER: u32 = 0xc62f45;
+const EDIT_PAGE: &str = "page-edit";
 
 pub fn view(s: &State, scheme: &Scheme, dest: Dest, window: f32) -> El {
     let look = Look(scheme);
@@ -220,6 +231,8 @@ pub(crate) struct Track<'a> {
     /// One of the album's most played.
     pub popular: bool,
     pub height: f32,
+    /// Its row on the page, where it can be moved.
+    pub moves: Option<usize>,
 }
 
 pub(crate) fn track(
@@ -299,8 +312,8 @@ pub(crate) fn track(
             ),
         )
         .children(t.popular.then(|| icon(&STAR, 14.0).color(look.quiet())))
-        // Room for the ⋯, which stands over it.
-        .child(el().w(30.0))
+        // Room for the heart and the ⋯, which stand over it.
+        .child(el().w(66.0))
         .child(
             text(length.unwrap_or_default())
                 .font(figures(14.0))
@@ -314,36 +327,95 @@ pub(crate) fn track(
             press(s, tx);
         }
     });
+    let play = match t.moves {
+        Some(i) => play
+            .mr(HELD)
+            .description_static("Alt with an arrow moves it")
+            .on_key(move |s: &mut State, ev, tx| s.move_key(i, ev, tx)),
+        None => play,
+    };
+    let held = t.moves.is_some() && s.pages.grab.as_ref().is_some_and(|(id, _)| *id == song.id);
+    let edge = if t.moves.is_some() { HELD } else { 0.0 };
+    let beside = |key: String, label: String| {
+        button(key, label)
+            .focusable(false)
+            .size(36.0, 36.0)
+            .radius(ui::PILL)
+            .hover_fill(look.soft(0.1))
+    };
+    let above = (t.height - 36.0) / 2.0;
     let menu = Menu::Song(Box::new(song.clone()));
     let (by_press, anchor, back) = (menu.clone(), more.clone(), key.clone());
-    row()
+    let liked = s.pages.liked(song);
+    let heart = is_video_id(&song.id).then(|| {
+        let song = song.clone();
+        // On a page, a liked song shows that it is; Library's list has nothing but those.
+        let shows = liked && s.pages.top().is_some();
+        let label = format!("{}: {}", like_words(liked), song.title);
+        beside(format!("{}-like-{}", t.tag, song.id), label)
+            .pin(None, Some(above), Some(90.0 + edge), None)
+            .group_opacity(if shows { 1.0 } else { 0.0 }, 1.0)
+            .child(heart_icon(liked, 18.0))
+            .on_press(move |s: &mut State| s.like(song.clone(), !liked))
+    });
+    let handle = t.moves.map(|_| {
+        let id = song.id.clone();
+        el().key(format!("{}-drag-{}", t.tag, song.id))
+            .size(HELD, t.height)
+            .center()
+            .a11y_hidden()
+            .pin(None, Some(0.0), Some(0.0), None)
+            .cursor(if held { Cursor::Grabbing } else { Cursor::Grab })
+            .group_opacity(0.0, 0.8)
+            .child(icon(&HANDLE, 20.0))
+            .on_drag(move |s: &mut State, d, _| match d.phase {
+                Phase::Down | Phase::Move => s.pages.grab = Some((id.clone(), d.dy)),
+                Phase::Up if d.cancelled() => s.pages.grab = None,
+                Phase::Up => s.drop_song(),
+            })
+    });
+    let line = row()
         .key(format!("{}-row-{}", t.tag, song.id))
         .hover_group()
         .w_full()
         .h(t.height)
-        .radius(14.0)
-        .hover_fill(look.soft(0.06))
+        .radius(14.0);
+    let line = match t.moves {
+        // Opaque: it passes over the others.
+        Some(i) if held => line
+            .offset(0.0, s.pages.aside(i))
+            .offset_motion(rune::Anim::INSTANT)
+            .raise()
+            .fill(look.0.surface_container_highest.to_rune()),
+        Some(i) => line
+            .offset(0.0, s.pages.aside(i))
+            .hover_fill(look.soft(0.06)),
+        None => line.hover_fill(look.soft(0.06)),
+    };
+    line
         // The Menu key too, while the song has the focus: so the ⋯ is not one more stop for Tab.
         .on_secondary_press({
             let (anchor, back) = (anchor.clone(), back.clone());
             move |s: &mut State, _, _| s.open_menu(menu.clone(), anchor.clone(), back.clone())
         })
         .child(play)
+        .children(heart)
+        .children(handle)
         .child(
-            button(more, format!("More for {}", song.title))
-                .focusable(false)
+            beside(more, format!("More for {}", song.title))
                 .has_popup(HasPopup::Menu)
                 .expanded(is_open(s, &by_press))
-                .size(36.0, 36.0)
-                .pin(None, Some((t.height - 36.0) / 2.0), Some(54.0), None)
-                .radius(ui::PILL)
-                .hover_fill(look.soft(0.1))
+                .pin(None, Some(above), Some(54.0 + edge), None)
                 .group_opacity(0.0, 1.0)
                 .child(icon(&MORE_ICON, 18.0))
                 .on_press(move |s: &mut State| {
                     s.open_menu(by_press.clone(), anchor.clone(), back.clone());
                 }),
         )
+}
+
+pub(crate) fn heart_icon(liked: bool, size: f32) -> El {
+    icon(if liked { &HEART_FILLED } else { &HEART }, size)
 }
 
 /// A row of albums, artists or playlists, each with its page.
@@ -425,7 +497,8 @@ fn collection(s: &State, look: &Look, open: &Open, c: &Collection, window: f32) 
         .role("switch")
         .checked(pinned)
         .on_press(State::pin_page);
-    let add = is_own(&c.page.id) && !c.page.songs.is_empty();
+    let owned = s.pages.owned().is_some();
+    let add = owned && !c.page.songs.is_empty();
     let add = add.then(|| {
         round(look, "page-add", "Add songs", &ADD, false).on_press_tx(State::type_a_search)
     });
@@ -472,6 +545,7 @@ fn front(s: &State, look: &Look, c: &Collection, width: f32) -> El {
         Some(p) => cover.pixels(&p),
         None => cover,
     };
+    let owned = s.pages.owned().is_some();
     let empty = s.pages.rows() == 0;
     let main = |e: El| {
         e.aria_disabled(empty)
@@ -514,8 +588,14 @@ fn front(s: &State, look: &Look, c: &Collection, width: f32) -> El {
                     action(look, "page-shuffle", "Shuffle", &SHUFFLE, false)
                         .on_press(|s: &mut State| s.play_rows(0, true)),
                 ))
-                // A mix is made anew each time, and Prism's own playlists are in the library.
-                .children((s.pages.pins() && !is_own(&page.id) && !is_mix(&page.id)).then(save)),
+                .children(owned.then(|| {
+                    round(look, EDIT_PAGE, "Edit details", &EDIT, false)
+                        .has_popup(HasPopup::Dialog)
+                        .expanded(is_open(s, &Menu::Edit))
+                        .on_press(|s: &mut State| s.edit_page(EDIT_PAGE.into(), EDIT_PAGE.into()))
+                }))
+                // A mix is made anew each time, and the listener's own playlists are in the library.
+                .children((s.pages.pins() && !owned && !is_mix(&page.id)).then(save)),
         )
 }
 
@@ -741,7 +821,7 @@ fn song_list(s: &State, look: &Look, open: &Open, c: &Collection) -> El {
                     .child(text("Add songs").font(style(16.0, 500.0, 20.0))),
             )
             .on_press_tx(State::type_a_search);
-        let own = is_own(&c.page.id);
+        let own = s.pages.owned().is_some();
         return message(look, "Nothing here yet.".into())
             .mt(52.0)
             .children(own.then_some(add));
@@ -803,6 +883,7 @@ fn song_list(s: &State, look: &Look, open: &Open, c: &Collection) -> El {
                     art: !album,
                     popular,
                     height,
+                    moves: s.pages.movable().then_some(i),
                 };
                 track(s, &look, t, move |s, _| s.play_rows(i, false))
             },
@@ -1100,6 +1181,7 @@ fn top_songs(s: &State, look: &Look, a: &Artist, all: bool, window: f32) -> El {
             art: true,
             popular: false,
             height: ROW,
+            moves: None,
         };
         track(s, look, t, move |s, _| s.play_top(i))
     };
@@ -1221,7 +1303,17 @@ pub fn popup(s: &State, scheme: &Scheme) -> Option<El> {
     let dialog = match &p.menu {
         Menu::Lists(songs) => Some((picker(s, &look, songs.len()), "Add to playlist")),
         Menu::Folders(_) => Some((folders(s, &look), "Move to a folder")),
-        Menu::NewList => Some((typed(&look, p, &NEW_LIST), NEW_LIST.title)),
+        Menu::NewList => {
+            // Only the account's have anyone else who could open them.
+            let theirs = s.pages.now.yours.signed_in;
+            let who = theirs.then(|| who_opens(&look, p));
+            Some((typed(&look, p, &NEW_LIST).children(who), NEW_LIST.title))
+        }
+        Menu::Edit => Some((details(s, &look, p), "Edit playlist")),
+        Menu::Delete(item) => {
+            let e = delete_question(&look, item).description(delete_words(item));
+            Some((e, "Delete playlist?"))
+        }
         Menu::Link => Some((typed(&look, p, &OPEN_LINK), OPEN_LINK.title)),
         _ => None,
     };
@@ -1289,7 +1381,7 @@ fn menu_line(look: &Look, key: String, label: &str) -> El {
         .focus_highlight(look.soft(0.1))
 }
 
-/// Prism's playlists, and a new one.
+/// The listener's playlists, and a new one.
 fn picker(s: &State, look: &Look, count: usize) -> El {
     let Some(p) = &s.pages.popup else {
         return el();
@@ -1299,16 +1391,20 @@ fn picker(s: &State, look: &Look, count: usize) -> El {
         n => format!("Add {n} songs to playlist"),
     };
     let new = name_box(look, p, &NAME_AND_ADD);
-    let lists = s.pages.now.library.lists.iter().map(|l| {
-        let id = l.id.clone();
-        let songs = count_of(l.songs, "song");
-        menu_line(look, format!("list-{id}"), &format!("{}, {songs}", l.title))
+    let lists = s.pages.takes_songs().into_iter().map(|(id, title, songs)| {
+        let id = id.to_owned();
+        menu_line(look, format!("list-{id}"), &format!("{title}, {songs}"))
             .role("button")
             .h(50.0)
             .on_press(move |s: &mut State| s.add_to(Some(id.clone())))
-            .child(two_lines(look, &l.title, 15.0, 18.0, songs))
+            .child(two_lines(look, title, 15.0, 18.0, songs))
     });
-    dialog(title).child(new).child(choices(lists))
+    // Asked once there is a name: most songs go to a playlist that is there.
+    let making = s.pages.now.yours.signed_in && !p.name.text.trim().is_empty();
+    dialog(title)
+        .child(new)
+        .children(making.then(|| who_opens(look, p)))
+        .child(choices(lists))
 }
 
 /// The folders, and a new one.
@@ -1344,6 +1440,147 @@ fn typed(look: &Look, p: &Popup, what: &Typing) -> El {
     dialog(what.title.into())
         .child(name_box(look, p, what))
         .children(wrong)
+}
+
+/// Who can open a playlist of the account's: one of three.
+fn who_opens(look: &Look, p: &Popup) -> El {
+    let choice = |(value, label, under): (&'static str, &'static str, &'static str)| {
+        let on = p.privacy == value;
+        menu_line(
+            look,
+            format!("privacy-{value}"),
+            &format!("{label}, {under}"),
+        )
+        .role("radio")
+        .checked(on)
+        .h(50.0)
+        .on_press(move |s: &mut State| {
+            if let Some(p) = &mut s.pages.popup {
+                p.privacy = value;
+            }
+        })
+        .child(two_lines(look, label, 15.0, 18.0, under.into()))
+        .children(on.then(|| icon(&CHECK, 18.0)))
+    };
+    col()
+        .key("privacy")
+        .role("radiogroup")
+        .label("Who can open it")
+        .w_full()
+        .children(PRIVACIES.map(choice))
+}
+
+/// A playlist's name, description and, in the account, who can open it (`PlaylistDetailsDialog`).
+fn details(s: &State, look: &Look, p: &Popup) -> El {
+    let of = |name| style(if name { 15.0 } else { 14.0 }, 400.0, 20.0);
+    let input = |edit, key: &'static str, label: &'static str, longest: usize| {
+        text_input(edit, of(true))
+            .key(key)
+            .label(label)
+            .placeholder(label, look.quiet())
+            .max_len(longest)
+            .grow(1.0)
+            .min_w(0.0)
+    };
+    let boxed = |input: El| {
+        row()
+            .w_full()
+            .mb(8.0)
+            .px(14.0)
+            .py(12.0)
+            .radius(14.0)
+            .fill(look.soft(0.06))
+            .focus_within_ring(2.0, 0.0, look.0.primary.to_rune())
+            .child(input)
+    };
+    let theirs = s.pages.owned().is_some_and(|page| !is_own(&page.id));
+    let longest = if theirs {
+        pages::LONGEST_NAME
+    } else {
+        LONGEST_NAME
+    };
+    let name = input(&p.name, "details-name", "Name", longest)
+        .single_line()
+        .on_edit(|s: &mut State| match &mut s.pages.popup {
+            Some(p) => &mut p.name,
+            None => &mut s.search.edit,
+        })
+        .on_submit(|s: &mut State, _| s.save_details());
+    let about = input(
+        &p.about,
+        "details-about",
+        "Description",
+        pages::LONGEST_ABOUT,
+    )
+    .h(80.0)
+    .on_edit(|s: &mut State| match &mut s.pages.popup {
+        Some(p) => &mut p.about,
+        None => &mut s.search.edit,
+    });
+    dialog("Edit playlist".into())
+        .child(boxed(name))
+        .child(boxed(about))
+        .children(theirs.then(|| who_opens(look, p)))
+        .child(answers(
+            look,
+            answer("popup-save", "Save", 0xffffff, 0x000000)
+                .on_press(|s: &mut State| s.save_details()),
+        ))
+}
+
+fn delete_words(item: &BrowseItem) -> String {
+    let name = item.title();
+    match is_own(item.id()) {
+        true => {
+            format!("“{name}” will be deleted from this PC. The songs in it stay where they are.")
+        }
+        false => format!("“{name}” will be deleted from your YouTube Music account."),
+    }
+}
+
+fn delete_question(look: &Look, item: &BrowseItem) -> El {
+    dialog("Delete playlist?".into())
+        .child(
+            text(delete_words(item))
+                .key("popup-words")
+                .font(style(14.0, 400.0, 20.0))
+                .color(look.quiet())
+                .wrap()
+                .px(12.0)
+                .pb(6.0),
+        )
+        .child(answers(
+            look,
+            answer("popup-delete", "Delete", DANGER, 0xffffff).on_press_tx(State::delete_it),
+        ))
+}
+
+/// The foot of a dialog: Cancel, and what it asks about.
+fn answers(look: &Look, main: El) -> El {
+    let cancel = aside(look, "popup-cancel".into(), "Cancel", "Cancel".into());
+    row()
+        .w_full()
+        .pt(8.0)
+        .pb(4.0)
+        .px(6.0)
+        .gap(8.0)
+        .items_center()
+        .justify_end()
+        .child(cancel.on_press(|s: &mut State| s.pages.popup = None))
+        .child(main)
+}
+
+fn answer(key: &str, label: &str, fill: u32, ink: u32) -> El {
+    button(key, label)
+        .h(38.0)
+        .px(20.0)
+        .radius(ui::PILL)
+        .fill(rgb(fill))
+        .child(
+            text(label.to_owned())
+                .font(style(14.0, 500.0, 18.0))
+                .color(rgb(ink)),
+        )
 }
 
 fn dialog(title: String) -> El {

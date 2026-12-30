@@ -1,0 +1,4 @@
+details-about
+popup-cancel
+popup-save
+details-name

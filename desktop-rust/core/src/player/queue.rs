@@ -5,6 +5,7 @@
 
 use crate::ytm::model::{Page, Song};
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 /// A radio's batch, and the most songs by one artist in it (`RadioTopUp.kt`).
 const BATCH: usize = 25;
@@ -84,6 +85,8 @@ pub struct Queue {
     pub(crate) resume: bool,
     /// The row last taken out by the listener, for Undo.
     removed: Option<Removed>,
+    /// The ids of the songs that aren't for the listener.
+    disliked: Arc<HashSet<String>>,
 }
 
 /// A row that was taken out, and where it was (`PlayerConnection.removeForUndo`).
@@ -116,6 +119,7 @@ impl Default for Queue {
             started: 0,
             resume: false,
             removed: None,
+            disliked: Arc::default(),
         }
     }
 }
@@ -164,6 +168,33 @@ impl Queue {
         self.step(true).map(|i| &self.items[i])
     }
 
+    /// What follows when this song ends by itself: a song that isn't for the listener is passed over, unless nothing
+    /// comes after it (`PlayerConnection`'s automatic transitions).
+    fn follows(&self) -> Option<usize> {
+        let not_for_them = |i: usize| self.disliked.contains(&self.items[i].song.id);
+        let mut at = self.step(true)?;
+        for _ in 0..self.items.len() {
+            if !not_for_them(at) {
+                break;
+            }
+            let Some(next) = self.step_from(at, true) else {
+                break;
+            };
+            at = next;
+        }
+        Some(at)
+    }
+
+    /// The song to have ready.
+    pub(crate) fn follower(&self) -> Option<&Item> {
+        self.follows().map(|i| &self.items[i])
+    }
+
+    /// The songs that aren't for the listener, from now on.
+    pub fn set_disliked(&mut self, ids: Arc<HashSet<String>>) {
+        self.disliked = ids;
+    }
+
     fn play_order(&self) -> Vec<usize> {
         match &self.order {
             Some(order) => order.clone(),
@@ -180,8 +211,12 @@ impl Queue {
     /// The song after or before the playing one: round the end on repeat all. Repeat one counts as off here, as the
     /// player's own Next and Previous do.
     fn step(&self, forward: bool) -> Option<usize> {
+        self.step_from(self.current, forward)
+    }
+
+    fn step_from(&self, from: usize, forward: bool) -> Option<usize> {
         let order = self.play_order();
-        let at = place(&order, self.current)?;
+        let at = place(&order, from)?;
         let next = if forward {
             order.get(at + 1)
         } else {
@@ -336,7 +371,7 @@ impl Queue {
     pub fn ended(&mut self) -> bool {
         let next = match self.repeat {
             Repeat::One => (!self.is_empty()).then_some(self.current),
-            _ => self.step(true),
+            _ => self.follows(),
         };
         if let Some(i) = next {
             self.go(i, false);
@@ -642,7 +677,9 @@ impl Queue {
     pub(crate) fn add_radio(&mut self, page: Page<Song>) {
         self.token = page.next;
         let here: HashSet<&str> = self.items.iter().map(|i| i.song.id.as_str()).collect();
-        let mut songs = varied(page.items);
+        let mut songs = page.items;
+        songs.retain(|s| !self.disliked.contains(&s.id));
+        let mut songs = varied(songs);
         songs.retain(|s| !here.contains(s.id.as_str()));
         self.insert(self.items.len(), songs, By::Radio);
     }

@@ -516,7 +516,7 @@ impl<A: Audio> Running<A> {
 
     /// Looks up the song after this one, once this one is heard.
     fn prepare(&mut self) {
-        let Some(next) = self.state.queue.coming().map(|i| &i.song.id) else {
+        let Some(next) = self.state.queue.follower().map(|i| &i.song.id) else {
             return;
         };
         if self.preparing.as_ref().is_some_and(|(id, _)| id == next) {

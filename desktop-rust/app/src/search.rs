@@ -9,7 +9,7 @@ use crate::player::{self, Start};
 use crate::shell::Dest;
 use crate::{Screen, State};
 use prism_core::player::queue::{Kind, Source};
-use prism_core::search::{Ask, Found, LONGEST, Results, Trouble, is_video};
+use prism_core::search::{Ask, Found, LONGEST, Results, is_video};
 use prism_core::ytm::model::{BrowseItem, Song};
 use prism_core::ytm::req::SearchFilter;
 use rune::{Key, KeyEvent, LiveRegion, TextEdit, Tx};
@@ -130,7 +130,7 @@ impl Search {
     fn outcome(&self) -> Option<String> {
         let query = &self.asked.as_ref()?.query;
         Some(match &self.results()?.found {
-            Found::Failed(t) => match reason(*t) {
+            Found::Failed(t) => match t.reason() {
                 Some(why) => format!("{FAILED} {why}"),
                 None => FAILED.into(),
             },
@@ -145,17 +145,6 @@ impl Search {
 }
 
 pub const FAILED: &str = "Search didn't load.";
-
-/// What the listener can know about a search that didn't load.
-pub fn reason(t: Trouble) -> Option<&'static str> {
-    match t {
-        Trouble::Offline => Some("There is no network connection."),
-        Trouble::Refused => {
-            Some("YouTube Music is turning away requests from this network for now.")
-        }
-        Trouble::Other => None,
-    }
-}
 
 pub fn nothing(query: &str) -> String {
     format!("Nothing found for “{query}”.\nCheck the spelling or try fewer words.")

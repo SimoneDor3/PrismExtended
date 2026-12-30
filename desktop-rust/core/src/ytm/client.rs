@@ -210,8 +210,9 @@ pub struct InnerTube {
     session: Option<Session>,
     locale: Locale,
     /// Set when YouTube refused a request as "invalid argument" and its plain version went through: from then on
-    /// requests leave out the brand-account delegation, the visitor id and the locale. One flag shared by requests
-    /// running at once, as Android's `plainContext` (`InnerTube.kt:211`).
+    /// requests leave out the visitor id and the locale. One flag shared by requests running at once, as Android's
+    /// `plainContext` (`InnerTube.kt:211`). Unlike Android the brand account stays: without it the request would act as
+    /// the main account, and a change would land there (D-020).
     plain: AtomicBool,
     fetched: OnceCell<Fetched>,
     refreshed: RwLock<Refreshed>,
@@ -308,10 +309,7 @@ impl InnerTube {
             put("visitorData", &visitor);
         }
         let mut user = Map::new();
-        if !anonymous
-            && !plain
-            && let Some(brand) = self.on_behalf_of_user()
-        {
+        if !anonymous && let Some(brand) = self.on_behalf_of_user() {
             user.insert("onBehalfOfUser".into(), Value::String(brand));
         }
         let mut context = Map::new();

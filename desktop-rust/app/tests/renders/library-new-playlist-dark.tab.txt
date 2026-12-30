@@ -1,0 +1,5 @@
+new-list
+privacy-PRIVATE
+privacy-UNLISTED
+privacy-PUBLIC
+new-list-name

@@ -14,7 +14,6 @@ use crate::screens::player::{button, rgb, spectrum, style};
 use crate::screens::search::{
     CARD_GAP, EDGE, Look, chip, chip_shape, chip_text, inside, message, picture, two_lines, under,
 };
-use crate::search::reason;
 use crate::shell::{self, Dest, glyph};
 use crate::theme::{Scheme, ToRune, TypeRole, type_style, ui};
 use prism_core::library::is_own;
@@ -431,7 +430,7 @@ fn unread(s: &State) -> Option<Trouble> {
 fn trouble(s: &State, look: &Look) -> El {
     let tab = s.library.tab;
     let what = tab.label().to_lowercase();
-    let why = unread(s).and_then(reason);
+    let why = unread(s).and_then(Trouble::reason);
     let why = why.map_or(String::new(), |why| format!("{why} "));
     let said = format!("Your YouTube Music {what} didn't load. {why}Try again.");
     row().w_full().pt(8.0).pb(8.0).child(
@@ -467,6 +466,7 @@ fn tile_at(s: &State, i: usize) -> Option<Tile> {
 /// Its title and the line under it.
 fn words(yours: &Yours, tile: &Tile) -> (String, String) {
     match tile {
+        Tile::New if yours.signed_in => ("New playlist".into(), "On YouTube Music".into()),
         Tile::New => ("New playlist".into(), "Kept here, synced".into()),
         Tile::Uploads => ("Uploads".into(), "YouTube Music".into()),
         Tile::Folder(f) => {
@@ -655,6 +655,7 @@ fn song_row<'a>(tag: &'a str, song: &'a prism_core::ytm::model::Song) -> Track<'
         art: true,
         popular: false,
         height: ROW,
+        moves: None,
     }
 }
 

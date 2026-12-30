@@ -3,7 +3,7 @@
 
 use prism_core::about::split_credit;
 use prism_core::db::Db;
-use prism_core::pages::{Ask, Page, Pages, Place, Radio, State};
+use prism_core::pages::{Ask, NewList, Page, Pages, Place, Radio, State};
 use prism_core::player::queue::{Kind, Source};
 use prism_core::search::{Paging, Trouble};
 use prism_core::ytm::model::{BrowseItem, Song, newest_first, popular_tracks};
@@ -63,6 +63,13 @@ fn made_up() -> impl Fn(&Asked) -> (u16, String) + Send + Sync + 'static {
     move |a| match all["answers"].get(&a.text) {
         Some(page) => (200, page.to_string()),
         None => (404, "{}".into()),
+    }
+}
+
+fn new(name: &str) -> NewList {
+    NewList {
+        name: name.into(),
+        privacy: String::new(),
     }
 }
 
@@ -145,7 +152,7 @@ fn f004_ac004_a_slow_page_holds_nothing_up_and_comes_once() {
     assert!(begun.elapsed() < Duration::from_millis(100));
     when(&p, "waiting", |s| s.page(&list()) == Some(&Page::Coming));
     // What is on this PC goes on meanwhile.
-    p.ask(Ask::AddToNew("Mine".into(), Vec::new()));
+    p.ask(Ask::AddToNew(new("Mine"), Vec::new()));
     when(&p, "a new playlist", |s| s.library.lists.len() == 1);
     assert_eq!(p.state().page(&list()), Some(&Page::Coming));
     go.send(()).unwrap();
@@ -153,7 +160,7 @@ fn f004_ac004_a_slow_page_holds_nothing_up_and_comes_once() {
     assert_eq!(songs(&s), (vec!["a", "b"], Paging::Idle));
     // Here already: not asked for again.
     p.ask(Ask::Open(list()));
-    p.ask(Ask::AddToNew("Other".into(), Vec::new()));
+    p.ask(Ask::AddToNew(new("Other"), Vec::new()));
     when(&p, "another playlist", |s| s.library.lists.len() == 2);
     assert_eq!(seen.lock().unwrap().len(), 1);
 }
@@ -313,7 +320,7 @@ fn f004_ac003_changes_show_and_are_said() {
     let mut song = album.page.songs[0].clone();
     song.id = "aaaaaaaaaaa".into();
     let s = say(
-        Ask::AddToNew("Drive".into(), vec![song.clone()]),
+        Ask::AddToNew(new("Drive"), vec![song.clone()]),
         "Added to Drive",
     );
     let id = s.library.lists[0].id.clone();

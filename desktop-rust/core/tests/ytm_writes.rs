@@ -380,21 +380,28 @@ fn last_slot(seen: &Seen) -> Value {
 }
 
 #[tokio::test]
-async fn f003_ac005_a_slot_out_of_date_is_read_again() {
-    let (m, seen) = with_slots(&[(B, "S1"), (A, "NEW")], "NEW");
+async fn f003_ac005_a_copy_already_gone_never_takes_the_other_one_out() {
     let old = Some("OLD");
-    m.remove_from_playlist("PLmine", A, old).await.unwrap();
-    assert_eq!(last_slot(&seen), "NEW");
     // No longer in the playlist: done.
     let (m, seen) = with_slots(&[(B, "S1")], "");
     m.remove_from_playlist("PLmine", A, old).await.unwrap();
     assert_eq!(last_slot(&seen), "OLD");
-    // The slot is right, of the second copy, or the row doesn't say its own: YouTube's refusal stands.
-    for rows in [&[(A, "S1"), (A, "OLD")][..], &[(A, "")]] {
+    // Another copy is there, the slot is right, or the row doesn't say its own: YouTube's refusal stands, and nothing
+    // else is asked for.
+    for rows in [
+        &[(B, "S1"), (A, "NEW")][..],
+        &[(A, "S1"), (A, "OLD")],
+        &[(A, "")],
+    ] {
         let (m, seen) = with_slots(rows, "S1");
         let e = m.remove_from_playlist("PLmine", A, old).await.unwrap_err();
         assert!(matches!(e, YtError::Http { status: 400, .. }), "{e}");
         assert_eq!(last_slot(&seen), "OLD");
+        assert!(
+            edits(&seen)
+                .iter()
+                .all(|b| b["actions"][0]["setVideoId"] == "OLD")
+        );
     }
 }
 

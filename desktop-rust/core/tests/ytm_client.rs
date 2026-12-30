@@ -181,7 +181,10 @@ async fn s0_4_a_400_is_retried_once_with_a_plain_context() {
     let (first, second) = (posts[0].json(), posts[1].json());
     assert_eq!(first["context"]["user"]["onBehalfOfUser"], "BRAND");
     assert_eq!(first["context"]["client"]["visitorData"], "VISITOR");
-    assert!(second["context"]["user"].get("onBehalfOfUser").is_none());
+    assert_eq!(
+        second["context"]["user"]["onBehalfOfUser"], "BRAND",
+        "never as the main account instead (D-020)"
+    );
     assert!(second["context"]["client"].get("visitorData").is_none());
     assert!(
         posts[1].header("x-goog-visitor-id").is_none(),
@@ -207,9 +210,9 @@ async fn s0_4_a_plain_context_stays_after_the_retry_worked() {
     for (n, p) in [("retry", &retry), ("later call", &later)] {
         assert_eq!(p["context"]["client"]["hl"], "en", "{n}: plain hl");
         assert_eq!(p["context"]["client"]["gl"], "US", "{n}: plain gl");
-        assert!(
-            p["context"]["user"].get("onBehalfOfUser").is_none(),
-            "{n}: no onBehalfOfUser"
+        assert_eq!(
+            p["context"]["user"]["onBehalfOfUser"], "BRAND",
+            "{n}: brand"
         );
         assert!(
             p["context"]["client"].get("visitorData").is_none(),
@@ -244,8 +247,8 @@ async fn s0_4_two_400s_give_the_first_error_and_clear_the_plain_flag() {
     let posts = s.posts();
     assert_eq!(posts.len(), 3);
     assert_eq!(
-        posts[2].json()["context"]["user"]["onBehalfOfUser"],
-        "BRAND",
+        posts[2].json()["context"]["client"]["visitorData"],
+        "VISITOR",
         "after a failed retry the next call goes out with the context that is not plain"
     );
 }

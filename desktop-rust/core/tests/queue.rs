@@ -448,3 +448,37 @@ fn f004_ac003_the_rest_of_a_shuffled_list_plays_once_and_after_the_playing_song(
     );
     assert!(q.played().is_empty());
 }
+
+#[test]
+fn f003_ac003_a_song_that_is_not_for_the_listener_is_passed_over_only_when_it_starts_by_itself() {
+    let not = |ids: &str| {
+        let ids = ids.chars().map(|c| c.to_string());
+        std::sync::Arc::new(ids.collect::<std::collections::HashSet<_>>())
+    };
+    let mut q = queue("abcde", 0);
+    q.set_disliked(not("bcx"));
+    assert!(q.ended());
+    assert_eq!(look(&q), "abc[d]e");
+    // The Next button and a tap play it.
+    let mut q = queue("abc", 0);
+    q.set_disliked(not("b"));
+    q.next();
+    assert_eq!(look(&q), "a[b]c");
+    q.skip_to(key(&q, "b"));
+    assert_eq!(look(&q), "a[b]c");
+    // Nothing comes after it: it plays.
+    let mut q = queue("ab", 0);
+    q.set_disliked(not("ab"));
+    assert!(q.ended());
+    assert_eq!(look(&q), "a[b]");
+    // Round and round, with nothing else in the list, it still ends somewhere.
+    q.cycle_repeat();
+    assert!(q.ended());
+    // The one playing again and again was chosen.
+    let mut q = queue("ab", 0);
+    q.set_disliked(not("a"));
+    q.cycle_repeat();
+    q.cycle_repeat();
+    assert!(q.ended());
+    assert_eq!(look(&q), "[a]b");
+}

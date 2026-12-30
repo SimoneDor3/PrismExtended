@@ -1,13 +1,13 @@
 //! What the Library page does, without drawing it (`design/library.md`): its tabs, what a press on a tile does, the
 //! listener's own order, and what the options change.
 
-use crate::pages::Menu;
+use crate::pages::{Ahead, Menu};
 use crate::player::{self, Start};
 use crate::shell::Dest;
 use crate::{Choice, Screen, State};
 use prism_core::library::{is_mix, plain};
 use prism_core::my_library::{Folder, SETTINGS_STORE, Tab, Tile, Yours, linked_list};
-use prism_core::pages::{Ask, How, Place, Radio};
+use prism_core::pages::{Ask, How, NewList, Place, Radio};
 use prism_core::player::queue::{Kind, Source};
 use prism_core::sync::merge::Typed;
 use prism_core::ytm::model::{BrowseItem, Song};
@@ -118,12 +118,18 @@ impl Library {
 
     /// How far row `i` stands aside for the held one, or has been carried itself.
     pub fn aside(&self, i: usize, yours: &Yours) -> f32 {
-        match (self.landing(yours), self.grab) {
-            (Some((from, _)), Some(grab)) if i == from => grab.dy,
-            (Some((from, to)), _) if from < i && i <= to => -ROW,
-            (Some((from, to)), _) if to <= i && i < from => ROW,
-            _ => 0.0,
-        }
+        let landing = self.landing(yours);
+        landing.map_or(0.0, |landing| stands_aside(i, landing, self.grab))
+    }
+}
+
+/// How far row `i` stands from its place while row `from` is held over `to`.
+pub(crate) fn stands_aside(i: usize, (from, to): (usize, usize), grab: Option<Grab>) -> f32 {
+    match grab {
+        Some(grab) if i == from => grab.dy,
+        _ if from < i && i <= to => -ROW,
+        _ if to <= i && i < from => ROW,
+        _ => 0.0,
     }
 }
 
@@ -175,7 +181,9 @@ impl State {
     pub(crate) fn sync_again(&mut self, tx: &mut Tx) {
         match self.library.tab {
             Tab::History => self.show_history(true),
-            _ => self.port.pages(Ask::Sync),
+            _ => {
+                self.port.pages(Ask::Sync);
+            }
         }
         tx.announce("Loading…", LiveRegion::Polite);
     }
@@ -233,12 +241,10 @@ impl State {
     }
 
     pub(crate) fn keep(&mut self, key: &str, value: Typed) {
-        // At once: the next one may change the same value, before the core has answered.
-        let now = Arc::make_mut(&mut self.pages.now);
-        Arc::make_mut(&mut now.yours).set(key, value.clone());
+        let ask = Ask::Keep(SETTINGS_STORE, key.into(), value.clone());
+        let ask = self.port.pages(ask);
+        self.pages.go_ahead(ask, Ahead::Keep(key.into(), value));
         self.library.arrange(&self.pages.now);
-        self.port
-            .pages(Ask::Keep(SETTINGS_STORE, key.into(), value));
     }
 
     pub(crate) fn turn_view(&mut self) {
@@ -276,13 +282,16 @@ impl State {
         let name = popup.name.text.clone();
         match popup.menu {
             Menu::NewList => {
-                self.port.pages(Ask::NewList(name));
+                let privacy = popup.privacy.into();
+                self.port.pages(Ask::NewList(NewList { name, privacy }));
                 // The button of an empty library goes as its first playlist comes.
                 if popup.back != NEW {
                     tx.focus_when_shown(NEW, tx.focus_visible());
                 }
             }
-            Menu::Folders(list) => self.port.pages(Ask::NewFolder(name, list)),
+            Menu::Folders(list) => {
+                self.port.pages(Ask::NewFolder(name, list));
+            }
             _ => {}
         }
     }

@@ -18,6 +18,7 @@ pub mod player {
     pub mod queue;
     mod retry;
 }
+pub mod like_waiting;
 pub mod liked_merge;
 pub mod my_library;
 pub mod net;

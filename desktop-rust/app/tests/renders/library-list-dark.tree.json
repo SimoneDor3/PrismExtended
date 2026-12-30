@@ -454,7 +454,7 @@
                     {
                       "role": "button",
                       "key": "tile-new",
-                      "name": "New playlist, Kept here, synced",
+                      "name": "New playlist, On YouTube Music",
                       "actions": [
                         "click",
                         "focus",

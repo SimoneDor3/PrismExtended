@@ -2,8 +2,8 @@
 
 use prism_core::db::Db;
 use prism_core::library::{
-    KEEP_ARTISTS, Library, add_songs, is_saved, keep_artist, kept_artist, new_list, own_page, pin,
-    read, save, star,
+    KEEP_ARTISTS, Library, add_songs, delete_list, dislike, edit_list, is_saved, keep_artist,
+    kept_artist, move_song, new_list, own_page, pin, read, remove_song, save, star,
 };
 use prism_core::ytm::model::{
     AlbumRef, ArtistPage, ArtistRef, CollectionKind, CollectionPage, Song,
@@ -270,4 +270,66 @@ fn f004_ac004_the_artists_seen_last_are_kept() {
     }
     assert_eq!(kept_artist(&db, "UC0").unwrap(), None);
     assert_eq!(kept_artist(&db, "UC1").unwrap(), Some(artist("UC1")));
+}
+
+#[test]
+fn f003_ac003_an_own_playlists_songs_are_moved_and_taken_out_and_the_rest_keep_their_order() {
+    let mut db = db();
+    let id = new_list(&db, "Drive", 1).unwrap();
+    let all = ["aaaaaaaaaaa", "bbbbbbbbbbb", "ccccccccccc", "ddddddddddd"];
+    add_songs(&mut db, &id, &all.map(song), 2).unwrap();
+    let order = |db: &Db| {
+        let page = own_page(db, &id).unwrap().unwrap();
+        let first = page.songs.iter().map(|s| s.id.chars().next().unwrap());
+        first.collect::<String>()
+    };
+    assert!(move_song(&mut db, &id, all[3], Some(all[1]), 3).unwrap());
+    assert_eq!(order(&db), "adbc");
+    assert!(move_song(&mut db, &id, all[0], None, 4).unwrap());
+    assert_eq!(order(&db), "dbca");
+    // Before itself, or one that isn't in it: nothing moves.
+    move_song(&mut db, &id, all[1], Some(all[1]), 5).unwrap();
+    move_song(&mut db, &id, "eeeeeeeeeee", Some(all[1]), 5).unwrap();
+    assert_eq!(order(&db), "dbca");
+    assert!(remove_song(&mut db, &id, all[1], 6).unwrap());
+    assert_eq!(order(&db), "dca");
+    let stamps = "SELECT updated_at, changed_at FROM playlists";
+    assert_eq!(rows(&db, stamps), [[json!(6), json!(6)]]);
+    assert!(!remove_song(&mut db, "prism:none", all[0], 7).unwrap());
+    assert!(!move_song(&mut db, "prism:none", all[0], None, 7).unwrap());
+}
+
+#[test]
+fn f003_ac003_a_blank_name_leaves_the_one_a_playlist_has() {
+    let db = db();
+    let id = new_list(&db, "Drive", 1).unwrap();
+    assert!(edit_list(&db, &id, Some("  "), Some(" For the road "), 2).unwrap());
+    assert_eq!(
+        rows(&db, "SELECT title, description, changed_at FROM playlists"),
+        [[json!("Drive"), json!("For the road"), json!(2)]]
+    );
+    let long = "é".repeat(500);
+    edit_list(&db, &id, Some(&long), None, 3).unwrap();
+    let title = own_page(&db, &id).unwrap().unwrap().title;
+    assert_eq!(title.chars().count(), prism_core::library::LONGEST_NAME);
+    assert!(delete_list(&db, &id, 4).unwrap());
+    // It is gone: a change that comes late does nothing.
+    assert!(!edit_list(&db, &id, Some("Back"), None, 5).unwrap());
+    assert!(!delete_list(&db, &id, 5).unwrap());
+    let kept = rows(&db, "SELECT changed_at, deleted FROM playlists");
+    assert_eq!(kept, [[json!(4), json!(1)]]);
+}
+
+#[test]
+fn f003_ac003_dislikes_that_cannot_be_read_are_not_written_over() {
+    let db = db();
+    db.conn()
+        .execute_batch(
+            "INSERT INTO prefs (store, key, value, changed_at) VALUES ('dislikes', 'ids', 'ss:[', 1)",
+        )
+        .unwrap();
+    assert!(!dislike(&db, "aaaaaaaaaaa", true, 2).unwrap());
+    let kept = rows(&db, "SELECT value, changed_at FROM prefs");
+    assert_eq!(kept, [[json!("ss:["), json!(1)]]);
+    assert!(!dislike(&db, "local:1", true, 2).unwrap(), "not YouTube's");
 }

@@ -85,7 +85,7 @@
           "bounds": [
             64.0,
             484.0,
-            400.0,
+            296.0,
             29.5
           ]
         },
@@ -96,8 +96,43 @@
           "bounds": [
             64.0,
             513.5,
-            400.0,
+            296.0,
             19.7
+          ]
+        },
+        {
+          "role": "button",
+          "key": "player-like",
+          "name": "Add to liked songs",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            368.0,
+            486.6,
+            44.0,
+            44.0
+          ]
+        },
+        {
+          "role": "button",
+          "key": "player-more",
+          "name": "More for Blinding Lights",
+          "hasPopup": "menu",
+          "states": [
+            "collapsed"
+          ],
+          "actions": [
+            "click",
+            "focus",
+            "expand"
+          ],
+          "bounds": [
+            420.0,
+            486.6,
+            44.0,
+            44.0
           ]
         },
         {

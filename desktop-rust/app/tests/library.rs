@@ -117,7 +117,7 @@ fn f003_ac004_each_tab_shows_its_own_and_one_can_be_left_out() {
     assert!(d.shows("tile-new") && d.shows("tile-PL-0") && d.shows("tile-folder:folder:weekend"));
     assert!(!d.shows("tile-PL-5"), "it is in its folder");
     d.click("tab-Songs");
-    assert!(d.shows("song-track-1"));
+    assert!(d.shows("song-track-00001"));
     assert!(d.gone("tile-PL-0"));
     d.click("tab-Albums");
     assert!(d.shows("tile-album-0"));
@@ -317,7 +317,7 @@ fn f003_ac002_the_accounts_history_is_asked_for_and_said_when_it_fails() {
     assert!(d.shows("library-blank-0"));
     let days = vec![("Today".to_owned(), page_songs())];
     d.core(|c| c.history = Some(Ok(Arc::new(days))));
-    assert!(d.shows("played-1-track-1"));
+    assert!(d.shows("played-1-track-00001"));
     d.core(|c| c.history = Some(Err(Trouble::Other)));
     assert!(d.says("Your YouTube Music history didn't load. Try again."));
 }

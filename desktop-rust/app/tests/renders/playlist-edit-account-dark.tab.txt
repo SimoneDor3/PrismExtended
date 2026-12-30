@@ -1,0 +1,7 @@
+details-about
+privacy-PRIVATE
+privacy-UNLISTED
+privacy-PUBLIC
+popup-cancel
+popup-save
+details-name

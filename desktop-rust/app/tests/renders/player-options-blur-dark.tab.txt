@@ -1,4 +1,6 @@
 player-close
+player-like
+player-more
 player-seek
 player-shuffle
 player-previous

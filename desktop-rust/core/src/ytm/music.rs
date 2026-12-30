@@ -474,8 +474,8 @@ impl Music {
     }
 
     /// Takes a song out of an owned playlist; `slot` says which copy. A slot that is out of date (the playlist changed
-    /// since its page was read) is refused: then it's asked again with the song's slot now, and it's done if the song is
-    /// no longer there.
+    /// since its page was read) is refused: then it's done if the song is no longer there. Unlike Android a copy in
+    /// another slot is left alone: it may be the one the listener keeps.
     pub async fn remove_from_playlist(
         &self,
         playlist_id: &str,
@@ -483,22 +483,17 @@ impl Music {
         slot: Option<&str>,
     ) -> Result<(), YtError> {
         let slot = slot.filter(|s| !s.trim().is_empty());
-        let remove = |slot| req::remove_from_playlist(playlist_id, &[(video_id, slot)]);
-        let refused = match (self.edit(&remove(slot)).await, slot) {
+        let request = req::remove_from_playlist(playlist_id, &[(video_id, slot)]);
+        let refused = match (self.edit(&request).await, slot) {
             (Err(e @ YtError::Http { status: 400, .. }), Some(_)) => e,
             (other, _) => return other,
         };
         let Ok((songs, slots)) = self.owned_rows(playlist_id).await else {
             return Err(refused);
         };
-        let now = slots.iter().filter(|(id, _)| id == video_id);
-        let now: Vec<&str> = now.map(|(_, slot)| slot.as_str()).collect();
-        match now.first() {
-            Some(_) if now.iter().any(|s| Some(*s) == slot) => Err(refused),
-            Some(fresh) => self.edit(&remove(Some(fresh))).await,
-            None if songs.iter().any(|s| s.id == video_id) => Err(refused),
-            None => Ok(()),
-        }
+        let there = slots.iter().any(|(id, _)| id == video_id)
+            || songs.iter().any(|song| song.id == video_id);
+        if there { Err(refused) } else { Ok(()) }
     }
 
     /// Takes many songs out of an owned playlist, each a video id and its slot. An error leaves those of the requests

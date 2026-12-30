@@ -1,0 +1,1127 @@
+{
+  "role": "window",
+  "bounds": [
+    0.0,
+    0.0,
+    1280.0,
+    800.0
+  ],
+  "children": [
+    {
+      "role": "group",
+      "key": "title-bar",
+      "bounds": [
+        0.0,
+        0.0,
+        1280.0,
+        32.0
+      ],
+      "children": [
+        {
+          "role": "image",
+          "key": "title-mark",
+          "bounds": [
+            12.0,
+            8.0,
+            16.0,
+            16.0
+          ]
+        },
+        {
+          "role": "label",
+          "key": "title-name",
+          "name": "Prism",
+          "bounds": [
+            36.0,
+            8.5,
+            30.2,
+            15.0
+          ]
+        }
+      ]
+    },
+    {
+      "role": "navigation",
+      "key": "rail",
+      "bounds": [
+        0.0,
+        32.0,
+        88.0,
+        768.0
+      ],
+      "children": [
+        {
+          "role": "button",
+          "key": "rail-home",
+          "name": "Home",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            16.0,
+            58.0,
+            56.0,
+            53.0
+          ]
+        },
+        {
+          "role": "button",
+          "key": "rail-library",
+          "name": "Library",
+          "current": "page",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            16.0,
+            133.0,
+            56.0,
+            53.0
+          ]
+        },
+        {
+          "role": "button",
+          "key": "rail-search",
+          "name": "Search",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            16.0,
+            208.0,
+            56.0,
+            53.0
+          ]
+        }
+      ]
+    },
+    {
+      "role": "group",
+      "key": "page-bar",
+      "bounds": [
+        88.0,
+        32.0,
+        1192.0,
+        78.0
+      ],
+      "children": [
+        {
+          "role": "button",
+          "key": "page-back",
+          "name": "Back",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            128.0,
+            62.0,
+            48.0,
+            48.0
+          ]
+        },
+        {
+          "role": "button",
+          "key": "page-add",
+          "name": "Add songs",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            1076.0,
+            62.0,
+            48.0,
+            48.0
+          ]
+        },
+        {
+          "role": "switch",
+          "key": "page-pin",
+          "name": "Pin to Home",
+          "states": [
+            "unchecked"
+          ],
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            1134.0,
+            62.0,
+            48.0,
+            48.0
+          ]
+        },
+        {
+          "role": "button",
+          "key": "page-more",
+          "name": "More",
+          "hasPopup": "menu",
+          "states": [
+            "collapsed"
+          ],
+          "actions": [
+            "click",
+            "focus",
+            "expand"
+          ],
+          "bounds": [
+            1192.0,
+            62.0,
+            48.0,
+            48.0
+          ]
+        }
+      ]
+    },
+    {
+      "role": "scroll-view",
+      "key": "page-about",
+      "states": [
+        "clips"
+      ],
+      "actions": [
+        "scroll-up",
+        "scroll-down",
+        "set-scroll-offset"
+      ],
+      "bounds": [
+        88.0,
+        110.0,
+        464.0,
+        690.0
+      ],
+      "scroll": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "children": [
+        {
+          "role": "heading",
+          "key": "page-title",
+          "name": "Late night drive",
+          "level": 1,
+          "actions": [
+            "scroll-into-view"
+          ],
+          "bounds": [
+            128.0,
+            442.0,
+            388.0,
+            40.0
+          ]
+        },
+        {
+          "role": "group",
+          "key": "page-credits",
+          "actions": [
+            "scroll-into-view"
+          ],
+          "bounds": [
+            128.0,
+            485.0,
+            380.0,
+            20.0
+          ],
+          "children": [
+            {
+              "role": "label",
+              "name": "Prism playlist · 8 songs · 47 min",
+              "actions": [
+                "scroll-into-view"
+              ],
+              "bounds": [
+                128.0,
+                485.0,
+                197.3,
+                20.0
+              ]
+            }
+          ]
+        },
+        {
+          "role": "button",
+          "key": "page-play",
+          "name": "Play",
+          "actions": [
+            "click",
+            "focus",
+            "scroll-into-view"
+          ],
+          "bounds": [
+            128.0,
+            522.0,
+            123.0,
+            52.0
+          ]
+        },
+        {
+          "role": "button",
+          "key": "page-shuffle",
+          "name": "Shuffle",
+          "actions": [
+            "click",
+            "focus",
+            "scroll-into-view"
+          ],
+          "bounds": [
+            263.0,
+            522.0,
+            143.7,
+            52.0
+          ]
+        },
+        {
+          "role": "button",
+          "key": "page-edit",
+          "name": "Edit details",
+          "hasPopup": "dialog",
+          "states": [
+            "collapsed"
+          ],
+          "actions": [
+            "click",
+            "focus",
+            "expand",
+            "scroll-into-view"
+          ],
+          "bounds": [
+            418.7,
+            524.0,
+            48.0,
+            48.0
+          ]
+        },
+        {
+          "role": "group",
+          "key": "page-foot",
+          "actions": [
+            "scroll-into-view"
+          ],
+          "bounds": [
+            128.0,
+            574.0,
+            380.0,
+            114.0
+          ]
+        }
+      ]
+    },
+    {
+      "role": "group",
+      "key": "page-filter-line",
+      "bounds": [
+        552.0,
+        124.0,
+        688.0,
+        46.0
+      ],
+      "children": [
+        {
+          "role": "search-input",
+          "key": "page-filter",
+          "name": "Search in this playlist",
+          "value": "",
+          "placeholder": "Search in this playlist",
+          "actions": [
+            "click",
+            "focus",
+            "set-value",
+            "replace-selected-text",
+            "set-text-selection"
+          ],
+          "bounds": [
+            604.0,
+            137.0,
+            577.0,
+            20.0
+          ]
+        },
+        {
+          "role": "button",
+          "key": "page-sort",
+          "name": "Sort by",
+          "hasPopup": "menu",
+          "states": [
+            "collapsed"
+          ],
+          "actions": [
+            "click",
+            "focus",
+            "expand"
+          ],
+          "bounds": [
+            1193.0,
+            129.0,
+            36.0,
+            36.0
+          ]
+        }
+      ]
+    },
+    {
+      "role": "scroll-view",
+      "key": "page-playlist-prism:late",
+      "states": [
+        "clips"
+      ],
+      "actions": [
+        "scroll-up",
+        "scroll-down",
+        "set-scroll-offset"
+      ],
+      "bounds": [
+        552.0,
+        178.0,
+        688.0,
+        622.0
+      ],
+      "scroll": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "children": [
+        {
+          "role": "list",
+          "key": "page-songs",
+          "name": "Songs",
+          "setSize": 9,
+          "actions": [
+            "scroll-into-view"
+          ],
+          "bounds": [
+            552.0,
+            178.0,
+            688.0,
+            578.0
+          ],
+          "children": [
+            {
+              "role": "group",
+              "key": "song-row-track-00001",
+              "actions": [
+                "context-menu",
+                "scroll-into-view"
+              ],
+              "bounds": [
+                552.0,
+                178.0,
+                688.0,
+                58.0
+              ],
+              "children": [
+                {
+                  "role": "button",
+                  "key": "song-track-00001",
+                  "name": "Get Lucky by Daft Punk, Pharrell Williams, 6:09",
+                  "description": "Alt with an arrow moves it",
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    552.0,
+                    178.0,
+                    648.0,
+                    58.0
+                  ],
+                  "children": [
+                    {
+                      "role": "label",
+                      "name": "Daft Punk · Pharrell Williams",
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        620.0,
+                        207.5,
+                        438.0,
+                        17.0
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "song-like-track-00001",
+                  "name": "Add to liked songs: Get Lucky",
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    1074.0,
+                    189.0,
+                    36.0,
+                    36.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "song-more-track-00001",
+                  "name": "More for Get Lucky",
+                  "hasPopup": "menu",
+                  "states": [
+                    "collapsed"
+                  ],
+                  "actions": [
+                    "click",
+                    "expand",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    1110.0,
+                    189.0,
+                    36.0,
+                    36.0
+                  ]
+                }
+              ]
+            },
+            {
+              "role": "group",
+              "key": "song-row-track-00002",
+              "actions": [
+                "context-menu",
+                "scroll-into-view"
+              ],
+              "bounds": [
+                552.0,
+                326.0,
+                688.0,
+                58.0
+              ],
+              "children": [
+                {
+                  "role": "button",
+                  "key": "song-track-00002",
+                  "name": "Instant Crush by Daft Punk, Julian Casablancas, 5:37",
+                  "description": "Alt with an arrow moves it",
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    552.0,
+                    326.0,
+                    648.0,
+                    58.0
+                  ],
+                  "children": [
+                    {
+                      "role": "label",
+                      "name": "Daft Punk · Julian Casablancas",
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        620.0,
+                        355.5,
+                        438.0,
+                        17.0
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "song-like-track-00002",
+                  "name": "Add to liked songs: Instant Crush",
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    1074.0,
+                    337.0,
+                    36.0,
+                    36.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "song-more-track-00002",
+                  "name": "More for Instant Crush",
+                  "hasPopup": "menu",
+                  "states": [
+                    "collapsed"
+                  ],
+                  "actions": [
+                    "click",
+                    "expand",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    1110.0,
+                    337.0,
+                    36.0,
+                    36.0
+                  ]
+                }
+              ]
+            },
+            {
+              "role": "group",
+              "key": "song-row-track-00003",
+              "actions": [
+                "context-menu",
+                "scroll-into-view"
+              ],
+              "bounds": [
+                552.0,
+                236.0,
+                688.0,
+                58.0
+              ],
+              "children": [
+                {
+                  "role": "button",
+                  "key": "song-track-00003",
+                  "name": "Lose Yourself to Dance by Daft Punk, 5:53",
+                  "description": "Alt with an arrow moves it",
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    552.0,
+                    236.0,
+                    648.0,
+                    58.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "song-like-track-00003",
+                  "name": "Add to liked songs: Lose Yourself to Dance",
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    1074.0,
+                    247.0,
+                    36.0,
+                    36.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "song-more-track-00003",
+                  "name": "More for Lose Yourself to Dance",
+                  "hasPopup": "menu",
+                  "states": [
+                    "collapsed"
+                  ],
+                  "actions": [
+                    "click",
+                    "expand",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    1110.0,
+                    247.0,
+                    36.0,
+                    36.0
+                  ]
+                }
+              ]
+            },
+            {
+              "role": "group",
+              "key": "song-row-track-00004",
+              "actions": [
+                "context-menu",
+                "scroll-into-view"
+              ],
+              "bounds": [
+                552.0,
+                294.0,
+                688.0,
+                58.0
+              ],
+              "children": [
+                {
+                  "role": "button",
+                  "key": "song-track-00004",
+                  "name": "Giorgio by Moroder by Daft Punk, 9:04",
+                  "description": "Alt with an arrow moves it",
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    552.0,
+                    294.0,
+                    648.0,
+                    58.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "song-like-track-00004",
+                  "name": "Add to liked songs: Giorgio by Moroder",
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    1074.0,
+                    305.0,
+                    36.0,
+                    36.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "song-more-track-00004",
+                  "name": "More for Giorgio by Moroder",
+                  "hasPopup": "menu",
+                  "states": [
+                    "collapsed"
+                  ],
+                  "actions": [
+                    "click",
+                    "expand",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    1110.0,
+                    305.0,
+                    36.0,
+                    36.0
+                  ]
+                }
+              ]
+            },
+            {
+              "role": "group",
+              "key": "song-row-track-00005",
+              "actions": [
+                "context-menu",
+                "scroll-into-view"
+              ],
+              "bounds": [
+                552.0,
+                410.0,
+                688.0,
+                58.0
+              ],
+              "children": [
+                {
+                  "role": "button",
+                  "key": "song-track-00005",
+                  "name": "Within by Daft Punk, 3:48",
+                  "description": "Alt with an arrow moves it",
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    552.0,
+                    410.0,
+                    648.0,
+                    58.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "song-like-track-00005",
+                  "name": "Add to liked songs: Within",
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    1074.0,
+                    421.0,
+                    36.0,
+                    36.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "song-more-track-00005",
+                  "name": "More for Within",
+                  "hasPopup": "menu",
+                  "states": [
+                    "collapsed"
+                  ],
+                  "actions": [
+                    "click",
+                    "expand",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    1110.0,
+                    421.0,
+                    36.0,
+                    36.0
+                  ]
+                }
+              ]
+            },
+            {
+              "role": "group",
+              "key": "song-row-track-00006",
+              "actions": [
+                "context-menu",
+                "scroll-into-view"
+              ],
+              "bounds": [
+                552.0,
+                468.0,
+                688.0,
+                58.0
+              ],
+              "children": [
+                {
+                  "role": "button",
+                  "key": "song-track-00006",
+                  "name": "Doin' it Right by Daft Punk, Panda Bear, 4:11",
+                  "description": "Alt with an arrow moves it",
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    552.0,
+                    468.0,
+                    648.0,
+                    58.0
+                  ],
+                  "children": [
+                    {
+                      "role": "label",
+                      "name": "Daft Punk · Panda Bear",
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        620.0,
+                        497.5,
+                        438.0,
+                        17.0
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "song-like-track-00006",
+                  "name": "Add to liked songs: Doin' it Right",
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    1074.0,
+                    479.0,
+                    36.0,
+                    36.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "song-more-track-00006",
+                  "name": "More for Doin' it Right",
+                  "hasPopup": "menu",
+                  "states": [
+                    "collapsed"
+                  ],
+                  "actions": [
+                    "click",
+                    "expand",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    1110.0,
+                    479.0,
+                    36.0,
+                    36.0
+                  ]
+                }
+              ]
+            },
+            {
+              "role": "group",
+              "key": "song-row-track-00007",
+              "actions": [
+                "context-menu",
+                "scroll-into-view"
+              ],
+              "bounds": [
+                552.0,
+                526.0,
+                688.0,
+                58.0
+              ],
+              "children": [
+                {
+                  "role": "button",
+                  "key": "song-track-00007",
+                  "name": "Fragments of Time by Daft Punk, Todd Edwards, 4:39",
+                  "description": "Alt with an arrow moves it",
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    552.0,
+                    526.0,
+                    648.0,
+                    58.0
+                  ],
+                  "children": [
+                    {
+                      "role": "label",
+                      "name": "Daft Punk · Todd Edwards",
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        620.0,
+                        555.5,
+                        438.0,
+                        17.0
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "song-like-track-00007",
+                  "name": "Add to liked songs: Fragments of Time",
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    1074.0,
+                    537.0,
+                    36.0,
+                    36.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "song-more-track-00007",
+                  "name": "More for Fragments of Time",
+                  "hasPopup": "menu",
+                  "states": [
+                    "collapsed"
+                  ],
+                  "actions": [
+                    "click",
+                    "expand",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    1110.0,
+                    537.0,
+                    36.0,
+                    36.0
+                  ]
+                }
+              ]
+            },
+            {
+              "role": "group",
+              "key": "song-row-track-00008",
+              "actions": [
+                "context-menu",
+                "scroll-into-view"
+              ],
+              "bounds": [
+                552.0,
+                584.0,
+                688.0,
+                58.0
+              ],
+              "children": [
+                {
+                  "role": "button",
+                  "key": "song-track-00008",
+                  "name": "Touch by Daft Punk, Paul Williams, 8:18",
+                  "description": "Alt with an arrow moves it",
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    552.0,
+                    584.0,
+                    648.0,
+                    58.0
+                  ],
+                  "children": [
+                    {
+                      "role": "label",
+                      "name": "Daft Punk · Paul Williams",
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        620.0,
+                        613.5,
+                        438.0,
+                        17.0
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "song-like-track-00008",
+                  "name": "Add to liked songs: Touch",
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    1074.0,
+                    595.0,
+                    36.0,
+                    36.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "song-more-track-00008",
+                  "name": "More for Touch",
+                  "hasPopup": "menu",
+                  "states": [
+                    "collapsed"
+                  ],
+                  "actions": [
+                    "click",
+                    "expand",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    1110.0,
+                    595.0,
+                    36.0,
+                    36.0
+                  ]
+                }
+              ]
+            },
+            {
+              "role": "group",
+              "key": "page-foot",
+              "actions": [
+                "scroll-into-view"
+              ],
+              "bounds": [
+                552.0,
+                642.0,
+                688.0,
+                114.0
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "role": "region",
+      "key": "mini",
+      "name": "Now playing",
+      "bounds": [
+        120.0,
+        704.0,
+        1128.0,
+        78.0
+      ],
+      "children": [
+        {
+          "role": "button",
+          "key": "mini-open",
+          "name": "Open the player: Blinding Lights by The Weeknd",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            134.0,
+            710.0,
+            970.0,
+            54.0
+          ]
+        },
+        {
+          "role": "button",
+          "key": "mini-previous",
+          "name": "Previous",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            1104.0,
+            715.0,
+            44.0,
+            44.0
+          ]
+        },
+        {
+          "role": "button",
+          "key": "mini-play",
+          "name": "Pause",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            1148.0,
+            715.0,
+            44.0,
+            44.0
+          ]
+        },
+        {
+          "role": "button",
+          "key": "mini-next",
+          "name": "Next",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            1192.0,
+            715.0,
+            44.0,
+            44.0
+          ]
+        }
+      ]
+    },
+    {
+      "role": "status",
+      "states": [
+        "live-polite"
+      ],
+      "bounds": [
+        0.0,
+        0.0,
+        1.0,
+        1.0
+      ]
+    }
+  ]
+}

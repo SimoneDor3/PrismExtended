@@ -237,6 +237,8 @@ fn f005_tab_goes_through_the_player_and_not_what_is_behind_it() {
     let rows = ["Levitating", "Espresso", "Starboy", "As It Was", "Flowers"];
     let want: Vec<String> = [
         "player-close",
+        "player-like",
+        "player-more",
         "player-seek",
         "player-previous",
         PLAY,
@@ -684,7 +686,7 @@ fn f005_ac002_the_accent_follows_the_cover_only_when_the_listener_chose_it() {
         let mut q = Queue::default();
         q.start(all, 2, Source::default(), false);
         engine::State {
-            song: Some("song-2".into()),
+            song: Some("song-000002".into()),
             queue: Arc::new(q),
             ..playing()
         }
@@ -786,7 +788,7 @@ fn second() -> engine::State {
     let mut q = Queue::default();
     q.start(songs(), 1, Source::default(), false);
     engine::State {
-        song: Some("song-1".into()),
+        song: Some("song-000001".into()),
         queue: Arc::new(q),
         ..playing()
     }
@@ -845,7 +847,9 @@ fn f005_ac002_a_cover_that_cannot_be_had_does_not_keep_the_last_songs_colours() 
             None
         }
 
-        fn pages(&self, _: prism_core::pages::Ask) {}
+        fn pages(&self, _: prism_core::pages::Ask) -> u64 {
+            0
+        }
         fn look(
             &self,
             url: &str,
