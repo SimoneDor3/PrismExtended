@@ -10,6 +10,7 @@ What a review checks and a machine can't. Kotlin contributions also follow `CONT
 ## When porting Android's behaviour to Rust
 
 - Name the Kotlin source in the doc comment (`stream.rs`: "a port of the parts of Android's `StreamResolver.kt` the PC needs"), and check the port with a parity fixture.
+- Port what Android's callers do afterwards too: "Not for me" also goes to the next song, deleting a playlist also unpins it, removing an album also removes its other edition.
 
 ## When something leaves the process (network, yt-dlp, mpv, the phone)
 
@@ -24,6 +25,11 @@ What a review checks and a machine can't. Kotlin contributions also follow `CONT
 
 - `core` has no UI. What reaches the outside sits behind a small trait with a test fake (`Audio`, `Radio`), and the UI never waits for it.
 - `expect` only for what cannot fail, saying why; anything else returns an error. Each `unsafe` block has a `// SAFETY:` line.
+
+## When the UI shows a change before the core has made it
+
+- Make it through `Pages::go_ahead`: a state the core published before it handled the ask must leave the newer press standing.
+- Hold what a drag or a dialog is about by its id, and send only what the listener changed since it opened: the page can change under it.
 
 ## When testing
 

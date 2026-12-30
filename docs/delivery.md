@@ -4,17 +4,19 @@ How Prism is checked and released today. "Missing" lists what is not there yet.
 
 ## Check
 
-There is no single `check` command yet. By part:
+By part; there is no one command for all of them:
 
 | Part | Command | Runs in CI |
 |---|---|---|
-| Prism Desktop, in `desktop-rust/` | `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo test --workspace --locked` | `desktop.yml`: pushes to `main` and `feat/desktop-app`, and pull requests, that touch it |
+| Prism Desktop, in `desktop-rust/` | `scripts/check.ps1`: fmt, clippy and every test, about four minutes, printing only what is wrong | `desktop.yml`: pushes to `main` and `feat/desktop-app`, and pull requests, that touch it |
 | Android | `./gradlew testDebugUnitTest` | only inside the fork release |
 | Upstream's Windows app | `./gradlew -p desktop :test` | no |
 | Release scripts | `python -m unittest discover tools/fork-release` | only inside the fork release |
 
 `codeql.yml` compiles the Android app and scans it, on `main`, pull requests to it, and weekly.
 
+- Prism Desktop's pictures (`app/tests/renders`) are saved with `UPDATE_RENDERS=1 cargo test -p prism-desktop --test render`, after the owner has approved those in `target/tmp/renders`.
+- `desktop-rust/scripts/ui.ps1` drives the real app, signed out and in a scratch data folder.
 - The player's tests need `desktop-rust/scripts/fetch-deps.ps1` run once.
 - Tests that go to YouTube or need the owner's recordings are `#[ignore]`: run by hand.
 - Run the Android and Windows suites one after the other: side by side, timing tests fail.
@@ -38,5 +40,5 @@ Not tried yet. Android does not install an older version over a newer one, so th
 
 1. Nothing stops a bad merge: `main` is unprotected, and no check looks for conflict markers.
 2. A pull request that changes Kotlin runs no tests.
-3. No one `check` command.
+3. No one `check` command for all parts; Prism Desktop has its own.
 4. The release workflow says "success" when it stopped, and opens an issue each day for the same conflict.
