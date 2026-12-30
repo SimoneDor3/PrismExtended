@@ -3061,6 +3061,7 @@ dependencies = [
  "base64 0.22.1",
  "getrandom 0.2.17",
  "hmac",
+ "icu_normalizer",
  "if-addrs",
  "image",
  "libloading",

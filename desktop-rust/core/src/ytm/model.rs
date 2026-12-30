@@ -1,22 +1,23 @@
 //! Port of Android's `Models.kt:9-108`: what the readers give. The serde output is the parity shape (snake_case, every
 //! field written, `None` as `null`).
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use std::borrow::Cow;
 use std::collections::{BTreeMap, HashSet};
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ArtistRef {
     pub name: String,
     pub id: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AlbumRef {
     pub title: String,
     pub id: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Song {
     pub id: String,
     pub title: String,
@@ -97,7 +98,7 @@ fn is_size(text: &str) -> bool {
     !text.contains('/') && (w || text.strip_prefix('s').is_some_and(|t| digits(t) > 0))
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum BrowseItem {
     /// `plays`: how often it was played, as a search result says ("189M plays", a video's "120M views").
@@ -154,6 +155,17 @@ impl BrowseItem {
             | BrowseItem::Playlist { title, .. }
             | BrowseItem::Artist { title, .. }
             | BrowseItem::Podcast { title, .. } => title,
+        }
+    }
+
+    /// The line under the title; a song's is its artists.
+    pub fn subtitle(&self) -> Cow<'_, str> {
+        match self {
+            BrowseItem::Song { song, .. } => song.artist_text().into(),
+            BrowseItem::Album { subtitle, .. }
+            | BrowseItem::Playlist { subtitle, .. }
+            | BrowseItem::Artist { subtitle, .. }
+            | BrowseItem::Podcast { subtitle, .. } => subtitle.into(),
         }
     }
 }

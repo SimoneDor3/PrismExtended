@@ -4,8 +4,10 @@
 pub mod client;
 pub mod json;
 pub mod model;
+pub mod music;
 pub mod parser;
 pub mod read;
 pub mod req;
+pub mod search_rank;
 
 pub use client::YtError;

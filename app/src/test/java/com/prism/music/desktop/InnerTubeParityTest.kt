@@ -4,9 +4,12 @@ import com.prism.music.FakeYouTube
 import com.prism.music.data.innertube.InnerTube
 import com.prism.music.data.innertube.Parser
 import com.prism.music.data.innertube.SearchFilter
+import com.prism.music.data.innertube.SearchRank
 import com.prism.music.data.innertube.str
 import com.prism.music.data.model.AlbumItem
+import com.prism.music.data.model.AlbumRef
 import com.prism.music.data.model.ArtistItem
+import com.prism.music.data.model.ArtistRef
 import com.prism.music.data.model.BrowseItem
 import com.prism.music.data.model.NextResult
 import com.prism.music.data.model.PlaylistItem
@@ -92,9 +95,9 @@ class InnerTubeParityTest {
         obj("items" to songs(r.items), "rows" to r.rows, "next" to r.next, "entities" to r.entities)
 
     private val pretty = Json { prettyPrint = true }
-    private fun write(file: File, v: JsonElement) {
+    private fun write(file: File, v: JsonElement, format: Json = pretty) {
         file.parentFile.mkdirs()
-        file.writeText(pretty.encodeToString(JsonElement.serializer(), v) + "\n")
+        file.writeText(format.encodeToString(JsonElement.serializer(), v) + "\n")
     }
 
     private fun input(name: String) = File(dir, "$name.json").readText()
@@ -197,6 +200,108 @@ class InnerTubeParityTest {
                 "requests" to named.map { (name, endpoint, body) -> obj("name" to name, "endpoint" to endpoint, "body" to body) },
             ),
         )
+    }
+
+    // ---------------------------------------------------------------- the search ranking (S2.7a)
+
+    /**
+     * What [SearchRank] makes of names, counts and 600 made-up searches (a fixed seed), and the year it did so in: how
+     * new an album is decides some. A search's items are given by their place in "items", its results by their ids.
+     */
+    @Test fun s27aWritesTheSearchRanking() {
+        val titles = listOf(
+            "Halo", "Halo (Karaoke Version)", "Halocene", "After Hours", "After Hours (Instrumental)", "Upside Down",
+            "Upside Down - Remastered 2011", "A Day", "A Day to Remember", "Yesterday", "Yesterday (Music from the Film)", "Africa",
+            "Africa - Sped Up", "Beyoncé", "AM", "HUMBLE.", "Roar", "ADTR", "夜に駆ける", "Thriller [Tribute]", "Red Hot Chili Peppers",
+            "Halo (feat. Toto & Jack Johnson)", "Halo (Official Video) ft. ROAR", "Africa [ft. The Weeknd and Beyoncé]", "Africa featuring Someone Else", "Roar Feat Toto",
+        )
+        val names = listOf("Beyoncé", "The Weeknd", "Jack Johnson", "A Day to Remember", "Toto", "ROAR", "Kendrick Lamar", "The Beatles", "Someone Else")
+        val queries = listOf(
+            "halo", "hal", "after hours", "after hours instrumental", "upside down", "a day", "yesterday", "africa", "am", "humble kendrick",
+            "kendrick lamar humble", "Roar", "adtr", "beyonce", "BEYONCÉ halo", "夜に駆ける", "rhcp", "thriller", "zzz", "a", "",
+        )
+        // An artist's page can be known where the name is written another way (I320).
+        val ids = listOf(null, null, "", "UC1", "UC2", "UC3")
+        val rnd = java.util.Random(27)
+        fun <T> pick(l: List<T>): T = l[rnd.nextInt(l.size)]
+        val year = java.time.Year.now().value
+        val years = listOf("2009", "2016", "${year - 2}", "${year - 1}", "$year")
+        val plays = listOf(null, null, 500_000L, 1_000_000L, 18_000_000L, 26_000_000L, 60_000_000L, 120_000_000L, 2_700_000_000L)
+        fun someSong(i: Int, video: Boolean) = SongItem(
+            Song(
+                "s$i", pick(titles), List(rnd.nextInt(3)) { ArtistRef(pick(names), pick(ids)) }, isVideo = video,
+                album = if (rnd.nextBoolean()) AlbumRef(pick(titles), "al$i") else null,
+            ),
+            pick(plays),
+        )
+        val pool: List<BrowseItem> = List(260) { i ->
+            when (i % 5) {
+                0 -> someSong(i, video = false)
+                1 -> someSong(i, video = true)
+                2 -> AlbumItem("b$i", pick(titles), "${pick(listOf("Album", "Album", "Single", "EP"))} • ${pick(names)} • ${pick(years)}", null)
+                3 -> PlaylistItem("p$i", pick(titles), pick(listOf("Playlist • someone", "Playlist • ${pick(names)}", "Karaoke covers • 40 songs")), null)
+                else -> ArtistItem("c$i", pick(titles + names), pick(listOf("Artist • 40.8M monthly audience", "Artist • 72,5 jt audiens bulanan", "Artist • 12K subscribers", "Artist")), null)
+            }
+        }
+        val kinds = listOf(SearchFilter.SONGS, SearchFilter.VIDEOS, SearchFilter.ALBUMS, SearchFilter.PLAYLISTS, SearchFilter.ARTISTS)
+        val tastes = List(6) { t ->
+            val known = if (t == 0) emptyList() else List(5) { k -> SearchRank.KnownArtist("k$t$k".takeIf { rnd.nextInt(4) > 0 }, pick(names + "Halo" + "Dafne"), null, rnd.nextInt(11) / 10.0) }
+            known to (if (t == 0) emptyMap() else List(8) { "s${rnd.nextInt(130) * 2}" to rnd.nextInt(11) / 10.0 }.toMap())
+        }
+        fun ids(l: List<BrowseItem>) = l.map { it.id }
+
+        val ranks = List(600) {
+            val query = pick(queries)
+            val rows = kinds.shuffled(rnd).take(rnd.nextInt(6)).map { f ->
+                val of = pool.indices.filter { it % 5 == kinds.indexOf(f) }
+                // Titles that begin as what was typed come up more than chance would have them.
+                val near = of.filter { i -> SearchRank.match(query, pool[i].title) > 0.2 }.ifEmpty { of }
+                f to List(rnd.nextInt(10)) { if (rnd.nextInt(3) > 0) pick(near) else pick(of) }
+            }
+            val card = if (rnd.nextInt(3) > 0) rnd.nextInt(pool.size) else null
+            val page = List(rnd.nextInt(4)) { rnd.nextInt(52) * 5 }
+            val taste = rnd.nextInt(tastes.size)
+            val r = SearchRank.rank(
+                query, rows.map { (f, l) -> f to l.map(pool::get) }, tastes[taste].let { (a, s) -> SearchRank.Taste(a, s) },
+                card?.let(pool::get), page.map { pool[it] as SongItem },
+            )
+            obj(
+                "query" to query, "rows" to rows.map { (f, l) -> listOf(f.name, l) }, "card" to card, "page" to page, "taste" to taste,
+                "top" to r.top?.id, "sections" to r.sections.map { (f, l) -> listOf(f.name, ids(l)) },
+            )
+        }
+        val texts = listOf(
+            "", " ", "Beyoncé", "AC/DC", "Guns N' Roses", "P!nk", "Simon & Garfunkel", "&", "&&", "a&&b", " & x", "x &", "a ! b", "a - b",
+            "(what) [ever]", "tab\tseparated", "Ἀθῆναι", "İstanbul", "ΟΔΟΣ", "ﬁne", "½ Ⅻ ²", "夜に駆ける", "가나다", "ดนตรีไทย", "हिन्दी गाने", "Ёлка й", "song 🎵 name",
+            "𝕬𝖇𝖈", "z\u200dw", "a_b", "1,000", "ệ", "Ⓐ",
+        )
+        val counts = listOf(
+            "444M monthly audience", "3.55K subscribers", "월간 시청자 7250만명", "65 Mio. Zuschauer/Monat", "72,5 jt audiens bulanan",
+            "มีผู้ชมรายเดือน 65 ล้าน คน", "789 000 lyssnare per månad", "789 тыс. слушателей", "65 mi ouvintes", "65 mil oyentes", "हर महीने 6.5 क॰ दर्शक",
+            "1,234 plays", "443.157 Aufrufe", "조회수 28만회", "2.7B plays", "12 lakh", "1.234,56", "7.", "none", "", "5", "3 crore", "65 مليون",
+        )
+        // Internal to :core, and so out of this module's sight.
+        val count = SearchRank::class.java.methods.single { it.name.startsWith("count") }
+        val matches = queries.flatMap { q -> titles.flatMap { t -> listOf("", "Album • The Weeknd • 2020", "A Day to Remember, Toto").map { x -> listOf(q, t, x, SearchRank.match(q, t, x)) } } }
+        val scores = List(300) {
+            val (q, i, at) = Triple(pick(queries), rnd.nextInt(pool.size), rnd.nextInt(6))
+            val t = rnd.nextInt(tastes.size)
+            listOf(q, i, at, t, SearchRank.score(q, pool[i], at, tastes[t].let { (a, s) -> SearchRank.Taste(a, s) }))
+        }
+        val recents = listOf("halo beyonce", "a day in the life", "HALO", "africa toto", "Halo Beyoncé")
+        val typed = listOf("h", "ha", "hal", "halo", "a", "ad", "adt", "wee", "we", "the", "bea", "kl", "", " ")
+        val predictions = tastes.indices.flatMap { t ->
+            val taste = tastes[t].let { (a, s) -> SearchRank.Taste(a, s) }
+            typed.flatMap { q -> listOf(2, 3).map { n -> listOf(q, t, n, SearchRank.predict(q, taste, recents, n)) } }
+        }
+        write(File(dir, "search_rank.json"), obj(
+            "year" to year,
+            "norm" to texts.map { listOf(it, SearchRank.norm(it)) },
+            "count" to counts.map { listOf(it, count.invoke(SearchRank, it)) },
+            "match" to matches, "items" to items(pool),
+            "tastes" to tastes.map { (a, s) -> obj("artists" to a.map { listOf(it.id, it.name, it.familiarity) }, "songs" to s) },
+            "score" to scores, "recents" to recents, "predict" to predictions, "rank" to ranks,
+        ), Json)
     }
 
     // ---------------------------------------------------------------- the local set (the owner's recordings)

@@ -10,6 +10,8 @@ aes-gcm = "0.10"
 base64 = "0.22"
 getrandom = "0.2"
 hmac = "0.12"
+# Unicode's NFD for the search ranking; `url` already builds it.
+icu_normalizer = { version = "2.2", default-features = false, features = ["compiled_data"] }
 if-addrs = "0.15"
 libloading = "0.8"
 mdns-sd = "0.22.1"
