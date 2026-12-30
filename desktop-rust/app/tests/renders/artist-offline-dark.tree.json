@@ -416,8 +416,12 @@
                       "key": "song-more-top-0",
                       "name": "More for Levitating",
                       "hasPopup": "menu",
+                      "states": [
+                        "collapsed"
+                      ],
                       "actions": [
                         "click",
+                        "expand",
                         "scroll-into-view"
                       ],
                       "bounds": [
@@ -479,8 +483,12 @@
                       "key": "song-more-top-1",
                       "name": "More for Don't Start Now",
                       "hasPopup": "menu",
+                      "states": [
+                        "collapsed"
+                      ],
                       "actions": [
                         "click",
+                        "expand",
                         "scroll-into-view"
                       ],
                       "bounds": [
@@ -557,8 +565,12 @@
                       "key": "song-more-top-2",
                       "name": "More for Houdini",
                       "hasPopup": "menu",
+                      "states": [
+                        "collapsed"
+                      ],
                       "actions": [
                         "click",
+                        "expand",
                         "scroll-into-view"
                       ],
                       "bounds": [
@@ -620,8 +632,12 @@
                       "key": "song-more-top-3",
                       "name": "More for New Rules",
                       "hasPopup": "menu",
+                      "states": [
+                        "collapsed"
+                      ],
                       "actions": [
                         "click",
+                        "expand",
                         "scroll-into-view"
                       ],
                       "bounds": [
@@ -698,8 +714,12 @@
                       "key": "song-more-top-4",
                       "name": "More for Physical",
                       "hasPopup": "menu",
+                      "states": [
+                        "collapsed"
+                      ],
                       "actions": [
                         "click",
+                        "expand",
                         "scroll-into-view"
                       ],
                       "bounds": [
@@ -761,8 +781,12 @@
                       "key": "song-more-top-5",
                       "name": "More for Training Season",
                       "hasPopup": "menu",
+                      "states": [
+                        "collapsed"
+                      ],
                       "actions": [
                         "click",
+                        "expand",
                         "scroll-into-view"
                       ],
                       "bounds": [
@@ -839,8 +863,12 @@
                       "key": "song-more-top-6",
                       "name": "More for Dance The Night",
                       "hasPopup": "menu",
+                      "states": [
+                        "collapsed"
+                      ],
                       "actions": [
                         "click",
+                        "expand",
                         "scroll-into-view"
                       ],
                       "bounds": [
@@ -902,8 +930,12 @@
                       "key": "song-more-top-7",
                       "name": "More for One Kiss",
                       "hasPopup": "menu",
+                      "states": [
+                        "collapsed"
+                      ],
                       "actions": [
                         "click",
+                        "expand",
                         "scroll-into-view"
                       ],
                       "bounds": [

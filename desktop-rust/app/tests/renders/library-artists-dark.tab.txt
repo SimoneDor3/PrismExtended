@@ -1,0 +1,25 @@
+rail-home
+rail-library
+rail-search
+library-edit
+library-view
+library-options
+tab-Playlists
+tab-Songs
+tab-Albums
+tab-Artists
+tab-History
+library-sort
+tile-artist-2
+tile-artist-1
+tile-artist-3
+tile-of-Daft Punk
+tile-of-Pharrell Williams
+tile-of-Julian Casablancas
+tile-of-Panda Bear
+tile-of-Todd Edwards
+tile-of-Paul Williams
+mini-open
+mini-previous
+mini-play
+mini-next

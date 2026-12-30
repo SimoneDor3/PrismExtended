@@ -1,0 +1,859 @@
+{
+  "role": "window",
+  "bounds": [
+    0.0,
+    0.0,
+    1280.0,
+    800.0
+  ],
+  "children": [
+    {
+      "role": "group",
+      "key": "title-bar",
+      "bounds": [
+        0.0,
+        0.0,
+        1280.0,
+        32.0
+      ],
+      "children": [
+        {
+          "role": "image",
+          "key": "title-mark",
+          "bounds": [
+            12.0,
+            8.0,
+            16.0,
+            16.0
+          ]
+        },
+        {
+          "role": "label",
+          "key": "title-name",
+          "name": "Prism",
+          "bounds": [
+            36.0,
+            8.5,
+            30.2,
+            15.0
+          ]
+        }
+      ]
+    },
+    {
+      "role": "navigation",
+      "key": "rail",
+      "bounds": [
+        0.0,
+        32.0,
+        88.0,
+        768.0
+      ],
+      "children": [
+        {
+          "role": "button",
+          "key": "rail-home",
+          "name": "Home",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            16.0,
+            58.0,
+            56.0,
+            53.0
+          ]
+        },
+        {
+          "role": "button",
+          "key": "rail-library",
+          "name": "Library",
+          "current": "page",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            16.0,
+            133.0,
+            56.0,
+            53.0
+          ]
+        },
+        {
+          "role": "button",
+          "key": "rail-search",
+          "name": "Search",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            16.0,
+            208.0,
+            56.0,
+            53.0
+          ]
+        }
+      ]
+    },
+    {
+      "role": "scroll-view",
+      "key": "library-page",
+      "states": [
+        "clips"
+      ],
+      "actions": [
+        "scroll-up",
+        "scroll-down",
+        "set-scroll-offset"
+      ],
+      "bounds": [
+        88.0,
+        32.0,
+        1192.0,
+        768.0
+      ],
+      "scroll": [
+        0.0,
+        0.0,
+        30.0
+      ],
+      "children": [
+        {
+          "role": "group",
+          "key": "library-head",
+          "actions": [
+            "scroll-into-view"
+          ],
+          "bounds": [
+            128.0,
+            62.0,
+            1112.0,
+            50.0
+          ],
+          "children": [
+            {
+              "role": "heading",
+              "key": "home-heading",
+              "name": "Library",
+              "level": 1,
+              "actions": [
+                "scroll-into-view"
+              ],
+              "bounds": [
+                128.0,
+                62.0,
+                1054.0,
+                50.0
+              ]
+            },
+            {
+              "role": "button",
+              "key": "library-edit",
+              "name": "Edit what shows",
+              "hasPopup": "menu",
+              "states": [
+                "collapsed"
+              ],
+              "actions": [
+                "click",
+                "focus",
+                "expand",
+                "scroll-into-view"
+              ],
+              "bounds": [
+                1192.0,
+                63.0,
+                48.0,
+                48.0
+              ]
+            }
+          ]
+        },
+        {
+          "role": "tab-list",
+          "key": "library-tabs",
+          "name": "Library",
+          "actions": [
+            "scroll-into-view"
+          ],
+          "bounds": [
+            128.0,
+            124.0,
+            1112.0,
+            39.0
+          ],
+          "children": [
+            {
+              "role": "tab",
+              "key": "tab-Playlists",
+              "name": "Playlists",
+              "states": [
+                "unselected"
+              ],
+              "actions": [
+                "click",
+                "focus",
+                "scroll-into-view"
+              ],
+              "bounds": [
+                128.0,
+                124.0,
+                86.3,
+                39.0
+              ]
+            },
+            {
+              "role": "tab",
+              "key": "tab-Songs",
+              "name": "Songs",
+              "states": [
+                "unselected"
+              ],
+              "actions": [
+                "click",
+                "focus",
+                "scroll-into-view"
+              ],
+              "bounds": [
+                222.3,
+                124.0,
+                72.1,
+                39.0
+              ]
+            },
+            {
+              "role": "tab",
+              "key": "tab-Albums",
+              "name": "Albums",
+              "states": [
+                "unselected"
+              ],
+              "actions": [
+                "click",
+                "focus",
+                "scroll-into-view"
+              ],
+              "bounds": [
+                302.3,
+                124.0,
+                81.8,
+                39.0
+              ]
+            },
+            {
+              "role": "tab",
+              "key": "tab-Artists",
+              "name": "Artists",
+              "states": [
+                "unselected"
+              ],
+              "actions": [
+                "click",
+                "focus",
+                "scroll-into-view"
+              ],
+              "bounds": [
+                392.2,
+                124.0,
+                76.3,
+                39.0
+              ]
+            },
+            {
+              "role": "tab",
+              "key": "tab-History",
+              "name": "History",
+              "states": [
+                "selected"
+              ],
+              "actions": [
+                "click",
+                "focus",
+                "scroll-into-view"
+              ],
+              "bounds": [
+                476.4,
+                124.0,
+                82.3,
+                39.0
+              ]
+            }
+          ]
+        },
+        {
+          "role": "group",
+          "key": "library-tools",
+          "actions": [
+            "scroll-into-view"
+          ],
+          "bounds": [
+            128.0,
+            179.0,
+            1112.0,
+            39.0
+          ],
+          "children": [
+            {
+              "role": "tab",
+              "key": "history-false",
+              "name": "This PC",
+              "states": [
+                "selected"
+              ],
+              "actions": [
+                "click",
+                "focus",
+                "scroll-into-view"
+              ],
+              "bounds": [
+                128.0,
+                179.0,
+                83.8,
+                39.0
+              ]
+            },
+            {
+              "role": "tab",
+              "key": "history-true",
+              "name": "Your account",
+              "states": [
+                "unselected"
+              ],
+              "actions": [
+                "click",
+                "focus",
+                "scroll-into-view"
+              ],
+              "bounds": [
+                223.8,
+                179.0,
+                118.5,
+                39.0
+              ]
+            }
+          ]
+        },
+        {
+          "role": "list",
+          "key": "library-list",
+          "name": "History",
+          "setSize": 10,
+          "actions": [
+            "scroll-into-view"
+          ],
+          "bounds": [
+            128.0,
+            232.0,
+            1112.0,
+            598.0
+          ],
+          "children": [
+            {
+              "role": "heading",
+              "key": "played-0",
+              "name": "Today",
+              "level": 2,
+              "actions": [
+                "scroll-into-view"
+              ],
+              "bounds": [
+                128.0,
+                232.0,
+                1112.0,
+                32.0
+              ]
+            },
+            {
+              "role": "group",
+              "key": "played-1",
+              "actions": [
+                "context-menu",
+                "scroll-into-view"
+              ],
+              "bounds": [
+                128.0,
+                264.0,
+                1112.0,
+                58.0
+              ],
+              "children": [
+                {
+                  "role": "button",
+                  "key": "played-1-track-1",
+                  "name": "Get Lucky by Daft Punk, Pharrell Williams, 6:09",
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    128.0,
+                    264.0,
+                    1112.0,
+                    58.0
+                  ],
+                  "children": [
+                    {
+                      "role": "label",
+                      "name": "Daft Punk · Pharrell Williams",
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        196.0,
+                        293.5,
+                        938.0,
+                        17.0
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "played-1-more-track-1",
+                  "name": "More for Get Lucky",
+                  "hasPopup": "menu",
+                  "states": [
+                    "collapsed"
+                  ],
+                  "actions": [
+                    "click",
+                    "expand",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    1150.0,
+                    275.0,
+                    36.0,
+                    36.0
+                  ]
+                }
+              ]
+            },
+            {
+              "role": "group",
+              "key": "played-2",
+              "actions": [
+                "context-menu",
+                "scroll-into-view"
+              ],
+              "bounds": [
+                128.0,
+                322.0,
+                1112.0,
+                58.0
+              ],
+              "children": [
+                {
+                  "role": "button",
+                  "key": "played-2-track-2",
+                  "name": "Instant Crush by Daft Punk, Julian Casablancas, 5:37",
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    128.0,
+                    322.0,
+                    1112.0,
+                    58.0
+                  ],
+                  "children": [
+                    {
+                      "role": "label",
+                      "name": "Daft Punk · Julian Casablancas",
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        196.0,
+                        351.5,
+                        938.0,
+                        17.0
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "played-2-more-track-2",
+                  "name": "More for Instant Crush",
+                  "hasPopup": "menu",
+                  "states": [
+                    "collapsed"
+                  ],
+                  "actions": [
+                    "click",
+                    "expand",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    1150.0,
+                    333.0,
+                    36.0,
+                    36.0
+                  ]
+                }
+              ]
+            },
+            {
+              "role": "group",
+              "key": "played-3",
+              "actions": [
+                "context-menu",
+                "scroll-into-view"
+              ],
+              "bounds": [
+                128.0,
+                380.0,
+                1112.0,
+                58.0
+              ],
+              "children": [
+                {
+                  "role": "button",
+                  "key": "played-3-track-3",
+                  "name": "Lose Yourself to Dance by Daft Punk, 5:53",
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    128.0,
+                    380.0,
+                    1112.0,
+                    58.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "played-3-more-track-3",
+                  "name": "More for Lose Yourself to Dance",
+                  "hasPopup": "menu",
+                  "states": [
+                    "collapsed"
+                  ],
+                  "actions": [
+                    "click",
+                    "expand",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    1150.0,
+                    391.0,
+                    36.0,
+                    36.0
+                  ]
+                }
+              ]
+            },
+            {
+              "role": "heading",
+              "key": "played-4",
+              "name": "Yesterday",
+              "level": 2,
+              "actions": [
+                "scroll-into-view"
+              ],
+              "bounds": [
+                128.0,
+                438.0,
+                1112.0,
+                52.0
+              ]
+            },
+            {
+              "role": "group",
+              "key": "played-5",
+              "actions": [
+                "context-menu",
+                "scroll-into-view"
+              ],
+              "bounds": [
+                128.0,
+                490.0,
+                1112.0,
+                58.0
+              ],
+              "children": [
+                {
+                  "role": "button",
+                  "key": "played-5-track-4",
+                  "name": "Giorgio by Moroder by Daft Punk, 9:04",
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    128.0,
+                    490.0,
+                    1112.0,
+                    58.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "played-5-more-track-4",
+                  "name": "More for Giorgio by Moroder",
+                  "hasPopup": "menu",
+                  "states": [
+                    "collapsed"
+                  ],
+                  "actions": [
+                    "click",
+                    "expand",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    1150.0,
+                    501.0,
+                    36.0,
+                    36.0
+                  ]
+                }
+              ]
+            },
+            {
+              "role": "group",
+              "key": "played-6",
+              "actions": [
+                "context-menu",
+                "scroll-into-view"
+              ],
+              "bounds": [
+                128.0,
+                548.0,
+                1112.0,
+                58.0
+              ],
+              "children": [
+                {
+                  "role": "button",
+                  "key": "played-6-track-5",
+                  "name": "Within by Daft Punk, 3:48",
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    128.0,
+                    548.0,
+                    1112.0,
+                    58.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "played-6-more-track-5",
+                  "name": "More for Within",
+                  "hasPopup": "menu",
+                  "states": [
+                    "collapsed"
+                  ],
+                  "actions": [
+                    "click",
+                    "expand",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    1150.0,
+                    559.0,
+                    36.0,
+                    36.0
+                  ]
+                }
+              ]
+            },
+            {
+              "role": "heading",
+              "key": "played-7",
+              "name": "Monday",
+              "level": 2,
+              "actions": [
+                "scroll-into-view"
+              ],
+              "bounds": [
+                128.0,
+                606.0,
+                1112.0,
+                52.0
+              ]
+            },
+            {
+              "role": "group",
+              "key": "played-8",
+              "actions": [
+                "context-menu",
+                "scroll-into-view"
+              ],
+              "bounds": [
+                128.0,
+                658.0,
+                1112.0,
+                58.0
+              ],
+              "children": [
+                {
+                  "role": "button",
+                  "key": "played-8-track-6",
+                  "name": "Doin' it Right by Daft Punk, Panda Bear, 4:11",
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    128.0,
+                    658.0,
+                    1112.0,
+                    58.0
+                  ],
+                  "children": [
+                    {
+                      "role": "label",
+                      "name": "Daft Punk · Panda Bear",
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        196.0,
+                        687.5,
+                        938.0,
+                        17.0
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "played-8-more-track-6",
+                  "name": "More for Doin' it Right",
+                  "hasPopup": "menu",
+                  "states": [
+                    "collapsed"
+                  ],
+                  "actions": [
+                    "click",
+                    "expand",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    1150.0,
+                    669.0,
+                    36.0,
+                    36.0
+                  ]
+                }
+              ]
+            },
+            {
+              "role": "group",
+              "key": "library-foot",
+              "actions": [
+                "scroll-into-view"
+              ],
+              "bounds": [
+                128.0,
+                716.0,
+                1112.0,
+                114.0
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "role": "region",
+      "key": "mini",
+      "name": "Now playing",
+      "bounds": [
+        120.0,
+        704.0,
+        1128.0,
+        78.0
+      ],
+      "children": [
+        {
+          "role": "button",
+          "key": "mini-open",
+          "name": "Open the player: Blinding Lights by The Weeknd",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            134.0,
+            710.0,
+            970.0,
+            54.0
+          ]
+        },
+        {
+          "role": "button",
+          "key": "mini-previous",
+          "name": "Previous",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            1104.0,
+            715.0,
+            44.0,
+            44.0
+          ]
+        },
+        {
+          "role": "button",
+          "key": "mini-play",
+          "name": "Pause",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            1148.0,
+            715.0,
+            44.0,
+            44.0
+          ]
+        },
+        {
+          "role": "button",
+          "key": "mini-next",
+          "name": "Next",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            1192.0,
+            715.0,
+            44.0,
+            44.0
+          ]
+        }
+      ]
+    },
+    {
+      "role": "status",
+      "states": [
+        "live-polite"
+      ],
+      "bounds": [
+        0.0,
+        0.0,
+        1.0,
+        1.0
+      ]
+    }
+  ]
+}

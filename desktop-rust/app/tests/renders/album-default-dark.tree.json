@@ -526,8 +526,12 @@
                   "key": "song-more-track-1",
                   "name": "More for Get Lucky",
                   "hasPopup": "menu",
+                  "states": [
+                    "collapsed"
+                  ],
                   "actions": [
                     "click",
+                    "expand",
                     "scroll-into-view"
                   ],
                   "bounds": [
@@ -589,8 +593,12 @@
                   "key": "song-more-track-2",
                   "name": "More for Instant Crush",
                   "hasPopup": "menu",
+                  "states": [
+                    "collapsed"
+                  ],
                   "actions": [
                     "click",
+                    "expand",
                     "scroll-into-view"
                   ],
                   "bounds": [
@@ -637,8 +645,12 @@
                   "key": "song-more-track-3",
                   "name": "More for Lose Yourself to Dance",
                   "hasPopup": "menu",
+                  "states": [
+                    "collapsed"
+                  ],
                   "actions": [
                     "click",
+                    "expand",
                     "scroll-into-view"
                   ],
                   "bounds": [
@@ -685,8 +697,12 @@
                   "key": "song-more-track-4",
                   "name": "More for Giorgio by Moroder",
                   "hasPopup": "menu",
+                  "states": [
+                    "collapsed"
+                  ],
                   "actions": [
                     "click",
+                    "expand",
                     "scroll-into-view"
                   ],
                   "bounds": [
@@ -733,8 +749,12 @@
                   "key": "song-more-track-5",
                   "name": "More for Within",
                   "hasPopup": "menu",
+                  "states": [
+                    "collapsed"
+                  ],
                   "actions": [
                     "click",
+                    "expand",
                     "scroll-into-view"
                   ],
                   "bounds": [
@@ -796,8 +816,12 @@
                   "key": "song-more-track-6",
                   "name": "More for Doin' it Right",
                   "hasPopup": "menu",
+                  "states": [
+                    "collapsed"
+                  ],
                   "actions": [
                     "click",
+                    "expand",
                     "scroll-into-view"
                   ],
                   "bounds": [
@@ -859,8 +883,12 @@
                   "key": "song-more-track-7",
                   "name": "More for Fragments of Time",
                   "hasPopup": "menu",
+                  "states": [
+                    "collapsed"
+                  ],
                   "actions": [
                     "click",
+                    "expand",
                     "scroll-into-view"
                   ],
                   "bounds": [
@@ -922,8 +950,12 @@
                   "key": "song-more-track-8",
                   "name": "More for Touch",
                   "hasPopup": "menu",
+                  "states": [
+                    "collapsed"
+                  ],
                   "actions": [
                     "click",
+                    "expand",
                     "scroll-into-view"
                   ],
                   "bounds": [

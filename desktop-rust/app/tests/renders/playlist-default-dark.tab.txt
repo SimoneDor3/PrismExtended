@@ -2,6 +2,7 @@ rail-home
 rail-library
 rail-search
 page-back
+page-add
 page-pin
 page-more
 page-play

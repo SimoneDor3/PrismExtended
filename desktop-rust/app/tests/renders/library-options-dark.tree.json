@@ -1,0 +1,228 @@
+{
+  "role": "window",
+  "bounds": [
+    0.0,
+    0.0,
+    1280.0,
+    800.0
+  ],
+  "children": [
+    {
+      "role": "scroll-view",
+      "key": "library-page",
+      "states": [
+        "clips"
+      ],
+      "bounds": [
+        88.0,
+        32.0,
+        1192.0,
+        768.0
+      ],
+      "scroll": [
+        0.0,
+        0.0,
+        10.7
+      ],
+      "children": [
+        {
+          "role": "group",
+          "key": "library-head",
+          "bounds": [
+            128.0,
+            62.0,
+            1112.0,
+            50.0
+          ],
+          "children": [
+            {
+              "role": "button",
+              "key": "library-options",
+              "name": "Options",
+              "hasPopup": "menu",
+              "states": [
+                "expanded"
+              ],
+              "bounds": [
+                1192.0,
+                63.0,
+                48.0,
+                48.0
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "role": "menu",
+      "key": "popup",
+      "name": "Options",
+      "bounds": [
+        1030.0,
+        117.0,
+        210.0,
+        332.0
+      ],
+      "children": [
+        {
+          "role": "menu-item-radio",
+          "key": "menu-0",
+          "name": "As many columns as fit",
+          "states": [
+            "focused",
+            "checked"
+          ],
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            1036.0,
+            123.0,
+            198.0,
+            40.0
+          ]
+        },
+        {
+          "role": "menu-item-radio",
+          "key": "menu-1",
+          "name": "3 columns",
+          "states": [
+            "unchecked"
+          ],
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            1036.0,
+            163.0,
+            198.0,
+            40.0
+          ]
+        },
+        {
+          "role": "menu-item-radio",
+          "key": "menu-2",
+          "name": "4 columns",
+          "states": [
+            "unchecked"
+          ],
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            1036.0,
+            203.0,
+            198.0,
+            40.0
+          ]
+        },
+        {
+          "role": "menu-item-radio",
+          "key": "menu-3",
+          "name": "5 columns",
+          "states": [
+            "unchecked"
+          ],
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            1036.0,
+            243.0,
+            198.0,
+            40.0
+          ]
+        },
+        {
+          "role": "menu-item-radio",
+          "key": "menu-4",
+          "name": "6 columns",
+          "states": [
+            "unchecked"
+          ],
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            1036.0,
+            283.0,
+            198.0,
+            40.0
+          ]
+        },
+        {
+          "role": "menu-item-radio",
+          "key": "menu-5",
+          "name": "8 columns",
+          "states": [
+            "unchecked"
+          ],
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            1036.0,
+            323.0,
+            198.0,
+            40.0
+          ]
+        },
+        {
+          "role": "menu-item-check-box",
+          "key": "menu-6",
+          "name": "Details under names",
+          "states": [
+            "checked"
+          ],
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            1036.0,
+            363.0,
+            198.0,
+            40.0
+          ]
+        },
+        {
+          "role": "menu-item-check-box",
+          "key": "menu-7",
+          "name": "Folders after playlists",
+          "states": [
+            "unchecked"
+          ],
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            1036.0,
+            403.0,
+            198.0,
+            40.0
+          ]
+        }
+      ]
+    },
+    {
+      "role": "status",
+      "states": [
+        "live-polite"
+      ],
+      "bounds": [
+        0.0,
+        0.0,
+        1.0,
+        1.0
+      ]
+    }
+  ]
+}

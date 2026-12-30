@@ -1,0 +1,989 @@
+{
+  "role": "window",
+  "bounds": [
+    0.0,
+    0.0,
+    1280.0,
+    800.0
+  ],
+  "children": [
+    {
+      "role": "group",
+      "key": "title-bar",
+      "bounds": [
+        0.0,
+        0.0,
+        1280.0,
+        32.0
+      ],
+      "children": [
+        {
+          "role": "image",
+          "key": "title-mark",
+          "bounds": [
+            12.0,
+            8.0,
+            16.0,
+            16.0
+          ]
+        },
+        {
+          "role": "label",
+          "key": "title-name",
+          "name": "Prism",
+          "bounds": [
+            36.0,
+            8.5,
+            30.2,
+            15.0
+          ]
+        }
+      ]
+    },
+    {
+      "role": "navigation",
+      "key": "rail",
+      "bounds": [
+        0.0,
+        32.0,
+        88.0,
+        768.0
+      ],
+      "children": [
+        {
+          "role": "button",
+          "key": "rail-home",
+          "name": "Home",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            16.0,
+            58.0,
+            56.0,
+            53.0
+          ]
+        },
+        {
+          "role": "button",
+          "key": "rail-library",
+          "name": "Library",
+          "current": "page",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            16.0,
+            133.0,
+            56.0,
+            53.0
+          ]
+        },
+        {
+          "role": "button",
+          "key": "rail-search",
+          "name": "Search",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            16.0,
+            208.0,
+            56.0,
+            53.0
+          ]
+        }
+      ]
+    },
+    {
+      "role": "scroll-view",
+      "key": "library-page",
+      "states": [
+        "clips"
+      ],
+      "actions": [
+        "scroll-up",
+        "scroll-down",
+        "set-scroll-offset"
+      ],
+      "bounds": [
+        88.0,
+        32.0,
+        1192.0,
+        768.0
+      ],
+      "scroll": [
+        0.0,
+        0.0,
+        10.7
+      ],
+      "children": [
+        {
+          "role": "group",
+          "key": "library-head",
+          "actions": [
+            "scroll-into-view"
+          ],
+          "bounds": [
+            128.0,
+            62.0,
+            1112.0,
+            50.0
+          ],
+          "children": [
+            {
+              "role": "heading",
+              "key": "home-heading",
+              "name": "Library",
+              "level": 1,
+              "actions": [
+                "scroll-into-view"
+              ],
+              "bounds": [
+                128.0,
+                62.0,
+                938.0,
+                50.0
+              ]
+            },
+            {
+              "role": "button",
+              "key": "library-edit",
+              "name": "Edit what shows",
+              "hasPopup": "menu",
+              "states": [
+                "collapsed"
+              ],
+              "actions": [
+                "click",
+                "focus",
+                "expand",
+                "scroll-into-view"
+              ],
+              "bounds": [
+                1076.0,
+                63.0,
+                48.0,
+                48.0
+              ]
+            },
+            {
+              "role": "switch",
+              "key": "library-view",
+              "name": "Show as a list",
+              "states": [
+                "unchecked"
+              ],
+              "actions": [
+                "click",
+                "focus",
+                "scroll-into-view"
+              ],
+              "bounds": [
+                1134.0,
+                63.0,
+                48.0,
+                48.0
+              ]
+            },
+            {
+              "role": "button",
+              "key": "library-options",
+              "name": "Options",
+              "hasPopup": "menu",
+              "states": [
+                "collapsed"
+              ],
+              "actions": [
+                "click",
+                "focus",
+                "expand",
+                "scroll-into-view"
+              ],
+              "bounds": [
+                1192.0,
+                63.0,
+                48.0,
+                48.0
+              ]
+            }
+          ]
+        },
+        {
+          "role": "tab-list",
+          "key": "library-tabs",
+          "name": "Library",
+          "actions": [
+            "scroll-into-view"
+          ],
+          "bounds": [
+            128.0,
+            124.0,
+            1112.0,
+            39.0
+          ],
+          "children": [
+            {
+              "role": "tab",
+              "key": "tab-Playlists",
+              "name": "Playlists",
+              "states": [
+                "selected"
+              ],
+              "actions": [
+                "click",
+                "focus",
+                "scroll-into-view"
+              ],
+              "bounds": [
+                128.0,
+                124.0,
+                88.3,
+                39.0
+              ]
+            },
+            {
+              "role": "tab",
+              "key": "tab-Songs",
+              "name": "Songs",
+              "states": [
+                "unselected"
+              ],
+              "actions": [
+                "click",
+                "focus",
+                "scroll-into-view"
+              ],
+              "bounds": [
+                224.3,
+                124.0,
+                72.1,
+                39.0
+              ]
+            },
+            {
+              "role": "tab",
+              "key": "tab-Artists",
+              "name": "Artists",
+              "states": [
+                "unselected"
+              ],
+              "actions": [
+                "click",
+                "focus",
+                "scroll-into-view"
+              ],
+              "bounds": [
+                304.3,
+                124.0,
+                76.3,
+                39.0
+              ]
+            },
+            {
+              "role": "tab",
+              "key": "tab-History",
+              "name": "History",
+              "states": [
+                "unselected"
+              ],
+              "actions": [
+                "click",
+                "focus",
+                "scroll-into-view"
+              ],
+              "bounds": [
+                388.6,
+                124.0,
+                80.3,
+                39.0
+              ]
+            }
+          ]
+        },
+        {
+          "role": "group",
+          "key": "library-tools",
+          "actions": [
+            "scroll-into-view"
+          ],
+          "bounds": [
+            128.0,
+            179.0,
+            1112.0,
+            39.0
+          ],
+          "children": [
+            {
+              "role": "label",
+              "key": "library-count",
+              "name": "8 playlists",
+              "actions": [
+                "scroll-into-view"
+              ],
+              "bounds": [
+                128.0,
+                188.5,
+                64.6,
+                20.0
+              ]
+            },
+            {
+              "role": "button",
+              "key": "library-link",
+              "name": "Open a link",
+              "hasPopup": "dialog",
+              "states": [
+                "collapsed"
+              ],
+              "actions": [
+                "click",
+                "focus",
+                "expand",
+                "scroll-into-view"
+              ],
+              "bounds": [
+                204.6,
+                179.0,
+                131.5,
+                39.0
+              ]
+            },
+            {
+              "role": "button",
+              "key": "library-rearrange",
+              "name": "Rearrange",
+              "actions": [
+                "click",
+                "focus",
+                "scroll-into-view"
+              ],
+              "bounds": [
+                348.1,
+                179.0,
+                128.3,
+                39.0
+              ]
+            },
+            {
+              "role": "button",
+              "key": "library-sort",
+              "name": "Sort by: Recent activity",
+              "hasPopup": "menu",
+              "states": [
+                "collapsed"
+              ],
+              "actions": [
+                "click",
+                "focus",
+                "expand",
+                "scroll-into-view"
+              ],
+              "bounds": [
+                1103.3,
+                179.0,
+                146.7,
+                39.0
+              ]
+            }
+          ]
+        },
+        {
+          "role": "list",
+          "key": "library-list",
+          "name": "Playlists",
+          "setSize": 3,
+          "actions": [
+            "scroll-into-view"
+          ],
+          "bounds": [
+            128.0,
+            232.0,
+            1112.0,
+            578.7
+          ],
+          "children": [
+            {
+              "role": "group",
+              "key": "tiles-new",
+              "actions": [
+                "scroll-into-view"
+              ],
+              "bounds": [
+                128.0,
+                232.0,
+                1112.0,
+                232.3
+              ],
+              "children": [
+                {
+                  "role": "group",
+                  "key": "cell-new",
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    128.0,
+                    232.0,
+                    170.3,
+                    216.3
+                  ],
+                  "children": [
+                    {
+                      "role": "button",
+                      "key": "tile-new",
+                      "name": "New playlist, Kept here, synced",
+                      "actions": [
+                        "click",
+                        "focus",
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        128.0,
+                        232.0,
+                        170.3,
+                        216.3
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "role": "group",
+                  "key": "cell-folder:folder:weekend",
+                  "actions": [
+                    "context-menu",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    316.3,
+                    232.0,
+                    170.3,
+                    216.3
+                  ],
+                  "children": [
+                    {
+                      "role": "button",
+                      "key": "tile-folder:folder:weekend",
+                      "name": "Weekend, Folder · 1 playlist",
+                      "actions": [
+                        "click",
+                        "focus",
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        316.3,
+                        232.0,
+                        170.3,
+                        216.3
+                      ]
+                    },
+                    {
+                      "role": "button",
+                      "key": "tile-more-folder:folder:weekend",
+                      "name": "More for Weekend",
+                      "hasPopup": "menu",
+                      "states": [
+                        "collapsed"
+                      ],
+                      "actions": [
+                        "click",
+                        "expand",
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        442.7,
+                        240.0,
+                        36.0,
+                        36.0
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "role": "group",
+                  "key": "cell-prism:everything-i-like",
+                  "actions": [
+                    "context-menu",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    504.7,
+                    232.0,
+                    170.3,
+                    216.3
+                  ],
+                  "children": [
+                    {
+                      "role": "button",
+                      "key": "tile-prism:everything-i-like",
+                      "name": "Everything I like, Prism playlist · 1,100 songs",
+                      "actions": [
+                        "click",
+                        "focus",
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        504.7,
+                        232.0,
+                        170.3,
+                        216.3
+                      ]
+                    },
+                    {
+                      "role": "button",
+                      "key": "tile-more-prism:everything-i-like",
+                      "name": "More for Everything I like",
+                      "hasPopup": "menu",
+                      "states": [
+                        "collapsed"
+                      ],
+                      "actions": [
+                        "click",
+                        "expand",
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        631.0,
+                        240.0,
+                        36.0,
+                        36.0
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "role": "group",
+                  "key": "cell-prism:late-night-drive",
+                  "actions": [
+                    "context-menu",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    693.0,
+                    232.0,
+                    170.3,
+                    216.3
+                  ],
+                  "children": [
+                    {
+                      "role": "button",
+                      "key": "tile-prism:late-night-drive",
+                      "name": "Late night drive, Prism playlist · 42 songs",
+                      "actions": [
+                        "click",
+                        "focus",
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        693.0,
+                        232.0,
+                        170.3,
+                        216.3
+                      ]
+                    },
+                    {
+                      "role": "button",
+                      "key": "tile-more-prism:late-night-drive",
+                      "name": "More for Late night drive",
+                      "hasPopup": "menu",
+                      "states": [
+                        "collapsed"
+                      ],
+                      "actions": [
+                        "click",
+                        "expand",
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        819.3,
+                        240.0,
+                        36.0,
+                        36.0
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "role": "group",
+                  "key": "cell-PL-0",
+                  "actions": [
+                    "context-menu",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    881.3,
+                    232.0,
+                    170.3,
+                    216.3
+                  ],
+                  "children": [
+                    {
+                      "role": "button",
+                      "key": "tile-PL-0",
+                      "name": "Hip Hop Hits, Playlist · YouTube Music",
+                      "actions": [
+                        "click",
+                        "focus",
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        881.3,
+                        232.0,
+                        170.3,
+                        216.3
+                      ]
+                    },
+                    {
+                      "role": "button",
+                      "key": "tile-more-PL-0",
+                      "name": "More for Hip Hop Hits",
+                      "hasPopup": "menu",
+                      "states": [
+                        "collapsed"
+                      ],
+                      "actions": [
+                        "click",
+                        "expand",
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        1007.7,
+                        240.0,
+                        36.0,
+                        36.0
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "role": "group",
+                  "key": "cell-PL-1",
+                  "actions": [
+                    "context-menu",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    1069.7,
+                    232.0,
+                    170.3,
+                    216.3
+                  ],
+                  "children": [
+                    {
+                      "role": "button",
+                      "key": "tile-PL-1",
+                      "name": "Classic Rock, Playlist · 1,503 songs",
+                      "actions": [
+                        "click",
+                        "focus",
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        1069.7,
+                        232.0,
+                        170.3,
+                        216.3
+                      ]
+                    },
+                    {
+                      "role": "button",
+                      "key": "tile-more-PL-1",
+                      "name": "More for Classic Rock",
+                      "hasPopup": "menu",
+                      "states": [
+                        "collapsed"
+                      ],
+                      "actions": [
+                        "click",
+                        "expand",
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        1196.0,
+                        240.0,
+                        36.0,
+                        36.0
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "role": "group",
+              "key": "tiles-PL-2",
+              "actions": [
+                "scroll-into-view"
+              ],
+              "bounds": [
+                128.0,
+                464.3,
+                1112.0,
+                232.3
+              ],
+              "children": [
+                {
+                  "role": "group",
+                  "key": "cell-PL-2",
+                  "actions": [
+                    "context-menu",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    128.0,
+                    464.3,
+                    170.3,
+                    216.3
+                  ],
+                  "children": [
+                    {
+                      "role": "button",
+                      "key": "tile-PL-2",
+                      "name": "Pop Certified, Playlist · YouTube Music",
+                      "actions": [
+                        "click",
+                        "focus",
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        128.0,
+                        464.3,
+                        170.3,
+                        216.3
+                      ]
+                    },
+                    {
+                      "role": "button",
+                      "key": "tile-more-PL-2",
+                      "name": "More for Pop Certified",
+                      "hasPopup": "menu",
+                      "states": [
+                        "collapsed"
+                      ],
+                      "actions": [
+                        "click",
+                        "expand",
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        254.3,
+                        472.3,
+                        36.0,
+                        36.0
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "role": "group",
+                  "key": "cell-PL-3",
+                  "actions": [
+                    "context-menu",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    316.3,
+                    464.3,
+                    170.3,
+                    216.3
+                  ],
+                  "children": [
+                    {
+                      "role": "button",
+                      "key": "tile-PL-3",
+                      "name": "Chill Bangers, Playlist · YouTube Music",
+                      "actions": [
+                        "click",
+                        "focus",
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        316.3,
+                        464.3,
+                        170.3,
+                        216.3
+                      ]
+                    },
+                    {
+                      "role": "button",
+                      "key": "tile-more-PL-3",
+                      "name": "More for Chill Bangers",
+                      "hasPopup": "menu",
+                      "states": [
+                        "collapsed"
+                      ],
+                      "actions": [
+                        "click",
+                        "expand",
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        442.7,
+                        472.3,
+                        36.0,
+                        36.0
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "role": "group",
+                  "key": "cell-PL-4",
+                  "actions": [
+                    "context-menu",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    504.7,
+                    464.3,
+                    170.3,
+                    216.3
+                  ],
+                  "children": [
+                    {
+                      "role": "button",
+                      "key": "tile-PL-4",
+                      "name": "Workout, Playlist · YouTube Music",
+                      "actions": [
+                        "click",
+                        "focus",
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        504.7,
+                        464.3,
+                        170.3,
+                        216.3
+                      ]
+                    },
+                    {
+                      "role": "button",
+                      "key": "tile-more-PL-4",
+                      "name": "More for Workout",
+                      "hasPopup": "menu",
+                      "states": [
+                        "collapsed"
+                      ],
+                      "actions": [
+                        "click",
+                        "expand",
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        631.0,
+                        472.3,
+                        36.0,
+                        36.0
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "role": "group",
+              "key": "library-foot",
+              "actions": [
+                "scroll-into-view"
+              ],
+              "bounds": [
+                128.0,
+                696.7,
+                1112.0,
+                114.0
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "role": "region",
+      "key": "mini",
+      "name": "Now playing",
+      "bounds": [
+        120.0,
+        704.0,
+        1128.0,
+        78.0
+      ],
+      "children": [
+        {
+          "role": "button",
+          "key": "mini-open",
+          "name": "Open the player: Blinding Lights by The Weeknd",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            134.0,
+            710.0,
+            970.0,
+            54.0
+          ]
+        },
+        {
+          "role": "button",
+          "key": "mini-previous",
+          "name": "Previous",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            1104.0,
+            715.0,
+            44.0,
+            44.0
+          ]
+        },
+        {
+          "role": "button",
+          "key": "mini-play",
+          "name": "Pause",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            1148.0,
+            715.0,
+            44.0,
+            44.0
+          ]
+        },
+        {
+          "role": "button",
+          "key": "mini-next",
+          "name": "Next",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            1192.0,
+            715.0,
+            44.0,
+            44.0
+          ]
+        }
+      ]
+    },
+    {
+      "role": "status",
+      "states": [
+        "live-polite"
+      ],
+      "bounds": [
+        0.0,
+        0.0,
+        1.0,
+        1.0
+      ]
+    }
+  ]
+}

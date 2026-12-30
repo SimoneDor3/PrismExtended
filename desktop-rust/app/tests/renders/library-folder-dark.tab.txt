@@ -1,0 +1,11 @@
+rail-home
+rail-library
+rail-search
+page-back
+page-play
+page-shuffle
+tile-PL-5
+mini-open
+mini-previous
+mini-play
+mini-next
