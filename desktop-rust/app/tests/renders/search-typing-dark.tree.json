@@ -1,0 +1,419 @@
+{
+  "role": "window",
+  "bounds": [
+    0.0,
+    0.0,
+    1280.0,
+    800.0
+  ],
+  "children": [
+    {
+      "role": "group",
+      "key": "title-bar",
+      "bounds": [
+        0.0,
+        0.0,
+        1280.0,
+        32.0
+      ],
+      "children": [
+        {
+          "role": "image",
+          "key": "title-mark",
+          "bounds": [
+            12.0,
+            8.0,
+            16.0,
+            16.0
+          ]
+        },
+        {
+          "role": "label",
+          "key": "title-name",
+          "name": "Prism",
+          "bounds": [
+            36.0,
+            8.5,
+            30.2,
+            15.0
+          ]
+        }
+      ]
+    },
+    {
+      "role": "navigation",
+      "key": "rail",
+      "bounds": [
+        0.0,
+        32.0,
+        88.0,
+        768.0
+      ],
+      "children": [
+        {
+          "role": "button",
+          "key": "rail-home",
+          "name": "Home",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            16.0,
+            58.0,
+            56.0,
+            53.0
+          ]
+        },
+        {
+          "role": "button",
+          "key": "rail-library",
+          "name": "Library",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            16.0,
+            133.0,
+            56.0,
+            53.0
+          ]
+        },
+        {
+          "role": "button",
+          "key": "rail-search",
+          "name": "Search",
+          "current": "page",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            16.0,
+            208.0,
+            56.0,
+            53.0
+          ]
+        }
+      ]
+    },
+    {
+      "role": "scroll-view",
+      "key": "search-page",
+      "states": [
+        "clips"
+      ],
+      "actions": [
+        "scroll-up",
+        "scroll-down",
+        "set-scroll-offset"
+      ],
+      "bounds": [
+        88.0,
+        32.0,
+        1192.0,
+        768.0
+      ],
+      "scroll": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "children": [
+        {
+          "role": "heading",
+          "key": "search-heading",
+          "name": "Search",
+          "level": 1,
+          "actions": [
+            "scroll-into-view"
+          ],
+          "bounds": [
+            128.0,
+            62.0,
+            1112.0,
+            50.0
+          ]
+        },
+        {
+          "role": "group",
+          "key": "search-line",
+          "actions": [
+            "scroll-into-view"
+          ],
+          "bounds": [
+            128.0,
+            130.0,
+            760.0,
+            56.0
+          ],
+          "children": [
+            {
+              "role": "editable-combo-box",
+              "key": "search-box",
+              "name": "Search",
+              "value": "daft p",
+              "placeholder": "Songs, albums, artists, lyrics…",
+              "activeDescendant": "suggested-daft punk",
+              "controls": [
+                "search-suggestions"
+              ],
+              "hasPopup": "listbox",
+              "autoComplete": "list",
+              "states": [
+                "focused",
+                "expanded"
+              ],
+              "actions": [
+                "click",
+                "focus",
+                "set-value",
+                "replace-selected-text",
+                "set-text-selection",
+                "scroll-into-view"
+              ],
+              "bounds": [
+                184.0,
+                146.0,
+                636.9,
+                24.0
+              ],
+              "selection": [
+                1,
+                6,
+                1,
+                6
+              ]
+            }
+          ]
+        },
+        {
+          "role": "group",
+          "key": "search-part-0",
+          "actions": [
+            "scroll-into-view"
+          ],
+          "bounds": [
+            88.0,
+            186.0,
+            1192.0,
+            268.0
+          ],
+          "children": [
+            {
+              "role": "list-box",
+              "key": "search-suggestions",
+              "name": "Suggestions",
+              "setSize": 5,
+              "actions": [
+                "scroll-into-view"
+              ],
+              "bounds": [
+                128.0,
+                192.0,
+                760.0,
+                262.0
+              ],
+              "children": [
+                {
+                  "role": "list-box-option",
+                  "key": "suggested-daft punk",
+                  "name": "daft punk",
+                  "position": 1,
+                  "states": [
+                    "selected"
+                  ],
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    136.0,
+                    200.0,
+                    744.0,
+                    42.0
+                  ]
+                },
+                {
+                  "role": "list-box-option",
+                  "key": "suggested-daft punk get lucky",
+                  "name": "daft punk get lucky",
+                  "position": 2,
+                  "states": [
+                    "unselected"
+                  ],
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    136.0,
+                    242.0,
+                    744.0,
+                    42.0
+                  ]
+                },
+                {
+                  "role": "list-box-option",
+                  "key": "suggested-daft punk one more time",
+                  "name": "daft punk one more time",
+                  "position": 3,
+                  "states": [
+                    "unselected"
+                  ],
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    136.0,
+                    284.0,
+                    744.0,
+                    42.0
+                  ]
+                },
+                {
+                  "role": "list-box-option",
+                  "key": "suggested-item-artist-1",
+                  "name": "Daft Punk, Artist",
+                  "position": 4,
+                  "states": [
+                    "unselected"
+                  ],
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    136.0,
+                    326.0,
+                    744.0,
+                    60.0
+                  ]
+                },
+                {
+                  "role": "list-box-option",
+                  "key": "suggested-item-album-2",
+                  "name": "Random Access Memories, Album · Daft Punk",
+                  "position": 5,
+                  "states": [
+                    "unselected"
+                  ],
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    136.0,
+                    386.0,
+                    744.0,
+                    60.0
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "role": "group",
+          "key": "search-foot",
+          "actions": [
+            "scroll-into-view"
+          ],
+          "bounds": [
+            88.0,
+            454.0,
+            1192.0,
+            114.0
+          ]
+        }
+      ]
+    },
+    {
+      "role": "region",
+      "key": "mini",
+      "name": "Now playing",
+      "bounds": [
+        120.0,
+        704.0,
+        1128.0,
+        78.0
+      ],
+      "children": [
+        {
+          "role": "button",
+          "key": "mini-open",
+          "name": "Open the player: Blinding Lights by The Weeknd",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            134.0,
+            710.0,
+            970.0,
+            54.0
+          ]
+        },
+        {
+          "role": "button",
+          "key": "mini-previous",
+          "name": "Previous",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            1104.0,
+            715.0,
+            44.0,
+            44.0
+          ]
+        },
+        {
+          "role": "button",
+          "key": "mini-play",
+          "name": "Pause",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            1148.0,
+            715.0,
+            44.0,
+            44.0
+          ]
+        },
+        {
+          "role": "button",
+          "key": "mini-next",
+          "name": "Next",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            1192.0,
+            715.0,
+            44.0,
+            44.0
+          ]
+        }
+      ]
+    },
+    {
+      "role": "status",
+      "states": [
+        "live-polite"
+      ],
+      "bounds": [
+        0.0,
+        0.0,
+        1.0,
+        1.0
+      ]
+    }
+  ]
+}

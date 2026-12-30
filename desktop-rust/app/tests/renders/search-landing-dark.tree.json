@@ -1,0 +1,799 @@
+{
+  "role": "window",
+  "bounds": [
+    0.0,
+    0.0,
+    1280.0,
+    800.0
+  ],
+  "children": [
+    {
+      "role": "group",
+      "key": "title-bar",
+      "bounds": [
+        0.0,
+        0.0,
+        1280.0,
+        32.0
+      ],
+      "children": [
+        {
+          "role": "image",
+          "key": "title-mark",
+          "bounds": [
+            12.0,
+            8.0,
+            16.0,
+            16.0
+          ]
+        },
+        {
+          "role": "label",
+          "key": "title-name",
+          "name": "Prism",
+          "bounds": [
+            36.0,
+            8.5,
+            30.2,
+            15.0
+          ]
+        }
+      ]
+    },
+    {
+      "role": "navigation",
+      "key": "rail",
+      "bounds": [
+        0.0,
+        32.0,
+        88.0,
+        768.0
+      ],
+      "children": [
+        {
+          "role": "button",
+          "key": "rail-home",
+          "name": "Home",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            16.0,
+            58.0,
+            56.0,
+            53.0
+          ]
+        },
+        {
+          "role": "button",
+          "key": "rail-library",
+          "name": "Library",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            16.0,
+            133.0,
+            56.0,
+            53.0
+          ]
+        },
+        {
+          "role": "button",
+          "key": "rail-search",
+          "name": "Search",
+          "current": "page",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            16.0,
+            208.0,
+            56.0,
+            53.0
+          ]
+        }
+      ]
+    },
+    {
+      "role": "scroll-view",
+      "key": "search-page",
+      "states": [
+        "clips"
+      ],
+      "actions": [
+        "scroll-up",
+        "scroll-down",
+        "set-scroll-offset"
+      ],
+      "bounds": [
+        88.0,
+        32.0,
+        1192.0,
+        768.0
+      ],
+      "scroll": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "children": [
+        {
+          "role": "heading",
+          "key": "search-heading",
+          "name": "Search",
+          "level": 1,
+          "actions": [
+            "scroll-into-view"
+          ],
+          "bounds": [
+            128.0,
+            62.0,
+            1112.0,
+            50.0
+          ]
+        },
+        {
+          "role": "group",
+          "key": "search-line",
+          "actions": [
+            "scroll-into-view"
+          ],
+          "bounds": [
+            128.0,
+            130.0,
+            760.0,
+            56.0
+          ],
+          "children": [
+            {
+              "role": "editable-combo-box",
+              "key": "search-box",
+              "name": "Search",
+              "value": "",
+              "placeholder": "Songs, albums, artists, lyrics…",
+              "hasPopup": "listbox",
+              "autoComplete": "list",
+              "states": [
+                "collapsed"
+              ],
+              "actions": [
+                "click",
+                "focus",
+                "set-value",
+                "replace-selected-text",
+                "set-text-selection",
+                "scroll-into-view"
+              ],
+              "bounds": [
+                184.0,
+                146.0,
+                636.9,
+                24.0
+              ]
+            }
+          ]
+        },
+        {
+          "role": "group",
+          "key": "search-part-0",
+          "actions": [
+            "scroll-into-view"
+          ],
+          "bounds": [
+            88.0,
+            186.0,
+            1192.0,
+            66.0
+          ],
+          "children": [
+            {
+              "role": "heading",
+              "name": "Recently opened",
+              "level": 2,
+              "actions": [
+                "scroll-into-view"
+              ],
+              "bounds": [
+                128.0,
+                212.0,
+                1112.0,
+                28.0
+              ]
+            }
+          ]
+        },
+        {
+          "role": "group",
+          "key": "search-part-1",
+          "actions": [
+            "scroll-into-view"
+          ],
+          "bounds": [
+            88.0,
+            252.0,
+            1192.0,
+            196.0
+          ],
+          "children": [
+            {
+              "role": "scroll-view",
+              "key": "opened-shelf",
+              "name": "Recently opened",
+              "states": [
+                "clips"
+              ],
+              "actions": [
+                "scroll-into-view",
+                "scroll-up",
+                "scroll-down",
+                "scroll-left",
+                "scroll-right",
+                "set-scroll-offset"
+              ],
+              "bounds": [
+                88.0,
+                246.0,
+                1192.0,
+                208.0
+              ],
+              "scroll": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "children": [
+                {
+                  "role": "button",
+                  "key": "opened-artist-0",
+                  "name": "Sabrina Carpenter, Artist",
+                  "description": "Delete takes it away",
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    128.0,
+                    252.0,
+                    150.0,
+                    196.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "opened-remove-artist-0",
+                  "name": "Remove Sabrina Carpenter",
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    238.0,
+                    260.0,
+                    32.0,
+                    32.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "opened-artist-1",
+                  "name": "Kendrick Lamar, Artist",
+                  "description": "Delete takes it away",
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    296.0,
+                    252.0,
+                    150.0,
+                    196.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "opened-remove-artist-1",
+                  "name": "Remove Kendrick Lamar",
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    406.0,
+                    260.0,
+                    32.0,
+                    32.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "opened-artist-2",
+                  "name": "Dua Lipa, Artist",
+                  "description": "Delete takes it away",
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    464.0,
+                    252.0,
+                    150.0,
+                    196.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "opened-remove-artist-2",
+                  "name": "Remove Dua Lipa",
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    574.0,
+                    260.0,
+                    32.0,
+                    32.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "opened-artist-3",
+                  "name": "Olivia Rodrigo, Artist",
+                  "description": "Delete takes it away",
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    632.0,
+                    252.0,
+                    150.0,
+                    196.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "opened-remove-artist-3",
+                  "name": "Remove Olivia Rodrigo",
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    742.0,
+                    260.0,
+                    32.0,
+                    32.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "opened-artist-4",
+                  "name": "The Weeknd, Artist",
+                  "description": "Delete takes it away",
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    800.0,
+                    252.0,
+                    150.0,
+                    196.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "opened-remove-artist-4",
+                  "name": "Remove The Weeknd",
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    910.0,
+                    260.0,
+                    32.0,
+                    32.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "opened-artist-5",
+                  "name": "Taylor Swift, Artist",
+                  "description": "Delete takes it away",
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    968.0,
+                    252.0,
+                    150.0,
+                    196.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "opened-remove-artist-5",
+                  "name": "Remove Taylor Swift",
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    1078.0,
+                    260.0,
+                    32.0,
+                    32.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "opened-artist-6",
+                  "name": "Daft Punk, Artist",
+                  "description": "Delete takes it away",
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    1136.0,
+                    252.0,
+                    150.0,
+                    196.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "opened-remove-artist-6",
+                  "name": "Remove Daft Punk",
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    1246.0,
+                    260.0,
+                    32.0,
+                    32.0
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "role": "group",
+          "key": "search-part-2",
+          "actions": [
+            "scroll-into-view"
+          ],
+          "bounds": [
+            88.0,
+            448.0,
+            1192.0,
+            105.0
+          ],
+          "children": [
+            {
+              "role": "heading",
+              "name": "Recent searches",
+              "level": 2,
+              "actions": [
+                "scroll-into-view"
+              ],
+              "bounds": [
+                128.0,
+                474.0,
+                158.4,
+                28.0
+              ]
+            },
+            {
+              "role": "button",
+              "key": "recent-clear",
+              "name": "Clear all recent searches",
+              "actions": [
+                "click",
+                "focus",
+                "scroll-into-view"
+              ],
+              "bounds": [
+                294.4,
+                474.0,
+                71.8,
+                28.0
+              ]
+            },
+            {
+              "role": "group",
+              "key": "recent",
+              "name": "Recent searches",
+              "actions": [
+                "scroll-into-view"
+              ],
+              "bounds": [
+                128.0,
+                514.0,
+                1112.0,
+                39.0
+              ],
+              "children": [
+                {
+                  "role": "button",
+                  "key": "recent-sabrina carpenter",
+                  "name": "sabrina carpenter",
+                  "description": "Delete takes it away",
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    128.0,
+                    514.0,
+                    177.1,
+                    39.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "recent-remove-sabrina carpenter",
+                  "name": "Remove sabrina carpenter",
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    269.1,
+                    517.0,
+                    32.0,
+                    32.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "recent-kendrick lamar",
+                  "name": "kendrick lamar",
+                  "description": "Delete takes it away",
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    313.1,
+                    514.0,
+                    157.1,
+                    39.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "recent-remove-kendrick lamar",
+                  "name": "Remove kendrick lamar",
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    434.2,
+                    517.0,
+                    32.0,
+                    32.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "recent-dua lipa",
+                  "name": "dua lipa",
+                  "description": "Delete takes it away",
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    478.2,
+                    514.0,
+                    109.6,
+                    39.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "recent-remove-dua lipa",
+                  "name": "Remove dua lipa",
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    551.7,
+                    517.0,
+                    32.0,
+                    32.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "recent-olivia rodrigo",
+                  "name": "olivia rodrigo",
+                  "description": "Delete takes it away",
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    595.7,
+                    514.0,
+                    145.0,
+                    39.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "recent-remove-olivia rodrigo",
+                  "name": "Remove olivia rodrigo",
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    704.8,
+                    517.0,
+                    32.0,
+                    32.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "recent-the weeknd",
+                  "name": "the weeknd",
+                  "description": "Delete takes it away",
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    748.8,
+                    514.0,
+                    133.5,
+                    39.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "recent-remove-the weeknd",
+                  "name": "Remove the weeknd",
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    846.3,
+                    517.0,
+                    32.0,
+                    32.0
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "role": "group",
+          "key": "search-foot",
+          "actions": [
+            "scroll-into-view"
+          ],
+          "bounds": [
+            88.0,
+            553.0,
+            1192.0,
+            114.0
+          ]
+        }
+      ]
+    },
+    {
+      "role": "region",
+      "key": "mini",
+      "name": "Now playing",
+      "bounds": [
+        120.0,
+        704.0,
+        1128.0,
+        78.0
+      ],
+      "children": [
+        {
+          "role": "button",
+          "key": "mini-open",
+          "name": "Open the player: Blinding Lights by The Weeknd",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            134.0,
+            710.0,
+            970.0,
+            54.0
+          ]
+        },
+        {
+          "role": "button",
+          "key": "mini-previous",
+          "name": "Previous",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            1104.0,
+            715.0,
+            44.0,
+            44.0
+          ]
+        },
+        {
+          "role": "button",
+          "key": "mini-play",
+          "name": "Pause",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            1148.0,
+            715.0,
+            44.0,
+            44.0
+          ]
+        },
+        {
+          "role": "button",
+          "key": "mini-next",
+          "name": "Next",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            1192.0,
+            715.0,
+            44.0,
+            44.0
+          ]
+        }
+      ]
+    },
+    {
+      "role": "status",
+      "states": [
+        "live-polite"
+      ],
+      "bounds": [
+        0.0,
+        0.0,
+        1.0,
+        1.0
+      ]
+    }
+  ]
+}

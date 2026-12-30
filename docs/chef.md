@@ -6,9 +6,9 @@ For the owner: upstream Prism on Android and Windows with the fork's podcasts, a
 - Size: small
 - Step: build
 - Turn: owner
-- Why: The Search page is built, reviewed and committed on this PC. Its seven new pictures wait for the owner's look; until then their render test fails on purpose. YouTube Music refused the app's searches that day, so results were seen with recorded answers only.
+- Why: The Search page is built, reviewed and committed on this PC, and the owner approved its pictures. YouTube Music refused the app's searches on 2026-12-30, so results from YouTube itself are still to be seen in the app.
 - After: The album, artist and playlist pages (S2.8a, S2.8): where a search result leads.
-- Ask: Approve the seven Search page pictures?
-- Options: Approve all
+- Ask: Start the readers for the album, artist and playlist pages (S2.8a)?
+- Options: Yes, start them
 
 ## Tickets

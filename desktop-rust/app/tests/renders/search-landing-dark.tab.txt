@@ -1,0 +1,21 @@
+rail-home
+rail-library
+rail-search
+search-box
+opened-artist-0
+opened-artist-1
+opened-artist-2
+opened-artist-3
+opened-artist-4
+opened-artist-5
+opened-artist-6
+recent-clear
+recent-sabrina carpenter
+recent-kendrick lamar
+recent-dua lipa
+recent-olivia rodrigo
+recent-the weeknd
+mini-open
+mini-previous
+mini-play
+mini-next
