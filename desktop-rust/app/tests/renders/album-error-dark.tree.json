@@ -1,0 +1,252 @@
+{
+  "role": "window",
+  "bounds": [
+    0.0,
+    0.0,
+    1280.0,
+    800.0
+  ],
+  "children": [
+    {
+      "role": "group",
+      "key": "title-bar",
+      "bounds": [
+        0.0,
+        0.0,
+        1280.0,
+        32.0
+      ],
+      "children": [
+        {
+          "role": "image",
+          "key": "title-mark",
+          "bounds": [
+            12.0,
+            8.0,
+            16.0,
+            16.0
+          ]
+        },
+        {
+          "role": "label",
+          "key": "title-name",
+          "name": "Prism",
+          "bounds": [
+            36.0,
+            8.5,
+            30.2,
+            15.0
+          ]
+        }
+      ]
+    },
+    {
+      "role": "navigation",
+      "key": "rail",
+      "bounds": [
+        0.0,
+        32.0,
+        88.0,
+        768.0
+      ],
+      "children": [
+        {
+          "role": "button",
+          "key": "rail-home",
+          "name": "Home",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            16.0,
+            58.0,
+            56.0,
+            53.0
+          ]
+        },
+        {
+          "role": "button",
+          "key": "rail-library",
+          "name": "Library",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            16.0,
+            133.0,
+            56.0,
+            53.0
+          ]
+        },
+        {
+          "role": "button",
+          "key": "rail-search",
+          "name": "Search",
+          "current": "page",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            16.0,
+            208.0,
+            56.0,
+            53.0
+          ]
+        }
+      ]
+    },
+    {
+      "role": "group",
+      "key": "page-bar",
+      "bounds": [
+        88.0,
+        32.0,
+        1192.0,
+        78.0
+      ],
+      "children": [
+        {
+          "role": "button",
+          "key": "page-back",
+          "name": "Back",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            128.0,
+            62.0,
+            48.0,
+            48.0
+          ]
+        }
+      ]
+    },
+    {
+      "role": "group",
+      "key": "page-message",
+      "bounds": [
+        128.0,
+        152.0,
+        1112.0,
+        90.0
+      ],
+      "children": [
+        {
+          "role": "label",
+          "key": "search-message",
+          "name": "This album didn't load.",
+          "bounds": [
+            594.4,
+            152.0,
+            179.3,
+            26.0
+          ]
+        },
+        {
+          "role": "button",
+          "key": "page-again",
+          "name": "Try again",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            620.8,
+            192.0,
+            126.5,
+            50.0
+          ]
+        }
+      ]
+    },
+    {
+      "role": "region",
+      "key": "mini",
+      "name": "Now playing",
+      "bounds": [
+        120.0,
+        704.0,
+        1128.0,
+        78.0
+      ],
+      "children": [
+        {
+          "role": "button",
+          "key": "mini-open",
+          "name": "Open the player: Blinding Lights by The Weeknd",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            134.0,
+            710.0,
+            970.0,
+            54.0
+          ]
+        },
+        {
+          "role": "button",
+          "key": "mini-previous",
+          "name": "Previous",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            1104.0,
+            715.0,
+            44.0,
+            44.0
+          ]
+        },
+        {
+          "role": "button",
+          "key": "mini-play",
+          "name": "Pause",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            1148.0,
+            715.0,
+            44.0,
+            44.0
+          ]
+        },
+        {
+          "role": "button",
+          "key": "mini-next",
+          "name": "Next",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            1192.0,
+            715.0,
+            44.0,
+            44.0
+          ]
+        }
+      ]
+    },
+    {
+      "role": "status",
+      "states": [
+        "live-polite"
+      ],
+      "bounds": [
+        0.0,
+        0.0,
+        1.0,
+        1.0
+      ]
+    }
+  ]
+}

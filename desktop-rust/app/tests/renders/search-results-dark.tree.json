@@ -372,10 +372,12 @@
               ]
             },
             {
-              "role": "group",
+              "role": "button",
               "key": "search-top",
               "name": "Daft Punk, Artist · 21M monthly listeners",
               "actions": [
+                "click",
+                "focus",
                 "scroll-into-view"
               ],
               "bounds": [
@@ -383,34 +385,6 @@
                 325.0,
                 360.0,
                 217.0
-              ],
-              "children": [
-                {
-                  "role": "label",
-                  "name": "Daft Punk",
-                  "actions": [
-                    "scroll-into-view"
-                  ],
-                  "bounds": [
-                    148.0,
-                    469.0,
-                    320.0,
-                    35.0
-                  ]
-                },
-                {
-                  "role": "label",
-                  "name": "Artist · 21M monthly listeners",
-                  "actions": [
-                    "scroll-into-view"
-                  ],
-                  "bounds": [
-                    148.0,
-                    504.0,
-                    320.0,
-                    18.0
-                  ]
-                }
               ]
             },
             {
@@ -610,10 +584,12 @@
               ],
               "children": [
                 {
-                  "role": "group",
+                  "role": "button",
                   "key": "card-album-0",
                   "name": "Random Access Memories, Album · Daft Punk",
                   "actions": [
+                    "click",
+                    "focus",
                     "scroll-into-view"
                   ],
                   "bounds": [
@@ -621,41 +597,15 @@
                     623.0,
                     150.0,
                     196.0
-                  ],
-                  "children": [
-                    {
-                      "role": "label",
-                      "name": "Random Access Memories",
-                      "actions": [
-                        "scroll-into-view"
-                      ],
-                      "bounds": [
-                        128.0,
-                        781.0,
-                        150.0,
-                        20.0
-                      ]
-                    },
-                    {
-                      "role": "label",
-                      "name": "Album · Daft Punk",
-                      "actions": [
-                        "scroll-into-view"
-                      ],
-                      "bounds": [
-                        128.0,
-                        801.0,
-                        150.0,
-                        18.0
-                      ]
-                    }
                   ]
                 },
                 {
-                  "role": "group",
+                  "role": "button",
                   "key": "card-album-1",
                   "name": "Discovery, Album · Daft Punk",
                   "actions": [
+                    "click",
+                    "focus",
                     "scroll-into-view"
                   ],
                   "bounds": [
@@ -663,41 +613,15 @@
                     623.0,
                     150.0,
                     196.0
-                  ],
-                  "children": [
-                    {
-                      "role": "label",
-                      "name": "Discovery",
-                      "actions": [
-                        "scroll-into-view"
-                      ],
-                      "bounds": [
-                        296.0,
-                        781.0,
-                        150.0,
-                        20.0
-                      ]
-                    },
-                    {
-                      "role": "label",
-                      "name": "Album · Daft Punk",
-                      "actions": [
-                        "scroll-into-view"
-                      ],
-                      "bounds": [
-                        296.0,
-                        801.0,
-                        150.0,
-                        18.0
-                      ]
-                    }
                   ]
                 },
                 {
-                  "role": "group",
+                  "role": "button",
                   "key": "card-album-2",
                   "name": "Homework, Album · Daft Punk",
                   "actions": [
+                    "click",
+                    "focus",
                     "scroll-into-view"
                   ],
                   "bounds": [
@@ -705,41 +629,15 @@
                     623.0,
                     150.0,
                     196.0
-                  ],
-                  "children": [
-                    {
-                      "role": "label",
-                      "name": "Homework",
-                      "actions": [
-                        "scroll-into-view"
-                      ],
-                      "bounds": [
-                        464.0,
-                        781.0,
-                        150.0,
-                        20.0
-                      ]
-                    },
-                    {
-                      "role": "label",
-                      "name": "Album · Daft Punk",
-                      "actions": [
-                        "scroll-into-view"
-                      ],
-                      "bounds": [
-                        464.0,
-                        801.0,
-                        150.0,
-                        18.0
-                      ]
-                    }
                   ]
                 },
                 {
-                  "role": "group",
+                  "role": "button",
                   "key": "card-album-3",
                   "name": "Human After All, Album · Daft Punk",
                   "actions": [
+                    "click",
+                    "focus",
                     "scroll-into-view"
                   ],
                   "bounds": [
@@ -747,41 +645,15 @@
                     623.0,
                     150.0,
                     196.0
-                  ],
-                  "children": [
-                    {
-                      "role": "label",
-                      "name": "Human After All",
-                      "actions": [
-                        "scroll-into-view"
-                      ],
-                      "bounds": [
-                        632.0,
-                        781.0,
-                        150.0,
-                        20.0
-                      ]
-                    },
-                    {
-                      "role": "label",
-                      "name": "Album · Daft Punk",
-                      "actions": [
-                        "scroll-into-view"
-                      ],
-                      "bounds": [
-                        632.0,
-                        801.0,
-                        150.0,
-                        18.0
-                      ]
-                    }
                   ]
                 },
                 {
-                  "role": "group",
+                  "role": "button",
                   "key": "card-album-4",
                   "name": "Alive 2007, Album · Daft Punk",
                   "actions": [
+                    "click",
+                    "focus",
                     "scroll-into-view"
                   ],
                   "bounds": [
@@ -789,41 +661,15 @@
                     623.0,
                     150.0,
                     196.0
-                  ],
-                  "children": [
-                    {
-                      "role": "label",
-                      "name": "Alive 2007",
-                      "actions": [
-                        "scroll-into-view"
-                      ],
-                      "bounds": [
-                        800.0,
-                        781.0,
-                        150.0,
-                        20.0
-                      ]
-                    },
-                    {
-                      "role": "label",
-                      "name": "Album · Daft Punk",
-                      "actions": [
-                        "scroll-into-view"
-                      ],
-                      "bounds": [
-                        800.0,
-                        801.0,
-                        150.0,
-                        18.0
-                      ]
-                    }
                   ]
                 },
                 {
-                  "role": "group",
+                  "role": "button",
                   "key": "card-album-5",
                   "name": "TRON: Legacy, Album · Daft Punk",
                   "actions": [
+                    "click",
+                    "focus",
                     "scroll-into-view"
                   ],
                   "bounds": [
@@ -831,34 +677,6 @@
                     623.0,
                     150.0,
                     196.0
-                  ],
-                  "children": [
-                    {
-                      "role": "label",
-                      "name": "TRON: Legacy",
-                      "actions": [
-                        "scroll-into-view"
-                      ],
-                      "bounds": [
-                        968.0,
-                        781.0,
-                        150.0,
-                        20.0
-                      ]
-                    },
-                    {
-                      "role": "label",
-                      "name": "Album · Daft Punk",
-                      "actions": [
-                        "scroll-into-view"
-                      ],
-                      "bounds": [
-                        968.0,
-                        801.0,
-                        150.0,
-                        18.0
-                      ]
-                    }
                   ]
                 }
               ]

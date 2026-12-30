@@ -1,0 +1,1231 @@
+{
+  "role": "window",
+  "bounds": [
+    0.0,
+    0.0,
+    1280.0,
+    800.0
+  ],
+  "children": [
+    {
+      "role": "group",
+      "key": "title-bar",
+      "bounds": [
+        0.0,
+        0.0,
+        1280.0,
+        32.0
+      ],
+      "children": [
+        {
+          "role": "image",
+          "key": "title-mark",
+          "bounds": [
+            12.0,
+            8.0,
+            16.0,
+            16.0
+          ]
+        },
+        {
+          "role": "label",
+          "key": "title-name",
+          "name": "Prism",
+          "bounds": [
+            36.0,
+            8.5,
+            30.2,
+            15.0
+          ]
+        }
+      ]
+    },
+    {
+      "role": "navigation",
+      "key": "rail",
+      "bounds": [
+        0.0,
+        32.0,
+        88.0,
+        768.0
+      ],
+      "children": [
+        {
+          "role": "button",
+          "key": "rail-home",
+          "name": "Home",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            16.0,
+            58.0,
+            56.0,
+            53.0
+          ]
+        },
+        {
+          "role": "button",
+          "key": "rail-library",
+          "name": "Library",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            16.0,
+            133.0,
+            56.0,
+            53.0
+          ]
+        },
+        {
+          "role": "button",
+          "key": "rail-search",
+          "name": "Search",
+          "current": "page",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            16.0,
+            208.0,
+            56.0,
+            53.0
+          ]
+        }
+      ]
+    },
+    {
+      "role": "scroll-view",
+      "key": "page-artist-artist-1",
+      "states": [
+        "clips"
+      ],
+      "actions": [
+        "scroll-up",
+        "scroll-down",
+        "set-scroll-offset"
+      ],
+      "bounds": [
+        88.0,
+        32.0,
+        1192.0,
+        768.0
+      ],
+      "scroll": [
+        0.0,
+        0.0,
+        523.0
+      ],
+      "children": [
+        {
+          "role": "group",
+          "key": "page-head",
+          "actions": [
+            "scroll-into-view"
+          ],
+          "bounds": [
+            88.0,
+            32.0,
+            1192.0,
+            355.0
+          ],
+          "children": [
+            {
+              "role": "group",
+              "key": "page-bar",
+              "actions": [
+                "scroll-into-view"
+              ],
+              "bounds": [
+                88.0,
+                32.0,
+                1192.0,
+                78.0
+              ],
+              "children": [
+                {
+                  "role": "button",
+                  "key": "page-back",
+                  "name": "Back",
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    128.0,
+                    62.0,
+                    48.0,
+                    48.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "page-more",
+                  "name": "More",
+                  "hasPopup": "menu",
+                  "states": [
+                    "collapsed"
+                  ],
+                  "actions": [
+                    "click",
+                    "focus",
+                    "expand",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    1192.0,
+                    62.0,
+                    48.0,
+                    48.0
+                  ]
+                }
+              ]
+            },
+            {
+              "role": "heading",
+              "key": "page-title",
+              "name": "Dua Lipa",
+              "level": 1,
+              "actions": [
+                "scroll-into-view"
+              ],
+              "bounds": [
+                128.0,
+                231.0,
+                1112.0,
+                70.0
+              ]
+            },
+            {
+              "role": "label",
+              "name": "61M monthly listeners",
+              "actions": [
+                "scroll-into-view"
+              ],
+              "bounds": [
+                128.0,
+                302.0,
+                141.3,
+                19.0
+              ]
+            },
+            {
+              "role": "label",
+              "name": "·",
+              "actions": [
+                "scroll-into-view"
+              ],
+              "bounds": [
+                273.3,
+                302.0,
+                2.0,
+                19.0
+              ]
+            },
+            {
+              "role": "label",
+              "key": "page-kept",
+              "name": "Offline: as last seen",
+              "actions": [
+                "scroll-into-view"
+              ],
+              "bounds": [
+                279.3,
+                302.0,
+                128.7,
+                19.0
+              ]
+            },
+            {
+              "role": "button",
+              "key": "page-kept-again",
+              "name": "Try again",
+              "actions": [
+                "click",
+                "focus",
+                "scroll-into-view"
+              ],
+              "bounds": [
+                412.0,
+                302.0,
+                78.2,
+                19.0
+              ]
+            },
+            {
+              "role": "button",
+              "key": "page-play",
+              "name": "Play",
+              "actions": [
+                "click",
+                "focus",
+                "scroll-into-view"
+              ],
+              "bounds": [
+                128.0,
+                335.0,
+                123.0,
+                52.0
+              ]
+            },
+            {
+              "role": "button",
+              "key": "page-shuffle",
+              "name": "Shuffle",
+              "actions": [
+                "click",
+                "focus",
+                "scroll-into-view"
+              ],
+              "bounds": [
+                263.0,
+                335.0,
+                143.7,
+                52.0
+              ]
+            },
+            {
+              "role": "switch",
+              "key": "page-follow",
+              "name": "Follow",
+              "states": [
+                "unchecked"
+              ],
+              "actions": [
+                "click",
+                "focus",
+                "scroll-into-view"
+              ],
+              "bounds": [
+                418.7,
+                335.0,
+                140.1,
+                52.0
+              ]
+            },
+            {
+              "role": "button",
+              "key": "page-radio",
+              "name": "Radio",
+              "actions": [
+                "click",
+                "focus",
+                "scroll-into-view"
+              ],
+              "bounds": [
+                570.8,
+                335.0,
+                134.9,
+                52.0
+              ]
+            }
+          ]
+        },
+        {
+          "role": "group",
+          "key": "page-top",
+          "actions": [
+            "scroll-into-view"
+          ],
+          "bounds": [
+            128.0,
+            387.0,
+            1112.0,
+            298.0
+          ],
+          "children": [
+            {
+              "role": "heading",
+              "name": "Top songs",
+              "level": 2,
+              "actions": [
+                "scroll-into-view"
+              ],
+              "bounds": [
+                128.0,
+                413.0,
+                96.8,
+                28.0
+              ]
+            },
+            {
+              "role": "group",
+              "key": "page-top-0",
+              "actions": [
+                "scroll-into-view"
+              ],
+              "bounds": [
+                128.0,
+                453.0,
+                1112.0,
+                58.0
+              ],
+              "children": [
+                {
+                  "role": "group",
+                  "key": "song-row-top-0",
+                  "actions": [
+                    "context-menu",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    128.0,
+                    453.0,
+                    541.0,
+                    58.0
+                  ],
+                  "children": [
+                    {
+                      "role": "button",
+                      "key": "song-top-0",
+                      "name": "1. Levitating by Dua Lipa",
+                      "actions": [
+                        "click",
+                        "focus",
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        128.0,
+                        453.0,
+                        541.0,
+                        58.0
+                      ],
+                      "children": [
+                        {
+                          "role": "label",
+                          "name": "",
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "bounds": [
+                            621.0,
+                            473.0,
+                            38.0,
+                            18.0
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "role": "button",
+                      "key": "song-more-top-0",
+                      "name": "More for Levitating",
+                      "hasPopup": "menu",
+                      "actions": [
+                        "click",
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        579.0,
+                        464.0,
+                        36.0,
+                        36.0
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "role": "group",
+                  "key": "song-row-top-1",
+                  "actions": [
+                    "context-menu",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    699.0,
+                    453.0,
+                    541.0,
+                    58.0
+                  ],
+                  "children": [
+                    {
+                      "role": "button",
+                      "key": "song-top-1",
+                      "name": "2. Don't Start Now by Dua Lipa",
+                      "actions": [
+                        "click",
+                        "focus",
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        699.0,
+                        453.0,
+                        541.0,
+                        58.0
+                      ],
+                      "children": [
+                        {
+                          "role": "label",
+                          "name": "",
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "bounds": [
+                            1192.0,
+                            473.0,
+                            38.0,
+                            18.0
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "role": "button",
+                      "key": "song-more-top-1",
+                      "name": "More for Don't Start Now",
+                      "hasPopup": "menu",
+                      "actions": [
+                        "click",
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        1150.0,
+                        464.0,
+                        36.0,
+                        36.0
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "role": "group",
+              "key": "page-top-2",
+              "actions": [
+                "scroll-into-view"
+              ],
+              "bounds": [
+                128.0,
+                511.0,
+                1112.0,
+                58.0
+              ],
+              "children": [
+                {
+                  "role": "group",
+                  "key": "song-row-top-2",
+                  "actions": [
+                    "context-menu",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    128.0,
+                    511.0,
+                    541.0,
+                    58.0
+                  ],
+                  "children": [
+                    {
+                      "role": "button",
+                      "key": "song-top-2",
+                      "name": "3. Houdini by Dua Lipa",
+                      "actions": [
+                        "click",
+                        "focus",
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        128.0,
+                        511.0,
+                        541.0,
+                        58.0
+                      ],
+                      "children": [
+                        {
+                          "role": "label",
+                          "name": "",
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "bounds": [
+                            621.0,
+                            531.0,
+                            38.0,
+                            18.0
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "role": "button",
+                      "key": "song-more-top-2",
+                      "name": "More for Houdini",
+                      "hasPopup": "menu",
+                      "actions": [
+                        "click",
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        579.0,
+                        522.0,
+                        36.0,
+                        36.0
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "role": "group",
+                  "key": "song-row-top-3",
+                  "actions": [
+                    "context-menu",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    699.0,
+                    511.0,
+                    541.0,
+                    58.0
+                  ],
+                  "children": [
+                    {
+                      "role": "button",
+                      "key": "song-top-3",
+                      "name": "4. New Rules by Dua Lipa",
+                      "actions": [
+                        "click",
+                        "focus",
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        699.0,
+                        511.0,
+                        541.0,
+                        58.0
+                      ],
+                      "children": [
+                        {
+                          "role": "label",
+                          "name": "",
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "bounds": [
+                            1192.0,
+                            531.0,
+                            38.0,
+                            18.0
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "role": "button",
+                      "key": "song-more-top-3",
+                      "name": "More for New Rules",
+                      "hasPopup": "menu",
+                      "actions": [
+                        "click",
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        1150.0,
+                        522.0,
+                        36.0,
+                        36.0
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "role": "group",
+              "key": "page-top-4",
+              "actions": [
+                "scroll-into-view"
+              ],
+              "bounds": [
+                128.0,
+                569.0,
+                1112.0,
+                58.0
+              ],
+              "children": [
+                {
+                  "role": "group",
+                  "key": "song-row-top-4",
+                  "actions": [
+                    "context-menu",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    128.0,
+                    569.0,
+                    541.0,
+                    58.0
+                  ],
+                  "children": [
+                    {
+                      "role": "button",
+                      "key": "song-top-4",
+                      "name": "5. Physical by Dua Lipa",
+                      "actions": [
+                        "click",
+                        "focus",
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        128.0,
+                        569.0,
+                        541.0,
+                        58.0
+                      ],
+                      "children": [
+                        {
+                          "role": "label",
+                          "name": "",
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "bounds": [
+                            621.0,
+                            589.0,
+                            38.0,
+                            18.0
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "role": "button",
+                      "key": "song-more-top-4",
+                      "name": "More for Physical",
+                      "hasPopup": "menu",
+                      "actions": [
+                        "click",
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        579.0,
+                        580.0,
+                        36.0,
+                        36.0
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "role": "group",
+                  "key": "song-row-top-5",
+                  "actions": [
+                    "context-menu",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    699.0,
+                    569.0,
+                    541.0,
+                    58.0
+                  ],
+                  "children": [
+                    {
+                      "role": "button",
+                      "key": "song-top-5",
+                      "name": "6. Training Season by Dua Lipa",
+                      "actions": [
+                        "click",
+                        "focus",
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        699.0,
+                        569.0,
+                        541.0,
+                        58.0
+                      ],
+                      "children": [
+                        {
+                          "role": "label",
+                          "name": "",
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "bounds": [
+                            1192.0,
+                            589.0,
+                            38.0,
+                            18.0
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "role": "button",
+                      "key": "song-more-top-5",
+                      "name": "More for Training Season",
+                      "hasPopup": "menu",
+                      "actions": [
+                        "click",
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        1150.0,
+                        580.0,
+                        36.0,
+                        36.0
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "role": "group",
+              "key": "page-top-6",
+              "actions": [
+                "scroll-into-view"
+              ],
+              "bounds": [
+                128.0,
+                627.0,
+                1112.0,
+                58.0
+              ],
+              "children": [
+                {
+                  "role": "group",
+                  "key": "song-row-top-6",
+                  "actions": [
+                    "context-menu",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    128.0,
+                    627.0,
+                    541.0,
+                    58.0
+                  ],
+                  "children": [
+                    {
+                      "role": "button",
+                      "key": "song-top-6",
+                      "name": "7. Dance The Night by Dua Lipa",
+                      "actions": [
+                        "click",
+                        "focus",
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        128.0,
+                        627.0,
+                        541.0,
+                        58.0
+                      ],
+                      "children": [
+                        {
+                          "role": "label",
+                          "name": "",
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "bounds": [
+                            621.0,
+                            647.0,
+                            38.0,
+                            18.0
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "role": "button",
+                      "key": "song-more-top-6",
+                      "name": "More for Dance The Night",
+                      "hasPopup": "menu",
+                      "actions": [
+                        "click",
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        579.0,
+                        638.0,
+                        36.0,
+                        36.0
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "role": "group",
+                  "key": "song-row-top-7",
+                  "actions": [
+                    "context-menu",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    699.0,
+                    627.0,
+                    541.0,
+                    58.0
+                  ],
+                  "children": [
+                    {
+                      "role": "button",
+                      "key": "song-top-7",
+                      "name": "8. One Kiss by Dua Lipa",
+                      "actions": [
+                        "click",
+                        "focus",
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        699.0,
+                        627.0,
+                        541.0,
+                        58.0
+                      ],
+                      "children": [
+                        {
+                          "role": "label",
+                          "name": "",
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "bounds": [
+                            1192.0,
+                            647.0,
+                            38.0,
+                            18.0
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "role": "button",
+                      "key": "song-more-top-7",
+                      "name": "More for One Kiss",
+                      "hasPopup": "menu",
+                      "actions": [
+                        "click",
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        1150.0,
+                        638.0,
+                        36.0,
+                        36.0
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "role": "group",
+          "key": "page-shelf-0",
+          "actions": [
+            "scroll-into-view"
+          ],
+          "bounds": [
+            88.0,
+            685.0,
+            1192.0,
+            262.0
+          ],
+          "children": [
+            {
+              "role": "heading",
+              "name": "Albums",
+              "level": 2,
+              "actions": [
+                "scroll-into-view"
+              ],
+              "bounds": [
+                128.0,
+                711.0,
+                1112.0,
+                28.0
+              ]
+            },
+            {
+              "role": "scroll-view",
+              "key": "shelf-0-row",
+              "name": "Albums",
+              "states": [
+                "clips"
+              ],
+              "actions": [
+                "scroll-into-view",
+                "scroll-up",
+                "scroll-down",
+                "set-scroll-offset"
+              ],
+              "bounds": [
+                88.0,
+                745.0,
+                1192.0,
+                208.0
+              ],
+              "scroll": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "children": [
+                {
+                  "role": "button",
+                  "key": "shelf-0-album-0",
+                  "name": "Radical Optimism, Album · Daft Punk",
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    128.0,
+                    751.0,
+                    150.0,
+                    196.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "shelf-0-album-1",
+                  "name": "Future Nostalgia, Album · Daft Punk",
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    296.0,
+                    751.0,
+                    150.0,
+                    196.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "shelf-0-album-2",
+                  "name": "Dua Lipa, Album · Daft Punk",
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    464.0,
+                    751.0,
+                    150.0,
+                    196.0
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "role": "group",
+          "key": "page-shelf-1",
+          "actions": [
+            "scroll-into-view"
+          ],
+          "bounds": [
+            88.0,
+            947.0,
+            1192.0,
+            262.0
+          ],
+          "children": [
+            {
+              "role": "heading",
+              "name": "Fans might also like",
+              "level": 2,
+              "actions": [
+                "scroll-into-view"
+              ],
+              "bounds": [
+                128.0,
+                973.0,
+                1112.0,
+                28.0
+              ]
+            },
+            {
+              "role": "scroll-view",
+              "key": "shelf-1-row",
+              "name": "Fans might also like",
+              "states": [
+                "clips"
+              ],
+              "actions": [
+                "scroll-into-view",
+                "scroll-up",
+                "scroll-down",
+                "set-scroll-offset"
+              ],
+              "bounds": [
+                88.0,
+                1007.0,
+                1192.0,
+                208.0
+              ],
+              "scroll": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "children": [
+                {
+                  "role": "button",
+                  "key": "shelf-1-artist-2",
+                  "name": "Ava Max, Artist",
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    128.0,
+                    1013.0,
+                    150.0,
+                    196.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "shelf-1-artist-3",
+                  "name": "Bebe Rexha, Artist",
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    296.0,
+                    1013.0,
+                    150.0,
+                    196.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "shelf-1-artist-4",
+                  "name": "Rita Ora, Artist",
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    464.0,
+                    1013.0,
+                    150.0,
+                    196.0
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "role": "group",
+          "key": "page-foot",
+          "actions": [
+            "scroll-into-view"
+          ],
+          "bounds": [
+            88.0,
+            1209.0,
+            1192.0,
+            114.0
+          ]
+        }
+      ]
+    },
+    {
+      "role": "region",
+      "key": "mini",
+      "name": "Now playing",
+      "bounds": [
+        120.0,
+        704.0,
+        1128.0,
+        78.0
+      ],
+      "children": [
+        {
+          "role": "button",
+          "key": "mini-open",
+          "name": "Open the player: Blinding Lights by The Weeknd",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            134.0,
+            710.0,
+            970.0,
+            54.0
+          ]
+        },
+        {
+          "role": "button",
+          "key": "mini-previous",
+          "name": "Previous",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            1104.0,
+            715.0,
+            44.0,
+            44.0
+          ]
+        },
+        {
+          "role": "button",
+          "key": "mini-play",
+          "name": "Pause",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            1148.0,
+            715.0,
+            44.0,
+            44.0
+          ]
+        },
+        {
+          "role": "button",
+          "key": "mini-next",
+          "name": "Next",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            1192.0,
+            715.0,
+            44.0,
+            44.0
+          ]
+        }
+      ]
+    },
+    {
+      "role": "status",
+      "states": [
+        "live-polite"
+      ],
+      "bounds": [
+        0.0,
+        0.0,
+        1.0,
+        1.0
+      ]
+    }
+  ]
+}

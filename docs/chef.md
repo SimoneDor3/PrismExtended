@@ -6,9 +6,9 @@ For the owner: upstream Prism on Android and Windows with the fork's podcasts, a
 - Size: small
 - Step: build
 - Turn: owner
-- Why: The pages are built, reviewed and tried in the real app. Their pictures need the owner's approval; until then the picture test fails for them.
+- Why: The album, artist and playlist pages are done and their pictures approved (S2.8). Next is the Library page, so that your own playlists open on the PC.
 - After: The Library page (S2.9): your own playlists, albums and artists on the PC.
-- Ask: Approve the pictures of the album, artist and playlist pages?
-- Options: Approve all | Something to change
+- Ask: Build the Library page (S2.9)?
+- Options: Yes, build
 
 ## Tickets

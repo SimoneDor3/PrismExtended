@@ -1,0 +1,15 @@
+rail-home
+rail-library
+rail-search
+page-back
+page-pin
+page-more
+page-play
+page-shuffle
+page-filter
+page-sort
+page-add-songs
+mini-open
+mini-previous
+mini-play
+mini-next
