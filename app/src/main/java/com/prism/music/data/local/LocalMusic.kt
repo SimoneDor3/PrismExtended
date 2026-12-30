@@ -43,6 +43,8 @@ class LocalMusic(
         val addedAt: Long,
         val mime: String,
         val size: Long,
+        /** When the file last changed (seconds, the media store's). */
+        val modified: Long = 0,
     )
 
     private val _tracks = MutableStateFlow<List<Track>>(emptyList())
@@ -57,6 +59,8 @@ class LocalMusic(
     @Volatile private var byId: Map<String, Track> = emptyMap()
     private var pending: Job? = null
     private var watching = false
+    /** The first scan got no answer and was asked for once more. */
+    private var askedAgain = false
     // One at a time, so the last one asked for is the last one shown (a folder ticked while another scan is running).
     private val scanning = Mutex()
 
@@ -96,9 +100,9 @@ class LocalMusic(
         pending = scope.launch { scan() }
     }
 
-    suspend fun scan() = scanning.withLock { scanNow() }
+    suspend fun scan(): Unit = scanning.withLock { scanNow() }
 
-    private suspend fun scanNow() = withContext(Dispatchers.IO) {
+    private suspend fun scanNow(): Unit = withContext(Dispatchers.IO) {
         if (!hasPermission()) { _scanned.value = false; return@withContext }
         val out = ArrayList<Track>()
         val skips = skipFolders()
@@ -112,6 +116,7 @@ class LocalMusic(
             if (android.os.Build.VERSION.SDK_INT >= 29) MediaStore.Audio.Media.RELATIVE_PATH else @Suppress("DEPRECATION") MediaStore.Audio.Media.DATA,
             // Which storage it's on (a memory card's folder isn't the phone's of the same name).
             if (android.os.Build.VERSION.SDK_INT >= 29) MediaStore.Audio.Media.VOLUME_NAME else MediaStore.Audio.Media._ID,
+            MediaStore.Audio.Media.DATE_MODIFIED,
         )
         val folders = HashMap<Long, String>()
         // Music only (not ringtones, recordings or podcasts' downloads), and long enough to be a song. Some FLACs come in
@@ -152,12 +157,18 @@ class LocalMusic(
                     out += Track(
                         song, uri, albumId,
                         // MediaStore's TRACK is disc × 1000 + track.
-                        c.getInt(6) % 1000, c.getInt(7), c.getLong(8) * 1000, c.getString(9) ?: "", c.getLong(10),
+                        c.getInt(6) % 1000, c.getInt(7), c.getLong(8) * 1000, c.getString(9) ?: "", c.getLong(10), c.getLong(13),
                     )
                     folderName(c.getString(11))?.let { folders[id] = it }
                 }
-            }
-        }.onFailure { Log.w(TAG, "scan failed", it) }
+            } ?: error("no answer")
+        }.onFailure {
+            Log.w(TAG, "scan failed", it)
+            // The list stays as it was. When nothing was ever read, one more try comes before the page says there's no music.
+            if (_scanned.value) return@withContext
+            if (askedAgain) _scanned.value = true else { askedAgain = true; scope.launch { delay(5_000); scan() } }
+            return@withContext
+        }
         _folders.value = inFolders
         // Songs whose "album" is only their folder's name (no album tag): shown without an album, and never given
         // another file's cover as "the album's" (#143: M4As in a "Quick Share" folder all showing one song's cover).
@@ -166,7 +177,13 @@ class LocalMusic(
         }
         // The list shows as soon as the files are known; covers follow (opening every album's artwork took long
         // enough on a big library that the page sat on its spinner).
-        publish(out)
+        // Covers known from the last scan are there at once, or every changed file would make them all blink.
+        val before = byId
+        fun known(list: List<Track>) = list.map { t ->
+            val b = if (t.song.thumbnail != null) null else before[t.song.id]?.takeIf { it.size == t.size && it.modified == t.modified && it.albumId == t.albumId }
+            b?.song?.thumbnail?.let { t.copy(song = t.song.copy(thumbnail = it)) } ?: t
+        }
+        publish(known(out))
         _scanned.value = true
         Log.i(TAG, "${out.size} music files")
         // The album's artwork as Android serves it (from the files' embedded covers): it opens as an image, so Coil,
@@ -178,14 +195,14 @@ class LocalMusic(
         val withArt = out.map { t ->
             if (t.albumId in mixed) t else artFor(t.albumId)?.let { t.copy(song = t.song.copy(thumbnail = it)) } ?: t
         }
-        if (art.values.any { it != null }) publish(withArt)
+        if (art.values.any { it != null }) publish(known(withArt))
         val filled = fillEmbeddedArt(withArt, mixed)
         // A song in a real album (a compilation) with no cover of its own still shows the album's.
         val rest = filled.map { t ->
             if (t.song.thumbnail != null || t.albumId !in mixed || t.song.album == null) t
             else artFor(t.albumId)?.let { t.copy(song = t.song.copy(thumbnail = it)) } ?: t
         }
-        if (rest != filled) publish(rest)
+        if (rest != _tracks.value) publish(rest)
     }
 
     private fun publish(tracks: List<Track>) {
@@ -247,35 +264,59 @@ class LocalMusic(
     private fun fillEmbeddedArt(tracks: List<Track>, mixed: Set<Long>): List<Track> {
         val missing = tracks.filter { it.song.thumbnail == null }
         if (missing.isEmpty()) return tracks
+        val covers = HashMap<String, String?>()
         val found = HashMap<String, String>()
-        val none = ArrayList<String>()
+        val notes = noArt.edit()
         var reads = 0
         for (t in missing) {
             // One cover per album, except in mixed albums (see [mixedAlbums]), where each song keeps its own.
             val key = if (t.albumId > 0 && t.albumId !in mixed) "a${t.albumId}" else "s${t.song.id.removePrefix(Song.LOCAL_PREFIX)}"
-            val file = java.io.File(artDir, "$key.jpg")
-            if (!file.exists()) {
+            if (key !in covers) {
                 // Files are opened a few hundred a scan at most; the rest follow on the next scans.
-                if (key in none || noArt.contains(key) || reads >= MAX_COVER_READS) continue
-                reads++
-                val bytes = runCatching {
-                    val r = android.media.MediaMetadataRetriever()
-                    try { r.setDataSource(context, t.uri); r.embeddedPicture } finally { r.release() }
-                }.getOrNull()
-                if (bytes == null || bytes.isEmpty()) { none += key; continue }
-                runCatching { file.writeBytes(bytes) }.onFailure { continue }
+                if (!coverRead(key, t) && reads++ < MAX_COVER_READS) readCover(key, t, notes)
+                covers[key] = coverFile(key).takeIf { it.exists() }?.let { Uri.fromFile(it).toString() }
             }
-            found[t.song.id] = Uri.fromFile(file).toString()
+            covers[key]?.let { found[t.song.id] = it }
         }
-        if (none.isNotEmpty()) noArt.edit().apply { none.forEach { putBoolean(it, true) } }.apply()
+        if (reads > 0) notes.apply()
         if (found.isEmpty()) return tracks
-        return tracks.map { t -> found[t.song.id]?.let { t.copy(song = t.song.copy(thumbnail = it)) } ?: t }.also(::publish)
+        return tracks.map { t -> found[t.song.id]?.let { t.copy(song = t.song.copy(thumbnail = it)) } ?: t }
+    }
+
+    private fun coverFile(key: String) = java.io.File(artDir, "$key.jpg")
+
+    /** The file a cover was read from, as it was then: its id says nothing after a tag editor, or once Android has numbered its files anew. */
+    private fun coverStamp(t: Track) = "${t.size}:${t.modified}"
+
+    /** Whether [t]'s file, as it is now, was already looked at for the cover under [key]. */
+    private fun coverRead(key: String, t: Track): Boolean =
+        noArt.getString("$key@", null) == coverStamp(t) && (noArt.contains(key) || coverFile(key).exists())
+
+    /** Reads the cover in [t]'s file into [coverFile] (in place of an older one) and notes in [notes] that it was, or that there's none. */
+    private fun readCover(key: String, t: Track, notes: android.content.SharedPreferences.Editor) {
+        val read = runCatching {
+            val r = android.media.MediaMetadataRetriever()
+            try { r.setDataSource(context, t.uri); r.embeddedPicture } finally { r.release() }
+        }
+        val bytes = read.getOrNull()?.takeIf { it.isNotEmpty() }
+        val file = coverFile(key)
+        if (bytes != null) {
+            // Written aside and moved in, so a view asking meanwhile never reads half a picture.
+            val part = java.io.File(artDir, "$key.${System.nanoTime()}.part")
+            val ok = runCatching { part.writeBytes(bytes); part.renameTo(file) || (file.delete() && part.renameTo(file)) }.getOrDefault(false)
+            part.delete()
+            if (!ok) return
+            notes.remove(key)
+        } else {
+            // A file that can't be read says nothing about the cover it had, and an album's may be in another of its files.
+            if (read.isSuccess && key.startsWith("s")) file.delete()
+            notes.putBoolean(key, true)
+        }
+        notes.putString("$key@", coverStamp(t))
     }
 
     /** The last scan's [mixedAlbums]: their one album art isn't every song's cover, so it's never made full size. */
     @Volatile private var mixedNow: Set<Long> = emptySet()
-    /** Albums read for [fullArt] with no picture in their file, this run. */
-    private val noFullArt = java.util.concurrent.ConcurrentHashMap.newKeySet<Long>()
 
     /**
      * #520: the album's cover at its own size, for a large view ([fullArtAlbum]): the picture embedded in one of its
@@ -283,20 +324,11 @@ class LocalMusic(
      * there's none; the view then keeps Android's thumbnail.
      */
     suspend fun fullArt(albumId: Long): java.io.File? = withContext(Dispatchers.IO) {
-        if (albumId <= 0 || albumId in mixedNow || albumId in noFullArt) return@withContext null
-        val file = java.io.File(artDir, "a$albumId.jpg")
-        if (file.exists()) return@withContext file
-        val t = byId.values.firstOrNull { it.albumId == albumId } ?: return@withContext null
-        val bytes = runCatching {
-            val r = android.media.MediaMetadataRetriever()
-            try { r.setDataSource(context, t.uri); r.embeddedPicture } finally { r.release() }
-        }.getOrNull()
-        if (bytes == null || bytes.isEmpty()) { noFullArt += albumId; return@withContext null }
-        // Written aside and moved in, so a second view asking meanwhile never reads half a picture.
-        val part = java.io.File(artDir, "a$albumId.${System.nanoTime()}.part")
-        val ok = runCatching { part.writeBytes(bytes); part.renameTo(file) || file.exists() }.getOrDefault(false)
-        part.delete()
-        if (ok) file else null
+        if (albumId <= 0 || albumId in mixedNow) return@withContext null
+        val key = "a$albumId"
+        val t = byId.values.firstOrNull { it.albumId == albumId }
+        if (t != null && !coverRead(key, t)) noArt.edit().also { readCover(key, t, it) }.apply()
+        coverFile(key).takeIf { it.exists() }
     }
 
     /**

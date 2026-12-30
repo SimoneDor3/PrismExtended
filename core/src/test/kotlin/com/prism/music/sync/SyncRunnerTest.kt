@@ -799,6 +799,64 @@ class SyncRunnerTest {
         assertTrue(phone.status.value is SyncStatus.Done)
     }
 
+    /** Audit B2: a song and a new name coming in for a list that is held don't put its missing songs back. */
+    @Test
+    fun aHeldListIsNotFilledUpAgainByWhatComesIn() = runBlocking {
+        val phoneLists = MapKind(SyncKinds.PLAYLIST)
+        val phoneSongs = ListOf(SyncKinds.PLAYLIST_SONG, SyncKinds.PLAYLIST)
+        val pcLists = MapKind(SyncKinds.PLAYLIST)
+        val pcSongs = ListOf(SyncKinds.PLAYLIST_SONG, SyncKinds.PLAYLIST)
+        val phone = SyncRunner(MemorySyncStorage(), listOf(phoneLists, phoneSongs), pairs(pcPeer), scope, debounceMs = 60_000)
+        val pc = SyncRunner(MemorySyncStorage(), listOf(pcLists, pcSongs), pairs(phonePeer), scope, debounceMs = 60_000)
+        phone.transport = Wire(phonePeer) { pc }
+        pc.transport = Wire(pcPeer) { phone }
+        val big = (0 until 20).map { "song%07d".format(it) }
+        phoneLists.data["prism:big"] = "{}"
+        phoneSongs.data["prism:big"] = big
+        phone.syncAll()
+        assertEquals(big, pcSongs.data["prism:big"])
+        // The listener takes 18 out on the phone; on the computer the list gets a song and another name.
+        phoneSongs.data["prism:big"] = big.take(2)
+        pcSongs.data["prism:big"] = big + "songNEWWWWW"
+        pcLists.data["prism:big"] = "{\"title\":\"Other\"}"
+        pc.engine()!!.scan()
+        phone.syncAll()
+        assertEquals("the new name came", "{\"title\":\"Other\"}", phoneLists.data["prism:big"])
+        assertEquals("the 18 stay out", big.take(2), phoneSongs.data["prism:big"])
+        assertEquals("and wait for Sync now", big + "songNEWWWWW", pcSongs.data["prism:big"])
+        assertEquals(SyncFailure.MASS, (phone.status.value as SyncStatus.Failed).reason)
+        phone.syncAll(force = true)
+        assertEquals(big.take(2) + "songNEWWWWW", phoneSongs.data["prism:big"])
+        assertEquals(big.take(2) + "songNEWWWWW", pcSongs.data["prism:big"])
+    }
+
+    /** Review S-3: a long playlist the listener empties waits for "Sync now" too; one deleted altogether goes at once. */
+    @Test
+    fun aClearedListWaitsForSyncNowButADeletedOneGoes() = runBlocking {
+        val phoneLists = MapKind(SyncKinds.PLAYLIST)
+        val phoneSongs = ListOf(SyncKinds.PLAYLIST_SONG, SyncKinds.PLAYLIST)
+        val pcLists = MapKind(SyncKinds.PLAYLIST)
+        // As the app's library: a playlist deleted takes its songs with it.
+        val pcSongs = ListOf(SyncKinds.PLAYLIST_SONG, SyncKinds.PLAYLIST)
+        val phone = SyncRunner(MemorySyncStorage(), listOf(phoneLists, phoneSongs), pairs(pcPeer), scope, debounceMs = 60_000)
+        val pc = SyncRunner(MemorySyncStorage(), listOf(pcLists, pcSongs), pairs(phonePeer), scope, debounceMs = 60_000)
+        phone.transport = Wire(phonePeer) { pc }
+        pc.transport = Wire(pcPeer) { phone }
+        val twenty = (0 until 20).map { "song%07d".format(it) }
+        for (id in listOf("prism:cleared", "prism:deleted")) { phoneLists.data[id] = "{}"; phoneSongs.data[id] = twenty }
+        phone.syncAll()
+        assertEquals(twenty, pcSongs.data["prism:cleared"])
+        phoneSongs.data["prism:cleared"] = emptyList()
+        phoneLists.data.remove("prism:deleted"); phoneSongs.data.remove("prism:deleted")
+        phone.syncAll()
+        assertEquals("the deleted playlist is gone there too", setOf("prism:cleared"), pcLists.data.keys)
+        assertEquals("the cleared one waits", twenty, pcSongs.data["prism:cleared"])
+        assertEquals(SyncFailure.MASS, (phone.status.value as SyncStatus.Failed).reason)
+        phone.syncAll(force = true)
+        assertEquals(emptyList<String>(), pcSongs.data["prism:cleared"])
+        assertTrue(phone.status.value is SyncStatus.Done)
+    }
+
     /**
      * The per-list guard leaves a list's incoming members out of its count (0a7ebb57's rule): 30 songs on their way into
      * a list of 10 are not "30 of 40 gone" while the delivery reads the list.
@@ -871,6 +929,36 @@ class SyncRunnerTest {
         val before = phone.wire.requests.get()
         assertEquals(0, phone.runner.syncAll(onlyIfChanged = true, scan = false))
         assertEquals(before, phone.wire.requests.get())
+    }
+
+    /** Audit B7: the phone's background work is stopped mid-exchange (Wi-Fi gone). */
+    @Test
+    fun anExchangeStoppedFromOutsideDoesNotLeaveSyncingOnScreen() = runBlocking {
+        val phone = SyncRunner(MemorySyncStorage(), listOf(MapKind(SyncKinds.ALBUM)), pairs(pcPeer), scope)
+        phone.transport = SyncTransport { _, _ -> kotlinx.coroutines.awaitCancellation() }
+        val work = scope.launch { phone.exchangeWith(pcPeer) }
+        kotlinx.coroutines.withTimeout(5_000) { phone.status.first { it is SyncStatus.Syncing } }
+        work.cancel()
+        work.join()
+        assertEquals(SyncStatus.Idle, phone.status.value)
+    }
+
+    /** Audit B8: a first sync still going on, and the computer is unpaired before its next round. */
+    @Test
+    fun unpairedWhileStillSyncingIsNotAFailure() = runBlocking {
+        val phoneAlbums = MapKind(SyncKinds.ALBUM)
+        val pcAlbums = MapKind(SyncKinds.ALBUM)
+        val peers = pairs(pcPeer)
+        val phone = SyncRunner(MemorySyncStorage(), listOf(phoneAlbums), peers, scope, pageChanges = 3,
+            exchangeTimeoutMs = 400, requestTimeoutMs = 300, carryOnMs = 500)
+        val pc = SyncRunner(MemorySyncStorage(), listOf(pcAlbums), pairs(phonePeer), scope, pageChanges = 3)
+        phone.transport = SyncTransport { _, b -> kotlinx.coroutines.delay(60); pc.serve(phonePeer, b) }
+        repeat(40) { pcAlbums.data["MPREb_$it"] = "{}" }
+        assertFalse(phone.exchangeWith(pcPeer, first = true))
+        assertTrue("still syncing: ${phone.status.value}", phone.status.value is SyncStatus.Syncing)
+        peers.forget("pc")
+        val after = kotlinx.coroutines.withTimeout(5_000) { phone.status.first { it !is SyncStatus.Syncing } }
+        assertEquals(SyncStatus.Idle, after)
     }
 
     @Test

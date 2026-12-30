@@ -176,7 +176,6 @@ fun LyricsTimingSheet(onDismiss: () -> Unit) {
     val sync by pc.videoSync.collectAsState()
     val videoMode by pc.videoMode.collectAsState()
     val scheme = MaterialTheme.colorScheme
-    fun fmt(ms: Long) = (if (ms > 0) "+" else if (ms < 0) "−" else "") + "%.1f s".format(kotlin.math.abs(ms) / 1000f)
     // The slider spans ±15 s, and grows to keep a bigger offset (set with the buttons) on it with room to spare; only the
     // buttons grow it, so it never shifts under a dragging finger.
     fun reachFor(ms: Long) = maxOf(15f, kotlin.math.ceil(kotlin.math.abs(ms) / 5000f) * 5f + 5f).coerceAtMost(MAX_LYRIC_OFFSET_MS / 1000f)
@@ -197,7 +196,7 @@ fun LyricsTimingSheet(onDismiss: () -> Unit) {
             )
             Spacer(Modifier.height(20.dp))
             Text(
-                if (offset == 0L) tr(R.string.in_sync) else tr(if (offset > 0) R.string.lyrics_earlier else R.string.lyrics_later, fmt(offset)),
+                if (offset == 0L) tr(R.string.in_sync) else tr(if (offset > 0) R.string.lyrics_earlier else R.string.lyrics_later, timingText(offset)),
                 style = MaterialTheme.typography.headlineSmall, modifier = Modifier.align(Alignment.CenterHorizontally),
             )
             Spacer(Modifier.height(14.dp))
@@ -228,8 +227,7 @@ fun LyricsTimingSheet(onDismiss: () -> Unit) {
                         VideoSyncState.Measuring -> tr(R.string.matching_the_lyrics_to_the_video)
                         is VideoSyncState.Synced -> when {
                             kotlin.math.abs(s.lagMs) < 150 -> tr(R.string.matched_automatically_the_video_lines_up)
-                            s.lagMs > 0 -> tr(R.string.matched_automatically_the_song_starts_into, fmt(s.lagMs).removePrefix("+"))
-                            else -> tr(R.string.matched_automatically_the_video_skips_the, fmt(-s.lagMs).removePrefix("−"))
+                            else -> videoLagText(s.lagMs)
                         }
                         VideoSyncState.Unmatched -> tr(R.string.couldn_t_match_this_video_to)
                         VideoSyncState.Off -> tr(R.string.the_video_uses_the_song_s)
@@ -475,4 +473,12 @@ private fun DurationColumn(
             Icon(PrismIcons.ChevronDown, "${tr(R.string.sleep_timer_decrease)}: $label")
         }
     }
+}
+
+private fun timingText(ms: Long) = (if (ms > 0) "+" else if (ms < 0) "−" else "") + "%.1f s".format(kotlin.math.abs(ms) / 1000f)
+
+/** How the music video differs from the song: it starts [lagMs] later, or skips that much when negative. */
+internal fun videoLagText(lagMs: Long): String {
+    val length = timingText(kotlin.math.abs(lagMs)).removePrefix("+")
+    return if (lagMs > 0) tr(R.string.matched_automatically_the_song_starts_into, length) else tr(R.string.matched_automatically_the_video_skips_the, length)
 }

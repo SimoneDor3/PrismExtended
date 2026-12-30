@@ -3,16 +3,17 @@ package com.prism.music.data.imports
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import androidx.room.withTransaction
 import com.prism.music.AppContainer
 import com.prism.music.data.FavoriteArtist
 import com.prism.music.data.SavedAlbum
-import com.prism.music.data.db.toEntity
 import com.prism.music.data.innertube.SearchFilter
 import com.prism.music.data.model.AlbumItem
 import com.prism.music.data.model.ArtistItem
 import com.prism.music.data.model.Song
 import com.prism.music.data.model.SongItem
 import com.prism.music.playback.AudioDiagnostics
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -42,7 +43,7 @@ import java.io.File
 class HistoryImports(private val c: AppContainer) {
     private val prefs = c.app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     val importer = HistoryImporter(c.db)
-    private val jobFile = File(c.app.filesDir, "imports/library.json")
+    private val jobFile = LibraryJobFile(File(c.app.filesDir, "imports/library.json"))
 
     private val _counted = MutableStateFlow(ImportSource.entries.filter { prefs.getBoolean(countKey(it), false) }.toSet())
     /** The imported sources Replay and Rewind count besides Prism's own plays. */
@@ -213,10 +214,11 @@ class HistoryImports(private val c: AppContainer) {
         var entries = 0
         val novelty = importer.novelty(source)
         val count: (ParsedPlay) -> Unit = { p ->
-            plays++; keys += ImportKeys.songKey(p.title, p.artist)
+            val key = ImportKeys.songKey(p.title, p.artist)
+            plays++; keys += key
             if (p.timestamp < first) first = p.timestamp
             if (p.timestamp > last) last = p.timestamp
-            novelty.add(p)
+            novelty.add(p, key)
         }
         // Both histories in one download: the extended one alone (the account data's repeats it).
         val extended = source == ImportSource.SPOTIFY && uris.any { u -> SpotifyExport.kindOf(nameOf(u)) == FileKind.SPOTIFY_EXTENDED || zipHasExtended(u) }
@@ -237,7 +239,7 @@ class HistoryImports(private val c: AppContainer) {
             source, plays, keys.size, first.takeIf { plays > 0 }, last.takeIf { plays > 0 }, library, kinds, skipped,
             newPlays = fresh.plays, newFirstAt = fresh.firstAt, newLastAt = fresh.lastAt,
             lastImportAt = ImportReminders.lastImport(prefs, source),
-            libraryNews = if (library.isEmpty) LibraryNews() else LibraryJob.load(jobFile).news(library),
+            libraryNews = if (library.isEmpty) LibraryNews() else jobFile.load().news(library),
             entries = entries,
         )
     }
@@ -364,6 +366,8 @@ class HistoryImports(private val c: AppContainer) {
                     onPlay = { page += it },
                     // Each page stored as it comes: a long scrobble history is never held whole.
                     onProgress = { done, all ->
+                        // Until its oldest page is read, "unfinished" (newest first: cut short here, the older pages are still to come).
+                        if (lastFmFinished()) prefs.edit().putBoolean(LASTFM_UNFINISHED, true).commit()
                         n += page.size
                         runBlocking { page.forEach { session.add(it) } }
                         page.clear()
@@ -387,36 +391,29 @@ class HistoryImports(private val c: AppContainer) {
      * Reads a public Spotify playlist from its link (no sign-in needed: the link page's first 100 songs). Signed in to
      * Spotify in Prism, the listener's own session reads the whole playlist instead.
      */
-    suspend fun fetchSpotifyLink(raw: String): SpotifyLink.Outcome =
-        SpotifyLink.fetch(
-            rawInput = raw,
-            http = c.http,
-            fullRead = if (signedInToSpotify()) { id -> runCatching { ownSessionPlaylist(id) }.getOrNull() } else null,
-        )
-
-    private fun signedInToSpotify(): Boolean = com.prism.music.data.spotify.SpotifyStore.sessionIn(
-        c.app.getSharedPreferences(com.prism.music.data.spotify.SpotifyStore.AUTH_PREFS, Context.MODE_PRIVATE),
-    )
+    suspend fun fetchSpotifyLink(raw: String): SpotifyLink.Outcome {
+        val auth = c.app.getSharedPreferences(com.prism.music.data.spotify.SpotifyStore.AUTH_PREFS, Context.MODE_PRIVATE)
+        val fullRead: (suspend (String) -> List<com.prism.music.data.spotify.SpotifyTrack>?)? = when {
+            com.prism.music.data.spotify.SpotifyStore.sessionIn(auth) -> { id -> runCatching { ownSessionPlaylist(id) }.getOrNull() }
+            com.prism.music.data.spotify.SpotifyStore.connectedIn(auth) -> { id -> runCatching { com.prism.music.data.spotify.ApiLibrary(c.spotify.api).playlistItems(id, 200) }.getOrNull() }
+            else -> null
+        }
+        return SpotifyLink.fetch(rawInput = raw, http = c.http, fullRead = fullRead)
+    }
 
     /** The whole playlist, read with the listener's own Spotify session (read only, the same reads Library uses). */
-    private suspend fun ownSessionPlaylist(id: String): List<com.prism.music.data.spotify.SpotifyTrack> {
-        val out = ArrayList<com.prism.music.data.spotify.SpotifyTrack>()
-        var offset = 0
-        val page = com.prism.music.data.spotify.WebLibrary.PAGE
-        repeat(200) {
-            val read = com.prism.music.data.spotify.SpotifyWebParse.playlistItems(
-                c.spotify.web.read("fetchPlaylist", com.prism.music.data.spotify.WebLibrary.playlistVars(id, page, offset)),
+    private suspend fun ownSessionPlaylist(id: String): List<com.prism.music.data.spotify.SpotifyTrack> =
+        SpotifyLink.readPages(pageSize = com.prism.music.data.spotify.WebLibrary.PAGE, maxPages = 200) { offset, limit ->
+            com.prism.music.data.spotify.SpotifyWebParse.playlistItems(
+                c.spotify.web.read("fetchPlaylist", com.prism.music.data.spotify.WebLibrary.playlistVars(id, limit, offset)),
             )
-            out += read.items.filterNotNull()
-            offset += page
-            if (read.items.isEmpty() || offset >= read.total) return out
         }
-        return out
-    }
 
     /** What bringing [playlist] would add (a new playlist, or new songs on one brought earlier). */
     suspend fun previewPlaylistLink(playlist: LibraryPlaylist): LibraryNews = withContext(Dispatchers.IO) {
-        LibraryJob.load(jobFile).news(ParsedLibrary(playlists = listOf(playlist)))
+        jobFile.load()
+            .forgetDeleted(playlist) { c.prismLibrary.list(it) != null }
+            .news(ParsedLibrary(playlists = listOf(playlist)))
     }
 
     /**
@@ -426,12 +423,14 @@ class HistoryImports(private val c: AppContainer) {
     suspend fun bringPlaylistLink(loaded: SpotifyLink.Outcome.Loaded): LibraryNews = lock.withLock {
         withContext(Dispatchers.IO) {
             com.prism.music.data.spotify.SpotifyQueue.remember(c.db, loaded.tracks)
+            // I438 (#865): if the listener deleted this imported playlist earlier, forget the stale entry so re-importing recreates it.
+            jobFile.update { job -> job.forgetDeleted(loaded.playlist) { c.prismLibrary.list(it) != null } }
             val news = addLibrary(
                 ParsedLibrary(playlists = listOf(loaded.playlist)),
                 LibraryJob.LibraryChoice(liked = false, playlists = true, albums = false, artists = false),
             )
             ImportMatchWorker.enqueue(c.app, _matchOnMobile.value)
-            runCatching { applyLibrary() }
+            runCatching { applyLibrary() }.onFailure { if (it is CancellationException) throw it }
             AudioDiagnostics.log("imports", "spotify_link: ${loaded.playlist.name} (${loaded.tracks.size}) -> $news")
             news
         }
@@ -441,13 +440,12 @@ class HistoryImports(private val c: AppContainer) {
     private suspend fun addLibrary(all: ParsedLibrary, choice: LibraryJob.LibraryChoice): LibraryNews {
         // #541: only the playlists left ticked.
         val lib = choice.applyTo(all)
-        val before = LibraryJob.load(jobFile)
-        val news = before.news(ParsedLibrary(
+        val chosen = ParsedLibrary(
             if (choice.liked) lib.liked else emptyList(), if (choice.playlists) lib.playlists else emptyList(),
             if (choice.albums) lib.albums else emptyList(), if (choice.artists) lib.artists else emptyList(),
-        ))
-        val job = before.plus(lib, choice)
-        LibraryJob.save(jobFile, job)
+        )
+        var news = LibraryNews()
+        jobFile.update { before -> news = before.news(chosen); before.plus(lib, choice) }
         val tracks = (if (choice.liked) lib.liked else emptyList()) + (if (choice.playlists) lib.playlists.flatMap { it.tracks } else emptyList())
         importer.addLibrarySongs(tracks)
         return news
@@ -470,10 +468,9 @@ class HistoryImports(private val c: AppContainer) {
     suspend fun remove(source: ImportSource) = lock.withLock {
         withContext(Dispatchers.IO) {
             val keep = if (source == ImportSource.SPOTIFY) {
-                val job = LibraryJob.load(jobFile).remembered()
-                if (job == LibraryJob()) jobFile.delete() else LibraryJob.save(jobFile, job)
+                jobFile.update { it.remembered() }
                 emptySet()
-            } else LibraryJob.load(jobFile).keys
+            } else jobFile.load().keys
             // The Spotify connection's songs (its files only exist while it's connected) keep their matches too.
             val spotify = if (File(c.app.filesDir, com.prism.music.data.spotify.Spotify.DIR).exists()) c.spotify.matchKeys() else emptySet()
             importer.remove(source, keep + spotify)
@@ -539,17 +536,19 @@ class HistoryImports(private val c: AppContainer) {
                 if (System.currentTimeMillis() >= until || stopped()) break
             }
         }
-        runCatching { applyLibraryNow() }.onFailure { AudioDiagnostics.log("imports", "library: $it") }
+        runCatching { applyLibraryNow() }.onFailure {
+            if (it is CancellationException) throw it
+            AudioDiagnostics.log("imports", "library: $it")
+        }
         dao.toMatchCount(week) == 0
     } }
 
     /** Songs, albums and artists of the library job, as far as matching has got. */
     suspend fun applyLibrary() = matching.withLock { applyLibraryNow() }
 
-    private suspend fun applyLibraryNow() = withContext(Dispatchers.IO) {
-        val job = LibraryJob.load(jobFile)
-        if (job == LibraryJob()) return@withContext
-        LibraryJob.save(jobFile, job.apply(hands))
+    private suspend fun applyLibraryNow() {
+        // Read and written piece by piece ([LibraryJobFile]): the searches between take minutes, and a download may be lined up meanwhile.
+        withContext(Dispatchers.IO) { jobFile.load().apply(hands, jobFile::update) }
     }
 
     private val hands = object : LibraryJob.Hands {
@@ -568,13 +567,14 @@ class HistoryImports(private val c: AppContainer) {
             likeAll(
                 songs,
                 likeHere = { i, s ->
-                    val existing = c.db.songs().get(s.id)
-                    // The download's order, first newest.
-                    (existing?.liked != true).also { if (it) c.db.songs().upsert(s.toEntity(existing).copy(liked = true, likedAt = now - i)) }
+                    c.db.withTransaction {
+                        // The download's order, first newest.
+                        (c.db.songs().get(s.id)?.liked != true).also { if (it) c.db.songs().put(s) { row -> row.copy(liked = true, likedAt = now - i) } }
+                    }
                 },
                 onAccount = c.settings.current.isLoggedIn && _likeOnAccount.value,
                 likeThere = { id -> runCatching { c.ytm.like(id, true) }.isSuccess },
-                keep = ::keepLikes, unkeep = ::unkeepLike,
+                keep = ::keepLikes, unkeep = ::unkeepLike, kept = keptLikes(),
             )
         }
 
@@ -637,15 +637,20 @@ class HistoryImports(private val c: AppContainer) {
         /**
          * Imported likes: each liked here ([likeHere]: false when it already was), then kept in Prism ([keep]) before
          * the account is asked at all, and taken out of that once the account has it ([likeThere], a few at a time). So
-         * a run stopped half way (the match job's ten minutes) leaves the rest kept, never un-liked by the next sync.
+         * a run stopped half way (the match job's ten minutes) leaves the rest kept, never un-liked by the next sync. The
+         * next run gets the same songs, liked here by then: those still [kept] go to the account with the new ones.
          */
         internal suspend fun likeAll(
             songs: List<Song>, likeHere: suspend (Int, Song) -> Boolean, onAccount: Boolean, likeThere: suspend (String) -> Boolean,
-            keep: (Collection<String>) -> Unit, unkeep: (String) -> Unit, pause: suspend (Long) -> Unit = { delay(it) },
+            keep: (Collection<String>) -> Unit, unkeep: (String) -> Unit, kept: Set<String> = emptySet(), pause: suspend (Long) -> Unit = { delay(it) },
         ) {
-            val added = songs.filterIndexed { i, s -> likeHere(i, s) }.map { it.id }
-            keep(added)
-            if (onAccount) added.forEach { id ->
+            val added = LinkedHashSet<String>()
+            try {
+                songs.forEachIndexed { i, s -> if (likeHere(i, s)) added += s.id }
+            } finally {
+                keep(added)
+            }
+            if (onAccount) songs.map { it.id }.distinct().filter { it in added || it in kept }.forEach { id ->
                 if (likeThere(id)) unkeep(id)
                 pause(PAUSE_MS / 2)
             }

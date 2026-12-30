@@ -139,7 +139,7 @@ fun ScheduleKeptBar(modifier: Modifier = Modifier) {
         val glass = LocalAppSettings.current.glassEverywhere
         val (ink, action) = barInk(glass)
         BarSurface(glass, RoundedCornerShape(20.dp), Modifier.widthIn(max = 520.dp)) {
-            Column(Modifier.padding(start = 18.dp, end = 8.dp, top = 12.dp, bottom = 4.dp)) {
+            Column(Modifier.holdsTouches().padding(start = 18.dp, end = 8.dp, top = 12.dp, bottom = 4.dp)) {
                 Text(
                     tr(R.string.day_and_night_switched_to_your, name, name),
                     style = MaterialTheme.typography.bodyMedium, color = ink,
@@ -214,7 +214,8 @@ fun LookUndoBar(modifier: Modifier = Modifier, overPlayer: Boolean = false) {
             ) {
                 Text(n.label, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyMedium, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.width(8.dp))
-                PrismTextButton({ note = null; n.undo?.invoke() ?: c.looks.undo() }) {
+                // Once: the bar is still there to tap while it fades out.
+                PrismTextButton({ if (note != null) { note = null; n.undo?.invoke() ?: c.looks.undo() } }) {
                     if (n.actionLabel == null) {
                         Icon(PrismIcons.Undo, null, Modifier.size(16.dp), tint = action)
                         Spacer(Modifier.width(6.dp))

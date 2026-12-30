@@ -30,6 +30,8 @@ object Strings {
         "selftest_fix_online" to "d_override_selftest_fix_online",
         "selftest_fix_solver" to "d_override_selftest_fix_solver",
         "to_pin_an_album_playlist_artist" to "d_override_to_pin_section",
+        // 1.9.1 N3: Offline mode info names this computer rather than a phone.
+        "offline_mode_info" to "d_override_offline_mode_info",
     )
 
     /** Supported canonical keys mapped to Android resource folder names. */

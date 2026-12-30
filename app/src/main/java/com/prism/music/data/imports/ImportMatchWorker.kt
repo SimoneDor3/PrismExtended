@@ -40,6 +40,7 @@ class PlaceSteps(private val every: Int) {
 class ImportMatchWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val c = applicationContext.container
+        if (c.network.isOfflineMode()) return Result.success()
         val until = System.currentTimeMillis() + RUN_MS
         // What is matched goes where it belongs as the run goes, not only at its end: Spotify's mirrored playlists and
         // waiting likes fill while the listener is anywhere in the app or out of it (only when Spotify is connected;

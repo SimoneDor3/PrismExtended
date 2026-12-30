@@ -4,6 +4,7 @@ import com.prism.music.core.CoreLog
 import com.prism.music.core.KeyValueStore
 import com.prism.music.data.db.LyricsStamp
 import com.prism.music.data.innertube.InnerTube
+import com.prism.music.data.innertube.InnerTubeException
 import com.prism.music.data.innertube.YouTubeMusic
 import com.prism.music.data.innertube.str
 import com.prism.music.data.model.Song
@@ -12,6 +13,10 @@ import com.prism.music.data.prefs.LyricsSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
@@ -248,10 +253,15 @@ object Lrc {
         min.toLong() * 60_000 + sec.toLong() * 1000 + when (frac.length) { 0 -> 0L; 1 -> frac.toLong() * 100; 2 -> frac.toLong() * 10; else -> frac.take(3).toLong() }
 
     /** Enhanced LRC's line as its words ("Word " keeps the space after it), each to the next one's start; empty for a plain line. */
-    private fun words(content: String, lineEndMs: Long): List<LyricWord> {
+    private fun words(content: String, lineStartMs: Long, lineEndMs: Long): List<LyricWord> {
         val tags = wordTag.findAll(content).toList()
         if (tags.isEmpty()) return emptyList()
-        return tags.mapIndexedNotNull { i, m ->
+        // Words before the first stamp: the line's own stamp is their time.
+        val head = content.substring(0, tags.first().range.first).takeIf { it.isNotBlank() }?.let { text ->
+            val (min, sec, frac) = tags.first().destructured
+            LyricWord(lineStartMs, maxOf(lineStartMs, ms(min, sec, frac)), text)
+        }
+        return listOfNotNull(head) + tags.mapIndexedNotNull { i, m ->
             val text = content.substring(m.range.last + 1, tags.getOrNull(i + 1)?.range?.first ?: content.length)
             if (text.isEmpty()) return@mapIndexedNotNull null
             val start = ms(m.groupValues[1], m.groupValues[2], m.groupValues[3])
@@ -301,7 +311,7 @@ object Lrc {
             val end = sorted.getOrNull(i + 1)?.first ?: (t + 5000)
             val text = s.replace(wordTag, "")
             // Enhanced LRC ([words]), as [com.prism.music.data.local.LyricsTags] writes it into files: the stamps never show.
-            val words = if (text.length == s.length) emptyList() else words(s, end + offset).map { w ->
+            val words = if (text.length == s.length) emptyList() else words(s, t + offset, end + offset).map { w ->
                 w.copy(startMs = (w.startMs - offset).coerceAtLeast(0), endMs = (w.endMs - offset).coerceAtLeast(0))
             }
             val other = mainVoice != null && v != null && v != mainVoice
@@ -322,7 +332,12 @@ private fun List<LyricLine>.withLeadingGap(): List<LyricLine> {
 object Ttml {
     private val para = Regex("<p\\b([^>]*)>(.*?)</p>", RegexOption.DOT_MATCHES_ALL)
     private val wordSpan = Regex("<span\\b([^>]*)>([^<]*)</span>")
-    private fun attr(attrs: String, name: String) = Regex("\\b$name=\"([^\"]*)\"").find(attrs)?.groupValues?.get(1)
+    private val attrPatterns = java.util.concurrent.ConcurrentHashMap<String, Regex>()
+    private fun attr(attrs: String, name: String) =
+        attrPatterns.getOrPut(name) { Regex("\\b$name=\"([^\"]*)\"") }.find(attrs)?.groupValues?.get(1)
+    private val backgroundSpan = Regex("<span[^>]*ttm:role=\"x-bg\"[^>]*>")
+    private val spanTag = Regex("<span\\b[^>]*>|</span>")
+    private val whitespace = Regex("\\s")
 
     fun time(t: String?): Long? {
         if (t.isNullOrBlank()) return null
@@ -338,10 +353,10 @@ object Ttml {
         val sb = StringBuilder(content)
         val background = mutableListOf<String>()
         while (true) {
-            val start = Regex("<span[^>]*ttm:role=\"x-bg\"[^>]*>").find(sb) ?: break
+            val start = backgroundSpan.find(sb) ?: break
             var depth = 0
             var end = -1
-            val tags = Regex("<span\\b[^>]*>|</span>").findAll(sb, start.range.first)
+            val tags = spanTag.findAll(sb, start.range.first)
             for (m in tags) {
                 if (m.value.startsWith("</")) depth-- else depth++
                 if (depth == 0) { end = m.range.last + 1; break }
@@ -360,7 +375,7 @@ object Ttml {
         var last = 0
         for (w in wordSpan.findAll(content)) {
             val between = content.substring(last, w.range.first)
-            if (words.isNotEmpty() && between.contains(Regex("\\s"))) {
+            if (words.isNotEmpty() && between.contains(whitespace)) {
                 val prev = words.removeAt(words.lastIndex)
                 words += prev.copy(text = prev.text + " ")
             }
@@ -583,19 +598,21 @@ class LyricsRepository(
     private val browserUa = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36"
 
     private fun cleanTitle(t: String) = t
-        .replace(Regex("\\s*[(\\[](official|lyric|lyrics|audio|video|visualizer|music video|mv|hd|4k|explicit)[^)\\]]*[)\\]]", RegexOption.IGNORE_CASE), "")
-        .replace(Regex("\\s*-\\s*(official|lyric).*$", RegexOption.IGNORE_CASE), "")
+        .replace(TITLE_NOTE, "")
+        .replace(TITLE_TAIL, "")
         .trim()
 
     private fun norm(s: String) = Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD)
-        .replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "").replace(Regex("[^\\p{L}\\p{N}]"), "")
+        .replace(DIACRITICS, "").replace(NOT_ALNUM, "")
+
+    private fun trouble(code: Int) = code >= 500 || code == 429 || code == 403
 
     private fun getText(url: okhttp3.HttpUrl, headers: Map<String, String> = emptyMap()): String? {
         val b = Request.Builder().url(url).header("User-Agent", browserUa)
         headers.forEach { (k, v) -> b.header(k, v) }
         return http.newCall(b.build()).execute().use { r ->
             // A server in trouble (or turning us away for now) hasn't said it has no lyrics: not a miss (6.2).
-            if (r.code >= 500 || r.code == 429) throw java.io.IOException("HTTP ${r.code} from ${url.host}")
+            if (trouble(r.code)) throw java.io.IOException("HTTP ${r.code} from ${url.host}")
             if (!r.isSuccessful) null else r.body.string()
         }
     }
@@ -627,8 +644,12 @@ class LyricsRepository(
     private fun lengthFits(song: Song, sec: Double?): Boolean = SongMatch.length(song, sec) != SongMatch.Verdict.MISMATCH
 
     // Word timings that aren't the words' (outside their line, every word the same length) are shown by their lines (#301).
-    private fun build(source: LyricsSource, text: String?): Lyrics? = parse(source, text)?.let(::untimedIfBogus)
+    private fun build(source: LyricsSource, text: String?): Lyrics? = parse(source, text)?.takeUnless(::saysInstrumental)?.let(::untimedIfBogus)
         ?.let { l -> if (!l.wordSynced) l else WordTiming.checked(l.lines).let { lines -> if (lines === l.lines) l else l.copy(lines = lines) } }
+
+    /** NetEase, QQ and KuGou answer an instrumental with one line, "纯音乐，请欣赏" (pure music, please enjoy): no lyrics. */
+    private fun saysInstrumental(l: Lyrics) = l.source != LyricsSource.USER &&
+        l.lines.singleOrNull { !it.isGap && it.text.isNotBlank() }?.text?.contains("纯音乐") == true
 
     /** A saved answer's lines as plain text, whatever its format (Search's lyric search). */
     fun textLines(stored: String): List<String> =
@@ -767,7 +788,12 @@ class LyricsRepository(
         // Time-synced when YouTube Music has them (its app's "live lyrics"; many songs other sources lack, Arabic ones
         // among them), else its plain text.
         // Network trouble isn't "no synced lyrics" (6.2): the plain text would be kept in their place.
-        try { ytm.syncedLyrics(id) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: java.io.IOException) { throw e } catch (e: Exception) { null }
+        // A refusal of the timed request alone (400, 403, 404) still leaves the plain text to ask for.
+        try { ytm.syncedLyrics(id) }
+        catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (e: InnerTubeException) { if (e.code == 429 || e.code >= 500) throw e else null }
+        catch (e: java.io.IOException) { throw e }
+        catch (e: Exception) { null }
             ?.let { return it }
         return ytm.lyrics(id)
     }
@@ -922,7 +948,9 @@ class LyricsRepository(
                 quickHttp.newCall(Request.Builder().url(url).header("User-Agent", browserUa).build()).execute()
                     .use { r -> r.code to (if (r.isSuccessful) r.body.string() else null) }
             } catch (e: java.io.IOException) { trouble = e; continue }
-            if (code < 500) answered = true
+            if (trouble(code)) trouble = java.io.IOException("HTTP $code from $host")
+            // Only a success counts, or a "no" from the mirror known to work: a dead one says 404 to everything.
+            if (code in 200..299 || (code == 404 && host == lyricsPlusGood)) answered = true
             // The mirror known to work saying it hasn't got the song is the answer: asking the others as well only made
             // a song without lyrics wait longer. (A dead mirror answers 404 to everything, so only the good one counts.)
             if (code == 404 && host == lyricsPlusGood) return null
@@ -1117,6 +1145,10 @@ class LyricsRepository(
         /** [savedLevels]: how many freshly read songs are handed over at a time, and the breath after each one. */
         const val LEVEL_BATCH = 25
         const val LEVEL_PAUSE_MS = 30L
+        val TITLE_NOTE = Regex("\\s*[(\\[](official|lyric|lyrics|audio|video|visualizer|music video|mv|hd|4k|explicit)[^)\\]]*[)\\]]", RegexOption.IGNORE_CASE)
+        val TITLE_TAIL = Regex("\\s*-\\s*(official|lyric).*$", RegexOption.IGNORE_CASE)
+        val DIACRITICS = Regex("\\p{InCombiningDiacriticalMarks}+")
+        val NOT_ALNUM = Regex("[^\\p{L}\\p{N}]")
         /** When NetEase and KuGou started returning word-by-word lyrics (Oct 2026). */
         const val WORDS_SINCE = 1_791_080_000_000L
         /** [wordShifts]' mark for word lyrics found to be another song's (6.1). */
@@ -1181,13 +1213,14 @@ class LyricsRepository(
 
     /** Removes the listener's own synced lyrics for [song]; if it was the chosen source, forgets that choice. */
     suspend fun deleteUserLyrics(song: Song) = withContext(Dispatchers.IO) {
-        userLyrics?.remove(song.id)
+        try {
+            userLyrics?.remove(song.id)
+        } catch (_: java.io.IOException) {
+            return@withContext
+        }
         dao.put(CachedLyrics(song.id, LyricsSource.USER.name, false, "", System.currentTimeMillis()))
         if (chosen(song) == LyricsSource.USER) forgetChoice(song)
     }
-
-    /** Whether [song] has user-synced lyrics saved on this phone. */
-    suspend fun hasUserLyrics(song: Song): Boolean = readUserLyrics(song) != null
 
     /** Remembers which source the listener picked for a song (song id -> source name). */
     var choices: KeyValueStore? = null
@@ -1215,15 +1248,21 @@ class LyricsRepository(
         song.copy(title = t, artists = if (a.isBlank()) song.artists else listOf(com.prism.music.data.model.ArtistRef(a)))
     } ?: song
 
+    private val _picks = MutableStateFlow(0)
+    /** Goes up each time the listener picks other lyrics for a song: what was shown for it may not be them any more. */
+    val picks: StateFlow<Int> = _picks.asStateFlow()
+
     fun choose(song: Song, source: LyricsSource) {
         choices?.putString(song.id, source.name)
+        _picks.update { it + 1 }
     }
 
     fun forgetChoice(song: Song) {
         choices?.remove(song.id)
+        _picks.update { it + 1 }
     }
 
-    private fun chosen(song: Song): LyricsSource? =
+    fun chosen(song: Song): LyricsSource? =
         choices?.getString(song.id)?.let { n -> LyricsSource.entries.firstOrNull { it.name == n } }
 
     /** Lyrics already saved on the phone (downloaded or seen before), without touching the network: user sync, then karaoke first. */
@@ -1364,13 +1403,14 @@ class LyricsRepository(
 
     private fun canBeWordSynced(src: LyricsSource) = src in WORD_SOURCES || src == LyricsSource.EMBEDDED
 
+    /** How long [auto] waits on the sources all told ([DEADLINE_MS]; tests shorten it). */
+    @Volatile var deadlineMs = DEADLINE_MS
+
     /**
      * The listener's own pick for this song if they made one, else whatever's
      * already saved (so downloaded songs have lyrics offline, instantly), else
      * sources in the user's order, preferring karaoke (word by word), then time-synced lines, when enabled.
      */
-    /** How long [auto] waits on the sources all told ([DEADLINE_MS]; tests shorten it). */
-    @Volatile var deadlineMs = DEADLINE_MS
 
     suspend fun auto(song: Song, force: Boolean = false): Lyrics? {
         if (song.isEpisode) return null
@@ -1450,6 +1490,7 @@ class LyricsRepository(
             }
         } finally {
             job.cancel()
+            if (force) _picks.update { it + 1 }
         }
         // Saved lyrics beat what's left (offline, say); censored words beat no words at all.
         return (if (s.preferSynced) savedBest?.takeIf { it.synced } else null) ?: plainFallback ?: savedBest ?: censored

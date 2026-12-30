@@ -117,11 +117,14 @@ class SettingsReachTest {
         Allowed("queue_locked", Why.ELSEWHERE, "the queue's state: the lock button in the queue's header", "PlayerQueue.kt" to "setQueueLocked"),
         Allowed("dj_flow", Why.ELSEWHERE, "picked where DJ mode is switched on: the DJ chips in the queue", "PlayerQueue.kt" to "setDjFlow"),
         Allowed("library_folders_last", Why.ELSEWHERE, "folders first or last: Library's Playlists sort menu", "LibraryScreen.kt" to "setLibraryFoldersLast"),
+        Allowed("playlist_songs_only", Why.ELSEWHERE, "a remembered playlist filter: the playlist page's sort menu (1.9.1, I395)", "CollectionScreen.kt" to "setPlaylistSongsOnly"),
         Allowed("library_last_tab", Why.ELSEWHERE, "the last Library tab opened: remembered as you switch tabs (1.8.9.6, I285)", "LibraryScreen.kt" to "setLibraryLastTab"),
         Allowed("floating_lyrics_place", Why.ELSEWHERE, "where the floating lyrics bubble was left: set by dragging the bubble (1.8.9.5, L2)", "FloatingLyrics.kt" to "setFloatingLyricsPlace"),
+        Allowed("party_delays", Why.ELSEWHERE, "each output's delay in Listen together: its slider on the party page, there only in a session (1.9.1, N6)", "TogetherScreen.kt" to "setPartyDelay"),
         // Prism TV's own settings pages (the phone's map leaves the TV's screens alone, plan §2.2).
         Allowed("tv_ambient_minutes", Why.TV, "TV pages: Settings on the TV", "TvSettingsPages.kt" to "setTvAmbientMinutes"),
         Allowed("tv_ambient_black", Why.TV, "TV pages: Settings on the TV", "TvSettingsPages.kt" to "setTvAmbientBlack"),
+        Allowed("tv_stop_on_back", Why.TV, "TV pages: Settings on the TV", "TvSettingsPages.kt" to "setTvStopOnBack"),
         Allowed("tv_lyrics_scale", Why.TV, "TV pages: Settings on the TV", "TvSettingsPages.kt" to "setTvLyricsScale"),
         Allowed("tv_backdrop_dim", Why.TV, "TV pages: Settings on the TV", "TvSettingsPages.kt" to "setTvBackdropDim"),
         Allowed("tv_backdrop_style", Why.TV, "TV pages: Settings on the TV", "TvSettingsPages.kt" to "setTvBackdropStyle"),
@@ -146,6 +149,7 @@ class SettingsReachTest {
         // One-time flags.
         Allowed("onboarded", Why.FLAG, "the first start is done"),
         Allowed("new_install_look", Why.FLAG, "the first start wrote a new install's own defaults: Prism's Look keeps them on (1.8.7.6)"),
+        Allowed("setup_step", Why.FLAG, "where a new install's set-up is (1.9.1): gone once it is over"),
         Allowed("tv_welcomed", Why.FLAG, "the TV's welcome was shown"),
         // Written by another setting's control, never alone.
         Allowed("performance_offered", Why.WRITTEN_WITH, "Home's Performance mode card was answered", with = "performance_mode"),
@@ -294,10 +298,10 @@ class SettingsReachTest {
         assertEquals("the keys read from Settings.kt are the repository's", prefs.allKeyNames, stored.keys)
         assertTrue("setters read: ${stored.setters.size}", stored.setters.size > 300)
         val named = byName.values.flatMap { it.values }.toSet()
-        assertEquals("keys no function writes by their own name are exactly the ones set by name (a new one: add it to byName)", named, stored.keys - stored.writtenByAnything)
-        // What only something other than a setter writes (signing in and out) is on the allow-list as the account's.
+        assertEquals("keys no function writes by their own name are exactly the ones set by name (a new one: add it to byName)", named, stored.keys - stored.writtenByAnything - allowed.filter { it.why in setOf(Why.DEAD, Why.LEGACY) }.map { it.key }.toSet())
+        // What only something other than a setter writes (signing in and out), or nothing writes, says so on the allow-list.
         val noSetter = stored.keys - stored.setters.values.flatten().toSet() - named
-        assertEquals("keys without a setter are the account's", emptySet<String>(), noSetter - allowed.filter { it.why == Why.ACCOUNT }.map { it.key }.toSet())
+        assertEquals("keys without a setter are the account's, or nothing sets them any more", emptySet<String>(), noSetter - allowed.filter { it.why in setOf(Why.ACCOUNT, Why.DEAD, Why.LEGACY) }.map { it.key }.toSet())
         // The by-name setters are there, and so is every file of every home.
         for (setter in byName.keys) assertTrue("$setter is in Settings.kt", Regex("""\bfun $setter\(""").containsMatchIn(settingsText))
         for (h in homes) {
@@ -308,13 +312,14 @@ class SettingsReachTest {
     }
 
     /**
-     * 1.8.9.5's build week made every new key first (plan §12.11) and listed them as [Why.PENDING]. From the freeze
-     * (Tue 8 Dec 2026, 18:00) none may be left; the test holds from the check week (Wed 9 Dec): each has its row, or its item moved out and the key went with it.
+     * A build week may make a key before its row and list it as [Why.PENDING] (1.8.9.5, plan §12.11; 1.9.1's live view).
+     * From the freeze (1.9.1: Sat 26 Dec 2026, 18:00) none may be left; the test holds from the check week (Sun 27 Dec):
+     * each has its row, or its item moved out and the key went with it.
      */
     @Test fun theBuildWeeksKeysAreHomed() {
         val pending = allowed.filter { it.why == Why.PENDING }.map { it.key }
-        if (java.time.LocalDate.now() >= java.time.LocalDate.of(2026, 12, 9))
-            assertTrue("1.8.9.5 keys still without a row at the freeze: $pending", pending.isEmpty())
+        if (java.time.LocalDate.now() >= java.time.LocalDate.of(2026, 12, 27))
+            assertTrue("1.9.1 keys still without a row at the freeze: $pending", pending.isEmpty())
     }
 
     @Test fun everyStoredSettingHasExactlyOneHome() {
@@ -384,7 +389,7 @@ class SettingsReachTest {
         // What the plan allow-lists by name (§2.11) is here, so that nobody "fixes" one of them by deleting its line.
         val keys = allowed.map { it.key }.toSet()
         assertTrue(keys.containsAll(listOf("local_sort", "app_volume", "queue_locked", "dj_flow", "nerd_stats", "cast_mark", "lyrics_everywhere", "cache_size_mb", "smart_download_gb")))
-        assertEquals(setOf("tv_ambient_minutes", "tv_ambient_black", "tv_lyrics_scale", "tv_backdrop_dim", "tv_backdrop_style", "tv_home_layout"), allowed.filter { it.why == Why.TV }.map { it.key }.toSet())
+        assertEquals(setOf("tv_ambient_minutes", "tv_ambient_black", "tv_lyrics_scale", "tv_backdrop_dim", "tv_backdrop_style", "tv_home_layout", "tv_stop_on_back"), allowed.filter { it.why == Why.TV }.map { it.key }.toSet())
     }
 
     /** Player keeps a list of its settings in the code ([playerSettings]): the reading of its files agrees with it. */

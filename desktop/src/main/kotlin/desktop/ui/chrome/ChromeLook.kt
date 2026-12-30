@@ -36,8 +36,7 @@ import desktop.ui.theme.PrismIcons
 const val LIKED_PLAYLIST_ID = "LM"
 
 /**
- * The page a sidebar item opens, or null for a tab the desktop has no page for yet (Local files, Downloads, Podcasts:
- * kept in the list for the phone, left out of the sidebar). The phone's Search tab is search and browsing together,
+ * The page a sidebar item opens, or null for a tab the desktop has no page for. The phone's Search tab is search and browsing together,
  * which on the desktop is Explore (the search box sits at the top of the sidebar).
  */
 fun routeOf(tab: NavTab): Route? = when (tab) {
@@ -48,7 +47,8 @@ fun routeOf(tab: NavTab): Route? = when (tab) {
     NavTab.SETTINGS -> Route.Settings()
     NavTab.LIKED -> Route.PlaylistPage(LIKED_PLAYLIST_ID, tr(R.string.liked_songs))
     NavTab.PODCASTS -> Route.Podcasts
-    NavTab.LOCAL, NavTab.DOWNLOADS -> null
+    NavTab.LOCAL -> Route.LocalFiles
+    NavTab.DOWNLOADS -> Route.Downloads
 }
 
 /** A tab's name on the desktop when not renamed: the phone's, but Search is the Explore page here. */
@@ -84,6 +84,12 @@ fun tabTag(tab: NavTab): String = when (tab) {
     NavTab.SEARCH -> "nav_explore"
     else -> "nav_" + tab.name.lowercase()
 }
+
+/** Under this window width (dp) the sidebar is the icon rail whatever the settings say: a 640 dp window can't spare 230 dp for names. */
+val SIDEBAR_RAIL_BELOW = 880.dp
+
+/** [width] is the window's width (dp), 0 when not known yet: not forced then. */
+fun sidebarForcedRail(width: Dp): Boolean = width > 0.dp && width < SIDEBAR_RAIL_BELOW
 
 /**
  * Icons only, a narrow rail: the Minimal style (the phone's small pill of icons), or labels set to Never or Selected

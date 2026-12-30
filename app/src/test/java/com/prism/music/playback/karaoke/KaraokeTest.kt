@@ -302,4 +302,33 @@ class KaraokeTest {
         s.stop()
         assertEquals(-1, score.lastIndex)
     }
+
+    @Test fun aFasterSongIsScoredWhereItIs() {
+        // The song goes from 1x to 1.5x after 30 pieces (0.6 s): what's sung lands where the song is, not behind it.
+        val t0 = System.nanoTime()
+        val mic = FakeMic(220.0, t0)
+        val score = KaraokeScore(FloatArray(5000) { 57f })
+        val clock = { if (mic.reads.get() < 30) PlayClock("a", 0, t0, true) else PlayClock("a", 600, t0 + 600_000_000L, true, 1.5f) }
+        val s = KaraokeSession("a", score, { mic }, clock, wanted = { true })
+        s.start()
+        waitFor("a few seconds sung") { mic.reads.get() > 130 }
+        s.stop()
+        val at = 30 + 1.5 * (mic.reads.get() - 30)
+        assertTrue("${score.lastIndex} for $at", abs(score.lastIndex - at) <= 6)
+    }
+
+    @Test fun theKeyIsThePlayersWholePitch() {
+        assertEquals(0f, Karaoke.keyOf(1f), 1e-4f)
+        // Sing's +3 on the listener's own -5: the backing is heard 2 down.
+        assertEquals(-2f, Karaoke.keyOf((2.0.pow(3 / 12.0) * 2.0.pow(-5 / 12.0)).toFloat()), 1e-3f)
+    }
+
+    @Test fun aSongOnRepeatIsScoredAnew() {
+        assertTrue("from its end to its start", Karaoke.startedOver(199_800, 100, 200_000))
+        assertFalse("playing on", Karaoke.startedOver(100_000, 100_100, 200_000))
+        assertFalse("back to the start from the middle", Karaoke.startedOver(100_000, 0, 200_000))
+        assertFalse("its last lines once more", Karaoke.startedOver(199_000, 180_000, 200_000))
+        assertFalse("length not known", Karaoke.startedOver(199_800, 100, androidx.media3.common.C.TIME_UNSET))
+        assertFalse("too short to tell", Karaoke.startedOver(3_000, 100, 5_000))
+    }
 }

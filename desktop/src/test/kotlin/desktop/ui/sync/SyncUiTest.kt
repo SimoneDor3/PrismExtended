@@ -210,4 +210,19 @@ class SyncUiTest {
         rule.onNodeWithText(tr(R.string.device_sync_look)).performScrollTo().performClick()
         rule.waitUntil(5_000) { !repo.current.behavior.syncLookSettings }
     }
+
+    /** 1.9.1 (I379): the live view's switch comes with a paired phone, off until it's switched on, and search finds it. */
+    @Test fun showWhatPlaysOnYourOtherDeviceIsThereOncePairedAndOff() {
+        val pairings = MemorySyncPairings().apply { pair(phone.id, "aa") }
+        val control = PendingSyncControl(pairings)
+        val repo = TestSettings.fresh()
+        assertFalse(repo.current.behavior.liveView)
+        showSettings(FakePanel(control), repo)
+        rule.onNodeWithText(tr(R.string.live_view)).assertDoesNotExist()
+        SyncSetup(pairings, { control }).paired(phone)
+        rule.waitForIdle()
+        rule.onNodeWithText(tr(R.string.live_view)).performScrollTo().performClick()
+        rule.waitUntil(5_000) { repo.current.behavior.liveView }
+        assertTrue(desktop.ui.settings.SettingsSearch.find("other device").any { it.title == tr(R.string.live_view) })
+    }
 }

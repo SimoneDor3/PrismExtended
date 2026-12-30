@@ -39,7 +39,7 @@ class EpisodeProgress(context: Context) {
     /** Remembers [positionMs] into [song]; near the end, the episode is marked played instead. */
     fun save(song: Song, positionMs: Long, durationMs: Long) {
         if (!song.isEpisode || positionMs < 0) return
-        if (durationMs > 0 && positionMs >= durationMs - FINISHED_WITHIN_MS) { markPlayed(song.id); return }
+        if (durationMs > 0 && positionMs >= durationMs - minOf(FINISHED_WITHIN_MS, durationMs / 10)) { markPlayed(song.id); return }
         // A few seconds in isn't worth coming back to.
         if (positionMs < MIN_KEEP_MS) return
         val entry = Entry(song, positionMs, durationMs, System.currentTimeMillis())

@@ -44,8 +44,6 @@ internal class ImportedIndex private constructor(
         data class Upgrade(val id: Long, val sameSong: Boolean = true) : Hit
     }
 
-    val isEmpty: Boolean get() = songs.isEmpty()
-
     /** Whether [p] (its song as [key]) is a play already stored; once matched, that stored play can't match another. */
     fun absorb(p: ParsedPlay, key: String, upgrades: Boolean): Hit {
         songs[key]?.let { s -> nearest(s, p.timestamp)?.let { return claim(s, it, p, upgrades, sameSong = true) } }

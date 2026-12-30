@@ -131,6 +131,17 @@ class JapaneseKanjiTest {
         assertTrue(r[1]!!.text, r[1]!!.text.startsWith("tsuyoi"))
     }
 
+    /** Read offline with a kanji left in it: shown, and spelled out whole once Google can be asked. */
+    @Test fun aLinePartlyReadOfflineIsAskedForLater() = runBlocking {
+        val lines = listOf(LyricLine(0, "心の臓を鳴らす"))
+        val r = romanizer(fakeGoogle, Japanese.bundled())
+        val offline = r.romanize("ja-part", lines, emptySet(), network = false)[0]!!.text
+        assertTrue("the dictionary leaves one: $offline", Script.foreignIn(offline).isNotEmpty())
+        assertTrue("not kept that way: ${saved.values}", saved.isEmpty())
+        assertEquals("roman", r.romanize("ja-part", lines, emptySet(), network = true)[0]!!.text)
+        assertEquals("kept now", 1, saved.size)
+    }
+
     @Test fun theTextKeepsItsLength() {
         assertEquals("強い", JapaneseKanji.fromChinese("强い"))
         assertEquals("机の上", JapaneseKanji.fromChinese("机の上"))

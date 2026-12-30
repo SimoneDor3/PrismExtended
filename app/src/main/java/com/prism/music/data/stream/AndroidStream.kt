@@ -27,6 +27,8 @@ class AndroidStreamPlatform(private val context: Context) : StreamPlatform {
     override fun store(name: String): KeyValueStore = context.getSharedPreferences(name, Context.MODE_PRIVATE).asStore()
 
     override val jsEngine: JsEngine by lazy { AndroidJsEngine(context) }
+
+    override val keptPlayers: KeptPlayers by lazy { KeptPlayers(java.io.File(context.cacheDir, "player-js")) }
 }
 
 /** The phone's [StreamResolver], as it was always made: from the app's context and its settings. */

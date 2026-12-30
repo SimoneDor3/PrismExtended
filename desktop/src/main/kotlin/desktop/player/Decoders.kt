@@ -79,7 +79,7 @@ object Decoders {
         val d = when (containerOf(mime, src)) {
             Container.WEBM -> WebmOpusDecoder(src)
             // A file's MP4 may be Apple Lossless (streams always say they're AAC).
-            Container.MP4 -> if (mime == null && Mp4Demuxer(src).codec == "alac") AlacFileDecoder(src) else Mp4AacDecoder(src)
+            Container.MP4 -> Mp4Demuxer(src).let { if (mime == null && it.codec == "alac") AlacFileDecoder(src, it) else Mp4AacDecoder(src, it) }
             Container.MP3 -> Mp3Decoder(src)
             Container.FLAC -> FlacDecoder(src)
             Container.OGG -> OggDecoder(src)
@@ -166,10 +166,9 @@ class WebmOpusDecoder(private val src: ByteSource) : Decoder {
  * (±32768; its own getAudioFormat() says 16-bit and nothing in it normalizes), always, so they're scaled by 1/32768.
  * The spike guessed the scale from the first frame, and a quiet intro guessed wrong.
  */
-class Mp4AacDecoder(private val src: ByteSource) : Decoder {
+class Mp4AacDecoder(private val src: ByteSource, private val dmx: Mp4Demuxer = Mp4Demuxer(src)) : Decoder {
     companion object { const val SCALE = 1f / 32768f }
 
-    private val dmx = Mp4Demuxer(src)
     private var dec = Jaad.create(dmx.asc)
     override val sampleRate: Int = dec.config.outputFrequency.frequency
     override val channels = dec.config.channelCount.coerceIn(1, 2)

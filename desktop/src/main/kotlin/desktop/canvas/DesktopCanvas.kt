@@ -14,6 +14,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
@@ -189,11 +190,22 @@ fun isSong(song: Song): Boolean = com.prism.music.data.canvas.ClipGate.isSong(so
 /**
  * Keeps [canvas] on the song [player] is playing, and looks again when Canvas's own settings change (switched on or
  * off, Performance mode): what [DesktopCanvas.shown] holds follows. Runs until cancelled.
+ *
+ * While [looks] says no ("Pause Canvas while hidden", with the window minimized or in the tray), a new song's isn't
+ * looked for; the song playing when it says yes again is looked up then. The one already up for a song stays its own.
  */
-suspend fun followPlayer(canvas: DesktopCanvas, player: desktop.player.PlayerController, settings: kotlinx.coroutines.flow.Flow<AppSettings>) =
+suspend fun followPlayer(
+    canvas: DesktopCanvas,
+    player: desktop.player.PlayerController,
+    settings: kotlinx.coroutines.flow.Flow<AppSettings>,
+    looks: kotlinx.coroutines.flow.Flow<Boolean> = kotlinx.coroutines.flow.flowOf(true),
+) =
     kotlinx.coroutines.coroutineScope {
         launch {
-            player.state.map { it.current }.distinctUntilChanged { a, b -> a?.id == b?.id }.collect { canvas.follow(it) }
+            val songs = player.state.map { it.current }.distinctUntilChanged { a, b -> a?.id == b?.id }
+            songs.combine(looks.distinctUntilChanged()) { song, look -> song to look }.collect { (song, look) ->
+                if (song?.id != canvas.following?.id) canvas.follow(song.takeIf { look })
+            }
         }
         settings.map { it.effective().behavior.canvas }.distinctUntilChanged().drop(1).collect { canvas.refresh() }
     }

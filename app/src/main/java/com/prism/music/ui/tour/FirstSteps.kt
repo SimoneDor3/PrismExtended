@@ -80,6 +80,9 @@ object FirstSteps {
     /** The First steps tour running, if it is. */
     private var current: CoachRun? = null
 
+    /** Prism was never opened on this install: neither First steps nor the older tour was ever noted. Ask before [load]. */
+    fun neverOpened(context: Context): Boolean = !prefs(context).contains(PREF) && Tour.seenVersion(context) == 0
+
     /**
      * At each start of the activity. [returning]: Prism was set up before this run started. A new install (not
      * returning, never shown the old tour) is marked due once, and the What's new pager marked seen at this version: a
@@ -117,7 +120,7 @@ object FirstSteps {
     fun start(context: Context, loadPick: () -> Unit): CoachRun? {
         val app = context.applicationContext
         closing = false
-        val run = Coach.start(steps { loadPick() }) { end ->
+        val run = Coach.start(steps(loadPick = { loadPick() })) { end ->
             current = null
             markDone(app)
             if (end == CoachEnd.FINISHED) closing = true
@@ -133,8 +136,15 @@ object FirstSteps {
         return if (route == Routes.SETTINGS) looksRoute else null
     }
 
-    /** The five steps. [loadPick] (D12): called by a step that needs a song when none is in the player. */
-    fun steps(loadPick: (TourState) -> Unit): List<CoachStep> {
+    /**
+     * The five steps. [loadPick] (D12): called by a step that needs a song when none is in the player. The Guide's short
+     * tours are these steps too, with their own [passLyrics] and [looksDone].
+     */
+    fun steps(
+        loadPick: (TourState) -> Unit,
+        passLyrics: (TourState) -> Boolean = { it.songHasLyrics == false },
+        looksDone: (TourState) -> Boolean = { it.route == looksRoute },
+    ): List<CoachStep> {
         // What was there as a step began, so a song already playing or liked (First steps taken again) isn't taken as done.
         var startSong: String? = null
         var startPlaying = false
@@ -162,7 +172,7 @@ object FirstSteps {
             CoachStep(
                 TourAnchor.PLAYER_LYRICS, tr(R.string.first_steps_lyrics),
                 done = { it.lyricsOpen },
-                passOver = { it.songHasLyrics == false },
+                passOver = passLyrics,
                 prep = { s -> if (s.song == null) loadPick(s); setPlayerOpen(true) },
             ),
             CoachStep(
@@ -179,7 +189,7 @@ object FirstSteps {
             ),
             CoachStep(
                 TourAnchor.SETTINGS_TAB, tr(R.string.first_steps_looks),
-                done = { it.route == looksRoute },
+                done = looksDone,
                 // No Settings tab in the bar: Home's profile picture opens Settings, and carries this step's mark then.
                 prep = { s -> setPlayerOpen(false); if (!settingsTabShown(s) && s.route != Routes.HOME) tab(Routes.HOME) },
             ),

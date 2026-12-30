@@ -187,18 +187,22 @@ object LyricsTags {
             val frames = java.io.ByteArrayOutputStream()
             if (hasTag) {
                 val body = ByteArray(tagSize).also { f.seek(10); f.readFully(it) }
-                var p = 0
-                while (p + 10 <= body.size && body[p].toInt() != 0) {
-                    val id = String(body, p, 4, Charsets.ISO_8859_1)
-                    val size = if (major == 4) syncsafe(body, p + 4) else be(body, p + 4)
-                    if (size < 0 || p + 10 + size > body.size) return false
-                    if (id != "USLT") frames.write(body, p, 10 + size)
-                    p += 10 + size
+                // Some taggers write 2.4 with plain sizes. A tag that can't be followed to its end either way is left
+                // alone: what comes after the unread part would be lost.
+                val standard = framesOf(body) { if (major == 4) strictSyncsafe(body, it) else be(body, it) }
+                val all = standard ?: (if (major == 4) framesOf(body) { be(body, it) } else null) ?: return false
+                for ((at, size) in all) {
+                    if (String(body, at, 4, Charsets.ISO_8859_1) == "USLT") continue
+                    frames.write(body, at, 4)
+                    // Players take a tag's sizes all one way, so plain ones become what 2.4 asks for, as the new frame's is.
+                    if (standard == null) frames.write(syncsafeBytes(size)) else frames.write(body, at + 4, 4)
+                    frames.write(body, at + 8, 2 + size)
                 }
             }
             frames.write(uslt(major, lyrics))
             val padding = 2048
             val newSize = frames.size() + padding
+            if (newSize >= 1 shl 28) return false // more than a tag's size can say
             output.outputStream().buffered().use { out ->
                 out.write("ID3".toByteArray(Charsets.ISO_8859_1))
                 out.write(major); out.write(0); out.write(0)
@@ -210,6 +214,24 @@ object LyricsTags {
             }
         }
         return true
+    }
+
+    /** Where each frame starts and how long its content is; null unless [sizeAt] leads from frame to frame and only zeros follow the last. */
+    private fun framesOf(body: ByteArray, sizeAt: (Int) -> Int): List<Pair<Int, Int>>? {
+        val out = ArrayList<Pair<Int, Int>>()
+        var p = 0
+        while (p + 10 <= body.size && body[p].toInt() != 0) {
+            // Three letters and a filler: 2.2 names in a 2.3 tag, as old iTunes wrote.
+            for (i in 0..3) {
+                val ch = body[p + i].toInt().toChar()
+                if (ch !in 'A'..'Z' && ch !in '0'..'9' && !(i == 3 && (ch == ' ' || ch == '\u0000'))) return null
+            }
+            val size = sizeAt(p + 4)
+            if (size < 0 || size > body.size - p - 10) return null
+            out += p to size
+            p += 10 + size
+        }
+        return out.takeIf { (p until body.size).all { body[it].toInt() == 0 } }
     }
 
     /** An unsynchronised-lyrics frame: UTF-8 in ID3v2.4, UTF-16 in v2.3 (which has no UTF-8). */
@@ -394,6 +416,9 @@ object LyricsTags {
 
     private fun syncsafe(b: ByteArray, at: Int): Int =
         ((b[at].toInt() and 0x7F) shl 21) or ((b[at + 1].toInt() and 0x7F) shl 14) or ((b[at + 2].toInt() and 0x7F) shl 7) or (b[at + 3].toInt() and 0x7F)
+
+    /** A syncsafe size, or -1 when a byte's top bit says it isn't one. */
+    private fun strictSyncsafe(b: ByteArray, at: Int): Int = if ((at until at + 4).any { b[it] < 0 }) -1 else syncsafe(b, at)
 
     private fun syncsafeBytes(v: Int) = byteArrayOf((v shr 21 and 0x7F).toByte(), (v shr 14 and 0x7F).toByte(), (v shr 7 and 0x7F).toByte(), (v and 0x7F).toByte())
 

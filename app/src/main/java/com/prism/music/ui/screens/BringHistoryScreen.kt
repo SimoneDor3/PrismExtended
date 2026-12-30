@@ -24,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -135,7 +136,8 @@ fun BringHistoryScreen(bottomPadding: Dp) {
     val remind by imports.remindMonths.collectAsState()
     val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
 
-    var source by remember { mutableStateOf<ImportSource?>(null) }
+    // Saveable: the file picker is another app, and Android may end Prism while it's open.
+    var source by rememberSaveable { mutableStateOf<ImportSource?>(null) }
     var uris by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var preview by remember { mutableStateOf<ImportPreview?>(null) }
     var looking by remember { mutableStateOf(false) }

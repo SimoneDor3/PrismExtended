@@ -64,6 +64,8 @@ object SpotifyLink {
         val name: String,
         val coverUrl: String?,
         val tracks: List<SpotifyTrack>,
+        /** Raw number of entries in `trackList` before filtering non-tracks (episodes/local), to detect the 100-item embed cap. */
+        val rawCount: Int = tracks.size,
     )
 
     /**
@@ -92,9 +94,10 @@ object SpotifyLink {
         return null
     }
 
-    /** True when [raw] is a Spotify short share URL (`spotify.link/…` or `spoti.fi/…`). */
+    /** True when [raw] is a Spotify short share URL (`spotify.link/…` or `spoti.fi/…`), typed without `https://` too. */
     fun isShortLink(raw: String?): Boolean {
-        val url = raw?.trim()?.trimEnd('.', ',', ')', '"', '\'', '>', ';')?.toHttpUrlOrNull() ?: return false
+        val link = raw?.trim()?.trimEnd('.', ',', ')', '"', '\'', '>', ';') ?: return false
+        val url = (if ("://" in link) link else "https://$link").toHttpUrlOrNull() ?: return false
         return url.host.lowercase() in SHORT_HOSTS && url.pathSegments.any { it.isNotBlank() }
     }
 
@@ -107,6 +110,8 @@ object SpotifyLink {
         return URL_IN_TEXT.findAll(text)
             .map { it.value.trimEnd('.', ',', ')', '"', '\'', '>', ';') }
             .firstOrNull { parse(it) != null || isShortLink(it) }
+            // The link alone, without its https://.
+            ?: text.trim().trimEnd('.', ',', ')', '"', '\'', '>', ';').takeIf { "://" !in it && it.none(Char::isWhitespace) && isShortLink(it) }?.let { "https://$it" }
     }
 
     /**
@@ -132,7 +137,8 @@ object SpotifyLink {
             ?: entity.str("title")?.takeIf { it.isNotBlank() }
             ?: id
         val cover = entity.o("coverArt")?.arr("sources")?.let(::pickImage)
-        val tracks = entity.arr("trackList").mapNotNull { t ->
+        val rawList = entity.arr("trackList")
+        val tracks = rawList.mapNotNull { t ->
             val uri = t.str("uri")?.takeIf { it.startsWith("spotify:track:") } ?: return@mapNotNull null
             val title = t.str("title")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
             // Spotify's embed joins multiple artists with ",\u00a0" (comma + NBSP), keeping commas inside names intact.
@@ -149,7 +155,31 @@ object SpotifyLink {
                 durationMs = t.long("duration") ?: 0L,
             )
         }
-        return Embed(name = name, coverUrl = cover, tracks = tracks)
+        return Embed(name = name, coverUrl = cover, tracks = tracks, rawCount = rawList.size)
+    }
+
+    /**
+     * Reads every page of a Spotify playlist using [fetchPage] (`offset`, `limit`) until all items are read, advancing
+     * the offset by the actual number of items returned on each page so short pages never skip tracks (I438, #865).
+     */
+    suspend fun readPages(
+        pageSize: Int = 50,
+        maxPages: Int = 200,
+        fetchPage: suspend (offset: Int, limit: Int) -> com.prism.music.data.spotify.SpotifyPage<SpotifyTrack?>,
+    ): List<SpotifyTrack> {
+        val out = ArrayList<SpotifyTrack>()
+        var offset = 0
+        var pages = 0
+        while (pages < maxPages) {
+            val page = fetchPage(offset, pageSize)
+            if (page.items.isEmpty()) break
+            out += page.items.filterNotNull()
+            offset += page.items.size
+            pages++
+            if (page.total > 0 && offset >= page.total) break
+            if (page.total <= 0 && page.next == null) break
+        }
+        return out
     }
 
     /**
@@ -184,10 +214,10 @@ object SpotifyLink {
             ?: return@withContext Outcome.Error.NotFoundOrPrivate(ref.privateToken)
 
         var tracks = embed.tracks
-        var truncated = embed.tracks.size >= EMBED_CAP
+        var truncated = embed.rawCount >= EMBED_CAP
         if (truncated && fullRead != null) {
             val whole = runCatching { fullRead(ref.id) }.getOrNull()
-            if (whole != null && whole.size > tracks.size) {
+            if (whole != null && whole.isNotEmpty() && whole.size >= tracks.size) {
                 tracks = whole
                 truncated = false
             }

@@ -31,6 +31,53 @@ import java.util.concurrent.atomic.AtomicInteger
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = android.app.Application::class)
 class LastFmTest {
+    private fun signedIn() = RuntimeEnvironment.getApplication().getSharedPreferences("lastfm", Context.MODE_PRIVATE).also {
+        it.edit().clear().putString("user", "alice").putString("session", "sess_key").putBoolean("love", true).commit()
+    }
+
+    private fun answering(body: () -> String) = OkHttpClient.Builder().addInterceptor { chain ->
+        Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+            .body(body().toResponseBody("application/json".toMediaType())).build()
+    }.build()
+
+    @Test fun anEndedSessionKeepsWhatWaitsForTheSameAccountOnly() = runBlocking {
+        val prefs = signedIn()
+        val queue = """[{"artist":"A","track":"T","timestamp":1}]"""
+        prefs.edit().putString("queue", queue).commit()
+        var answer = """{"error":9,"message":"Invalid session key"}"""
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        try {
+            val lfm = LastFm(RuntimeEnvironment.getApplication(), answering { answer }, scope, apiKey = "k", apiSecret = "s")
+            lfm.flush()
+            assertEquals(null, lfm.user.value)
+            assertEquals(queue, prefs.getString("queue", null))
+            answer = """{"error":16,"message":"later"}"""
+            assertTrue(lfm.adopt("bob", "x".repeat(32)))
+            assertEquals("[]", prefs.getString("queue", null))
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test fun aLoveThatCouldNotBeSentIsSentLater() = runBlocking {
+        val prefs = signedIn()
+        var offline = true
+        val sent = AtomicInteger(0)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        try {
+            val lfm = LastFm(RuntimeEnvironment.getApplication(), answering { if (offline) throw java.io.IOException("offline"); sent.incrementAndGet(); "{}" }, scope, apiKey = "k", apiSecret = "s")
+            lfm.liked(Song("id1", "Track 1", listOf(ArtistRef("Artist 1")), null, 180), liked = true)
+            val deadline = System.currentTimeMillis() + 5_000
+            while (prefs.getString("loves", null) == null && System.currentTimeMillis() < deadline) Thread.sleep(10)
+            offline = false
+            lfm.flush()
+            assertEquals(1, sent.get())
+            assertEquals("[]", prefs.getString("loves", null))
+        } finally {
+            scope.cancel()
+        }
+    }
+
     @Test fun signatureFollowsLastFmsRule() {
         // Every parameter but format and callback, sorted by name, "name" + "value" joined, then the secret, MD5.
         val params = mapOf("method" to "auth.getSession", "api_key" to "xxx", "token" to "yyy", "format" to "json")

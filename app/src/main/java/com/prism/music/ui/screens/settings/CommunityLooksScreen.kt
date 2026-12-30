@@ -95,7 +95,15 @@ fun CommunityLooksScreen(bottomPadding: Dp) {
             ensureActive()
             shown = result.fold(
                 { Gallery.Shown(it) },
-                { Gallery.Failed(if (it is java.net.UnknownHostException) tr(R.string.you_re_offline) else it.message ?: tr(R.string.couldn_t_reach_github)) },
+                {
+                Gallery.Failed(
+                    when (it) {
+                        is com.prism.music.data.OfflineModeException -> tr(R.string.offline_mode_on_hint)
+                        is java.net.UnknownHostException -> tr(R.string.you_re_offline)
+                        else -> it.message ?: tr(R.string.couldn_t_reach_github)
+                    },
+                )
+            },
             )
         }
     }

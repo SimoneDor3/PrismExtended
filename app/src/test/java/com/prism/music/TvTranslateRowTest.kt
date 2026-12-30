@@ -38,6 +38,15 @@ class TvTranslateRowTest {
         choose.options.first { it.first == label }.second()
     }
 
+    /** 1.9.1: the panel put a check on every choice; it's on the one in use, and a lone action has none. */
+    @Test fun onlyTheChoiceInUseIsChecked() {
+        val row = tvTranslateRow(read { true }, repo)
+        val choices = com.prism.music.ui.tv.tvChoices(row.setting.value, (row.action as TvSettingAction.Choose).options)
+        assertEquals(listOf("Off"), choices.filter { it.icon != null }.map { it.label })
+        val delete = com.prism.music.ui.tv.tvDeleteDownloadsRow(3, 1_000) {}
+        assertEquals(0, com.prism.music.ui.tv.tvChoices(delete.setting.value, (delete.action as TvSettingAction.Choose).options).count { it.icon != null })
+    }
+
     @Test fun theTvTurnsTranslationOnAndOff() {
         val start = read { true }
         assertEquals("Off", tvTranslateRow(start, repo).setting.value)
@@ -46,5 +55,20 @@ class TvTranslateRowTest {
         assertEquals("English", tvTranslateRow(on, repo).setting.value)
         pick(on, "Off")
         read { !it.lyrics.translate }
+    }
+
+    /** #842: the TV's lyrics follow "Show only the translation", so the TV has its switch, while lyrics are translated. */
+    @Test fun theTvTurnsShowOnlyTheTranslationOnAndOff() {
+        fun only(s: AppSettings) = com.prism.music.ui.tv.tvTranslateRows(s, repo).firstOrNull { it.setting.title == "Show only the translation" }
+        val start = read { true }
+        assertEquals(null, only(start))
+        pick(start, "English")
+        val on = read { it.lyrics.translate }
+        assertEquals(false, only(on)!!.setting.on)
+        (only(on)!!.action as TvSettingAction.Flip).set(true)
+        val just = read { it.lyrics.translateOnly }
+        assertEquals(true, only(just)!!.setting.on)
+        (only(just)!!.action as TvSettingAction.Flip).set(false)
+        read { !it.lyrics.translateOnly }
     }
 }

@@ -34,9 +34,13 @@ class StreamChunkRefusedTest {
     private val clen = 4 * chunk
     private val url = "https://rr1---sn-test.googlevideo.com/videoplayback?id=o-test&itag=251&clen=$clen&c=WEB_REMIX"
 
+    /** Every request googlevideo got, as "from-to: code". */
+    private val asked = java.util.Collections.synchronizedList(mutableListOf<String>())
+
     /** googlevideo: the first chunk comes, everything from [refuseFrom] on is a 403. */
     private fun googlevideo(refuseFrom: Long) = Interceptor { chain ->
         val req = chain.request()
+        asked += "${req.url.queryParameter("range") ?: "0-"}: ${if ((req.url.queryParameter("range") ?: "0-").substringBefore('-').toLong() >= refuseFrom) 403 else 200}"
         val range = req.url.queryParameter("range") ?: "0-"
         val from = range.substringBefore('-').toLong()
         val to = range.substringAfter('-').toLongOrNull() ?: (clen - 1)
@@ -74,6 +78,27 @@ class StreamChunkRefusedTest {
         val e = readToFailure({ assertEquals(clen, s.open(DataSpec.Builder().setUri(Uri.parse(url)).build())) }) { s.read(it, 0, it.size) }
         s.close()
         assertEquals("the player's retry must see the 403 (refused = true), not a dropped connection: $e", 403, httpCode(e))
+    }
+
+    /**
+     * I430 (1.9.1): a refused link stays refused (live on 20 Dec, 0 of 21 repeats of one got through, 1 s to 10 s
+     * later), so neither a refused first chunk nor a refused later one is asked for again: the 403 goes to the player at
+     * once, which asks for a fresh link ([com.prism.music.playback.RenewRefusedLinks]).
+     */
+    @Test fun aRefusedChunkIsAskedForOnceOnly() {
+        val s = source()
+        readToFailure({ s.open(DataSpec.Builder().setUri(Uri.parse(url)).build()) }) { s.read(it, 0, it.size) }
+        s.close()
+        assertEquals("the refused chunk once: $asked", 1, asked.count { it.endsWith("403") })
+        asked.clear()
+        val chunkClient = OkHttpClient.Builder().addInterceptor(googlevideo(refuseFrom = 0)).build()
+        val http = OkHttpClient.Builder().addInterceptor(YouTubeStreamInterceptor(chunkClient, chunk, refusedChunk = Media3RefusedChunk))
+            .addInterceptor(googlevideo(refuseFrom = 0)).build()
+        val started = System.nanoTime()
+        runCatching { OkHttpDataSource.Factory(http).createDataSource().open(DataSpec.Builder().setUri(Uri.parse(url)).build()) }
+        val ms = (System.nanoTime() - started) / 1_000_000
+        assertEquals("a refused first chunk once too: $asked", listOf("0-${chunk - 1}: 403"), asked.toList())
+        assertTrue("and at once, not after a pause: $ms ms", ms < 300)
     }
 
     @Test fun aDownloadForgetsTheLinkWhenALaterChunkIsRefused() {

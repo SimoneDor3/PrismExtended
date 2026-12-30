@@ -1,5 +1,6 @@
 package com.prism.music.data.spotify
 
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -23,6 +24,12 @@ interface SpotifyLibrary {
     /** Every playlist in the library (own, collaborative and followed), up to [maxPages] pages of 50. */
     suspend fun playlists(maxPages: Int): List<SpotifyPlaylist>
 
+    /** False when the last [playlists] may have left some out (a page limit, entries it couldn't read). */
+    val listedAll: Boolean get() = true
+
+    /** Left out of [playlists] on purpose (that part is switched off): it goes at once, without a second look. */
+    fun leftOut(id: String): Boolean = false
+
     /** One playlist's songs in order; [SpotifyError.Forbidden] when Spotify keeps them to itself. */
     suspend fun playlistItems(id: String, maxPages: Int): List<SpotifyTrack>
 
@@ -36,6 +43,8 @@ class ApiLibrary(private val api: SpotifyApi) : SpotifyLibrary {
     override val canWrite = true
     override val readsFollowed = false
     override val snapshotsTell = true
+    override var listedAll = true
+        private set
 
     override suspend fun playlists(maxPages: Int): List<SpotifyPlaylist> {
         val all = ArrayList<SpotifyPlaylist>()
@@ -43,6 +52,7 @@ class ApiLibrary(private val api: SpotifyApi) : SpotifyLibrary {
         all += page.items
         var pages = 1
         while (pages < maxPages) { val next = page.next ?: break; page = SpotifyParse.playlists(api.next(next)); all += page.items; pages++ }
+        listedAll = page.next == null && (all.isNotEmpty() || page.total == 0)
         return all
     }
 
@@ -56,7 +66,8 @@ class ApiLibrary(private val api: SpotifyApi) : SpotifyLibrary {
     }
 
     override suspend fun playlistSnapshot(id: String): Pair<String, String?>? =
-        runCatching { SpotifyParse.playlistSnapshot(api.get("/playlists/$id", mapOf("fields" to "snapshot_id,name,description"))) }.getOrNull()
+        runCatching { SpotifyParse.playlistSnapshot(api.get("/playlists/$id", mapOf("fields" to "snapshot_id,name,description"))) }
+            .getOrElse { if (it is CancellationException || it is SpotifyError.RateLimited || it is SpotifyError.Revoked) throw it else null }
 
     override suspend fun savedTracks(max: Int): List<SavedTrack> {
         val out = ArrayList<SavedTrack>()
@@ -80,6 +91,8 @@ class WebLibrary(
     override val canWrite = false
     override val readsFollowed = true
     override val snapshotsTell = false
+    override var listedAll = true
+        private set
 
     /**
      * The library's list names no song count for a playlist (seen on the A16, 2026-11-15), so each of the listener's
@@ -88,12 +101,17 @@ class WebLibrary(
     override suspend fun playlists(maxPages: Int): List<SpotifyPlaylist> {
         val all = ArrayList<SpotifyPlaylist>()
         var offset = 0
+        var unreadable = 0
+        var total = 0
         for (i in 0 until maxPages) {
             val page = SpotifyWebParse.playlists(web.read("libraryV3", libraryVars(PAGE, offset)))
             all += page.items
+            unreadable += page.unreadable
+            total = page.total
             offset += PAGE
             if (page.items.isEmpty() || offset >= page.total) break
         }
+        listedAll = offset >= total && unreadable == 0
         // A list that moved between two pages can name a playlist twice: once is enough.
         return all.distinctBy { it.id }.map { p ->
             if (p.total > 0) p.copy(snapshot = snapshotOf(p.total))
@@ -109,9 +127,10 @@ class WebLibrary(
         var offset = 0
         repeat(maxPages) {
             val page = SpotifyWebParse.playlistItems(web.read("fetchPlaylist", playlistVars(id, PAGE, offset)))
+            if (page.items.isEmpty()) return out
             out += page.items.filterNotNull()
-            offset += PAGE
-            if (page.items.isEmpty() || offset >= page.total) return out
+            offset += page.items.size
+            if (offset >= page.total) return out
         }
         return out
     }
@@ -119,7 +138,7 @@ class WebLibrary(
     override suspend fun playlistSnapshot(id: String): Pair<String, String?>? = runCatching {
         val data = web.read("fetchPlaylist", playlistVars(id, 1, 0))
         snapshotOf(SpotifyWebParse.playlistItems(data).total) to SpotifyWebParse.playlistName(data).first
-    }.getOrElse { if (it is SpotifyError.RateLimited || it is SpotifyError.Revoked) throw it else null }
+    }.getOrElse { if (it is CancellationException || it is SpotifyError.RateLimited || it is SpotifyError.Revoked) throw it else null }
 
     override suspend fun savedTracks(max: Int): List<SavedTrack> {
         val out = ArrayList<SavedTrack>()

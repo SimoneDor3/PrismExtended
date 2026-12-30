@@ -46,7 +46,7 @@ class DiagnosticsActions(
             append("Computer: ${System.getProperty("os.name")} ${System.getProperty("os.version")} (${System.getProperty("os.arch")}), ")
             append("Java ${System.getProperty("java.version")}, ${Runtime.getRuntime().availableProcessors()} cores, ")
             append("${Runtime.getRuntime().maxMemory() / (1024 * 1024)} MB for Prism\n")
-            append("Prism Desktop: $version\n")
+            append("Prism Desktop: $version, ${desktop.app.StartArchive.status}\n")
             append("Account: signed in ${if (s.isLoggedIn) "yes" else "no"}\n")
             append("Settings: Premium quality ${s.premiumStream}, quality ${s.audioQuality}, lossless ${s.lossless}, normalize ${s.normalize}, ")
             append("skip silence ${s.skipSilence}, crossfade ${s.mix.on} (${s.mix.seconds} s), spatial ${s.spatial} (${(s.spatialAmount * 100).toInt()}%), ")

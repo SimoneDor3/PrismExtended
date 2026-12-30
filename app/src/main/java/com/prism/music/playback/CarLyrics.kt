@@ -45,6 +45,7 @@ import com.prism.music.data.model.Song
 import com.prism.music.data.model.hiRes
 import com.prism.music.data.prefs.CarLyricsLines
 import com.prism.music.data.prefs.CarLyricsStyle
+import com.prism.music.data.prefs.LyricsSource
 import com.prism.music.ui.player.defaultTranslateTarget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -376,11 +377,17 @@ class CarLyrics(
     private var place: Boolean? = null
 
     fun start() = car.start()
-    fun stop() = car.stop()
+    fun stop() {
+        car.stop()
+        c.lyricsSeen(this, false)
+    }
 
     private var songId: String? = null
     private var song: Song? = null
     private var lyrics: Lyrics? = null
+    /** The source the listener had picked when the lyrics were loaded, and whether that load found any. */
+    private var source: LyricsSource? = null
+    private var found = false
     private var translation: LyricsTranslator.Translation? = null
     private var translationKey: Triple<String, Lyrics, String>? = null
     private var background: Bitmap? = null
@@ -399,12 +406,18 @@ class CarLyrics(
         if (!active) {
             tickJob?.cancel(); tickJob = null
             translateJob?.cancel(); translateJob = null
+            // A translation cancelled halfway is asked for again.
+            if (translation == null) translationKey = null
             overlay.show(null); shown = null
+            c.lyricsSeen(this, false)
             return
         }
         val current = player.currentMediaItem?.toSong()
-        if (current == null) { overlay.show(null); shown = null; return }
-        if (current.id != songId) load(current) else translateIfNeeded()
+        if (current == null) { overlay.show(null); shown = null; c.lyricsSeen(this, false); return }
+        // A song whose lyrics couldn't be had (no network just then) is looked up again.
+        if (current.id != songId) load(current)
+        else if (!found && loadJob?.isActive != true) load(current, again = true)
+        else translateIfNeeded()
         shown = null
         if (tickJob?.isActive != true) tickJob = scope.launch {
             while (isActive) {
@@ -414,7 +427,8 @@ class CarLyrics(
         }
     }
 
-    private fun load(s: Song) {
+    private fun load(s: Song, again: Boolean = false) {
+        source = c.lyrics.chosen(s); found = false
         songId = s.id; song = s; lyrics = null; translation = null; translationKey = null; background = null; shown = null
         overlay.show(null)
         loadJob?.cancel()
@@ -422,15 +436,16 @@ class CarLyrics(
         loadJob = scope.launch {
             val first = withContext(Dispatchers.IO) { runCatching { c.lyrics.auto(s) }.getOrNull() }
             if (songId != s.id) return@launch
+            found = first != null
             lyrics = first?.takeIf { it.synced }
             translateIfNeeded()
             background = withContext(Dispatchers.IO) { CarLyricsCard.background(context, s.thumbnail) }
             shown = null
             // Karaoke first: if this song's lyrics are only line by line, look for word-timed ones elsewhere.
-            if (first?.wordSynced != true && c.settings.current.carLyricsStyle == CarLyricsStyle.KARAOKE) {
+            if (first?.wordSynced != true && (first != null || !again) && c.settings.current.carLyricsStyle == CarLyricsStyle.KARAOKE) {
                 val better = withContext(Dispatchers.IO) { runCatching { c.lyrics.download(s) }.getOrNull() }
                 if (songId == s.id && better != null && (better.wordSynced || lyrics == null) && better.synced) {
-                    lyrics = better; shown = null
+                    lyrics = better; found = true; shown = null
                     translateIfNeeded()
                 }
             }
@@ -459,6 +474,8 @@ class CarLyrics(
             val texts = l.lines.map { line -> if (line.isGap || (line.text.startsWith("[") && line.text.endsWith("]"))) "" else line.text }
             val result = runCatching { c.translator.translate(texts, to) }.getOrNull()
             if (translationKey == target) {
+                // Failed: asked for again next time.
+                if (result == null) translationKey = null
                 translation = result?.takeUnless { it.sameLanguage }
                 shown = null
             }
@@ -468,9 +485,13 @@ class CarLyrics(
     private suspend fun tick() {
         val s = song ?: return
         val l = lyrics
+        val plays = player.currentMediaItem?.mediaId == s.id
+        c.lyricsSeen(this, l != null && plays)
+        // Another source picked on the phone: the car shows that one too.
+        if (plays && c.lyrics.chosen(s) != source) { load(s); return }
         val settings = c.settings.current
         val style = settings.carLyricsStyle
-        if (l == null || player.currentMediaItem?.mediaId != s.id) { clear(); return }
+        if (l == null || !plays) { clear(); return }
         val pos = c.player.lyricPosition
         val lines = l.lines
         val idx = CarLyricsCard.lineAt(lines, pos)
@@ -654,23 +675,26 @@ class CarState(private val context: Context, private val scope: CoroutineScope, 
     fun update() {
         scope.launch {
             looking.withLock {
-                val now = automotive || withContext(Dispatchers.IO) { carMode() || projecting() }
+                val now = automotive || withContext(Dispatchers.IO) { isInCar(context) }
                 if (now != driving) { driving = now; onChange() }
             }
         }
     }
 
-    private fun carMode() = context.getSystemService(UiModeManager::class.java)?.currentModeType == Configuration.UI_MODE_TYPE_CAR
+    companion object {
+        private const val CONNECTION_UPDATED = "androidx.car.app.connection.action.CAR_CONNECTION_UPDATED"
 
-    /** Android Auto's connection provider (what androidx.car.app's CarConnection reads): 2 = projecting. */
-    private fun projecting(): Boolean = runCatching {
-        context.contentResolver.query(Uri.parse("content://androidx.car.app.connection"), arrayOf("CarConnectionState"), null, null, null)?.use { cur ->
-            cur.moveToNext() && cur.getInt(cur.getColumnIndexOrThrow("CarConnectionState")) != 0
-        } ?: false
-    }.getOrDefault(false)
+        /** In car mode or projecting to Android Auto right now (asks the system: off the main thread). */
+        fun isInCar(context: Context): Boolean = carMode(context) || projecting(context)
 
-    private companion object {
-        const val CONNECTION_UPDATED = "androidx.car.app.connection.action.CAR_CONNECTION_UPDATED"
+        private fun carMode(context: Context) = context.getSystemService(UiModeManager::class.java)?.currentModeType == Configuration.UI_MODE_TYPE_CAR
+
+        /** Android Auto's connection provider (what androidx.car.app's CarConnection reads): 2 = projecting. */
+        private fun projecting(context: Context): Boolean = runCatching {
+            context.contentResolver.query(Uri.parse("content://androidx.car.app.connection"), arrayOf("CarConnectionState"), null, null, null)?.use { cur ->
+                cur.moveToNext() && cur.getInt(cur.getColumnIndexOrThrow("CarConnectionState")) != 0
+            } ?: false
+        }.getOrDefault(false)
     }
 }
 

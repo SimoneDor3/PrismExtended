@@ -334,10 +334,7 @@ class OggDecoder(private val src: ByteSource) : Decoder {
                 val n = d.synthesis_pcmout(pcmOut as Array<Array<FloatArray>>, index)
                 if (n <= 0) break
                 val pcm = pcmOut[0]!!
-                val add = FloatArray(n * 2)
-                val l = pcm[0]; val r = if (info.channels > 1) pcm[1] else pcm[0]
-                val il = index[0]; val ir = if (info.channels > 1) index[1] else index[0]
-                for (i in 0 until n) { add[2 * i] = l[il + i]; add[2 * i + 1] = r[ir + i] }
+                val add = vorbisStereo(pcm, index, info.channels, n)
                 out = if (out.isEmpty()) add else out + add
                 d.synthesis_read(n)
             }
@@ -390,4 +387,20 @@ class OggDecoder(private val src: ByteSource) : Decoder {
             r
         }
     }
+}
+
+/**
+ * [n] frames of Vorbis [pcm] (channel c from [index]`[c]`) as stereo. With 3 channels, or 5 and more, Vorbis's order is
+ * left, center, right: the center (the singing) goes into both sides at -3 dB. The rears and the bass channel are left out.
+ */
+internal fun vorbisStereo(pcm: Array<FloatArray>, index: IntArray, channels: Int, n: Int): FloatArray {
+    val out = FloatArray(n * 2)
+    val hasCenter = channels == 3 || channels >= 5
+    val right = when { channels == 1 -> 0; hasCenter -> 2; else -> 1 }
+    for (i in 0 until n) {
+        val c = if (hasCenter) pcm[1][index[1] + i] * 0.7071f else 0f
+        out[2 * i] = pcm[0][index[0] + i] + c
+        out[2 * i + 1] = pcm[right][index[right] + i] + c
+    }
+    return out
 }

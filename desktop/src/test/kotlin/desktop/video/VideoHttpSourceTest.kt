@@ -103,4 +103,23 @@ class VideoHttpSourceTest {
             }
         }
     }
+
+    @Test
+    fun aReadThatFailedCanBeAskedAgain() {
+        val file = TestMedia.mp4
+        RangeServer(mapOf("v" to file)).use { server ->
+            val gone = java.util.concurrent.atomic.AtomicBoolean(true)
+            server.answer = { _, _, _ -> if (gone.get()) 404 else null }
+            VideoHttpSource(client, Links(server, "v"), chunk = 32 * 1024, ahead = 0).use { src ->
+                try {
+                    src.read(0, ByteArray(100), 0, 100)
+                    fail("read a missing video")
+                } catch (_: java.io.IOException) {
+                }
+                gone.set(false)
+                val got = ByteArray(100)
+                assertTrue(src.read(0, got, 0, 100) > 0)
+            }
+        }
+    }
 }

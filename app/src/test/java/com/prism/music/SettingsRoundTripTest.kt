@@ -115,6 +115,7 @@ class SettingsRoundTripTest {
         "home_playlists" -> json.encodeToString(listOf(PinnedPlaylist("PL1", "A playlist")))
         "library_views" -> "ALBUMS=" + LibraryView.entries.last().name
         "tab_names" -> "HOME=Start"
+        "party_delays" -> """{"wired":40}"""
         "spectrum_stops" -> "ff0000,00ff00"
         else -> null
     }

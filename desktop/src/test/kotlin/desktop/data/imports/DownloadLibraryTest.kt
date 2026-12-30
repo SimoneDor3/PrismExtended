@@ -6,12 +6,15 @@ import com.prism.music.data.imports.ImportSource
 import com.prism.music.data.imports.MatchStatus
 import desktop.data.DesktopDatabase
 import desktop.spotify.SpotifyShelf
+import desktop.ui.settings.pages.canBring
 import desktop.ui.settings.pages.libraryLine
 import desktop.ui.settings.pages.pickedMessage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Before
@@ -63,6 +66,8 @@ class DownloadLibraryTest {
         val only = imports().preview(ImportSource.SPOTIFY, listOf(ImportFixtures.spotifyLibrary(tmp.root)))
         assertNull(pickedMessage(only))
         assertNotNull(libraryLine(only))
+        assertEquals(0, only.newPlays)
+        assertTrue(canBring(only))
     }
 
     @Test fun likedSongsAndPlaylistsComeIntoTheirListsAsTheyreMatched() = runBlocking<Unit> {
@@ -110,5 +115,16 @@ class DownloadLibraryTest {
         i.bring(ImportSource.SPOTIFY, files, p)
         assertNull(db.read { it.imports().match(copper) })
         assertEquals(emptyList(), shelf.lists.value)
+    }
+
+    /** The page only waits: leaving it must not stop the import halfway. */
+    @Test fun anImportGoesOnWhenThePageWaitingForItIsLeft() = runBlocking<Unit> {
+        val i = imports()
+        val files = download()
+        val running = i.startBring(ImportSource.SPOTIFY, files, i.preview(ImportSource.SPOTIFY, files))
+        val page = launch { running.await() }
+        page.cancelAndJoin()
+        assertNotNull(running.await())
+        assertEquals(MatchStatus.PENDING.name, db.read { it.imports().match(copper) }!!.status)
     }
 }

@@ -152,6 +152,7 @@ fun SongCreditsDialog(song: Song, extras: SongExtras, onDismiss: () -> Unit) {
 internal fun CreditsBody(song: Song, extras: SongExtras) {
     // null while loading; an empty list when YouTube has none.
     val credits by produceState<Result<List<Pair<String, List<String>>>>?>(null, song.id) {
+        value = null // Not the song before's writers while these are asked for.
         value = withContext(Dispatchers.IO) { runCatching { extras.credits(song) } }
     }
     val r = credits
@@ -183,6 +184,7 @@ internal fun DetailsBody(song: Song, extras: SongExtras) {
         value = withContext(Dispatchers.IO) { runCatching { extras.facts(song) } }
     }
     val mine by produceState(0, song.id) {
+        value = 0
         value = withContext(Dispatchers.IO) { runCatching { extras.plays(song.id) }.getOrDefault(0) }
     }
     val r = facts

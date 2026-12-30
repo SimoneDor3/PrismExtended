@@ -25,6 +25,7 @@ import org.jetbrains.skia.Image
 import org.jetbrains.skia.ImageInfo
 import org.jetbrains.skia.MipmapMode
 import org.jetbrains.skia.Rect
+import desktop.ui.shared.FrameRest
 
 /** How a picture fills its box: [CROP] fills it (the edges cut), [FIT] shows it whole (bars where it doesn't fill). */
 enum class VideoFit { CROP, FIT }
@@ -82,19 +83,28 @@ class VideoPicture internal constructor(val stream: VideoStream) {
 /**
  * A [VideoStream]'s pictures, picked as [clock] says (F2). The clock is the player's position (a music video: picture
  * only, the sound is the player's) or a loop's own ([LoopClock]: Canvas). [running]: the clock moves, so the next frame
- * is looked for every screen frame; otherwise only now and then (a paused song, a seek while paused) and the decoder
+ * is looked for when its time comes; otherwise only now and then (a paused song, a seek while paused) and the decoder
  * rests with a few frames ready. Nothing here sets the time. [onFrame] hears each frame shown (before its memory goes
- * back to the decoder: read its time and size, not its pixels).
+ * back to the decoder: read its time and size, not its pixels). Not [seen] (its window is minimized), nothing is looked
+ * for at all once a frame is up or the decoder is stopped; seen again, it goes on from the clock.
  */
 @Composable
-fun rememberVideoPicture(stream: VideoStream, clock: () -> Long, running: Boolean, onFrame: ((VideoFrame) -> Unit)? = null): VideoPicture {
+fun rememberVideoPicture(stream: VideoStream, clock: () -> Long, running: Boolean, seen: Boolean = true, onFrame: ((VideoFrame) -> Unit)? = null): VideoPicture {
     val picture = remember(stream) { VideoPicture(stream) }
     val clockNow by rememberUpdatedState(clock)
     val frameHeard by rememberUpdatedState(onFrame)
     DisposableEffect(stream) { onDispose { picture.image?.close(); picture.image = null } }
-    LaunchedEffect(stream, running) {
+    LaunchedEffect(stream, running, seen) {
         while (isActive) {
-            if (running) withFrameNanos { } else delay(IDLE_CHECK_MS)
+            if (!seen && (picture.ready || stream.paused)) break
+            // Not every screen frame: each one asked for draws the whole window again, 144 times a second on a fast screen
+            // for a video that has 30 pictures in it (a core's worth of work, 1.9.1). A new picture asks for its own.
+            if (!running) delay(IDLE_CHECK_MS) else {
+                val queued = stream.queuedTimes()
+                // 60 pictures a second on a 60 Hz screen: in step with the screen, which draws each time anyway.
+                if (FramePicker.fast(queued) && FrameRest.everyFrame()) withFrameNanos { }
+                else FrameRest.sleepAndJoin(FramePicker.waitMs(queued, clockNow(), stream.ended))
+            }
             // The frame on screen is the picture's (it outlives this loop, which starts again when the song pauses or
             // plays): a paused song moved while nothing is decoded still finds the picture's frame and seeks.
             val shownMs = picture.shownMs.takeIf { picture.ready }
@@ -151,8 +161,9 @@ fun VideoSurface(
     fit: VideoFit = VideoFit.CROP,
     focusX: Float = 0.5f,
     focusY: Float = 0.5f,
+    seen: Boolean = true,
     onFrame: ((VideoFrame) -> Unit)? = null,
-) = VideoImage(rememberVideoPicture(stream, clock, running, onFrame), modifier, fit, focusX, focusY)
+) = VideoImage(rememberVideoPicture(stream, clock, running, seen, onFrame), modifier, fit, focusX, focusY)
 
 /** How often a resting picture (a paused song) looks at the clock, in ms. */
 private const val IDLE_CHECK_MS = 120L

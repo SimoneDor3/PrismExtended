@@ -83,6 +83,7 @@ class Queue189Test {
 
     @After fun tearDown() {
         c.player.testPlayer = null
+        c.player.testBlendTarget = null
         player.release()
         c.queue.smartShuffle.value = false
         c.queue.userQueued.value = emptySet()
@@ -271,6 +272,94 @@ class Queue189Test {
         c.player.move(4, 1)
         c.player.setQueued(1, true)
         assertEquals(listOf("s2", "x") to listOf("s1", "y", "s3"), sections())
+    }
+
+    // ---- 1.9.1 check: songs added while "Blend when I skip" is on its way to the song picked
+
+    /** The blend is over: the player moves to the song picked at [index], and these play from there. */
+    private fun handedOver(index: Int): List<String> {
+        c.player.testBlendTarget = null
+        player.seekToDefaultPosition(index)
+        return comingFromNow()
+    }
+
+    @Test fun playNextDuringASkipBlendGoesAfterTheSongPicked() {
+        c.player.playQueue(list, 0, playlist)
+        c.player.testBlendTarget = 1
+        c.player.playNext(listOf(Song("x", "X")), null)
+        c.player.playNext(listOf(list[4]), null)
+        assertEquals(listOf("s1", "s4", "x", "s2", "s3", "s5"), handedOver(1).take(6))
+    }
+
+    @Test fun addToQueueDuringASkipBlendGoesAfterTheSongPicked() {
+        choose(AddToQueue.NEXT_IN_ORDER)
+        c.player.playQueue(list, 0, playlist)
+        c.player.testBlendTarget = 1
+        c.player.addToQueue(listOf(Song("x", "X")), null)
+        c.player.addToQueue(listOf(Song("y", "Y")), null)
+        assertEquals(listOf("s1", "x", "y", "s2"), handedOver(1).take(4))
+    }
+
+    @Test fun shuffledPlayNextDuringASkipBlendGoesAfterTheSongPicked() {
+        shuffledFiveIn()
+        val picked = player.nextMediaItemIndex
+        val id = player.getMediaItemAt(picked).mediaId
+        val last = player.getMediaItemAt(order().last()).mediaId
+        c.player.testBlendTarget = picked
+        c.player.playNext(listOf(Song("x", "X")), null)
+        val now = (0 until player.mediaItemCount).first { player.getMediaItemAt(it).mediaId == id }
+        assertEquals(listOf(id, "x", last), handedOver(now))
+    }
+
+    @Test fun playNextWhileBlendingBackKeepsTheSongStillHeard() {
+        c.player.playQueue(list, 3, playlist)
+        c.player.testBlendTarget = 2
+        // The song being left itself, then another: neither takes it out from under the player.
+        c.player.playNext(listOf(list[3]), null)
+        c.player.playNext(listOf(Song("x", "X")), null)
+        assertEquals("s3", player.currentMediaItem?.mediaId)
+        assertEquals(listOf("s2", "x", "s3", "s4"), handedOver(2).take(4))
+    }
+
+    @Test fun aSongTappedDuringASkipBlendIsTheOneThatPlays() {
+        c.settings.setTapSong(com.prism.music.data.prefs.TapSong.KEEPS_THE_QUEUE)
+        settled { it.behavior.tapSong == com.prism.music.data.prefs.TapSong.KEEPS_THE_QUEUE }
+        c.player.playQueue(list, 3, playlist)
+        for (picked in listOf(4, 2)) {
+            c.player.testBlendTarget = picked
+            val id = "tapped$picked"
+            c.player.playTapped(listOf(Song(id, "Tapped")), 0, QueueSource(QueueKind.PLAYLIST, "Another", originId = "PLother"))
+            assertEquals(id, player.currentMediaItem?.mediaId)
+        }
+    }
+
+    @Test fun shuffledAddToQueueDuringASkipBlendStillPlays() {
+        // The song being left is the last in the list, and more are to come in the shuffled order.
+        c.player.playQueue(list, 7, playlist)
+        c.player.toggleShuffle()
+        assertEquals(7, player.currentMediaItemIndex)
+        val picked = player.nextMediaItemIndex
+        val before = ids()
+        c.player.testBlendTarget = picked
+        c.player.addToQueue(listOf(Song("x", "X")), null)
+        assertEquals(before + "x", ids())
+    }
+
+    @Test fun moveUpNextDuringASkipBlendGoesAfterTheSongPicked() {
+        c.player.playQueue(list, 0, playlist)
+        c.player.testBlendTarget = 1
+        c.player.moveNext(listOf(1, 5, 6))
+        assertEquals(listOf("s1", "s5", "s6", "s2"), handedOver(1).take(4))
+    }
+
+    @Test fun shuffledMoveUpNextDuringASkipBlendGoesAfterTheSongPicked() {
+        c.player.playQueue(list, 0, playlist)
+        c.player.toggleShuffle()
+        val before = ids()
+        val o = order()
+        c.player.testBlendTarget = o[1]
+        c.player.moveNext(listOf(o[5]))
+        assertEquals(listOf(before[1], before[5], before[2]), handedOver(o[1]).take(3))
     }
 
     // ---- I116

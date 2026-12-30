@@ -107,9 +107,13 @@ fun androidx.compose.ui.test.junit4.ComposeTestRule.clickWhenFound(matcher: Sema
                 .mapNotNull { it.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.Text) { null }?.joinToString() }
             throw AssertionError("Not found: ${matcher.description}. On screen: ${shown.joinToString(" | ").take(1200)}")
         }
-        // Every scrollable on the page, outer first: the page, then each row.
-        onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).fetchSemanticsNodes().indices.forEach { i ->
-            runCatching { onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction())[i].performScrollToNode(matcher) }
+        // Down the lists first: Library's pages scroll sideways too, and paging away from Playlists to look for a playlist
+        // that is only further down (below the tiles, on a shorter screen) never came back to it.
+        if (!scrollDownTo(matcher)) {
+            // Then every scrollable on the page, outer first: the page, then each row.
+            onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).fetchSemanticsNodes().indices.forEach { i ->
+                runCatching { onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction())[i].performScrollToNode(matcher) }
+            }
         }
         waitForIdle()
     }
@@ -117,6 +121,17 @@ fun androidx.compose.ui.test.junit4.ComposeTestRule.clickWhenFound(matcher: Sema
     val node = onAllNodes(matcher).onFirst()
     runCatching { node.performScrollTo() } // not in a list (a top bar): already where it is
     node.performSemanticsAction(SemanticsActions.OnClick)
+}
+
+/** Scrolls the lists that go up and down to the first node matching [matcher]; true when one is there. */
+fun androidx.compose.ui.test.junit4.ComposeTestRule.scrollDownTo(matcher: SemanticsMatcher): Boolean {
+    val lists = androidx.compose.ui.test.hasScrollToNodeAction() and
+        SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange)
+    for (i in onAllNodes(lists).fetchSemanticsNodes().indices) {
+        if (onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()) return true
+        runCatching { onAllNodes(lists)[i].performScrollToNode(matcher) }
+    }
+    return onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()
 }
 
 /**

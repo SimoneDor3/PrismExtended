@@ -7,7 +7,6 @@ import com.prism.music.ui.components.PrismSwitch
 import com.prism.music.ui.components.PrismTextButton
 import com.prism.music.ui.theme.PrismIcons
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -27,22 +26,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items as rowItems
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -57,13 +48,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.prism.music.ui.LocalNavigator
 import com.prism.music.ui.components.pane
 import com.prism.music.ui.theme.Backdrop
 import com.prism.music.ui.theme.BackdropLayer
@@ -83,15 +71,13 @@ import java.io.File
 @Composable
 fun BackgroundsScreen(bottomPadding: Dp, forPlayer: Boolean = false) {
     val c = LocalContainer.current
-    val nav = LocalNavigator.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     // What the listener picked, also while Performance mode draws plain pages.
     val s by c.settings.stored.collectAsState()
     var screen by rememberSaveable { mutableStateOf(BackdropScreen.HOME) }
-    var everywhere by rememberSaveable { mutableStateOf(!forPlayer && s.backdrops.screensOnly.values.toSet().size <= 1) }
+    var everywhere by rememberSaveable { mutableStateOf(!forPlayer && sameOnEveryScreen(s.backdrops)) }
     var dim by remember { mutableFloatStateOf(s.backdropDim) }
-    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val current = if (forPlayer) s.backdrops[com.prism.music.ui.theme.PLAYER_BACKDROP] ?: s.backdrops[BackdropScreen.HOME.name] else s.backdrops[screen.name]
     val (currentStyle, currentPhoto) = Backdrop.parse(current)
     val today = remember { com.prism.music.data.looks.Seasons.today() }
@@ -102,7 +88,7 @@ fun BackgroundsScreen(bottomPadding: Dp, forPlayer: Boolean = false) {
         ?: s.backdrops.values.firstNotNullOfOrNull { v -> Backdrop.parse(v).takeIf { it.first == Backdrop.COLOR }?.let { Backdrop.solidColor(it.second) } }
         ?: accent).toArgb()
 
-    fun apply(value: String?) {
+    fun apply(value: String?): Map<String, String> {
         val map = s.backdrops.toMutableMap()
         if (forPlayer) {
             // "Ambient" for the player is kept as such (missing would mean "as Home").
@@ -112,6 +98,7 @@ fun BackgroundsScreen(bottomPadding: Dp, forPlayer: Boolean = false) {
             targets.forEach { t -> if (value == null) map.remove(t.name) else map[t.name] = value }
         }
         c.settings.setBackdrops(map)
+        return map
     }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
@@ -119,7 +106,12 @@ fun BackgroundsScreen(bottomPadding: Dp, forPlayer: Boolean = false) {
         scope.launch {
             val name = if (forPlayer) "player" else if (everywhere) "all" else screen.name.lowercase()
             val file = withContext(Dispatchers.IO) { savePhoto(context, uri, name) }
-            if (file != null) apply(Backdrop.photoValue(file.absolutePath))
+            if (file == null) {
+                android.widget.Toast.makeText(context, tr(R.string.couldn_t_use_that_picture), android.widget.Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+            val kept = apply(Backdrop.photoValue(file.absolutePath)).values + listOfNotNull(c.settings.stored.value.home.headerPicture)
+            withContext(Dispatchers.IO) { dropOldPhotos(context, name, kept) }
         }
     }
 
@@ -293,17 +285,25 @@ fun BackgroundsScreen(bottomPadding: Dp, forPlayer: Boolean = false) {
     ) { picked -> apply(Backdrop.colorValue(picked)) }
 }
 
-/** Copies a picked photo into the app (scaled to at most 1600 px), so it survives the original being moved. */
+/** Copies a picked photo into the app (upright, at most 1600 px), so it survives the original being moved. */
 internal fun savePhoto(context: android.content.Context, uri: Uri, name: String): File? = runCatching {
-    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-    var sample = 1
-    while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 1600) sample *= 2
-    val bmp = context.contentResolver.openInputStream(uri)?.use {
-        BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
-    } ?: return null
+    val bmp = com.prism.music.data.Pictures.decodeWithin(context, uri, 1600) ?: return null
     val dir = File(context.filesDir, "backdrops").apply { mkdirs() }
     // A fresh name each time, so the new picture isn't served from the image cache.
-    dir.listFiles { f -> f.name.startsWith("$name-") }?.forEach { it.delete() }
     File(dir, "$name-${System.currentTimeMillis()}.jpg").also { f -> f.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 90, it) } }
 }.getOrNull()
+
+/**
+ * Deletes [name]'s earlier pictures once the new one is stored, except those a stored background or header value
+ * ([kept]) still shows: "Same on every screen" leaves one file named by several screens.
+ */
+internal fun dropOldPhotos(context: android.content.Context, name: String, kept: Collection<String>) {
+    val used = kept.map { File(it.substringAfter('|')).name }.toSet()
+    val own = Regex(Regex.escape(name) + "-\\d+\\.jpg")
+    File(context.filesDir, "backdrops").listFiles { f -> own.matches(f.name) && f.name !in used }?.forEach { it.delete() }
+}
+
+/** Whether "Same on every screen" starts switched on: no screen has its own background, or all have the same one. */
+internal fun sameOnEveryScreen(backdrops: Map<String, String>): Boolean = backdrops.screensOnly.let { own ->
+    own.isEmpty() || (own.size == BackdropScreen.entries.size && own.values.toSet().size == 1)
+}

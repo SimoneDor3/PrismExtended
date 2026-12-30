@@ -127,6 +127,8 @@
     <string name="d_prism_mini_player">Mini player Prism</string>
     <string name="d_close_mini_player">Închide mini playerul</string>
     <string name="d_close_player">Închide playerul</string>
+    <string name="d_hide_side_panel">Ascunde panoul lateral</string>
+    <string name="d_show_side_panel">Afișează panoul lateral</string>
 
     <!-- Update banner (UpdateStrings) -->
     <string name="d_update_is_out">A apărut Prism %1$s</string>
@@ -245,7 +247,6 @@
     <string name="d_related">Similare</string>
     <string name="d_loading">Se încarcă…</string>
     <string name="d_loading_named">Se încarcă %1$s…</string>
-    <string name="d_replay_subtitle">Statistici de ascultare de pe toate dispozitivele tale</string>
     <string name="d_home_shortcuts_hint">Space redare/pauză · Ctrl → următoarea · Ctrl L versuri</string>
     <string name="d_home_loading">Se încarcă Acasă…</string>
     <string name="d_home_error">Acasă nu s-a putut încărca</string>
@@ -324,7 +325,6 @@
     <string name="d_imp_bring_from_info">Spotify: pe spotify.com, Cont → Confidențialitate → Descarcă-ți datele. Datele contului vin în câteva zile (un an de redări); istoricul extins de streaming vine în maximum 30 de zile (fiecare redare de când te-ai alăturat). Alege zip-ul primit sau fișierele din el.\n\nYouTube Music: pe takeout.google.com, alege YouTube și YouTube Music, doar istoricul, ca JSON. Alege zip-ul sau watch-history.json.\n\nNimic nu se trimite nicăieri. Ca să găsească fiecare melodie, Prism o caută ca la căutarea lui.</string>
     <string name="d_imp_spotify_detail">Descărcarea lui de date: redările tale</string>
     <string name="d_imp_brought">Au fost aduse %1$s redări din %2$s melodii. Prism le potrivește acum.</string>
-    <string name="d_imp_library_on_phone">Melodiile apreciate, playlisturile, albumele și artiștii din el nu sunt încă aduse pe computer. Adu această descărcare pe telefon pentru ele.</string>
     <string name="d_imp_remove_text">Redările lui dispar din Replay, Rewind și mixurile tale.</string>
     <string name="d_imp_matching_now">Se potrivește acum: %1$s din %2$s</string>
     <!-- desktop/lyric-tools -->
@@ -377,9 +377,7 @@
     <string name="d_smart_days">Zile</string>
     <string name="d_tag_delete_confirm">Elimini eticheta „%1$s” de pe toate melodiile?</string>
     <!-- desktop/finish-m9 -->
-    <string name="d_open_files_not_ready">Nu pot deschide încă fișiere muzicale locale.</string>
     <string name="d_link_opening">Se deschide linkul…</string>
-    <string name="d_link_invalid">Nu am putut deschide linkul.</string>
     <string name="d_blend_subtitle">O playlist din două gusturi. Lasă un prieten să scaneze codul tău QR cu telefonul sau lipește aici codul lui.</string>
     <string name="d_blend_copy_code">Copiază codul meu</string>
     <string name="d_blend_paste_hint">Lipește un cod PRISMBLEND1:</string>
@@ -387,7 +385,7 @@
     <string name="d_tour_step_player">Fă clic pe bara player-ului ca să deschizi versurile complete și coada.</string>
     <string name="d_tour_step_library">Deschide Biblioteca pentru melodiile apreciate, playlisturi, podcasturi și Blenduri.</string>
     <string name="d_tour_step_settings">Deschide Setările ca să alegi un Look, să reglezi sunetul sau să citești Ghidul.</string>
-    <string name="d_guide_playing_body">Apasă Space pentru redare sau pauză, Ctrl+Stânga/Dreapta pentru a sări melodii, Ctrl+Sus/Jos pentru volum și Ctrl+M pentru mini player.</string>
+    <string name="d_guide_playing_body">Apasă Space pentru redare sau pauză, Ctrl+Stânga/Dreapta pentru a sări melodii, Ctrl+Sus/Jos pentru volum și Ctrl+M pentru mini player. Shift+Stânga/Dreapta sare 10 secunde, iar M oprește sunetul.</string>
     <string name="d_guide_lyrics_body">Apasă Ctrl+L pentru versuri pe tot ecranul și coadă, sau Ctrl+Shift+A pentru liniștitul ecran ambiental (Esc îl închide).</string>
     <string name="d_guide_library_body">Melodiile apreciate și playlisturile rămân sincronizate cu YouTube Music. Folosește Blend în Bibliotecă ca să amesteci gusturile cu un prieten printr-un cod QR sau un cod lipit.</string>
     <string name="d_guide_looks_body">Personalizează culorile, sticla, fundalurile și fonturile în Setări → Look-uri sau lipește un cod de Look de pe telefon.</string>
@@ -467,9 +465,18 @@
     <string name="d_whats_new_sync_2">Scanează aici codul QR cu camera telefonului: Prism îți aduce playlisturile, Look-urile și Replay, iar pe același Wi-Fi rămân sincronizate. Îl găsești în %1$s.</string>
     <string name="d_sync_too_long">A durat prea mult. Verifică dacă telefonul e pe același Wi-Fi și Prism e deschis.</string>
     <string name="d_sync_not_pairing">%1$s nu asociază acum pentru sincronizare. Deschide %2$s pe el, apoi încearcă din nou.</string>
-    <string name="d_sync_sign_in_first">%1$s nu este conectat. Scanează în schimb codul lui QR: așa se conectează și se asociază.</string>
     <string name="d_sync_scan_signed_out_2">Deconectat aici: scanează codul QR cu camera telefonului. Asociază acest computer pentru sincronizare și îl conectează dacă telefonul tău e conectat.</string>
     <string name="d_sync_waiting">Se așteaptă telefonul. Dacă nu se sincronizează curând, scanează din nou codul QR.</string>
     <string name="d_sync_mark_failed">Conectat pe %1$s, dar asocierea pentru sincronizare nu a putut fi salvată. Scanează din nou codul lui QR.</string>
     <string name="d_sync_firewall">Windows te poate întreba dacă Prism poate folosi rețeaua ta. Alege Se permite. Wi-Fi-ul de acasă ar trebui setat ca Privată în setările Windows.</string>
+    <string name="d_once_lastfm">Last.fm este conectat aici ca %1$s, de pe %2$s</string>
+    <string name="d_once_settings">Setări copiate de pe %1$s: %2$d</string>
+    <string name="d_once_spotify">%1$s folosește Spotify. Te conectezi la Spotify și aici?</string>
+    <string name="d_override_offline_mode_info">Oprește toate cererile pe internet, astfel încât Prism folosește doar muzica, versurile și coperțile deja aflate pe acest computer. Redarea pe alte dispozitive, sincronizarea și Ascultarea împreună în rețeaua locală funcționează în continuare.</string>
+    <string name="d_live_view_info">Cât timp se redă muzică pe un dispozitiv asociat pentru sincronizare, bara playerului de aici arată acea melodie. O poți controla de aici sau fă clic pe „Redă aici” ca să asculți mai departe pe acest computer. Funcționează cât timp ambele dispozitive sunt pe același Wi-Fi cu Prism deschis și trebuie activat pe amândouă. Cât e dezactivat, nu se trimite nimic.</string>
+    <string name="d_pause_canvas_hidden">Întrerupe Canvas cât timp e ascuns</string>
+    <string name="d_pause_canvas_hidden_info">Cât timp Prism este minimizat sau în zona de notificare, niciun Canvas nu este căutat sau descărcat. Poate dura câteva secunde până apare când deschizi din nou Prism.</string>
+    <string name="d_party_paste">Lipește un link de petrecere</string>
+    <string name="d_party_copied">Link copiat. Lipește-l într-un mesaj către prieteni.</string>
+    <string name="d_party_waits">Începe singură dacă Prism rulează atunci.</string>
 </resources>

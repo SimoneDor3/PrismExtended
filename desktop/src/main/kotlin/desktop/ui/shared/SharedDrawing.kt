@@ -45,6 +45,8 @@ fun SharedDrawing(
     onSeek: (Long) -> Unit,
     /** The song played last, for the Ambient frost when nothing plays (the phone's library.recent). */
     lastPlayed: com.prism.music.data.model.Song? = null,
+    /** This song's own lyric timing, on top of Settings' for every song (the phone's song, desktop.ui.live). */
+    songShiftMs: Long = 0L,
     content: @Composable () -> Unit,
 ) {
     val parts = LocalSharedParts.current
@@ -59,7 +61,7 @@ fun SharedDrawing(
     container.player.positionNow = { now() }
     container.player.onSeek = { seek(it) }
     // Settings → Lyrics & Sing → timing: the lyrics run this far ahead of (or behind) the song, every song.
-    container.player.setLyricShift(settings.behavior.lyricsOffsetMs.toLong())
+    container.player.setLyricShift(settings.behavior.lyricsOffsetMs + songShiftMs)
     // The lyric clock runs at the song's speed (Settings → Playback's default speed).
     container.player.speed = state.speed
     // A place that changes while paused is a seek: the lyric clock, standing still, moves with it (the phone's jumps).

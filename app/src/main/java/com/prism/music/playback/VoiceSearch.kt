@@ -149,7 +149,7 @@ object VoiceSearch {
     private val NOT_WORD = Regex("[^\\p{L}\\p{N}]+")
     private val SPACES = Regex("\\s+")
     private val ON_PRISM = Regex("(^|\\s+)(on|in|from|with|using)\\s+prism(\\s+music)?\\s*$", RegexOption.IGNORE_CASE)
-    private val PLAY = Regex("^play\\s+", RegexOption.IGNORE_CASE)
+    private val PLAY = Regex("^play(\\s+|$)", RegexOption.IGNORE_CASE)
     private val SHUFFLE = Regex("^shuffle\\b\\s*|\\s*\\bon shuffle$|\\s*\\bshuffled$", RegexOption.IGNORE_CASE)
     private val LIKED = Regex(
         "^(my\\s+)?((liked|favou?rite|loved)\\s+(songs|music|tracks)|likes|favou?rites|(songs|music)\\s+i\\s+(like|liked|love))$",

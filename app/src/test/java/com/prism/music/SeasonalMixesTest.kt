@@ -1,5 +1,6 @@
 package com.prism.music
 
+import com.prism.music.data.innertube.InnerTubeException
 import com.prism.music.data.model.ArtistRef
 import com.prism.music.data.model.PlaylistItem
 import com.prism.music.data.model.Song
@@ -57,7 +58,8 @@ class SeasonalMixesTest {
         build: suspend (HolidayMix, String) -> List<Song>,
         quiet: suspend () -> Unit = {},
         wifi: () -> Boolean = { true },
-    ) = SeasonalMixes(tmp.root, scope, build, quiet, wifi, aheadAfterMs = 0).also { it.clock = december }
+        between: Long = 0,
+    ) = SeasonalMixes(tmp.root, scope, build, quiet, wifi, aheadAfterMs = 0, betweenMs = between).also { it.clock = december }
 
     @Test fun aMixThatsOpenedDoesntWaitForAQuietNetwork() = runBlocking {
         // A song is forever starting: the background would wait, the listener doesn't.
@@ -100,7 +102,7 @@ class SeasonalMixesTest {
 
         // On Wi-Fi until the phone moves to mobile data after the first mix: it stops there.
         var wifi = true
-        val moving = SeasonalMixes(File(tmp.root, "b"), scope, { m, _ -> made += m.key; wifi = false; songs(m.key) }, {}, { wifi }, 0)
+        val moving = SeasonalMixes(File(tmp.root, "b"), scope, { m, _ -> made += m.key; wifi = false; songs(m.key) }, {}, { wifi }, 0, 0)
             .also { it.clock = december }
         withTimeout(5_000) { moving.makeAhead(shown).join() }
         assertEquals(listOf(shown.first().key), made.toList())
@@ -147,6 +149,81 @@ class SeasonalMixesTest {
         gate.complete(Unit)
         assertEquals(45, withTimeout(5_000) { opening.await() }!!.songs.size)
         assertEquals(1, made.get())
+    }
+
+    // I346: thirteen mixes one after the other, all refused, and all again the next time Home was looked at: YouTube kept
+    // refusing every search from that connection.
+    @Test fun aMixThatCantBeMadeAheadStopsTheRestForHours() = runBlocking {
+        val made = Collections.synchronizedList(ArrayList<String>())
+        val refused: suspend (HolidayMix, String) -> List<Song> = { m, _ -> made += m.key; emptyList() }
+        val s = seasonal(refused)
+        repeat(3) { withTimeout(5_000) { s.makeAhead(shown).join() } }
+        assertEquals("the first one only, once", listOf(shown.first().key), made.toList())
+        // Nor by a Prism that was closed and opened again.
+        withTimeout(5_000) { seasonal(refused).makeAhead(shown).join() }
+        assertEquals(1, made.size)
+        // A mix the listener opens is still asked for.
+        withTimeout(5_000) { s.mix(shown[1].id) }
+        assertEquals(listOf(shown.first().key, shown[1].key), made.toList())
+        // Hours later it goes on.
+        File(tmp.root, "ahead-failed").writeText((System.currentTimeMillis() - 7 * 3_600_000L).toString())
+        val later = seasonal({ m, _ -> made += m.key; songs(m.key) })
+        withTimeout(5_000) { later.makeAhead(shown).join() }
+        assertEquals(shown.size, made.size - 2)
+    }
+
+    // Pins on Home and the weekly remake ask by themselves too, so they keep to the same pause.
+    @Test fun pinsAndOldMixesLeaveYouTubeAloneOnceItRefuses() = runBlocking {
+        val made = Collections.synchronizedList(ArrayList<String>())
+        val s = seasonal({ m, _ -> made += m.key; emptyList() })
+        // Four pins drawn at once, twice.
+        repeat(2) { withTimeout(5_000) { shown.take(4).map { m -> async(Dispatchers.Default) { s.mixForPin(m.id) } }.forEach { assertNull(it.await()) } } }
+        assertEquals("one of the four, once", 1, made.size)
+        // A mix from two weeks ago opens as it is, and isn't made again now.
+        val old = shown[5]
+        s.keep(old.id, songs(old.key))
+        val f = File(tmp.root, old.key + ".json")
+        f.writeText(f.readText().replace(Regex("\"made\":\\d+"), "\"made\":" + (System.currentTimeMillis() - 14 * 86_400_000L)))
+        val again = seasonal({ m, _ -> made += m.key; emptyList() })
+        repeat(3) { assertEquals(songs(old.key).size, withTimeout(5_000) { again.mix(old.id) }!!.songs.size); delay(100) }
+        assertEquals(1, made.size)
+        // Without a pause the old one is asked for once, and a refusal starts the pause.
+        File(tmp.root, "ahead-failed").delete()
+        val fresh = seasonal({ m, _ -> made += m.key; emptyList() })
+        repeat(3) { withTimeout(5_000) { fresh.mix(old.id) }; delay(200) }
+        assertEquals(2, made.size)
+        // A pin whose mix can be made shows it.
+        File(tmp.root, "ahead-failed").delete()
+        assertNotNull(withTimeout(5_000) { seasonal({ m, _ -> songs(m.key) }).mixForPin(shown[2].id) })
+    }
+
+    @Test fun theMixesMadeAheadAreMinutesApart() = runBlocking {
+        val made = Collections.synchronizedList(ArrayList<String>())
+        val s = seasonal({ m, _ -> made += m.key; songs(m.key) }, between = 60_000)
+        s.makeAhead(shown)
+        withTimeout(5_000) { while (made.isEmpty()) delay(10) }
+        delay(500)
+        assertEquals(listOf(shown.first().key), made.toList())
+    }
+
+    @Test fun onceYouTubeRefusesTheRestOfTheMixIsntAskedFor() = runBlocking(Dispatchers.Default) {
+        val asked = AtomicInteger()
+        val refusing = object : HolidayMixMaker.Sources {
+            private suspend fun refuse(): Nothing { asked.incrementAndGet(); delay(20); throw InnerTubeException("YouTube Music returned HTTP 403", 403) }
+            override suspend fun songs(query: String, pages: Int): List<Song> = refuse()
+            override suspend fun playlists(query: String): List<PlaylistItem> = refuse()
+            override suspend fun playlistSongs(id: String): List<Song> = refuse()
+        }
+        val found = HolidayMixMaker(refusing, atOnce = 2).find(christmas)
+        assertTrue(found.all { it.songs.isEmpty() })
+        assertTrue("${asked.get()} of ${christmas.seeds.size} asked", asked.get() <= 2 && christmas.seeds.size > 3)
+        // One question that fails for another reason stops nothing.
+        val yt = SlowYouTube(3)
+        val once = object : HolidayMixMaker.Sources by yt {
+            private val failed = AtomicInteger()
+            override suspend fun songs(query: String, pages: Int) = if (failed.getAndIncrement() == 0) throw InnerTubeException("HTTP 500", 500) else yt.songs(query, pages)
+        }
+        assertTrue(HolidayMixMaker(once).find(christmas).count { it.songs.isNotEmpty() } >= christmas.seeds.size - 2)
     }
 
     // ------------------------------------------------------------------------------------------------ asking at once

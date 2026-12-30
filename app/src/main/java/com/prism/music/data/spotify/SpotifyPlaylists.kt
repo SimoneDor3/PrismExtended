@@ -23,6 +23,8 @@ data class MirroredPlaylist(
     /** The listener deleted its Prism playlist: it isn't made again. */
     val removed: Boolean = false,
     val readAt: Long = 0,
+    /** Spotify's last whole list didn't name it; a second one that doesn't takes it out of Library. */
+    val missed: Boolean = false,
 )
 
 @Serializable
@@ -78,7 +80,11 @@ class SpotifyPlaylists(
     /** The Prism playlists that show Spotify ones (for Library's mark). */
     fun prismIds(): Set<String> = mirror().lists.mapNotNull { it.prismId?.takeIf { _ -> !it.removed } }.toSet()
 
-    fun isMirror(prismId: String) = prismId in prismIds()
+    /** From [mirrored]: asked while Library draws, so it never reads the file. */
+    fun isMirror(prismId: String) = prismId in _mirrored.value
+
+    /** Reads the saved mirror, off the main thread, so [mirrored] and [isMirror] know it from the start. */
+    suspend fun load() = lock.withLock { _mirrored.value = prismIds() }
 
     /** The mirrored playlists' songs: their matches stay when an import is removed ([com.prism.music.data.imports.HistoryImporter.remove]). */
     fun matchKeys(): Set<String> = mirror().lists.flatMap { l -> l.tracks.map(SpotifyQueue::key) }.toSet()
@@ -92,7 +98,7 @@ class SpotifyPlaylists(
         _mirrored.value = prismIds()
     }
 
-    private val _mirrored by lazy { MutableStateFlow(prismIds()) }
+    private val _mirrored = MutableStateFlow<Set<String>>(emptySet())
 
     /** [prismIds], as they come and go. */
     val mirrored: StateFlow<Set<String>> get() = _mirrored
@@ -110,10 +116,17 @@ class SpotifyPlaylists(
      * Prism playlists up to date. [userId]: the connected account (its own playlists are the readable ones).
      */
     suspend fun refreshAll(userId: String, now: Long = System.currentTimeMillis(), bringAll: Boolean = false, except: Set<String> = emptySet()) = lock.withLock {
-        val all = library().playlists(MAX_LIST_PAGES)
+        val reading = library()
+        val all = reading.playlists(MAX_LIST_PAGES)
+        val whole = reading.listedAll
+        val here = all.mapTo(HashSet()) { it.id }
+        val m = mirror()
+        val old = m.lists.associateBy { it.playlist.id }
+        // Gone means left out of two whole lists: one that moves while the pages are read can be skipped once.
+        fun gone(id: String) = id !in here && (reading.leftOut(id) || whole && old[id]?.missed != false)
 
         // With the sign-in, a followed playlist the listener brought in is read like one of their own.
-        val kept = mirror().brought.filter { id -> all.any { it.id == id } }
+        val kept = m.brought.filterNot(::gone)
         val brought = when {
             !library().readsFollowed -> emptyList()
             // "Followed playlists too": the first [AUTO_FOLLOWED] in Spotify's order come in by themselves, less the
@@ -122,7 +135,6 @@ class SpotifyPlaylists(
             else -> kept
         }
         val (yours, others) = all.partition { isYours(it, userId) || it.id in brought }
-        val old = mirror().lists.associateBy { it.playlist.id }
         val refused = ArrayList<SpotifyPlaylist>()
         // The sign-in names no snapshot, only a song count: a playlist that swaps songs and keeps its length (Lofi
         // Girl's, most editorial ones) looks unchanged. So the ones that look unchanged get their songs read and
@@ -130,20 +142,39 @@ class SpotifyPlaylists(
         val look = if (library().snapshotsTell) emptySet() else yours
             .filter { p -> old[p.id]?.let { it.playlist.snapshot == p.snapshot && it.readAt > 0 && !it.removed } == true }
             .sortedBy { old.getValue(it.id).readAt }.take(LOOKS_PER_RUN).map { it.id }.toSet()
-        val lists = yours.mapNotNull { p ->
-            val before = old[p.id]
+        val lists = ArrayList<MirroredPlaylist>()
+        var reads = 0
+        // Kept as it goes, so a rate limit late in a long first read doesn't start it over.
+        suspend fun readAndKeep(p: SpotifyPlaylist, entry: (List<SpotifyTrack>) -> MirroredPlaylist) {
+            lists += entry(readItems(p.id))
+            if (++reads % SAVE_EVERY != 0) return
+            SpotifyQueue.remember(db, lists.flatMap { it.tracks })
+            val rest = old.values.filter { o -> lists.none { it.playlist.id == o.playlist.id } }
+            save(m.copy(lists = lists + rest, brought = brought))
+        }
+        for (p in yours) {
+            val before = old[p.id]?.copy(missed = false)
             if (before != null && before.playlist.snapshot == p.snapshot && before.readAt > 0) {
-                if (p.id !in look) return@mapNotNull before.copy(playlist = p)
-                val items = try { readItems(p.id) } catch (e: SpotifyError.Forbidden) { return@mapNotNull before.copy(playlist = p) }
-                return@mapNotNull if (sameSongs(items, before.tracks)) before.copy(playlist = p, readAt = now)
-                else MirroredPlaylist(p, items, before.prismId, before.removed, now)
+                if (p.id !in look) { lists += before.copy(playlist = p); continue }
+                try {
+                    readAndKeep(p) { items ->
+                        if (sameSongs(items, before.tracks)) before.copy(playlist = p, readAt = now)
+                        else MirroredPlaylist(p, items, before.prismId, before.removed, now)
+                    }
+                } catch (e: SpotifyError.Forbidden) { lists += before.copy(playlist = p) }
+                continue
             }
             // One Spotify won't let this app read (a collaborative one it treats as another's): left out, the rest go on.
-            val items = try { readItems(p.id) } catch (e: SpotifyError.Forbidden) { refused += p; return@mapNotNull before }
-            MirroredPlaylist(p, items, before?.prismId, before?.removed ?: false, now)
+            try {
+                readAndKeep(p) { MirroredPlaylist(p, it, before?.prismId, before?.removed ?: false, now) }
+            } catch (e: SpotifyError.Forbidden) { refused += p; before?.let { lists += it } }
         }
         // A playlist gone from Spotify (deleted there, or no longer shared with the listener) goes from Library too.
-        old.values.filter { o -> lists.none { it.playlist.id == o.playlist.id } }.forEach { gone -> gone.prismId?.let { if (hands.exists(it)) hands.delete(it) } }
+        old.values.filter { o -> lists.none { it.playlist.id == o.playlist.id } }.forEach { o ->
+            val id = o.playlist.id
+            if (id in here || gone(id)) o.prismId?.let { if (hands.exists(it)) hands.delete(it) }
+            else lists += if (whole) o.copy(missed = true) else o
+        }
         SpotifyQueue.remember(db, lists.flatMap { it.tracks })
         save(PlaylistMirror(apply(lists), others.size + refused.size, now, brought))
         // The ones whose songs Spotify keeps to itself: only named in Library (never Prism playlists).
@@ -225,7 +256,10 @@ class SpotifyPlaylists(
     /** Songs matched since are put in their playlists (no request to Spotify). */
     suspend fun reapply() = lock.withLock {
         val m = mirror()
-        if (m.lists.isNotEmpty()) save(m.copy(lists = apply(m.lists)))
+        if (m.lists.isEmpty()) return@withLock
+        val lists = apply(m.lists)
+        // Run at each look at Library and all through matching: the file is written only when something changed.
+        if (lists != m.lists) save(m.copy(lists = lists))
     }
 
     /** The songs of one playlist, page by page (owned or collaborative ones only answer). */
@@ -287,6 +321,8 @@ class SpotifyPlaylists(
         private const val MAX_LIST_PAGES = 10
         private const val MAX_ITEM_PAGES = 40
         const val AT_ONCE_ON_OPEN = 25
+        /** A long read is saved after every this many playlists. */
+        private const val SAVE_EVERY = 5
         /** "Followed playlists too" brings in this many at most by itself; the rest stay a tap away. */
         const val AUTO_FOLLOWED = 50
         const val MATCH_GAP_MS = 400L
@@ -302,13 +338,7 @@ class SpotifyPlaylists(
         const val ITEM_FIELDS = "next,total,items(is_local,item($TRACK_FIELDS),track($TRACK_FIELDS))"
         private val FOLLOWED = kotlinx.serialization.builtins.ListSerializer(SpotifyPlaylist.serializer())
 
-        /**
-         * /me/playlists split into the ones Spotify lets this app read (the listener's own and collaborative ones) and
-         * the rest (followed or saved: their songs answer 403), each in Spotify's order.
-         */
-        fun split(all: List<SpotifyPlaylist>, userId: String): Pair<List<SpotifyPlaylist>, List<SpotifyPlaylist>> =
-            all.partition { isYours(it, userId) }
-
+        /** One Spotify lets this app read: the listener's own or a collaborative one (the rest answer 403). */
         fun isYours(p: SpotifyPlaylist, userId: String) = p.ownerId == userId || p.collaborative
 
         /** Where Spotify's app opens a playlist (it catches the link; a browser shows the web player otherwise). */

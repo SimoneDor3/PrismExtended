@@ -42,6 +42,9 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ParentDataModifier
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -143,6 +146,23 @@ fun ChangedDot(modifier: Modifier = Modifier) {
     )
 }
 
+/** Text this large ([androidx.compose.ui.unit.Density.fontScale]) has no room for a value beside a title. */
+private const val LARGE_TEXT = 1.5f
+
+/** No wider than half of what there is: a long value wraps rather than squeeze the title beside it. */
+private fun Modifier.atMostHalf() = layout { m, room ->
+    val p = m.measure(if (room.hasBoundedWidth) room.copy(minWidth = 0, maxWidth = room.maxWidth / 2) else room)
+    layout(p.width, p.height) { p.place(0, 0) }
+}
+
+/** Reports a searched row's bounds in root coordinates so [SettingsPageScaffold] can keep it clear of the mini player. */
+internal class SearchRowTracker(val targetTitle: String) {
+    @Volatile var boundsInRoot: Pair<Float, Float>? = null
+    fun report(top: Float, bottom: Float) { boundsInRoot = top to bottom }
+}
+
+internal val LocalSearchRowTracker = androidx.compose.runtime.compositionLocalOf<SearchRowTracker?> { null }
+
 /** What the five rows share: the title and value lines, ⓘ, the dot, the heights, the tag. */
 @Composable
 private fun RowFrame(
@@ -171,10 +191,17 @@ private fun RowFrame(
     val ui = LocalUi.current
     val scheme = MaterialTheme.colorScheme
     var open by rememberSaveable(title, type) { mutableStateOf(false) }
+    val tracker = LocalSearchRowTracker.current
+    val trackMod = if (tracker != null && title.equals(tracker.targetTitle, ignoreCase = true)) {
+        Modifier.onGloballyPositioned { coords ->
+            val y = coords.positionInRoot().y
+            tracker.report(y, y + coords.size.height)
+        }
+    } else Modifier
     // The page-spacing setting still scales rows; never under a finger's reach.
     val min = if (stacked) 44.dp else ui.gap(if (value != null) 64.dp else 56.dp).coerceAtLeast(48.dp)
     Column(
-        modifier.fillMaxWidth().then(HairlineInset(if (icon != null) 56.dp else 16.dp))
+        modifier.fillMaxWidth().then(trackMod).then(HairlineInset(if (icon != null) 56.dp else 16.dp))
             .testTag(type).semantics { settingsRowValue = spoken; settingsRowChanged = changed }
             .then(interaction).then(if (enabled) Modifier else Modifier.alpha(0.38f)),
     ) {
@@ -289,12 +316,17 @@ fun SliderRow(
         if (!dragging) v = stored
     }
     val shown = valueText(v)
+    // In large text the value goes under the title: beside it, a long one left the title a column of single letters.
+    val under = LocalDensity.current.fontScale >= LARGE_TEXT
     RowFrame(
-        SettingsTags.ROW_SLIDER, title, null, shown, info, changed, enabled, modifier, dot = false, stacked = true,
-        trailing = {
-            Text(shown, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
+        SettingsTags.ROW_SLIDER, title, if (under) shown else null, shown, info, changed, enabled, modifier, dot = under && changed, stacked = true,
+        trailing = if (under) null else ({
+            Text(
+                shown, Modifier.atMostHalf(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                textAlign = androidx.compose.ui.text.style.TextAlign.End,
+            )
             if (changed) ChangedDot()
-        },
+        }),
         below = {
             PrismSlider(
                 v, { v = it; dragging = true },

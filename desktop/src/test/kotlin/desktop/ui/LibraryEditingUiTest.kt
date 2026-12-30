@@ -170,7 +170,7 @@ class LibraryEditingUiTest {
         // Song menu in Search: Unlike works, "Sign in to add to playlist" asks for sign-in.
         rule.onNodeWithTag("sidebar_search_input").performClick()
         rule.onNodeWithTag("sidebar_search_input").performTextInput("midnight")
-        rule.waitForIdle()
+        rule.waitUntil(5_000) { rule.onAllNodesWithTag("song_menu_${song1.id}").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithTag("song_menu_${song1.id}").performClick()
         rule.waitForIdle()
         rule.onNodeWithText("Unlike").assertIsDisplayed()
@@ -210,7 +210,7 @@ class LibraryEditingUiTest {
         // Search and open the song menu.
         rule.onNodeWithTag("sidebar_search_input").performClick()
         rule.onNodeWithTag("sidebar_search_input").performTextInput("midnight")
-        rule.waitForIdle()
+        rule.waitUntil(5_000) { rule.onAllNodesWithTag("song_menu_${song1.id}").fetchSemanticsNodes().isNotEmpty() }
 
         rule.onNodeWithTag("song_menu_${song1.id}").performClick()
         rule.waitForIdle()

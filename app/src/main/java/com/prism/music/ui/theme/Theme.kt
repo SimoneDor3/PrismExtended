@@ -1,8 +1,7 @@
 package com.prism.music.ui.theme
 
 import android.os.Build
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.LocalContentColor
@@ -14,10 +13,15 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -32,6 +36,7 @@ import com.prism.music.AppContainer
 import com.prism.music.data.prefs.AppSettings
 import com.prism.music.data.prefs.ColorSource
 import com.prism.music.data.prefs.ThemeMode
+import kotlinx.coroutines.delay
 
 val LocalAppSettings = staticCompositionLocalOf { AppSettings() }
 val LocalContainer = staticCompositionLocalOf<AppContainer> { error("No container") }
@@ -305,8 +310,6 @@ fun prismTypography(
     )
 }
 
-val PrismTypography = prismTypography()
-
 /**
  * Prism 1.6's type (1.7.8, Classic type, #155): Material's sizes with tight, heavy headings over a calm body, as 1.6.9
  * drew it. Text → Weight, spacing and the titles' font still apply on top.
@@ -336,15 +339,23 @@ fun classicTypography(family: FontFamily, titleFamily: FontFamily = family, weig
     )
 }
 
-/** The app's type for [s]: its font, titles in their own font if one's picked, the weight and spacing (1.7.7). */
-fun appTypography(s: AppSettings): Typography {
+/**
+ * The app's type for [s]: its font, titles in their own font if one's picked, the weight and spacing (1.7.7).
+ * In a [language] whose letters join (Arabic), no style squeezes them: Android 17 measured such a title narrower than it
+ * drew it, and every page title dropped its last letter to a second line (1.9.1 check).
+ */
+fun appTypography(s: AppSettings, language: String = java.util.Locale.getDefault().language): Typography {
     val family = AppFonts.family(s.fontChoice)
-    if (s.type.classic) return classicTypography(family, s.type.titleFont?.let { AppFonts.family(it) } ?: family, s.type.weight.shift, s.type.spacing.em).hyphenated()
-    return prismTypography(
-        family, s.type.titleFont?.let { AppFonts.family(it) } ?: family,
-        weightShift = s.type.weight.shift, tracking = s.type.spacing.em,
-    ).hyphenated()
+    val titles = s.type.titleFont?.let { AppFonts.family(it) } ?: family
+    val type = if (s.type.classic) classicTypography(family, titles, s.type.weight.shift, s.type.spacing.em)
+    else prismTypography(family, titles, weightShift = s.type.weight.shift, tracking = s.type.spacing.em)
+    val joined = language in JOINED_LETTERS
+    val own = s.type.spacing.em.coerceAtLeast(0f).em
+    return type.each { it.copy(hyphens = androidx.compose.ui.text.style.Hyphens.Auto, letterSpacing = if (joined) own else it.letterSpacing) }
 }
+
+/** The app languages written in joined letters. */
+private val JOINED_LETTERS = setOf("ar", "fa", "ur")
 
 val MonoStyle = TextStyle(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, fontSize = 11.sp, lineHeight = 15.sp)
 
@@ -359,13 +370,11 @@ fun isAppDark(settings: AppSettings = LocalAppSettings.current): Boolean = when 
 val LocalArtworkColor = staticCompositionLocalOf<Color?> { null }
 
 /**
- * Every color Prism draws with for one set of settings on one kind of page: the Material scheme, the accent that
- * stands in for the light in White light, and the light itself. [PrismTheme] uses it for the app; Appearance → Color
+ * Every color Prism draws with for one set of settings on one kind of page: the Material scheme and the light itself. [PrismTheme] uses it for the app; Appearance → Color
  * uses it to show what a choice would look like before it's picked, so the two can't disagree.
  */
 class ThemeColors(
     val scheme: ColorScheme,
-    val whiteAccent: PrismTokens.Accent?,
     val light: SpectrumPresets.Light,
     val white: Boolean,
     val dark: Boolean,
@@ -375,9 +384,9 @@ class ThemeColors(
     val settings: AppSettings? = null,
 ) {
     /** The light across a line, as drawn on this page. */
-    val run: List<Pair<Float, Color>> get() = PrismTokens.runOf(white, whiteAccent, light, dark)
+    val run: List<Pair<Float, Color>> get() = PrismTokens.runOf(white, light, dark)
     /** The light round a ring. */
-    val ring: List<Color> get() = PrismTokens.ringOf(white, whiteAccent, light)
+    val ring: List<Color> get() = PrismTokens.ringOf(white, light)
     val ink2: Color get() = scheme.onBackground.copy(alpha = InkLevels.secondary[contrast])
     val ink3: Color get() = scheme.onBackground.copy(alpha = InkLevels.quiet[contrast])
     val line: Color get() = scheme.onBackground.copy(alpha = InkLevels.line[contrast])
@@ -395,9 +404,14 @@ fun dynamicSchemes(s: AppSettings, context: android.content.Context): ((Boolean)
     if (s.colorSource == ColorSource.DYNAMIC && Build.VERSION.SDK_INT >= 31) { d -> if (d) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context) } else null
 
 /** See [ThemeColors]. [seed] is [seedFor] (animated, in the app); [dynamic] is [dynamicSchemes]. */
-fun themeColors(s: AppSettings, dark: Boolean, seed: Color, dynamic: ((Boolean) -> ColorScheme)?): ThemeColors {
+fun themeColors(
+    s: AppSettings,
+    dark: Boolean,
+    seed: Color,
+    dynamic: ((Boolean) -> ColorScheme)?,
+    light: SpectrumPresets.Light = SpectrumPresets.light(s.spectrumPreset, s.spectrumStops, s.spectrumBands),
+): ThemeColors {
     val white = s.lightStyle == com.prism.music.data.prefs.LightStyle.WHITE
-    val light = SpectrumPresets.light(s.spectrumPreset, s.spectrumStops, s.spectrumBands)
     val minRatio = s.contrast.minRatio
     val custom = s.colorSource == ColorSource.CUSTOM
     val exact = custom && s.accentExact
@@ -428,8 +442,7 @@ fun themeColors(s: AppSettings, dark: Boolean, seed: Color, dynamic: ((Boolean) 
     // The White preset (1.7.2, "Black" in light mode) lights progress, Play and switches in white / black whatever the
     // accent: it's one of the Spectrum's lights, named for what it shows. (Until then White light put the accent there.)
     // The accent stays on the accent's own things (②).
-    val whiteAccent: PrismTokens.Accent? = null
-    return ThemeColors(scheme, whiteAccent, light, white, dark, s.contrast.ordinal.coerceIn(0, 2), s)
+    return ThemeColors(scheme, light, white, dark, s.contrast.ordinal.coerceIn(0, 2), s)
 }
 
 /**
@@ -467,9 +480,8 @@ private const val MIN_SWATCH_SHARE = 0.02f
 fun PrismTheme(settings: AppSettings, artworkColor: Color?, content: @Composable () -> Unit) {
     val dark = isAppDark(settings)
     val context = LocalContext.current
-    // White light: neutral surfaces (no tint from the accent) and, where the spectrum would be, the accent color as in
-    // Prism's earlier look; with a white accent, greys and ink only (PrismTokens). Written before anything below reads
-    // it, so the first frame is already right.
+    // White light: neutral surfaces (no tint from the accent) and, where the spectrum would be, greys and ink
+    // (PrismTokens). Written before anything below reads it, so the first frame is already right.
     val white = settings.lightStyle == com.prism.music.data.prefs.LightStyle.WHITE
     if (PrismTokens.white != white) PrismTokens.white = white
     // Your light (1.7.2): the split light's own colors, worked out once per change.
@@ -482,12 +494,11 @@ fun PrismTheme(settings: AppSettings, artworkColor: Color?, content: @Composable
     val contrastStep = settings.contrast.ordinal
     if (PrismTokens.contrast != contrastStep) PrismTokens.contrast = contrastStep
     val seedTarget = seedFor(settings, dark, artworkColor)
-    val seed by animateColorAsState(seedTarget, tween(if (settings.colorSource == ColorSource.ARTWORK) settings.artworkChange.ms else 900), label = "seed")
+    // Reduce motion (Performance mode too) changes it at once, as the cover's light does.
+    val seed = steppedColor(seedTarget, if (settings.reduceMotion) 0 else if (settings.colorSource == ColorSource.ARTWORK) settings.artworkChange.ms else 900)
     val dynamic = dynamicSchemes(settings, context)
-    val colors = remember(settings, seed, dark) { themeColors(settings, dark, seed, dynamic) }
+    val colors = remember(settings, seed, dark, light) { themeColors(settings, dark, seed, dynamic, light) }
     val scheme = colors.scheme
-    val whiteAccent = colors.whiteAccent
-    if (PrismTokens.whiteAccent?.now != whiteAccent?.now || (PrismTokens.whiteAccent == null) != (whiteAccent == null)) PrismTokens.whiteAccent = whiteAccent
 
     // Shapes (1.7.7) are part of it: a cover shape, the corner slider or the buttons' shape applies at once.
     val ui = remember(settings.corners, settings.shapes, settings.uiDensity, settings.cardSize, settings.titleSize, settings.reduceMotion) { PrismUi.from(settings) }
@@ -514,16 +525,37 @@ fun PrismTheme(settings: AppSettings, artworkColor: Color?, content: @Composable
 }
 
 /**
- * Long words broken with a hyphen where they must break, in the language's own rules (1.7.9): a narrow tile split
- * German's "Lieblingssongs" as "Lieblingssong / s" without it. Android hyphenates only where a word doesn't fit.
+ * [target], reached over [ms] in about 25 steps a second rather than on every frame: each step makes a new color
+ * scheme, and the whole app redraws with it.
  */
-private fun Typography.hyphenated(): Typography {
-    fun TextStyle.h() = copy(hyphens = androidx.compose.ui.text.style.Hyphens.Auto)
-    return copy(
-        displayLarge = displayLarge.h(), displayMedium = displayMedium.h(), displaySmall = displaySmall.h(),
-        headlineLarge = headlineLarge.h(), headlineMedium = headlineMedium.h(), headlineSmall = headlineSmall.h(),
-        titleLarge = titleLarge.h(), titleMedium = titleMedium.h(), titleSmall = titleSmall.h(),
-        bodyLarge = bodyLarge.h(), bodyMedium = bodyMedium.h(), bodySmall = bodySmall.h(),
-        labelLarge = labelLarge.h(), labelMedium = labelMedium.h(), labelSmall = labelSmall.h(),
-    )
+@Composable
+internal fun steppedColor(target: Color, ms: Int): Color {
+    var color by remember { mutableStateOf(target) }
+    LaunchedEffect(target, ms) {
+        val from = color
+        if (ms > 0 && from != target) {
+            val start = withFrameMillis { it }
+            while (true) {
+                val t = ((withFrameMillis { it } - start) / ms.toFloat()).coerceIn(0f, 1f)
+                if (t >= 1f) break
+                color = lerp(from, target, FastOutSlowInEasing.transform(t))
+                delay(40)
+            }
+        }
+        color = target
+    }
+    return if (ms <= 0) target else color
 }
+
+/**
+ * Every style changed by [h]. With automatic hyphens long words are broken with a hyphen where they must break, in the
+ * language's own rules (1.7.9): a narrow tile split German's "Lieblingssongs" as "Lieblingssong / s" without it. Android
+ * hyphenates only where a word doesn't fit.
+ */
+private fun Typography.each(h: (TextStyle) -> TextStyle): Typography = copy(
+    displayLarge = h(displayLarge), displayMedium = h(displayMedium), displaySmall = h(displaySmall),
+    headlineLarge = h(headlineLarge), headlineMedium = h(headlineMedium), headlineSmall = h(headlineSmall),
+    titleLarge = h(titleLarge), titleMedium = h(titleMedium), titleSmall = h(titleSmall),
+    bodyLarge = h(bodyLarge), bodyMedium = h(bodyMedium), bodySmall = h(bodySmall),
+    labelLarge = h(labelLarge), labelMedium = h(labelMedium), labelSmall = h(labelSmall),
+)

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -61,7 +62,6 @@ import androidx.compose.ui.unit.dp
 import com.prism.music.BuildConfig
 import com.prism.music.data.Notifications
 import com.prism.music.ui.components.PrismButton
-import com.prism.music.ui.components.PrismOutlinedButton
 import com.prism.music.ui.components.PrismTextButton
 import com.prism.music.ui.theme.LocalContainer
 import com.prism.music.ui.theme.PrismIcons
@@ -158,9 +158,11 @@ fun BackToWhatsNew(modifier: Modifier = Modifier, onReturn: (TourPlan) -> Unit) 
         }
     }
     val scheme = MaterialTheme.colorScheme
+    // In large text the two don't fit side by side: under the coach's Skip then.
+    val under = p.run != null && Coach.run === p.run && androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f
     Box(modifier.fillMaxSize()) {
         Row(
-            Modifier.align(Alignment.TopStart).statusBarsPadding().padding(top = 8.dp, start = 12.dp)
+            Modifier.align(Alignment.TopStart).statusBarsPadding().padding(top = if (under) 68.dp else 8.dp, start = 12.dp)
                 .shadow(8.dp, CircleShape).clip(CircleShape).background(scheme.primaryContainer)
                 .clickable {
                     WhatsNewReturn.clear()
@@ -201,6 +203,15 @@ internal enum class WhatsNewClose { SKIP, DONE, BACK, SHOW_ME, GUIDE }
 internal fun secondsSince(at: Long): String =
     "%.1f s".format(java.util.Locale.US, (android.os.SystemClock.elapsedRealtime() - at) / 1000f)
 
+/** A quiet button on What's new's dark page: the light theme's own is light gray, and its words are white here. */
+@Composable
+private fun TourButton(onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) =
+    androidx.compose.material3.OutlinedButton(
+        onClick, modifier.defaultMinSize(minHeight = 46.dp), shape = com.prism.music.ui.theme.LocalUi.current.button,
+        colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(containerColor = Color.White.copy(alpha = 0.10f), contentColor = Color.White),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)), content = content,
+    )
+
 /**
  * What's new: a page at a time over the app, swiped or stepped through with Next, skippable at any point. Finishing or
  * skipping it marks it seen for this version ([Tour.markSeen]). "Show me" opens the place (the coach's hole on the
@@ -228,6 +239,8 @@ fun TourOverlay(plan: TourPlan, onOpen: (String) -> Unit, onDone: () -> Unit) {
     }
     BackHandler { if (pager.currentPage > 0) scope.launch { pager.animateScrollToPage(pager.currentPage - 1) } else finish(WhatsNewClose.BACK) }
     val shown by animateFloatAsState(1f, tween(320), label = "tourIn")
+    // Dark in every theme, so the status bar's icons are light.
+    com.prism.music.ui.theme.StatusBarIcons(lightBar = false)
 
     Box(
         Modifier.fillMaxSize().graphicsLayer { alpha = shown }
@@ -344,7 +357,7 @@ private fun StepPage(step: TourStep, current: Boolean, more: Int, onShowMe: () -
             val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
             LaunchedEffect(lifecycle) { lifecycle.tickWhileShown(700) { allowed = Notifications.allowed(context) } }
             if (allowed) Text(tr(R.string.notifications_are_on), color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.bodyMedium)
-            else if (Build.VERSION.SDK_INT >= 33) PrismOutlinedButton(onClick = {
+            else if (Build.VERSION.SDK_INT >= 33) TourButton(onClick = {
                 context.getSharedPreferences("prompts", Context.MODE_PRIVATE).edit().putBoolean("notifications_asked", true).apply()
                 c.notificationPrompt?.invoke()
             }) { Text(tr(R.string.allow_notifications), color = Color.White) }
@@ -352,7 +365,7 @@ private fun StepPage(step: TourStep, current: Boolean, more: Int, onShowMe: () -
         }
         if (step.showMe != null) {
             Spacer(Modifier.height(18.dp))
-            PrismOutlinedButton(onClick = onShowMe, modifier = Modifier.testTag(WHATS_NEW_SHOW_ME_TAG)) { Text(tr(R.string.show_me), color = Color.White) }
+            TourButton(onClick = onShowMe, modifier = Modifier.testTag(WHATS_NEW_SHOW_ME_TAG)) { Text(tr(R.string.show_me), color = Color.White) }
         }
         // 1.8.7.6: the release's last card may end with one quiet line to support Prism (once per release).
         if (step.support) {

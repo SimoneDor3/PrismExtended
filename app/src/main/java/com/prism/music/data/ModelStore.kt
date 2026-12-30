@@ -110,6 +110,7 @@ class ModelStore(private val context: Context, private val http: OkHttpClient) {
 
     /** Removes [m] from the phone (Settings, to free the space). */
     fun delete(m: Model) {
+        part(m).delete()
         dir(m).deleteRecursively()
         set(m, State.Missing)
     }
@@ -118,9 +119,17 @@ class ModelStore(private val context: Context, private val http: OkHttpClient) {
 
     private fun set(m: Model, s: State) = _states.update { it + (m to s) }
 
+    private fun part(m: Model) = File(root, m.file + ".part")
+
     private fun fetch(m: Model) {
         root.mkdirs()
-        val part = File(root, m.file + ".part")
+        val part = part(m)
+        // Half a download is never resumed, so it only takes space.
+        runCatching { receive(m, part) }.onFailure { part.delete() }.getOrThrow()
+        install(m, part)
+    }
+
+    private fun receive(m: Model, part: File) {
         val req = Request.Builder().url("$BASE/${m.file}").build()
         http.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) throw IOException(tr(R.string.the_download_answered_http, resp.code))
@@ -144,9 +153,8 @@ class ModelStore(private val context: Context, private val http: OkHttpClient) {
                 }
             }
             val sha = digest.digest().joinToString("") { "%02x".format(it) }
-            if (sha != m.sha256) { part.delete(); throw IOException(tr(R.string.the_download_didn_t_check_out)) }
+            if (sha != m.sha256) throw IOException(tr(R.string.the_download_didn_t_check_out))
         }
-        install(m, part)
     }
 
     /** Unpacks a checked zip into the model's folder; the ready marker goes last, so a half-unpacked one never counts. */

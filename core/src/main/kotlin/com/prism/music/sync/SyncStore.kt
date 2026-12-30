@@ -77,7 +77,8 @@ data class SyncLimits(
  *   - devices nobody has heard from for as long.
  * - [device] changes if another device turns out to use the same id (a phone set up from another's backup): see [apply].
  *
- * Thread-safe (one lock). Open with [open].
+ * Thread-safe (one lock). Open with [open]. Work that reads the app's data and this store into each other goes through
+ * [oneAtATime].
  */
 class SyncStore private constructor(
     device: String,
@@ -154,6 +155,33 @@ class SyncStore private constructor(
      */
     @Volatile var knownKinds: Set<String>? = null
         set(value) { synchronized(this) { field = value; recount() } }
+
+    /**
+     * Held while the app's data and this store are read into each other ([SyncEngine.scan], [SyncEngine.receive],
+     * [Seeding.prepare] and [Seeding.settle], and [SyncRunner]'s engine build), so none of
+     * them runs in the middle of another, whichever engine runs it (review S-2: a scan on an engine built again during an
+     * exchange read the app's old value, then the store's new one, and wrote the old one back as newer). It belongs to the
+     * store, not the engine: two engines on one store share it. Reentrant.
+     *
+     * The order locks are taken in, never the other way round:
+     * 1. [SyncRunner]'s `outgoing`, then its `appLock` (coroutine mutexes; network waits happen under `outgoing` only);
+     * 2. [SyncRunner]'s `openLock` (opening the store and building an engine);
+     * 3. this one;
+     * 4. the app's own locks, inside the kinds' rows / lists / applyIncoming (the library's, the database's transaction,
+     *    the settings store);
+     * 5. this store's own monitor (each of its calls, and `synchronized(store)` in [OrderedLists] and the app's play writes).
+     * So:
+     * - nothing under this lock waits for the network or for a coroutine mutex (`outgoing`, `appLock`), or asks the
+     *   runner for its engine (`openLock`);
+     * - a kind never waits for the main thread while it's held, and the main thread never takes it (the UI reads the
+     *   runner's state flows, never the engine);
+     * - a play written straight to the store (`synchronized(store)`, [SyncStore.write]) doesn't wait for it, except when the
+ *   runner opens the store or builds an engine just then (the play is recorded off the main thread).
+     */
+    private val turn = Any()
+
+    /** Runs [block] holding [turn]. */
+    fun <T> oneAtATime(block: () -> T): T = synchronized(turn) { block() }
 
     // ------------------------------------------------------------ Reading
 

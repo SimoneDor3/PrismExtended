@@ -90,7 +90,7 @@ class Palette private constructor(val swatches: List<Swatch>, private val target
 
     class Builder internal constructor(private val pixels: IntArray, private val width: Int, private val height: Int) {
         private var maxColors = DEFAULT_CALCULATE_NUMBER_COLORS
-        private var resizeArea = DEFAULT_RESIZE_BITMAP_AREA
+        private val resizeArea = DEFAULT_RESIZE_BITMAP_AREA
         private val filters = mutableListOf(DEFAULT_FILTER)
         private val targets = mutableListOf(
             Target.LIGHT_VIBRANT, Target.VIBRANT, Target.DARK_VIBRANT,
@@ -98,9 +98,7 @@ class Palette private constructor(val swatches: List<Swatch>, private val target
         )
 
         fun maximumColorCount(colors: Int) = apply { maxColors = colors }
-        fun resizeBitmapArea(area: Int) = apply { resizeArea = area }
         fun clearFilters() = apply { filters.clear() }
-        fun addFilter(filter: Filter) = apply { filters.add(filter) }
 
         fun generate(): Palette {
             val scaled = scaledDown()

@@ -24,6 +24,7 @@ import com.prism.music.data.model.Song
 import desktop.data.DesktopDatabase
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -140,10 +141,11 @@ class DesktopImports(
         var entries = 0
         val novelty = importer.novelty(source)
         val count: (ParsedPlay) -> Unit = { p ->
-            plays++; keys += ImportKeys.songKey(p.title, p.artist)
+            val key = ImportKeys.songKey(p.title, p.artist)
+            plays++; keys += key
             if (p.timestamp < first) first = p.timestamp
             if (p.timestamp > last) last = p.timestamp
-            novelty.add(p)
+            novelty.add(p, key)
         }
         // Both histories in one download: the extended one alone (the account data's repeats it).
         val extended = source == ImportSource.SPOTIFY && files.any { hasExtended(it) }
@@ -174,6 +176,12 @@ class DesktopImports(
     private fun hasExtended(f: File): Boolean = SpotifyExport.kindOf(f.name) == FileKind.SPOTIFY_EXTENDED || runCatching {
         f.name.lowercase().endsWith(".zip") && ZipFile(f).use { z -> z.entries().asSequence().any { SpotifyExport.kindOf(it.name) == FileKind.SPOTIFY_EXTENDED } }
     }.getOrDefault(false)
+
+    /** [bring] run in the app's scope: the page only waits for it, so leaving it doesn't stop the import halfway. */
+    fun startBring(source: ImportSource, files: List<File>, preview: ImportPreview): Deferred<HistoryImporter.Stats?> =
+        scope.async(io) { runCatching { bring(source, files, preview) }.getOrNull() }
+
+    fun startBringLastFm(): Deferred<HistoryImporter.Stats?> = scope.async(io) { runCatching { bringLastFm() }.getOrNull() }
 
     /** Brings [files]' history in: stored, then matching started. Null when nothing could be read. */
     suspend fun bring(source: ImportSource, files: List<File>, preview: ImportPreview): HistoryImporter.Stats? = lock.withLock {
@@ -343,14 +351,12 @@ class DesktopImports(
         }
     }
 
-    /** Stops a matching run (Prism closing). What was matched stays. */
-    fun stopMatching() { job?.cancel(); job = null }
-
     /**
      * Matches songs until none are left or [until] (a time), a few searches at a time with a pause between, so YouTube
      * sees about what a person searching would send. True when nothing is left to match.
      */
     suspend fun matchSome(until: Long, stopped: () -> Boolean): Boolean = matchLock.withLock { withContext(io) {
+        if (com.prism.music.data.OfflineMode.active) return@withContext false
         val week = now() - WEEK_MS
         val total = db.read { it.imports().toMatchCount(week) }
         var done = 0

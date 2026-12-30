@@ -113,7 +113,7 @@ class TvReleaseCheckTest {
         compose.setContent {
             TvTheme(AppSettings()) {
                 CompositionLocalProvider(LocalTvFocusMemory provides remember { TvFocusMemory() }, LocalTvScreen provides "lyrics") {
-                    TvLyricsPlace(now, lines, 2, remember { mutableLongStateOf(8_500L) }, loading = false, unavailable = false, source = null, accent = null) {}
+                    TvLyricsPlace(now, lines, 2, remember { mutableLongStateOf(8_500L) }, loading = false, unavailable = false, source = null) {}
                 }
             }
         }

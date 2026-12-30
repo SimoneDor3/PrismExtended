@@ -181,7 +181,8 @@ class UpdateChecker(private val context: Context, private val http: OkHttpClient
         job = scope.launch(Dispatchers.IO) {
             val result = runCatching {
                 val apk = download(update)
-                verify(apk)
+                // A file that doesn't check out would be taken as downloaded on every later try; another key's is kept for [UpdateProgress.NewSignature].
+                runCatching { verify(apk) }.onFailure { if (it !is SignatureChanged) apk.delete() }.getOrThrow()
                 _progress.value = UpdateProgress.Installing
                 startSession(apk)
             }

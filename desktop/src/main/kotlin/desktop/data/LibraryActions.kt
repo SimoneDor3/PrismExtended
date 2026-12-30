@@ -193,6 +193,7 @@ class YouTubeLibraryActions(
     }
 
     override suspend fun syncLiked(): String? = withContext(Dispatchers.IO) {
+        if (com.prism.music.data.OfflineMode.active) return@withContext null
         val database = database ?: return@withContext null
         if (!isSignedIn() || !syncing.tryLock()) return@withContext null
         runCatching(likesOff)
@@ -224,7 +225,8 @@ class YouTubeLibraryActions(
                 val remoteSongs = fetched.filter { it.id !in unlikedHere }
                 val existing = remoteSongs.map { it.id }.chunked(500).flatMap { dao.getAll(it) }.associateBy { it.id }
                 // YouTube's order, newest like first.
-                dao.upsertAll(remoteSongs.mapIndexed { i, s -> s.toEntity(existing[s.id]).copy(liked = true, likedAt = t - i) })
+                val times = likedTimes(remoteSongs.map { s -> existing[s.id]?.takeIf { it.liked && it.likedAt > 0 }?.likedAt }, t)
+                dao.upsertAll(remoteSongs.mapIndexed { i, s -> s.toEntity(existing[s.id]).copy(liked = true, likedAt = times[i]) })
                 toDownload = likesToDownload(downloadLikes(), firstRead ?: before.isEmpty(), before, remoteSongs)
                 if (fetched.isNotEmpty()) {
                     likesToDrop(before, fetchedIds, LikeWaiting.keepLiked(waiting), read.complete).forEach { dao.setLiked(it, false, 0) }
@@ -259,6 +261,17 @@ class YouTubeLibraryActions(
     }
 
     companion object {
+        /**
+         * When each like of the account's list (newest first) was made: a time kept here stays ([kept], null for a like
+         * new here), a new one is from now, or just under the like above it; lifted only as far as YouTube's order needs.
+         */
+        internal fun likedTimes(kept: List<Long?>, now: Long): List<Long> {
+            val times = LongArray(kept.size)
+            for (i in kept.indices) times[i] = kept[i] ?: if (i == 0) now else times[i - 1] - 1
+            for (i in kept.size - 2 downTo 0) times[i] = maxOf(times[i], times[i + 1] + 1)
+            return times.asList()
+        }
+
         /**
          * Likes a sync takes away: liked here before, not on the account, and not kept (waiting to land, or a file on this
          * computer). Nothing when the account's list wasn't read to its end. The phone's rule (LibraryRepository).

@@ -18,6 +18,7 @@ import java.util.concurrent.TimeUnit
 class YouTubeLiveWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val c = applicationContext.container
+        if (c.network.isOfflineMode()) return Result.success()
         val prefs = applicationContext.getSharedPreferences(YouTubeLive.PREFS, Context.MODE_PRIVATE)
         if (!c.settings.current.isLoggedIn || !YouTubeLive.isOn(prefs)) { cancel(applicationContext); return Result.success() }
         c.imports.runYouTubeLive()

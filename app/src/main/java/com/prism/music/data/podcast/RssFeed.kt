@@ -434,6 +434,12 @@ object RssFeed {
 
     /** One feed's dates. Keeps its formats (slow to make, not to be shared between threads). */
     internal class DateReader {
+        private companion object {
+            val spaces = Regex("\\s+")
+            val fraction = Regex("(:\\d{2})\\.\\d+")
+            val plainUt = Regex(" UT$")
+        }
+
         private val utc = TimeZone.getTimeZone("UTC")
         private val formats = listOf(
             "EEE, dd MMM yyyy HH:mm:ss Z", "EEE, dd MMM yyyy HH:mm:ss z", "dd MMM yyyy HH:mm:ss Z", "dd MMM yyyy HH:mm:ss z",
@@ -445,10 +451,10 @@ object RssFeed {
         private val earliest = Calendar.getInstance(utc).apply { clear(); set(1990, Calendar.JANUARY, 1) }.timeInMillis
 
         fun read(raw: String?): Long? {
-            val s = raw?.trim()?.replace(Regex("\\s+"), " ")?.take(64) ?: return null
+            val s = raw?.trim()?.replace(spaces, " ")?.take(64) ?: return null
             if (s.isEmpty()) return null
             // Fractions of a second aren't worth a format of their own, and "UT" is RFC 822's "UTC".
-            val text = s.replace(Regex("(:\\d{2})\\.\\d+"), "$1").replace(Regex(" UT$"), " UTC")
+            val text = s.replace(fraction, "$1").replace(plainUt, " UTC")
             for (f in formats) {
                 val at: Date = runCatching { f.parse(text) }.getOrNull() ?: continue
                 return at.time.takeIf { it in earliest..latest } ?: continue

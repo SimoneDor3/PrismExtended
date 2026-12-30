@@ -30,6 +30,7 @@ object DownloadFailureText {
                 else -> tr(R.string.youtube_answered_with_an_error, http.code)
             }
             FileFetcher.isOutOfSpace(e) -> tr(R.string.d_offline_out_of_space)
+            chain.any { it is com.prism.music.data.OfflineModeException } -> tr(R.string.offline_mode_on_hint)
             chain.any { it is UnknownHostException || it is ConnectException || it is NoRouteToHostException } -> tr(R.string.d_offline_was_offline)
             chain.any { it is SocketTimeoutException } -> tr(R.string.the_connection_timed_out)
             chain.any { it is SSLException } -> tr(R.string.couldn_t_connect_securely_public_wi)

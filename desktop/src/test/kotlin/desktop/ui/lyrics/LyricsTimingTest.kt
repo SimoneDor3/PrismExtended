@@ -2,8 +2,6 @@ package desktop.ui.lyrics
 
 import com.prism.music.data.lyrics.LyricLine
 import com.prism.music.data.lyrics.LyricWord
-import com.prism.music.data.lyrics.Lyrics
-import com.prism.music.data.prefs.LyricsSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -43,42 +41,6 @@ class LyricsTimingTest {
     }
 
     @Test
-    fun wordProgressInterpolatesAcrossWordTiming() {
-        val word = LyricWord(startMs = 2_000L, endMs = 3_000L, text = "Made-up ")
-        assertEquals(0f, wordProgress(word, 1_500L), 0.0001f)
-        assertEquals(0f, wordProgress(word, 2_000L), 0.0001f)
-        assertEquals(0.25f, wordProgress(word, 2_250L), 0.0001f)
-        assertEquals(0.5f, wordProgress(word, 2_500L), 0.0001f)
-        assertEquals(1f, wordProgress(word, 3_000L), 0.0001f)
-        assertEquals(1f, wordProgress(word, 4_500L), 0.0001f)
-
-        val zeroSpan = LyricWord(startMs = 2_000L, endMs = 2_000L, text = "Instant")
-        assertEquals(0f, wordProgress(zeroSpan, 1_999L), 0.0001f)
-        assertEquals(1f, wordProgress(zeroSpan, 2_000L), 0.0001f)
-    }
-
-    @Test
-    fun lineProgressUsesEndMsOrNextLineStart() {
-        assertEquals(0.5f, lineProgress(sampleLines, 0, 7_000L), 0.0001f)
-        assertEquals(1f, lineProgress(sampleLines, 0, 9_500L), 0.0001f)
-
-        val noEndLines = listOf(
-            LyricLine(timeMs = 1_000L, text = "First made-up line"),
-            LyricLine(timeMs = 5_000L, text = "Second made-up line"),
-        )
-        assertEquals(0.5f, lineProgress(noEndLines, 0, 3_000L), 0.0001f)
-        assertEquals(1f, lineProgress(noEndLines, 1, 6_000L), 0.0001f)
-    }
-
-    @Test
-    fun seekTargetAllowsSyncedLinesAndRejectsPlainOrGaps() {
-        assertEquals(5_000L, seekTargetForLine(sampleLines[0], synced = true))
-        assertNull(seekTargetForLine(sampleLines[0], synced = false))
-        assertNull(seekTargetForLine(sampleLines[2], synced = true))
-        assertNull(seekTargetForLine(LyricLine(-1L, "Plain made-up line"), synced = true))
-    }
-
-    @Test
     fun romanizerHandlesSupportedScriptsAndKeepsWordTimings() {
         val latinOnly = listOf(LyricLine(1_000L, "First made-up line"))
         assertFalse(DesktopRomanizer.canRomanize(latinOnly))
@@ -111,31 +73,5 @@ class LyricsTimingTest {
         val greekLine = LyricLine(4_000L, "καλημέρα")
         assertTrue(DesktopRomanizer.canRomanize(listOf(greekLine)))
         assertEquals("kalimera", DesktopRomanizer.romanizeLine(greekLine)?.text)
-    }
-
-    @Test
-    fun footerLabelReflectsSyncKindAndSource() {
-        val word = Lyrics(
-            LyricsSource.LYRICSPLUS,
-            synced = true,
-            lines = listOf(
-                LyricLine(0L, "First made-up line", 2_000L, listOf(LyricWord(0L, 1_000L, "First "))),
-            ),
-        )
-        assertEquals("Word-synced · LyricsPlus", lyricsFooterLabel(word))
-
-        val synced = Lyrics(
-            LyricsSource.LRCLIB,
-            synced = true,
-            lines = listOf(LyricLine(0L, "First made-up line")),
-        )
-        assertEquals("Synced · LRCLIB", lyricsFooterLabel(synced))
-
-        val plain = Lyrics(
-            LyricsSource.GENIUS,
-            synced = false,
-            lines = listOf(LyricLine(-1L, "First made-up line")),
-        )
-        assertEquals("Plain · Genius", lyricsFooterLabel(plain))
     }
 }

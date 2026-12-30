@@ -7,7 +7,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -169,6 +172,33 @@ class EqualizerUiTest {
         rule.onNodeWithTag(EqualizerTags.CORRECTION_NAME, useUnmergedTree = true).assertExists()
         rule.onNodeWithTag(EqualizerTags.CORRECTION_REMOVE).performScrollTo().performClick()
         rule.waitUntil(5_000) { store.active() == null }
+    }
+
+    /** The page moved under a still mouse: the wheel goes on scrolling it and sets no band. */
+    @Test fun theWheelSetsNoBandUntilTheMouseMovesAfterAScroll() {
+        val repo = TestSettings.fresh()
+        showPage(repo)
+        rule.onNodeWithTag(EqualizerTags.CURVE).performScrollTo().performMouseInput {
+            moveTo(androidx.compose.ui.geometry.Offset(width * 0.5f / 10, height / 2f))
+        }
+        rule.onAllNodes(androidx.compose.ui.test.hasScrollAction()).onFirst()
+            .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 20f) }
+        rule.waitForIdle()
+        rule.onNodeWithTag(EqualizerTags.CURVE).performMouseInput { scroll(-1f) }
+        rule.waitForIdle()
+        assertEquals(List(10) { 0f }, repo.flow.value.eq.bands)
+    }
+
+    @Test fun theCorrectionGroupFollowsTheSoundDevice() {
+        var device = "Headphones (Made-up Phones)"
+        val store = HeadphoneCorrections(File(Files.createTempDirectory("hq-").toFile(), "headphone_eq.json"), outputName = { device })
+        store.bind(store.refreshOutput(), EqProfile("Made-up Phones", -1.0, emptyList(), "test"), 1f)
+        showPage(TestSettings.fresh(), store)
+        fun shown(tag: String) = rule.onAllNodes(androidx.compose.ui.test.hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        rule.waitUntil(5_000) { shown(EqualizerTags.CORRECTION_NAME) }
+        device = "Speakers (Made-up Desk)"
+        rule.mainClock.advanceTimeBy(2_500)
+        rule.waitUntil(5_000) { shown(EqualizerTags.CORRECTION_PICK) }
     }
 
     // ------------------------------------------------------------ pictures

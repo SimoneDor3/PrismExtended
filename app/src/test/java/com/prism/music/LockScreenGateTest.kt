@@ -5,6 +5,8 @@ import android.app.KeyguardManager
 import android.content.Intent
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.SimpleBasePlayer
 import androidx.media3.common.util.UnstableApi
@@ -13,6 +15,7 @@ import com.prism.music.data.prefs.BehaviorPrefs
 import com.prism.music.data.prefs.LockPaused
 import com.prism.music.ui.lockscreen.LockScreenActivity
 import com.prism.music.ui.lockscreen.LockScreenGate
+import com.prism.music.ui.lockscreen.LockScreenRules
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -28,6 +31,8 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowSettings
+import org.robolectric.shadows.ShadowSystemClock
+import java.time.Duration
 
 /** When the lock screen goes up, with the screen's broadcasts and the keyguard played by hand. */
 @RunWith(RobolectricTestRunner::class)
@@ -37,12 +42,18 @@ class LockScreenGateTest {
     private class FakePlayer : SimpleBasePlayer(Looper.getMainLooper()) {
         var playing = true
         var buffering = false
+        /** Stopped (idle), as the service leaves it when Prism is swiped away with the music paused. */
+        var stopped = false
+        var empty = false
+        /** It failed, and waits (idle) to be started again. */
+        var failed = false
 
         override fun getState(): State = State.Builder()
             .setAvailableCommands(Player.Commands.Builder().addAllCommands().build())
-            .setPlaylist(listOf(MediaItemData.Builder("song").build()))
-            .setPlaybackState(if (buffering) Player.STATE_BUFFERING else Player.STATE_READY)
+            .setPlaylist(if (empty) emptyList() else listOf(MediaItemData.Builder("song").build()))
+            .setPlaybackState(if (stopped || empty || failed) Player.STATE_IDLE else if (buffering) Player.STATE_BUFFERING else Player.STATE_READY)
             .setPlayWhenReady(playing, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+            .setPlayerError(if (failed) PlaybackException("failed", null, PlaybackException.ERROR_CODE_IO_UNSPECIFIED) else null)
             .build()
 
         fun change(block: FakePlayer.() -> Unit) {
@@ -91,6 +102,101 @@ class LockScreenGateTest {
         gate?.stop()
         scope.cancel()
         idle()
+    }
+
+    /** What the activity asks as it comes on screen. */
+    private fun activityStays() =
+        LockScreenRules.stays(LockPaused.TEN_MINUTES, LockScreenGate.pausedSince, SystemClock.elapsedRealtime())
+
+    /** The phone asleep: time passes, but the handler's clock (and so its 10-minute timer) doesn't. */
+    private fun doze(minutes: Long) = ShadowSystemClock.simulateDeepSleep(Duration.ofMinutes(minutes))
+
+    private fun wake() {
+        locked(true)
+        screen(Intent.ACTION_SCREEN_ON)
+    }
+
+    /** #861: the service is gone, so there's nothing for a lock screen to stay for. */
+    @Test fun withNoPlaybackServiceItDoesNotStay() {
+        start(LockPaused.TEN_MINUTES)
+        change { playing = false }
+        gate?.stop()
+        idle()
+        assertFalse("it stays with no service behind it", activityStays())
+        wake()
+        assertFalse(lockScreenStarted())
+    }
+
+    @Test fun withAnEmptiedPlayerItDoesNotStay() {
+        start(LockPaused.TEN_MINUTES)
+        change { playing = false; empty = true }
+        assertFalse("it stays with nothing in the player", activityStays())
+        wake()
+        assertFalse(lockScreenStarted())
+    }
+
+    /** #861: swiped away while paused: the player is stopped, though the service may live on while something is bound. */
+    @Test fun withAStoppedPlayerItDoesNotStay() {
+        start(LockPaused.TEN_MINUTES)
+        change { playing = false }
+        change { stopped = true }
+        assertFalse("it stays with a stopped player", activityStays())
+        wake()
+        assertFalse("it woke for a stopped player", lockScreenStarted())
+    }
+
+    /** Stopped, then only made ready again (nobody pressed play): it has to play before it comes back. */
+    @Test fun stoppedThenReadiedWithoutPlayingItStaysAway() {
+        start(LockPaused.TEN_MINUTES)
+        change { playing = false }
+        change { stopped = true }
+        change { stopped = false }
+        assertFalse("a stopped queue armed it again", activityStays())
+        wake()
+        assertFalse(lockScreenStarted())
+        change { playing = true }
+        assertTrue(activityStays())
+    }
+
+    /** A song that failed isn't a stop: play can still be pressed from the lock screen. */
+    @Test fun afterAFailureItStaysAsForAPause() {
+        start(LockPaused.TEN_MINUTES)
+        change { playing = false; failed = true }
+        assertTrue(activityStays())
+        wake()
+        assertTrue(lockScreenStarted())
+    }
+
+    /** A queue restored paused was never played: nothing to show for it. */
+    @Test fun aQueueNeverPlayedDoesNotStay() {
+        player.playing = false
+        start(LockPaused.TEN_MINUTES)
+        assertFalse(activityStays())
+    }
+
+    /** #861: the 10 minutes are counted on the clock that runs while the phone sleeps, not on a timer that doesn't. */
+    @Test fun pausedPastTenMinutesAsleepItStaysAway() {
+        start(LockPaused.TEN_MINUTES)
+        change { playing = false }
+        doze(31)
+        wake()
+        assertFalse("it came up after 31 minutes paused", lockScreenStarted())
+    }
+
+    @Test fun pausedForLessItStillComesUp() {
+        start(LockPaused.TEN_MINUTES)
+        change { playing = false }
+        doze(9)
+        wake()
+        assertTrue(lockScreenStarted())
+    }
+
+    @Test fun whilePlayingItStaysHoweverLong() {
+        start(LockPaused.TEN_MINUTES)
+        doze(45)
+        wake()
+        assertTrue(lockScreenStarted())
+        assertTrue(activityStays())
     }
 
     /** It comes back with the music, not with the next player event and the next time the phone wakes. */

@@ -88,7 +88,8 @@ class TasteRepository(private val c: AppContainer) {
         val thumbs = c.library.artistThumbs.value
         // Plays count for each song's main artist (the one with the id), and a little for the artists featured on it.
         plays.tasteTopArtists(since, now, 300).forEach { a -> add(a.artistName, a.plays.toDouble(), a.artistId) }
-        plays.tasteTopSongs(since, now, 300).forEach { s ->
+        val topSongs = plays.tasteTopSongs(since, now, 500)
+        topSongs.take(300).forEach { s ->
             s.artistName.removePrefix(s.mainArtist).removePrefix(", ").split(", ").forEach { n -> add(n, s.plays * 0.4, null) }
         }
         c.db.songs().liked().forEach { e ->
@@ -103,7 +104,7 @@ class TasteRepository(private val c: AppContainer) {
         c.library.artists.value.forEach { a -> artists += SearchRank.KnownArtist(a.id, a.title, a.thumbnail ?: thumbs[a.id], 0.7) }
 
         val songs = HashMap<String, Double>()
-        plays.tasteTopSongs(since, now, 500).forEach { s -> songs[s.songId] = 0.5 + 0.5 * (ln(1.0 + s.plays) / ln(1 + 30.0)).coerceAtMost(1.0) }
+        topSongs.forEach { s -> songs[s.songId] = 0.5 + 0.5 * (ln(1.0 + s.plays) / ln(1 + 30.0)).coerceAtMost(1.0) }
         c.library.likedIds.value.forEach { id -> songs[id] = maxOf(songs[id] ?: 0.0, 0.8) }
         return SearchRank.Taste(artists, songs).also { searchCached = System.currentTimeMillis() to it }
     }

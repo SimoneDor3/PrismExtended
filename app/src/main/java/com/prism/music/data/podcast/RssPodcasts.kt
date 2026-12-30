@@ -128,9 +128,10 @@ class RssPodcasts(private val dir: File, private val client: OkHttpClient) {
     private fun refreshShow(show: RssShow, keep: (String) -> Boolean, conditional: Boolean): RssShow? {
         val url = RssGuard.feedAddress(show.feedUrl)
         val feed = fetch(url, show.etag.takeIf { conditional }, show.lastModified.takeIf { conditional }, askedInsecure = false)
+        // Not changed since last time: nothing to write.
+        if (feed == null) return show
         val now = System.currentTimeMillis()
-        // Not changed since last time.
-        val fresh = if (feed == null) show.copy(refreshedAt = now) else {
+        val fresh = run {
             val latest = episodes(show.id, feed.parsed)
             val known = latest.mapTo(HashSet()) { it.id }
             val kept = show.episodes.filter { it.id !in known && keep(it.id) }
@@ -139,6 +140,8 @@ class RssPodcasts(private val dir: File, private val client: OkHttpClient) {
                 episodes = (latest + kept).sortedByDescending { it.publishedAt ?: 0L }, refreshedAt = now, etag = feed.etag, lastModified = feed.lastModified,
             )
         }
+        // A server without that answer sends the same feed again, which isn't a change either.
+        if (fresh.copy(refreshedAt = show.refreshedAt) == show) return show
         change { list -> list.map { if (it.id == show.id) fresh else it } }
         return fresh
     }
@@ -191,7 +194,11 @@ class RssPodcasts(private val dir: File, private val client: OkHttpClient) {
 
     private fun read(): List<RssShow> = runCatching {
         if (!file.isFile) emptyList() else json.decodeFromString(RssFile.serializer(), file.readText()).shows
-    }.getOrDefault(emptyList())
+    }.getOrElse {
+        // Kept beside: the next change writes a new file, which would have taken every added show with it.
+        file.renameTo(File(dir, "$FILE.unreadable"))
+        emptyList()
+    }
 
     private fun write(shows: List<RssShow>) {
         runCatching {

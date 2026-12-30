@@ -2,6 +2,7 @@ package desktop.player
 
 import com.prism.music.data.model.Song
 import com.prism.music.data.stream.StreamException
+import kotlinx.coroutines.flow.toList
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -45,6 +46,34 @@ class PlayerTest {
             val c = inner.read() ?: return null
             if (c.startFrame + c.frames > failAfter) throw java.io.IOException("connection reset")
             return c
+        }
+    }
+
+    /**
+     * A stream that breaks after the deck already ran dry, with the player's tick caught between the deck saying so and
+     * the player hearing it (1.9.1: on a busy computer the player's thread is late, and a tick due before the report
+     * runs first). The tick is held where it reads the headphone correction ([correction]); the decoder calls
+     * [breakOff] just before it fails, and [release] lets the tick go on once everything was played.
+     */
+    class HeldTick {
+        private val armed = java.util.concurrent.atomic.AtomicBoolean(false)
+        private val inside = java.util.concurrent.CountDownLatch(1)
+        private val go = java.util.concurrent.CountDownLatch(1)
+        val correction: () -> Pair<com.prism.music.playback.EqProfile?, Float> = {
+            if (armed.compareAndSet(true, false)) { inside.countDown(); go.await(20, java.util.concurrent.TimeUnit.SECONDS) }
+            null to 1f
+        }
+        /** On the deck's thread, right before the failure: waits until the player's thread is inside a tick. */
+        fun breakOff() {
+            armed.set(true)
+            check(inside.await(20, java.util.concurrent.TimeUnit.SECONDS)) { "no tick came" }
+        }
+        /** Once the failed deck has nothing more and all of it was played (what the tick then reads), the tick goes on. */
+        fun release(p: DesktopPlayer) {
+            check(inside.await(20, java.util.concurrent.TimeUnit.SECONDS)) { "no tick was held" }
+            val until = System.currentTimeMillis() + 20_000
+            while (!p.engine.allPlayed()) { check(System.currentTimeMillis() < until) { "the sound never ran out" }; Thread.sleep(5) }
+            go.countDown()
         }
     }
 
@@ -366,6 +395,35 @@ class PlayerTest {
         assertEquals("opened again where it stopped: $last", at.toDouble(), last.substringAfter('@').toDouble(), 100.0)
     }
 
+    /**
+     * 1.9.1: a song's stream broke off after the deck had played all it had, and the player's tick came before the
+     * player heard of it: the failed deck read as the song's end, and the next song came on, without the song's tries
+     * or a word why. Now the tick waits for the failure to be handled: the song is opened again where it broke off.
+     */
+    @Test fun aDropAfterTheSoundRanOutIsTriedAgainNotTakenForTheEnd() {
+        // 30 s: the next song isn't set on the deck yet (it would keep the deck from reading as done).
+        val opener = FileOpener(mapOf("c" to TestMedia.sine("held_c", 48000, 0.0, 30.0, "opus"), "d" to TestMedia.sine("held_d", 48000, 0.0, 3.0, "opus")))
+        val tick = HeldTick()
+        opener.wrap = { _, before, d ->
+            if (before > 0) d else object : Decoder by d {
+                override fun read(): PcmChunk? {
+                    val c = d.read() ?: return null
+                    if (c.startFrame + c.frames > 48_000L) { tick.breakOff(); throw java.io.IOException("connection reset") }
+                    return c
+                }
+            }
+        }
+        val p = DesktopPlayer(opener, NullOutput(paced = true, speed = 4.0), initialVolume = 0f, skipAfterFailureMs = 300, tickMs = 50, watch = false,
+            correction = tick.correction).also { players += it }
+        p.playQueue(listOf(song("c", 30), song("d")))
+        tick.release(p)
+        await("opened again, or the next song") { opener.opens.size >= 2 }
+        assertEquals("tried again, not taken for its end: ${opener.opens}", "c", opener.opens[1].substringBefore('@'))
+        await("plays on") { p.positionNow() > 2_000 || p.state.value.index > 0 }
+        assertEquals("still the song", 0, p.state.value.index)
+        assertNull(p.state.value.error)
+    }
+
     /** A drop right after a seek: it's tried again from the seek's point, not from where decoding was before. */
     @Test fun aFailureRightAfterASeekRetriesFromTheSeek() {
         val opener = FileOpener(mapOf("c" to TestMedia.chirpWebm()))
@@ -431,5 +489,38 @@ class PlayerTest {
         await("stopped", 10_000) { !p.state.value.playing && p.state.value.error != null }
         p.playQueue(listOf(song("bad"), song("good")))
         await("the good song plays", 10_000) { p.state.value.current?.id == "good" && p.positionNow() > 300 }
+    }
+
+    /** What went wrong is told once each time, not with every change of the state, and again when it happens again. */
+    @Test fun eachProblemIsToldOnce() {
+        val none = PlayerState()
+        val states = kotlinx.coroutines.flow.flowOf(none, none.copy(error = "x"), none.copy(error = "x", positionMs = 5), none, none.copy(error = "x"))
+        assertEquals(listOf("x", "x"), kotlinx.coroutines.runBlocking { states.problems().toList() })
+    }
+
+    /** Next pressed again and again while the songs take long to open: those skipped past are never opened. */
+    @Test fun songsSkippedPastAreNotOpened() {
+        val f = TestMedia.chirpWebm()
+        val ids = listOf("a", "b", "c", "d", "e", "f")
+        val inner = FileOpener(ids.associateWith { f })
+        val go = java.util.concurrent.CountDownLatch(1)
+        val p = player(object : TrackOpener {
+            override fun open(song: Song, startMs: Long, key: Long): Track {
+                go.await(20, java.util.concurrent.TimeUnit.SECONDS)
+                return inner.open(song, startMs, key)
+            }
+            override fun forget(song: Song, refused: Boolean, unavailable: Boolean) = inner.forget(song, refused, unavailable)
+        })
+        try {
+            p.playQueue(ids.map { song(it, 20) })
+            await("the first song chosen") { p.state.value.index == 0 }
+            repeat(5) { p.next() }
+            await("the last song chosen") { p.state.value.index == 5 }
+        } finally { go.countDown() }
+        await("the last song plays") { p.state.value.current?.id == "f" && p.positionNow() > 300 }
+        // The two loaders held one song each (the first, and whichever was next when the second looked); the rest were
+        // passed by before their turn came.
+        val passed = inner.opens.map { it.substringBefore('@') }.filter { it in setOf("b", "c", "d", "e") }.distinct()
+        assertTrue("opened for nothing: $passed", passed.size <= 1)
     }
 }

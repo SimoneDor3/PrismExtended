@@ -18,6 +18,7 @@ import com.prism.music.data.local.LocalLossless
 import com.prism.music.data.prefs.AppSettings
 import com.prism.music.data.prefs.CanvasPrefs
 import com.prism.music.data.prefs.BehaviorPrefs
+import com.prism.music.data.prefs.DownloadQuality
 import com.prism.music.data.prefs.LocalSection
 import com.prism.music.data.prefs.Preload
 import com.prism.music.data.prefs.ThemeMode
@@ -31,7 +32,6 @@ import com.prism.music.ui.screens.settings.SettingsPageId
 import com.prism.music.ui.screens.settings.SettingsTags
 import com.prism.music.ui.screens.settings.SettingsTarget
 import com.prism.music.ui.screens.settings.mobileDataToMerged
-import com.prism.music.ui.screens.settings.mobileDataToStored
 import com.prism.music.ui.screens.settings.oldGroups
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -61,6 +61,7 @@ class DownloadsDataPageTest : ListeningPageHarness(SettingsPageId.DOWNLOADS_DATA
 
     private val manage = t(R.string.manage_downloads)
     private val savedWhilePlaying = t(R.string.saved_while_playing)
+    private val downloadQuality = t(R.string.download_quality)
     private val wifiOnly = t(R.string.download_on_wi_fi_only)
     private val likes = t(R.string.download_liked_songs_automatically)
     private val keep = t(R.string.keep_playlists_downloaded)
@@ -74,6 +75,7 @@ class DownloadsDataPageTest : ListeningPageHarness(SettingsPageId.DOWNLOADS_DATA
     private val saveCovers = t(R.string.save_with_downloads)
     private val savedCovers = t(R.string.saved_animated_covers)
     private val recentCovers = t(R.string.recently_played_covers)
+    private val offlineMode = t(R.string.offline_mode)
     private val loadAhead = t(R.string.load_ahead)
     private val dataSaver = t(R.string.data_saver)
     private val useFor = t(R.string.dd_use_mobile_data_for)
@@ -126,12 +128,12 @@ class DownloadsDataPageTest : ListeningPageHarness(SettingsPageId.DOWNLOADS_DATA
         assertBudgets("defaults")
         // The ledger's layout with a fresh install's settings (Load ahead joined Mobile data: its group was named as its row).
         assertEquals(listOf(gDownloads, gFiles, gSmart, gCovers, gData), groupTitles())
-        assertEquals(listOf(5, 3, 3, 3, 3), groupSizes())
+        assertEquals(listOf(6, 3, 3, 3, 4), groupSizes())
         assertEquals("nothing differs from how Prism comes", 0, changedRows())
         // No group is named as the page, and none as one of its own rows (§2.7: "Smart Downloads" and "Load ahead" were both).
         assertTrue(groupTitles().none { it == SettingsPageId.DOWNLOADS_DATA.title })
         // ("Animated covers" is also a chip of "Use mobile data for": a chip, not a row.)
-        val rowTitles = listOf(manage, savedWhilePlaying, wifiOnly, likes, keep, ownFiles, folders, sections, smart, space, clearSmart, saveCovers, savedCovers, recentCovers, loadAhead, dataSaver, useFor)
+        val rowTitles = listOf(manage, savedWhilePlaying, downloadQuality, wifiOnly, likes, keep, ownFiles, folders, sections, smart, space, clearSmart, saveCovers, savedCovers, recentCovers, offlineMode, loadAhead, dataSaver, useFor)
         for (title in rowTitles) assertTrue("the row \"$title\" is drawn", hasRow(title))
         for (g in groupTitles()) assertFalse("a group and a row are both \"$g\"", g in rowTitles)
         // Four or more groups: the jump chips are there.
@@ -141,6 +143,8 @@ class DownloadsDataPageTest : ListeningPageHarness(SettingsPageId.DOWNLOADS_DATA
         assertEquals(t(R.string.no_downloads_yet), valueOf(manage))
         assertEquals(SettingsTags.ROW_LINK, typeOf(savedWhilePlaying))
         assertEquals(t(R.string.saved_while_playing_tile), valueOf(savedWhilePlaying))
+        assertEquals(SettingsTags.ROW_CHOICE, typeOf(downloadQuality))
+        assertEquals(DownloadQuality.SAME_AS_STREAMING.label, valueOf(downloadQuality))
         assertEquals(SettingsTags.ROW_SWITCH, typeOf(wifiOnly))
         assertEquals(SettingsTags.ROW_SWITCH, typeOf(likes))
         assertEquals(SettingsTags.ROW_LINK, typeOf(keep))
@@ -159,6 +163,7 @@ class DownloadsDataPageTest : ListeningPageHarness(SettingsPageId.DOWNLOADS_DATA
         assertEquals(SettingsTags.ROW_SWITCH, typeOf(saveCovers))
         assertEquals(t(R.string.none_yet), valueOf(savedCovers))
         assertEquals(SettingsTags.ROW_LINK, typeOf(recentCovers))
+        assertEquals(SettingsTags.ROW_SWITCH, typeOf(offlineMode))
         // ("Load ahead" is also a chip of "Use mobile data for": the row is the one that isn't that row.)
         val loadAheadRow = compose.onNode(rowIs(loadAhead) and !androidx.compose.ui.test.hasAnyDescendant(hasText(useFor))).fetchSemanticsNode()
         assertEquals(SettingsTags.ROW_CHOICE, loadAheadRow.config[SemanticsProperties.TestTag])
@@ -179,7 +184,9 @@ class DownloadsDataPageTest : ListeningPageHarness(SettingsPageId.DOWNLOADS_DATA
         show()
         val d = AppSettings()
 
-        // download_wifi_only, download_likes
+        // download_quality, download_wifi_only, download_likes
+        choose(downloadQuality, DownloadQuality.LOW.label)
+        until("download_quality") { it.behavior.downloadQuality == DownloadQuality.LOW }
         tap(wifiOnly)
         until("download_wifi_only") { !it.downloadWifiOnly }
         tap(likes)
@@ -221,6 +228,9 @@ class DownloadsDataPageTest : ListeningPageHarness(SettingsPageId.DOWNLOADS_DATA
         // canvas_with_downloads
         tap(saveCovers)
         until("canvas_with_downloads") { !it.behavior.canvas.withDownloads }
+        // offline_mode
+        tap(offlineMode)
+        until("offline_mode") { it.behavior.offlineMode }
         // preload
         choose(loadAhead, Preload.NEXT3.label)
         until("preload") { it.preload == Preload.NEXT3 }
@@ -257,26 +267,27 @@ class DownloadsDataPageTest : ListeningPageHarness(SettingsPageId.DOWNLOADS_DATA
 
         // Every row with a setting now differs from how Prism comes, says so, and the page still fits.
         assertBudgets("everything changed")
-        assertEquals(listOf(5, 4, 3, 3, 3), groupSizes())
-        assertEquals(11, changedRows())
+        assertEquals(listOf(6, 4, 3, 3, 4), groupSizes())
+        assertEquals(13, changedRows())
         // The root's line is live.
         val line = downloadsLine()
-        assertTrue(line, formatGb(2f) in line && t(R.string.any_network) in line && dataSaver in line)
+        assertTrue(line, offlineMode in line && formatGb(2f) in line && t(R.string.any_network) in line && dataSaver in line)
 
         // Reset this page lists each of them and puts them all back; the kept playlists are the listener's own list.
         val lines = resetLines(confirm = true)
-        assertEquals(lines.joinToString("\n"), 11, lines.size)
+        assertEquals(lines.joinToString("\n"), 13, lines.size)
         assertTrue(lines.toString(), lines.any { it.startsWith("$loadAhead: ${Preload.NEXT3.label} → ${Preload.START.label}") })
         assertTrue(lines.toString(), lines.any { it.startsWith("$useFor: ") && it.endsWith("→ " + listOf(MobileUse.VIDEOS, MobileUse.LYRICS, MobileUse.ANIMATED_COVERS).joinToString(" · ") { u -> u.label }) })
         until("the reset") {
-            it.downloadWifiOnly == d.downloadWifiOnly && it.downloadLikes == d.downloadLikes && it.sound.ownLossyFiles == d.sound.ownLossyFiles &&
+            it.behavior.downloadQuality == d.behavior.downloadQuality && it.behavior.offlineMode == d.behavior.offlineMode &&
+                it.downloadWifiOnly == d.downloadWifiOnly && it.downloadLikes == d.downloadLikes && it.sound.ownLossyFiles == d.sound.ownLossyFiles &&
                 it.behavior.localSkipFolders == d.behavior.localSkipFolders && it.localSections == d.localSections && it.smartDownloads == d.smartDownloads &&
                 it.offlineGb == d.offlineGb && it.behavior.canvas.withDownloads == d.behavior.canvas.withDownloads && it.preload == d.preload && it.dataSaver == d.dataSaver &&
                 MobileDataStored.of(it) == MobileDataStored.of(d)
         }
         assertEquals(setOf("PLkept"), stored.behavior.keptPlaylists)
         assertEquals(0, changedRows())
-        assertEquals(listOf(5, 3, 3, 3, 3), groupSizes())
+        assertEquals(listOf(6, 3, 3, 3, 4), groupSizes())
     }
 
     /**
@@ -301,6 +312,32 @@ class DownloadsDataPageTest : ListeningPageHarness(SettingsPageId.DOWNLOADS_DATA
         until("the reset") { it.smartDownloads == d.smartDownloads && it.smartDownloadsCellular == d.smartDownloadsCellular && it.offlineGb == d.offlineGb }
         assertEquals("the periodic worker stays cancelled", emptyList<androidx.work.WorkInfo>(), live("smart_downloads"))
         assertEquals("no run was started", emptyList<androidx.work.WorkInfo>(), wm.getWorkInfosForUniqueWork("smart_downloads_now").get())
+    }
+
+    /** The trim ran before the new figure was stored, so it kept to the old one and freed nothing. */
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    @Test fun loweringTheSpaceFreesItAtOnce() {
+        show()
+        // Just over what the smallest space holds; only its length matters.
+        val len = 270L * 1024 * 1024
+        val cache = container.playerCache
+        val hole = cache.startReadWrite("a song", 0, len)
+        val file = cache.startFile("a song", 0, len)
+        java.io.RandomAccessFile(file, "rw").use { it.setLength(len) }
+        cache.commitFile(file, len)
+        cache.releaseHoleSpan(hole)
+        slide(space, 0f)
+        compose.waitUntil(10_000) { container.songCacheBytes() == 0L }
+    }
+
+    /** Turning both kinds of Canvas off hid the only rows that remove the saved covers. */
+    @Test fun withCanvasOffStoredCoversCanStillBeRemoved() {
+        val clips = java.io.File(RuntimeEnvironment.getApplication().filesDir, "canvas_clips").apply { mkdirs() }
+        java.io.File(clips, "savedVid.720.136.0-8000.mp4").writeBytes(ByteArray(4096))
+        container.settings.setCanvasEnabled(false)
+        until("Canvas off") { !it.behavior.canvas.enabled }
+        show()
+        compose.waitUntil(10_000) { hasRow(recentCovers) }
     }
 
     private fun downloadsLine(): String = com.prism.music.ui.screens.settings.downloadsDataValue(stored, dark = true)
@@ -338,7 +375,18 @@ class DownloadsDataPageTest : ListeningPageHarness(SettingsPageId.DOWNLOADS_DATA
         for (round in 0..1) for (use in MobileUse.entries) {
             expected = if (use in expected) expected - use else expected + use
             chip(useFor, use.label)
-            val want = mobileDataToStored(expected)
+            val on = expected.contains(use)
+            val before = MobileDataStored.of(stored)
+            val want = when (use) {
+                MobileUse.VIDEOS -> before.copy(noVideoOnData = !on)
+                MobileUse.LOAD_AHEAD -> before.copy(preloadCellular = on)
+                MobileUse.SMART_DOWNLOADS -> before.copy(smartDownloadsCellular = on)
+                MobileUse.LYRICS -> before.copy(lyricsOnMobileData = on)
+                MobileUse.ANIMATED_COVERS -> before.copy(canvasOnCellular = on)
+                MobileUse.SAVING_COVERS -> before.copy(canvasWithDownloadsCellular = on)
+                MobileUse.MEASURING -> before.copy(mixTempoOnCellular = on)
+                MobileUse.SING -> before.copy(singOnCellular = on)
+            }
             until("${use.name}, round $round") { MobileDataStored.of(it) == want }
             assertEquals(MobileUse.entries.filter { it in expected }.joinToString(" · ") { it.label }, valueOf(useFor))
             assertTrue("Data saver stays as it was", stored.dataSaver)
@@ -450,6 +498,15 @@ class DownloadsDataPageTest : ListeningPageHarness(SettingsPageId.DOWNLOADS_DATA
         until("on mobile data") { it.behavior.canvas.videosOnCellular }
         compose.waitForIdle()
         assertEquals(before, valueOf(useFor))
+    }
+
+    /** Your own song files left on with file access taken back: the row that asks for it, not "Scan again". */
+    @Test fun ownFilesWithoutFileAccessAskForItAgain() {
+        container.settings.setOwnLossyFiles(true)
+        until("own_lossy_files") { it.sound.ownLossyFiles }
+        show()
+        assertTrue(hasRow(t(R.string.allow_access_to_music_files)))
+        assertFalse(hasRow(scanAgain))
     }
 
     @Test fun atLargeTextNothingIsCutOff() {

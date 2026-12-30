@@ -43,4 +43,7 @@ interface RendererLink {
 
     /** Casting is over: whatever it showed for Prism goes away, and any connection is closed. */
     suspend fun close() {}
+
+    /** Only this connection is closed: what plays there is left alone (another connection to it has taken over). */
+    suspend fun letGo() = close()
 }

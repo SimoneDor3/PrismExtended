@@ -1,9 +1,19 @@
 package com.prism.music.sync
 
 import com.prism.music.data.looks.LookStore
+import com.prism.music.data.HistoryPause
 import com.prism.music.data.prefs.BackupValue
+import com.prism.music.data.prefs.DownloadQuality
+import com.prism.music.data.prefs.EqSettings
+import com.prism.music.data.prefs.LIBRARY_VIEW_TABS
+import com.prism.music.data.prefs.LibraryTile
+import com.prism.music.data.prefs.LibraryView
+import com.prism.music.data.prefs.SING_ROOM_UNLIMITED
+import com.prism.music.data.prefs.SavedEq
+import com.prism.music.data.prefs.SettingLimits
 import com.prism.music.data.prefs.SettingsRepository
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
 
 /**
  * Looks and the settings that mean the same on a phone and a computer (plan-sync.md, D3), shared by both: the same
@@ -68,12 +78,17 @@ object LookKinds {
     /** The class A settings kept on each device (see [SYNCED]). */
     val PER_DEVICE: Set<String> = setOf(
         "performance_mode", "app_volume", "audio_diagnostics", "eq", "offline_gb", "sing_cache_mb", "smart_downloads", "download_likes",
+        "offline_mode", "download_quality",
         "web_remote", "handoff_available", "queue_locked", "lossless_local", "own_lossy_files", "history_paused_until",
         // The switch itself: each device's own choice.
         "sync_look_settings",
+        // So is the live view (1.9.1).
+        "live_view",
         // How the library is laid out and sorted is each device's (orchestrator's decision 6, 14 Dec).
         "library_view", "library_views", "library_subtitles", "library_start_tab", "library_tiles", "library_playlists_first",
         "library_hidden_tabs", "library_folders_last",
+        // Listen together's delay per output (1.9.1, N6): each device has its own speakers and headphones.
+        "party_delays",
         // Sync 1b's "Keep Prism's playlists in your YouTube account": each device keeps its own mirrors (and asks its own
         // question); both on would mirror the same lists from two devices (sync/all merge, 15 Dec).
         "playlist_mirror",
@@ -143,5 +158,73 @@ object LookKinds {
             check(gate()) { "Keep look and settings the same is off" }
             (looks() ?: throw IllegalStateException("Looks aren't open yet")).applySynced(changed)
         }
+    }
+}
+
+/**
+ * "Copy the rest of my settings once" (I378): the settings sync keeps on each device ([LookKinds.PER_DEVICE]), handed to a
+ * paired computer one time, on the listener's word. A list of what may go, never of what may not: a setting added to
+ * [LookKinds.PER_DEVICE] stays here until it's put in [SENT] (or in [KEPT]; OnceSettingsTest asks which).
+ */
+object OnceSettings {
+    /** What may go: name → the kind of its value ([BackupValue]), so a value of another kind is never put in place. */
+    val SENT: Map<String, String> = mapOf(
+        "performance_mode" to "b", "audio_diagnostics" to "b", "eq" to "s", "offline_gb" to "f", "sing_cache_mb" to "i",
+        "smart_downloads" to "b", "download_likes" to "b", "download_quality" to "s", "lossless_local" to "b", "own_lossy_files" to "b",
+        "history_paused_until" to "l", "library_view" to "s", "library_views" to "s", "library_subtitles" to "b",
+        "library_start_tab" to "s", "library_tiles" to "s", "library_playlists_first" to "b", "library_hidden_tabs" to "s",
+        "library_folders_last" to "b",
+    )
+
+    /** What never goes: each device's own choice to sync, be reachable or be offline, its queue, its volume (a jump mid-song), and its own speakers' delays. */
+    val KEPT: Set<String> = setOf("sync_look_settings", "playlist_mirror", "queue_locked", "handoff_available", "web_remote", "app_volume", "offline_mode", "live_view", "party_delays")
+
+    /** A value's longest text: all of [SENT] at it stay well under a message's size ([com.prism.music.sync.once.OnceWire.MAX]). */
+    private const val LONGEST = 2_000
+    private val json = Json { ignoreUnknownKeys = true }
+
+    private fun fits(name: String, tagged: String): Boolean =
+        tagged.length <= LONGEST && SENT[name] == tagged.substringBefore(':', "") && LookKinds.portable(name, tagged) && BackupValue.reads(tagged) &&
+            allowed(name, tagged.substringAfter(':'))
+
+    /** Whether [text] is a value the settings screens could have made ([SettingLimits]); a switch always is. */
+    private fun allowed(name: String, text: String): Boolean = when (name) {
+        "offline_gb" -> text.toFloat() in SettingLimits.SMART_DOWNLOAD_SIZES.run { first()..last() }
+        "sing_cache_mb" -> text.toInt().let { it in SettingLimits.SING_ROOM_MB || it == SING_ROOM_UNLIMITED }
+        "history_paused_until" -> text.toLong().let { until ->
+            val now = System.currentTimeMillis()
+            until == HistoryPause.FOREVER || until in 0..HistoryPause.Choice.entries.filter { it != HistoryPause.Choice.UNTIL_ON }.maxOf { HistoryPause.until(it, now) }
+        }
+        "eq" -> runCatching { json.decodeFromString(EqSettings.serializer(), text) }.getOrNull()?.let(::playable) == true
+        "download_quality" -> DownloadQuality.entries.any { it.name == text }
+        "library_view" -> isView(text)
+        "library_views" -> words(text, '|') { part -> LIBRARY_VIEW_TABS.any { part.startsWith("$it=") } && isView(part.substringAfter('=')) }
+        "library_start_tab" -> text in SettingLimits.LIBRARY_TABS || text == SettingLimits.LIBRARY_START_LAST
+        "library_tiles" -> words(text, ',') { w -> LibraryTile.entries.any { it.name == w } }
+        // Playlists always shows.
+        "library_hidden_tabs" -> words(text, ',') { it in SettingLimits.LIBRARY_TABS && it != SettingLimits.LIBRARY_TABS.first() }
+        else -> true
+    }
+
+    private fun playable(eq: EqSettings): Boolean =
+        eq.bands.size == SettingLimits.EQ_BANDS && eq.bands.all { it in -SettingLimits.EQ_MAX_DB..SettingLimits.EQ_MAX_DB } &&
+            eq.preampDb in SettingLimits.EQ_PREAMP_DB && eq.bassBoost in SettingLimits.EQ_STRENGTH && eq.virtualizer in SettingLimits.EQ_STRENGTH &&
+            eq.loudnessGainMb in SettingLimits.EQ_LOUDNESS_MB && eq.preset.length <= SavedEq.MAX_NAME && eq.preset.none { it.isISOControl() }
+
+    private fun isView(word: String) = LibraryView.entries.any { it.name == word }
+
+    /** A list kept as one text: each word known ([ok]) and there once (a "tab=view" by its tab). Empty is an empty list. */
+    private fun words(text: String, mark: Char, ok: (String) -> Boolean): Boolean =
+        text.isEmpty() || text.split(mark).let { w -> w.all(ok) && w.distinctBy { it.substringBefore('=') }.size == w.size }
+
+    /** The ones set on this device, by name. One never touched isn't in it: the other device keeps its own. */
+    suspend fun of(settings: SettingsRepository): Map<String, String> =
+        settings.prefsLatest().asMap().entries.mapNotNull { (k, v) -> BackupValue.tag(v)?.takeIf { fits(k.name, it) }?.let { k.name to it } }.toMap()
+
+    /** Puts the ones this Prism knows and can read in place, the rest is left out; how many. */
+    suspend fun put(settings: SettingsRepository, sent: Map<String, String>): Int {
+        val taken = sent.filter { (name, tagged) -> fits(name, tagged) }
+        if (taken.isNotEmpty()) settings.editNow { p -> taken.forEach { (name, tagged) -> BackupValue.put(p, name, tagged) } }
+        return taken.size
     }
 }

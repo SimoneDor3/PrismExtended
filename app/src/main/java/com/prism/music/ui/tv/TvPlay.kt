@@ -2,7 +2,6 @@ package com.prism.music.ui.tv
 
 import com.prism.music.AppContainer
 import com.prism.music.R
-import com.prism.music.data.model.AlbumItem
 import com.prism.music.data.model.BrowseItem
 import com.prism.music.data.model.PlaylistItem
 import com.prism.music.data.model.SongItem
@@ -59,23 +58,6 @@ object TvPlay {
         false
     }
 
-    /** An album or playlist from its first song, or shuffled. */
-    suspend fun collection(c: AppContainer, item: BrowseItem, shuffle: Boolean = false, from: Int = 0): Boolean = tried tried@{
-        val (kind, songs) = withContext<Pair<QueueKind, List<com.prism.music.data.model.Song>>?>(Dispatchers.IO) {
-            when (item) {
-                is AlbumItem -> QueueKind.ALBUM to c.ytm.album(item.id).songs
-                is PlaylistItem -> QueueKind.PLAYLIST to (
-                    if (com.prism.music.data.PrismLibrary.isPrismList(item.id)) c.prismLibrary.list(item.id)?.songs.orEmpty()
-                    else com.prism.music.data.foryou.MadeForYou.filterDisliked(item.id, c.ytm.playlist(item.id).songs, c.library.dislikedIds.value)
-                    )
-                else -> null
-            }
-        } ?: return@tried false
-        if (songs.isEmpty()) return@tried false
-        c.player.playQueue(songs, from.coerceIn(0, songs.lastIndex), QueueSource(kind, item.title, originId = item.id, page = item), shuffle = shuffle)
-        true
-    }
-
     /** An artist, shuffled (YouTube's shuffle of their songs), or their radio ([radio]). */
     suspend fun artist(c: AppContainer, id: String, radio: Boolean = false): Boolean = tried tried@{
         val a = withContext(Dispatchers.IO) { c.ytm.artist(id) }
@@ -90,11 +72,7 @@ object TvPlay {
     }
 
     /** One song by its id (a link), as the phone plays a link's song: its details from YouTube, then it alone. */
-    suspend fun single(c: AppContainer, id: String) {
-        val r = withContext(Dispatchers.IO) { runCatching { c.ytm.next(id) }.getOrNull() }
-        val song = r?.songs?.firstOrNull { it.id == id } ?: com.prism.music.data.model.Song(id, tr(R.string.loading_2))
-        withContext(Dispatchers.Main) { c.player.playSingle(song) }
-    }
+    suspend fun single(c: AppContainer, id: String) = com.prism.music.playLinked(c, id)
 
     /** A watch link carrying a temporary queue, radio, or playlist (`watch?v=…&list=…`, I326). */
     suspend fun watchQueue(c: AppContainer, videoId: String, playlistId: String) {
@@ -106,6 +84,7 @@ object TvPlay {
                 defaultPlaylistTitle = tr(R.string.playlist),
                 fetchRadio = { v, list -> c.radio(v, list, keepFirst = true) },
                 fetchNext = { v, list, cont -> c.ytm.next(v, list, continuation = cont) },
+                defaultLoadingTitle = tr(R.string.loading_2),
             )
         }
         if (loaded == null) { single(c, videoId); return }

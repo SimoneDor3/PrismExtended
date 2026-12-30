@@ -126,7 +126,9 @@ class DiscordTokenSealTest {
         Thread.sleep(300)
         assertEquals("sealed:xyz", prefs.getString(DiscordPresence.SEALED, null))
         assertTrue(p.signedIn)
-        assertEquals(DiscordPresence.State.OFF, p.state.value)
+        // Settings says to sign in again (it looked connected, and nothing ever showed).
+        assertEquals(DiscordPresence.State.SIGNED_OUT, p.state.value)
+        assertEquals(tr(R.string.spot_session_sign_in_again), com.prism.music.ui.screens.settings.discordValue(true, true, p.state.value, "mina"))
     }
 
     /** Two first reads at once (the settings collector and a new song's cover) seal an older plain sign-in once, and both get it. */

@@ -70,6 +70,7 @@ class SpotifyWebSession(
 
     /** Opens Spotify's sign-in page and waits (up to [signInMs]) for the listener to sign in. Cancelling closes it. */
     suspend fun signIn(): SignIn = withContext(Dispatchers.IO) {
+        if (com.prism.music.data.OfflineMode.active) return@withContext SignIn.Failed(com.prism.music.data.OfflineMode.message(true))
         val w = browser.open(visible = true) ?: return@withContext if (browser.available) SignIn.Failed("the browser didn't start") else SignIn.NoBrowser
         try {
             val page = w.page()
@@ -122,12 +123,14 @@ class SpotifyWebSession(
     }
 
     override suspend fun fresh(): SessionFetch {
+        if (com.prism.music.data.OfflineMode.active) return SessionFetch.Failed("offline")
         val cookies = jar.load()?.takeIf(SpotifyCookieJar::hasSession) ?: return SessionFetch.SignedOut
         return fetchWith(cookies)
     }
 
     /** The hidden page's run with [cookies] (none: Spotify answers for nobody, which the live check uses). */
     internal suspend fun fetchWith(cookies: List<WebCookie>): SessionFetch = withContext(Dispatchers.IO) {
+        if (com.prism.music.data.OfflineMode.active) return@withContext SessionFetch.Failed("offline")
         val started = now()
         val w = browser.open(visible = false) ?: return@withContext SessionFetch.Failed(if (browser.available) "the browser didn't start" else "no browser")
         try {
@@ -166,6 +169,10 @@ class SpotifyWebSession(
     /** One held request of the hidden page: refused, let through, or (the token request) carried. A result ends it. */
     private suspend fun held(cdp: Cdp, e: CdpEvent, cookies: List<WebCookie>): SessionFetch? {
         val id = e.params["requestId"].str() ?: return null
+        if (com.prism.music.data.OfflineMode.active) {
+            ignoreRefusal { cdp.call("Fetch.failRequest", obj("requestId" to id, "errorReason" to "BlockedByClient"), e.session) }
+            return SessionFetch.Failed("offline")
+        }
         val req = e.params["request"] as? JsonObject ?: return null
         val url = req["url"].str().orEmpty()
         return when (decide(url, e.params["resourceType"].str())) {

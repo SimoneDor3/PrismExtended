@@ -5,10 +5,12 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 
 /**
@@ -86,7 +88,24 @@ val LocalPlayerCover = staticCompositionLocalOf { PlayerCover() }
 val LocalHiddenByPlayer = compositionLocalOf<() -> Boolean> { { false } }
 
 /**
+ * Waits while [hidden] ([LocalHiddenByPlayer]), asking for no frames; true if it had to. For a loop that moves something
+ * by the time between two frames: after a wait it starts from a fresh frame, so what it moves goes on from where it was.
+ */
+suspend fun restWhile(hidden: () -> Boolean): Boolean {
+    if (!hidden()) return false
+    snapshotFlow { hidden() }.first { !it }
+    return true
+}
+
+/**
  * Whether the music is playing now (MainActivity reads it from the player): the playing bars beside the current song
  * bounce only then and stand still while it's paused (#302). Elsewhere (the settings' previews) they move.
  */
 val LocalMusicPlaying = compositionLocalOf<() -> Boolean> { { true } }
+
+/**
+ * 1.9.1: how something that moves without end (the lyrics, a turning record, the visualizer) rests before it asks for its
+ * next frame. Null, on the phone: it doesn't, and moves with every frame of the screen. On a computer each frame asked for
+ * draws the whole window again, 144 times a second on a fast screen, for a movement that looks the same at half of that.
+ */
+val LocalFrameRest = androidx.compose.runtime.staticCompositionLocalOf<(suspend () -> Unit)?> { null }

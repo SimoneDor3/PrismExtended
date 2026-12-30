@@ -137,6 +137,22 @@ class SmartPlaylistsTest {
         assertEquals(listOf("b", "c"), ids(SmartRule(SmartField.ADDED, not = true, min = 7.0)))
     }
 
+    @Test fun aNewSongDoesntReshuffleTheDay() = runBlocking {
+        val before = ids(sort = SmartSort.RANDOM)
+        db.songs().upsertAll(listOf(Song("0new", "Zulu").toEntity().copy(liked = true, likedAt = now)))
+        assertEquals(before, ids(sort = SmartSort.RANDOM) - "0new")
+    }
+
+    /** SQLite's LIKE folds only A to Z's case. */
+    @Test fun artistsInOtherAlphabetsAreFoundHoweverTheyreTyped() = runBlocking {
+        db.songs().upsertAll(listOf(
+            Song("g", "Golf", listOf(ArtistRef("\u041a\u0438\u043d\u043e", null))).toEntity().copy(liked = true),
+            Song("h", "Hotel", listOf(ArtistRef("\u00c9toile", null))).toEntity().copy(liked = true),
+        ))
+        assertEquals(listOf("g"), ids(SmartRule(SmartField.ARTIST, text = "\u043a\u0438\u043d\u043e")))
+        assertEquals(listOf("h"), ids(SmartRule(SmartField.ARTIST, text = "\u00e9toile")))
+    }
+
     @Test fun allOrAny() {
         val fast = SmartRule(SmartField.BPM, min = 120.0)
         val liked = SmartRule(SmartField.LIKED)

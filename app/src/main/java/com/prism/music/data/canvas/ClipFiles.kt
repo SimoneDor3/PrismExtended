@@ -132,7 +132,9 @@ class ClipFiles(
             f.delete()
         }
         // Parts left by a fetch that died half way (the app killed mid-write).
-        recentDir.listFiles { f -> f.name.endsWith(".part") && f.lastModified() < System.currentTimeMillis() - 3_600_000 }?.forEach { it.delete() }
+        for (dir in listOf(recentDir, savedDir)) {
+            dir.listFiles { f -> f.name.endsWith(".part") && f.lastModified() < System.currentTimeMillis() - 3_600_000 }?.forEach { it.delete() }
+        }
     }
 
     private fun touch(f: File) { f.setLastModified(System.currentTimeMillis()) }

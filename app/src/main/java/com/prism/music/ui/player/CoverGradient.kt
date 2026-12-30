@@ -193,20 +193,17 @@ fun rememberCoverGradient(url: String?): CoverGradient? {
     LaunchedEffect(gradient) { held.value = gradient }
     LaunchedEffect(url) {
         if (url == null || gradientCache[url] != null) return@LaunchedEffect
-        repeat(3) { attempt ->
-            if (attempt > 0) kotlinx.coroutines.delay(1500)
-            val bmp = runCatching { decodeSmall(context, url, 120) }.getOrNull()
-            if (bmp != null) {
-                val built = withContext(Dispatchers.Default) { runCatching { coverGradientOf(bmp) }.getOrNull() }
-                if (built != null) {
-                    gradientCache[url] = built
-                    gradient = built
-                }
-                return@LaunchedEffect
-            }
+        val bmp = decodeRetried(context, url, 120)
+        if (bmp == null) {
+            // A cover that can't be had: not the last song's colors for the whole of this one.
+            gradient = lastPictureWhile(gradient, newFailed = true)
+            return@LaunchedEffect
         }
-        // A cover that can't be had: not the last song's colours for the whole of this one.
-        gradient = lastPictureWhile(gradient, newFailed = true)
+        val built = withContext(Dispatchers.Default) { runCatching { coverGradientOf(bmp) }.getOrNull() }
+        if (built != null) {
+            gradientCache[url] = built
+            gradient = built
+        }
     }
     return gradient
 }

@@ -67,6 +67,8 @@ fun CanvasPlayer(
     onCoverChanged: (Float) -> Unit = {},
     /** Something covers the player (a sheet): the clip holds its frame meanwhile. */
     hold: Boolean = false,
+    /** I397 (#862): stretch the whole moving cover to the view bounds with nothing cut off. */
+    stretch: Boolean = false,
 ) {
     val context = LocalContext.current
     val c = LocalContainer.current
@@ -76,15 +78,7 @@ fun CanvasPlayer(
     LaunchedEffect(canvas) { clip.show(canvas) }
     val url = clip.url
     var texture by remember { mutableStateOf<TextureView?>(null) }
-    // 1.8.6: a loop from a music video takes a moment to start again (0.1 to 0.3 s on the A16, its last frame standing
-    // meanwhile). Its first frame, kept as a picture, dissolves in over the last quarter second and goes the moment the
-    // loop's real first frame is drawn under it: the end runs into the start with nothing standing still.
-    val restart = remember { RestartCover() }
-    var still by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
-    val endMessage = remember { arrayOfNulls<androidx.media3.exoplayer.PlayerMessage>(1) }
     val switchedLive = remember { booleanArrayOf(false) }
-    DisposableEffect(Unit) { onDispose { endMessage[0]?.cancel(); endMessage[0] = null } }
-    LaunchedEffect(restart.shown) { if (restart.shown) { kotlinx.coroutines.delay(RESTART_GIVE_UP_MS); restart.giveUp() } }
 
     // The player is borrowed from [CanvasPlayers] and handed back when the clip leaves the screen, so opening the
     // player again picks up the same one, clip and decoder (#343: a new player each time made a new video decoder
@@ -95,14 +89,17 @@ fun CanvasPlayer(
     // Where the picture sits in the view now: for a loop from a music video, by the scene playing (each has its own crop).
     val placed = remember { floatArrayOf(Float.NaN, 0f, 0f, 0f) }
     var placedBars by remember { mutableStateOf<com.prism.music.data.canvas.Bars?>(null) }
+    var placedStretch by remember { mutableStateOf(stretch) }
+    // [place] is kept by the views and listeners made once, so it reads the switch as it is now.
+    val stretchNow by rememberUpdatedState(stretch)
     val place: (TextureView) -> Unit = { tv ->
         val loop = clip.canvas.clip
         val bars = loop?.bars ?: com.prism.music.data.canvas.Bars.NONE
         val x = loop?.let { it.cropAt(it.startMs + player.currentPosition.coerceAtLeast(0)) } ?: 0.5f
         // Only when something changed: this runs for every frame of a loop with scenes.
-        if (placed[0] != x || placed[1] != clip.aspect || placed[2] != tv.width.toFloat() || placed[3] != tv.height.toFloat() || placedBars != bars) {
-            placed[0] = x; placed[1] = clip.aspect; placed[2] = tv.width.toFloat(); placed[3] = tv.height.toFloat(); placedBars = bars
-            tv.cropTo(clip.aspect, loop, x)
+        if (placed[0] != x || placed[1] != clip.aspect || placed[2] != tv.width.toFloat() || placed[3] != tv.height.toFloat() || placedBars != bars || placedStretch != stretchNow) {
+            placed[0] = x; placed[1] = clip.aspect; placed[2] = tv.width.toFloat(); placed[3] = tv.height.toFloat(); placedBars = bars; placedStretch = stretchNow
+            tv.cropTo(clip.aspect, loop, x, stretch = stretchNow)
         }
     }
     // 1.8.7.6: Spotify's canvas plays from the recent cache only, never written to the saved store (plan D5).
@@ -120,23 +117,16 @@ fun CanvasPlayer(
                 clip.failed()
             }
 
-            // 1.8.6: a loop from a music video going round ([RestartCover]).
+            // A loop from a music video going round; it runs straight on into its start ([loopCut]).
             override fun onPositionDiscontinuity(old: Player.PositionInfo, new: Player.PositionInfo, reason: Int) {
                 if (reason != Player.DISCONTINUITY_REASON_AUTO_TRANSITION) return
                 CanvasStats.rounds++
                 if (CanvasFrames.on) CanvasFrames.round(System.nanoTime())
-                // 1.8.7.6 (#528): a loop that runs straight on into its start ([loopCut]; animated covers always do) gets
-                // no kept frame over it. Its first frame's word can reach the app before the word that it went round,
-                // and the kept frame then stood over the moving loop until [RESTART_GIVE_UP_MS]: 1.5 s each time round
-                // on the A16 with "Flowers" (the video under it kept moving).
-                if (restartNeedsCover(clip.canvas.clip)) restart.wentRound()
-                if (restart.shown) CanvasStats.covered++
             }
 
             // Only the clip that is loaded now counts (a late word about the one before it is not this one's first frame).
             override fun onRenderedFirstFrame() {
                 if (!CanvasPlayers.playing(player, clip.url)) return
-                restart.firstFrameOut()
                 c.canvasClips.times.step(clip.url, "ready")
             }
         }
@@ -146,27 +136,14 @@ fun CanvasPlayer(
     }
     LaunchedEffect(url) {
         clip.rendered = false
-        still = null
         placed[0] = Float.NaN
-        endMessage[0]?.cancel(); endMessage[0] = null
-        // Told a quarter second before each end of a video loop (animated covers loop by themselves, cut for it).
-        fun watchTheEnd() {
-            val loop = clip.canvas.clip ?: return
-            // Nothing is shown before the end any more (owner, 2026-11-13: the first frame dissolving in over the last
-            // second read as a faded, doubled picture): the loop cuts, and the kept frame goes up as it goes round.
-            if (loop.lengthMs <= 0L) return
-        }
         // The same clip as last time the player was open: it carries on, no new loading or decoder.
         if (CanvasPlayers.playing(player, url)) {
             val v = player.videoSize
             clip.videoSize(v.width * v.pixelWidthHeightRatio, v.height)
             texture?.let(place)
-            // Somewhere in the middle of its loop: the first frame is kept the next time round.
-            restart.reset(atStart = false)
-            watchTheEnd()
             return@LaunchedEffect
         }
-        restart.reset(atStart = clip.canvas.clip != null)
         // A new clip: nothing shows until its own size and first frame are known (not the last clip's).
         clip.aspect = 0f
         val item = MediaItem.Builder().setUri(url)
@@ -187,7 +164,6 @@ fun CanvasPlayer(
         // C13 (1.8.9.6): set over another clip still loaded (a song change with both songs' clips), not on a fresh player;
         // stopped first then ([loadClip]).
         switchedLive[0] = loadClip(player, item.build())
-        watchTheEnd()
     }
 
     // Only decode while the app is visible; pausing the song keeps the clip moving
@@ -204,13 +180,18 @@ fun CanvasPlayer(
     val reduceMotion = com.prism.music.ui.theme.LocalAppSettings.current.reduceMotion
     // #550: "Move in battery saver".
     val movesInSaver = com.prism.music.ui.theme.LocalAppSettings.current.behavior.canvas.movesInSaver
+    // #779: "Keep moving when the phone is warm".
+    val movesWarm = com.prism.music.ui.theme.LocalAppSettings.current.behavior.canvas.movesWarm
     val strain = rememberPhoneStrain()
     var pausedLong by remember { mutableStateOf(false) }
     LaunchedEffect(isPlaying) {
         pausedLong = false
         if (!isPlaying) { kotlinx.coroutines.delay(PAUSED_HOLD_MS); pausedLong = true }
     }
-    val moves = canvasMoves(foreground, hold, reduceMotion, strain.value.powerSave, strain.value.hot, pausedLong, movesInSaver)
+    val moves = canvasMoves(
+        foreground, hold, reduceMotion, strain.value.powerSave, strain.value.hot, pausedLong, movesInSaver,
+        critical = strain.value.critical, movesWarm = movesWarm,
+    )
     LaunchedEffect(moves) { player.playWhenReady = moves }
     // C13 (1.8.9.6): a clip that should be moving but has drawn no frame after [CLIP_STALL_LOG_MS] says how its player
     // stands, once, in the log and in [CanvasStats.lastStall] (A16: Get Lucky's animated cover never showed in 10 to 12 s,
@@ -231,10 +212,6 @@ fun CanvasPlayer(
 
     // 1.8.6 (R2): it comes in from the cover over half a second, never pops.
     val alpha by animateFloatAsState(if (clip.rendered) 1f else 0f, tween(if (clip.rendered) 500 else 320), label = "canvasAlpha")
-    // In over the loop's last moments; gone at once when the real first frame is under it.
-    val stillAlpha by animateFloatAsState(
-        if (restart.shown && still != null) 1f else 0f, androidx.compose.animation.core.snap(), label = "canvasRestart",
-    )
     val cover by rememberUpdatedState(onCoverChanged)
     // Held, the still cover shows in the clip's place (the video view is taken off screen, below).
     ReportCanvasCover(alpha = { alpha }, hold = hold, presentationAlpha = presentationAlpha, onCoverChanged = onCoverChanged)
@@ -245,6 +222,8 @@ fun CanvasPlayer(
             val tv = TextureView(ctx).apply {
                 layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                 isOpaque = false
+                // One picture, nothing over itself: faded as it's drawn, not through a full-screen copy of it (1.9.1).
+                forceHasOverlappingRendering(false)
                 this.alpha = 0f
                 player.setVideoTextureView(this)
                 val delegate = surfaceTextureListener
@@ -268,8 +247,6 @@ fun CanvasPlayer(
                         else if (clip.canvas.clip?.crops?.isNotEmpty() == true) place(this@apply)
                         CanvasStats.frames++
                         if (CanvasFrames.on) CanvasFrames.frame(System.nanoTime())
-                        // The loop's first frame is on screen: keep it as a picture, once, for the restarts to come.
-                        if (restart.frameDrawn() && still == null) still = firstFrameOf(this@apply, clip.aspect)
                     }
                 }
                 addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob ->
@@ -277,53 +254,30 @@ fun CanvasPlayer(
                 }
             }
             texture = tv
-            val firstFrame = android.widget.ImageView(ctx).apply {
-                layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-                scaleType = android.widget.ImageView.ScaleType.MATRIX
-                this.alpha = 0f
-            }
             FadingFrame(ctx).apply {
                 layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                 addView(tv)
-                addView(firstFrame)
             }
         },
         update = { frame ->
             val tv = frame.getChildAt(0) as TextureView
-            val firstFrame = frame.getChildAt(1) as android.widget.ImageView
             // Under a sheet the video view isn't drawn at all: paused, it was still a live layer (with its fade effect)
             // in the window, and dragging the ⋯ sheet over an animated cover kept sticking.
             frame.visibility = if (hold) android.view.View.INVISIBLE else android.view.View.VISIBLE
             tv.alpha = alpha * presentationAlpha()
             place(tv)
             if (Build.VERSION.SDK_INT >= 31) tv.bottomFade(bottomFade) else frame.fade = bottomFade
-            // The kept first frame, placed exactly where the video draws it.
-            val picture = still
-            if (firstFrame.drawable == null || (firstFrame.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap !== picture) firstFrame.setImageBitmap(picture)
-            firstFrame.alpha = if (picture == null) 0f else stillAlpha * alpha * presentationAlpha()
-            val coverVisible = if (picture == null || stillAlpha <= 0f) android.view.View.GONE else android.view.View.VISIBLE
-            if (CanvasFrames.on && coverVisible != firstFrame.visibility) CanvasFrames.cover(coverVisible == android.view.View.VISIBLE, System.nanoTime())
-            firstFrame.visibility = coverVisible
-            if (picture != null && tv.width > 0 && clip.aspect > 0f) {
-                val t = cropTransform(tv.width.toFloat(), tv.height.toFloat(), clip.aspect, clip.canvas.clip?.bars ?: com.prism.music.data.canvas.Bars.NONE, clip.canvas.clip?.let { it.cropAt(it.startMs) } ?: 0.5f)
-                firstFrame.imageMatrix = Matrix().apply {
-                    setScale(tv.width.toFloat() / picture.width * t[0], tv.height.toFloat() / picture.height * t[1])
-                    postTranslate(t[2], t[3])
-                }
-                if (Build.VERSION.SDK_INT >= 31) firstFrame.bottomFade(bottomFade)
-            }
         },
         modifier = modifier,
     )
 }
 
 /**
- * What the canvases did since Prism started, for Share diagnostics and the tests: times a clip went round, how many of
- * those had the kept first frame over them, and what failed. Counted on the main thread; nothing is stored or sent.
+ * What the canvases did since Prism started, for Share diagnostics and the tests: times a clip went round and what
+ * failed. Counted on the main thread; nothing is stored or sent.
  */
 internal object CanvasStats {
     @Volatile var rounds = 0
-    @Volatile var covered = 0
     @Volatile var errors = 0
     @Volatile var lastError: String? = null
     /** The clip on screen last: its address (a file for a loop from a music video) and whether a frame of it showed. */
@@ -357,55 +311,6 @@ internal fun loadClip(player: Player, item: MediaItem): Boolean {
 /** C13 (1.8.9.6): how long a clip that should move may show no frame before its player's state is logged. */
 internal const val CLIP_STALL_LOG_MS = 5_000L
 
-
-/** A restart that never drew its first frame (the phone held the picture, the clip failed): the kept frame goes anyway. */
-internal const val RESTART_GIVE_UP_MS = 1_500L
-
-/**
- * The cover over a video loop's restart (1.8.6): what happens in which order. The loop's first frame is kept as a
- * picture when it is drawn ([frameDrawn] says when); when the loop goes round ([wentRound]) the picture goes up at once,
- * a cut and not a dissolve (it used to fade in over the loop's last quarter second, which looked like a faded, doubled
- * picture); the decoder puts its first frame out ([firstFrameOut]), and the next frame drawn takes the picture off
- * again. A frame of the old round that is drawn late, between the two, must not take it off: that is the moment it hides.
- */
-internal class RestartCover {
-    /** The kept first frame is over the video. */
-    var shown by mutableStateOf(false); private set
-    private var kept = false
-    private var awaited = false
-    private var nextIsFirst = false
-    private var round = false
-    private var out = false
-
-    /**
-     * A clip was loaded ([atStart]: the first frame its decoder puts out is the loop's first) or picked up as it plays.
-     * The frames still being drawn from the clip before it are not this one's: on the A16 the last song's frame was kept
-     * as the next song's cover and flashed at each of its restarts, so the decoder's word is waited for.
-     */
-    fun reset(atStart: Boolean) { shown = false; kept = false; awaited = atStart; nextIsFirst = false; round = false; out = false }
-
-    fun wentRound() { round = true; out = false; if (kept) shown = true }
-    fun firstFrameOut() { if (round) out = true else if (awaited) { awaited = false; nextIsFirst = true } }
-
-    /** A frame reached the screen. True when it is the loop's first and no picture of it is kept yet: keep it now. */
-    fun frameDrawn(): Boolean {
-        val first = if (round && out) { round = false; out = false; shown = false; true } else if (nextIsFirst) { nextIsFirst = false; true } else false
-        if (!first || kept) return false
-        kept = true
-        return true
-    }
-
-    fun giveUp() { shown = false; round = false; out = false }
-}
-
-/** The frame on [view] now as a picture of the whole video frame (uncropped), no taller than the view; null if it can't be had. */
-private fun firstFrameOf(view: TextureView, aspect: Float): android.graphics.Bitmap? {
-    if (aspect <= 0f || view.height <= 0) return null
-    val h = view.height.coerceAtMost(1080)
-    val w = (h * aspect).toInt().coerceIn(2, 1920)
-    return runCatching { view.getBitmap(w, h) }.getOrNull()
-}
-
 /** The part of a kept file a loop plays, in the file's own time, and whether it starts on a key frame. */
 internal data class LoopCut(val startUs: Long, val endUs: Long, val startsAtKeyFrame: Boolean)
 
@@ -431,12 +336,6 @@ internal fun loopCut(loop: com.prism.music.data.canvas.VideoClip): LoopCut {
 }
 
 /**
- * Whether the kept first frame goes up when [loop] goes round: only when the player has to restart its decoder there
- * (a loop not cut on a key frame). An animated cover (null) and a loop cut by [loopCut] run straight on.
- */
-internal fun restartNeedsCover(loop: com.prism.music.data.canvas.VideoClip?): Boolean = loop != null && !loopCut(loop).startsAtKeyFrame
-
-/**
  * How far past a loop's millisecond its start is asked for: more than the millisecond or two its key frame can lie
  * after it, less than the 16.7 ms to the next frame at 60 frames a second, so the key frame is the one found.
  */
@@ -452,11 +351,18 @@ internal const val PAUSED_HOLD_MS = 30_000L
  *
  * #550 (1.8.8.5): [movesInSaver] ("Move in battery saver") lets it move in battery saver. Heat and Reduce motion still
  * hold it (Performance mode switches Canvas off before it gets here).
+ *
+ * #779: [movesWarm] ("Keep moving when the phone is warm") lets it move while the phone is [hot] but not [critical].
  */
 internal fun canvasMoves(
     foreground: Boolean, hold: Boolean, reduceMotion: Boolean, powerSave: Boolean, hot: Boolean, pausedLong: Boolean,
     movesInSaver: Boolean = false,
-): Boolean = foreground && !hold && !reduceMotion && !heldBySaver(powerSave, movesInSaver) && !hot && !pausedLong
+    critical: Boolean = false,
+    movesWarm: Boolean = false,
+): Boolean = foreground && !hold && !reduceMotion && !heldBySaver(powerSave, movesInSaver) && !heldByHeat(hot, critical, movesWarm) && !pausedLong
+
+/** #779: heat holds Canvas still now: always when [critical], else while [hot] with "Keep moving when warm" off. */
+internal fun heldByHeat(hot: Boolean, critical: Boolean, movesWarm: Boolean): Boolean = critical || (hot && !movesWarm)
 
 /** #550: battery saver holds Canvas still now (it is on, and "Move in battery saver" is off). */
 internal fun heldBySaver(powerSave: Boolean, movesInSaver: Boolean): Boolean = powerSave && !movesInSaver
@@ -470,17 +376,21 @@ internal fun canvasHeldReason(
     powerSave: Boolean,
     hot: Boolean,
     movesInSaver: Boolean = false,
+    critical: Boolean = false,
+    movesWarm: Boolean = false,
 ): String? = when {
     performancePaused -> com.prism.music.tr(com.prism.music.R.string.performance_mode)
     heldBySaver(powerSave, movesInSaver) -> com.prism.music.tr(com.prism.music.R.string.canvas_held_battery_saver)
-    hot -> com.prism.music.tr(com.prism.music.R.string.canvas_held_hot)
+    heldByHeat(hot, critical, movesWarm) -> com.prism.music.tr(com.prism.music.R.string.canvas_held_hot)
     else -> null
 }
 
 /** The phone asking to be spared: battery saver on, or running hot (Android 10+ says so; "severe" and up counts). */
-internal data class PhoneStrain(val powerSave: Boolean = false, val hot: Boolean = false)
+internal data class PhoneStrain(val powerSave: Boolean = false, val hot: Boolean = false, val critical: Boolean = false)
 
 internal fun isHot(thermalStatus: Int): Boolean = thermalStatus >= 3 // PowerManager.THERMAL_STATUS_SEVERE
+
+internal fun isCritical(thermalStatus: Int): Boolean = thermalStatus >= 4 // PowerManager.THERMAL_STATUS_CRITICAL
 
 /** Battery saver and heat, read now and again when they change (Canvas; and #336's Smoother scrolling reads [PhoneStrain.powerSave]). */
 @Composable
@@ -490,10 +400,8 @@ internal fun rememberPhoneStrain(): androidx.compose.runtime.State<PhoneStrain> 
     DisposableEffect(context) {
         val power = context.getSystemService(android.os.PowerManager::class.java)
         fun read() {
-            state.value = PhoneStrain(
-                powerSave = power?.isPowerSaveMode == true,
-                hot = Build.VERSION.SDK_INT >= 29 && power != null && isHot(power.currentThermalStatus),
-            )
+            val thermalStatus = if (Build.VERSION.SDK_INT >= 29 && power != null) power.currentThermalStatus else 0
+            state.value = PhoneStrain(powerSave = power?.isPowerSaveMode == true, hot = isHot(thermalStatus), critical = isCritical(thermalStatus))
         }
         read()
         val receiver = object : android.content.BroadcastReceiver() {
@@ -627,13 +535,29 @@ internal object CanvasPlayers {
  * Crop the video into the view (a TextureView stretches by default): centred for an animated cover; for a loop from a
  * music video ([loop]) its black bars are cut off first and the crop sits where the loop says ([VideoClip.cropX]).
  */
-internal fun TextureView.cropTo(clipAspect: Float, loop: com.prism.music.data.canvas.VideoClip? = null, cropX: Float? = null) {
+internal fun TextureView.cropTo(clipAspect: Float, loop: com.prism.music.data.canvas.VideoClip? = null, cropX: Float? = null, stretch: Boolean = false) {
     if (width <= 0 || height <= 0 || clipAspect <= 0f) { setTransform(Matrix()); return }
-    val t = cropTransform(width.toFloat(), height.toFloat(), clipAspect, loop?.bars ?: com.prism.music.data.canvas.Bars.NONE, cropX ?: loop?.cropX ?: 0.5f)
+    val bars = loop?.bars ?: com.prism.music.data.canvas.Bars.NONE
+    val t = if (stretch) stretchTransform(width.toFloat(), height.toFloat(), bars)
+        else cropTransform(width.toFloat(), height.toFloat(), clipAspect, bars, cropX ?: loop?.cropX ?: 0.5f)
     val m = Matrix()
     m.setScale(t[0], t[1])
     m.postTranslate(t[2], t[3])
     setTransform(m)
+}
+
+/**
+ * I397 (#862): scale (x, y) and shift (x, y) that stretch the active picture inside [bars] to fill the whole view with
+ * nothing cut off. Without bars, this is the identity transform (a TextureView already stretches its frame to its bounds).
+ */
+internal fun stretchTransform(viewW: Float, viewH: Float, bars: com.prism.music.data.canvas.Bars): FloatArray {
+    val across = (1f - bars.left - bars.right).takeIf { it > 0.1f } ?: 1f
+    val down = (1f - bars.top - bars.bottom).takeIf { it > 0.1f } ?: 1f
+    val left = if (across == 1f) 0f else bars.left
+    val top = if (down == 1f) 0f else bars.top
+    val sx = 1f / across
+    val sy = 1f / down
+    return floatArrayOf(sx, sy, -left * sx * viewW, -top * sy * viewH)
 }
 
 /**
@@ -656,10 +580,15 @@ internal fun cropTransform(viewW: Float, viewH: Float, aspect: Float, bars: com.
     return floatArrayOf(frameW / viewW, frameH / viewH, -(left * frameW + spareX * cropX.coerceIn(0f, 1f)), -(top * frameH + spareY / 2f))
 }
 
+/** What each view's fade was last made for (height, share, inset): it's asked for on every update, made only on a change. */
+private val bottomFades = java.util.WeakHashMap<android.view.View, Triple<Int, Float, Float>>()
+
 /** Dissolve the bottom edge on the view's own node (a Compose mask can't reach video frames). */
 @RequiresApi(31)
 internal fun android.view.View.bottomFade(fraction: Float, inset: Float = 0f) {
-    if (fraction <= 0.001f || height <= 0) { setRenderEffect(null); return }
+    if (fraction <= 0.001f || height <= 0) { if (bottomFades.remove(this) != null) setRenderEffect(null); return }
+    val made = Triple(height, fraction, inset)
+    if (bottomFades.put(this, made) == made) return
     val h = height.toFloat()
     val gradient = LinearGradient(0f, h * (1f - inset - fraction), 0f, h * (1f - inset), android.graphics.Color.BLACK, android.graphics.Color.TRANSPARENT, Shader.TileMode.CLAMP)
     setRenderEffect(RenderEffect.createBlendModeEffect(RenderEffect.createOffsetEffect(0f, 0f), RenderEffect.createShaderEffect(gradient), BlendMode.DST_IN))

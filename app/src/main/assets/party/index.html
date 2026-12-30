@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#08070c" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f4f3f8" media="(prefers-color-scheme: light)">
+<meta name="referrer" content="no-referrer">
+<title>Prism</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="party.css">
+<script src="party.js" defer></script>
+</head>
+<body>
+<div id="backdrop" aria-hidden="true"></div>
+
+<main id="join" class="join" hidden>
+  <div class="card join-card">
+    <img src="icon.svg" alt="" class="logo" width="64" height="64">
+    <h1 data-word="title"></h1>
+    <form id="join-form" autocomplete="off">
+      <label for="name" data-word="name"></label>
+      <input id="name" type="text" maxlength="24" autocomplete="off" autocapitalize="words" spellcheck="false">
+      <div id="code-field">
+        <label for="code" data-word="code"></label>
+        <input id="code" type="text" inputmode="numeric" pattern="[0-9 ]*" maxlength="7" placeholder="000 000" autocomplete="off">
+      </div>
+      <button type="submit" class="primary" data-word="join"></button>
+    </form>
+    <p id="join-error" class="error" role="alert"></p>
+  </div>
+</main>
+
+<main id="app" class="app" hidden>
+  <header class="top">
+    <div class="brand"><img src="icon.svg" alt="" width="22" height="22"><span>Prism</span></div>
+    <div id="me" class="me"></div>
+    <button id="leave" class="ghost" type="button" data-word="leave"></button>
+  </header>
+
+  <section class="card now-card">
+    <img id="art" alt="" class="art" hidden>
+    <div class="meta">
+      <h2 class="label" data-word="now"></h2>
+      <div id="title" class="title"></div>
+      <div id="artist" class="artist"></div>
+      <div id="by" class="by"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2 class="label" data-word="title"></h2>
+    <form id="search-form" role="search">
+      <input id="q" type="search" maxlength="100" enterkeyhint="search" autocomplete="off">
+    </form>
+    <ul id="results" class="list" aria-live="polite"></ul>
+  </section>
+
+  <section id="mine-card" class="card" hidden>
+    <h2 class="label" data-word="mine"></h2>
+    <ul id="mine" class="list"></ul>
+  </section>
+
+  <section id="next-card" class="card" hidden>
+    <h2 class="label" data-word="next"></h2>
+    <ul id="next" class="list"></ul>
+  </section>
+</main>
+
+<div id="gone" class="note gone" role="status" data-word="gone" hidden></div>
+<div id="toast" class="note" role="status" hidden></div>
+<noscript>JavaScript is off in this browser. Turn it on to suggest songs.</noscript>
+</body>
+</html>

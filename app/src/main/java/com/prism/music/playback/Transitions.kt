@@ -140,19 +140,8 @@ object Transitions {
  * effects are [MixMoves]'.
  */
 object TransitionSound {
-    /**
-     * Whether a style whose sound IS its effects (bass swap, filter out, echo out) plays as made: on since B5 put
-     * [TransitionFx] in both of the queue's players ([MixEngine] arms them), as the editor's Listen has its own two.
-     * Off, such a style would play with the blend's volume law (the listener's curve) and no effects, in the queue and
-     * the editor alike. Automatic stays the listener's curve at the saved points.
-     */
-    const val EFFECTS_PLAY = true
-
     /** The moves that are nothing without their effects. */
     private val FX_MOVES = setOf(Move.BASS_SWAP, Move.FILTER_OUT, Move.ECHO_OUT)
-
-    /** Whether [style]'s own sound plays (false: it falls back to the blend's law until [EFFECTS_PLAY]). */
-    fun playsAsMade(style: TransitionStyle): Boolean = style.move == null || style.move !in FX_MOVES || EFFECTS_PLAY
 
     /**
      * The (incoming, outgoing) volumes [p] (0 … 1) of the way through a transition in [style]; [pivot]: the move's moment
@@ -162,7 +151,7 @@ object TransitionSound {
         style.curve?.let { return it.gains(p) }
         val move = style.move
         // As the players get them: within full scale together (#610, [MixMoves.fullScale]).
-        return if (move != null && playsAsMade(style)) MixMoves.fullScale(move, p, pivot, listener) else MixMoves.gains(Move.BLEND, p, curve = listener)
+        return if (move != null) MixMoves.fullScale(move, p, pivot, listener) else MixMoves.gains(Move.BLEND, p, curve = listener)
     }
 
     /** Where [style]'s move sits for [fit] ([MixMoves.scripts]' input): the pivot on the first song's beat when it has one. */
@@ -173,10 +162,10 @@ object TransitionSound {
         return MovePlace(move, fit.startMs, fit.inMs, fit.lengthMs.coerceAtLeast(1), 1f, beatMs, pivot)
     }
 
-    /** Each song's effects for [style] at [place] (the first song's, the second's); none for a curve, or with [EFFECTS_PLAY] off. */
+    /** Each song's effects for [style] at [place] (the first song's, the second's); none for a curve. */
     fun scripts(style: TransitionStyle, place: MovePlace): Pair<FxScript, FxScript> {
         val none = FxScript(emptyList())
-        if (style.move == null || !playsAsMade(style) || style.move !in FX_MOVES) return none to none
+        if (style.move == null || style.move !in FX_MOVES) return none to none
         return MixMoves.scripts(place)
     }
 }

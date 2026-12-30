@@ -5,7 +5,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -14,7 +13,6 @@ import androidx.compose.ui.Modifier
 import androidx.tv.material3.MaterialTheme
 import com.prism.music.AppContainer
 import com.prism.music.R
-import com.prism.music.playback.CarLyricsCard
 import com.prism.music.playback.sing.Separation
 import com.prism.music.playback.sing.SingPace
 import com.prism.music.playback.sing.words
@@ -151,9 +149,8 @@ fun TvSingPage(nav: TvNav) {
     // Made again at each seek, so one while paused still moves the lines; paused, it stands still.
     val jumps by c.player.jumps.collectAsState()
     val clock = androidx.compose.runtime.key(jumps) { rememberLyricClock(now.playing) }
-    val accent = rememberTvAccent(now.art)
     val lines = state.lines
-    val current by remember(lines) { derivedStateOf { CarLyricsCard.lineAt(lines, clock.value).coerceAtLeast(0) } }
+    val current = tvCurrentLine(lines, clock)
     val progress by c.sing.progress.collectAsState()
     val problem by c.sing.problem.collectAsState()
     val method by c.sing.method.collectAsState()
@@ -165,7 +162,7 @@ fun TvSingPage(nav: TvNav) {
     val status = tvSingStatus(engineMissing, progress[s.id], disk.complete, problem)
     val scheme = MaterialTheme.colorScheme
     TvLyricsPlace(
-        now, lines, current, clock, state.loading, state.unavailable, state.source?.label, accent, onPlayPause = { c.player.togglePlay() },
+        now, lines, current, clock, state.loading, state.unavailable, state.source?.label, onPlayPause = { c.player.togglePlay() },
         status = status,
         buttons = {
             // What Sing has for the song, honestly: the voice being taken out, the quick way standing in, or out.

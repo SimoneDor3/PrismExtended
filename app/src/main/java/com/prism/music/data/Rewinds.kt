@@ -41,6 +41,17 @@ class Rewinds(private val c: AppContainer) {
 
     fun isOpen(year: Int, now: Long = System.currentTimeMillis()) = RewindCalendar.isOpen(year, now, early = early)
 
+    private val prefs get() = c.app.getSharedPreferences("rewind", Context.MODE_PRIVATE)
+
+    /** The newest year whose story has been watched. */
+    val openedYear: Int get() = prefs.getInt(OPENED, 0)
+
+    fun opened(year: Int) {
+        if (year <= openedYear) return
+        prefs.edit().putInt(OPENED, year).apply()
+        com.prism.family.FamilyDoor.changed(c.app, com.prism.family.FamilyDoor.NEWS)
+    }
+
     /** Years with listening, newest first. */
     suspend fun years(): List<Int> = RewindCalendar.years(c.imports.replay().firstEvent(), System.currentTimeMillis())
 
@@ -55,6 +66,9 @@ class Rewinds(private val c: AppContainer) {
         if (store.load(last) != null) return
         val (from, to) = RewindCalendar.bounds(last)
         if (c.db.plays().count(from, to) == 0) return
+        // A year that won't be kept (imported history counts too) would be worked out again at every start for nothing;
+        // offline, it would be kept without its photos and lyric line for good.
+        if (!keeper.keeps(last, c.imports.replay()) || !c.network.isOnline()) return
         runCatching { snapshot(last) }.onFailure { Log.w(TAG, "couldn't freeze Rewind $last", it) }
     }
 
@@ -141,6 +155,8 @@ class Rewinds(private val c: AppContainer) {
     }
 
     companion object {
+        private const val OPENED = "opened_year"
+
         private const val TAG = "PrismRewind"
 
         /** How long the year under way's story waits at the open for its top artist's page (photo, typeface; I83). */
@@ -176,6 +192,7 @@ class RewindWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         val yearMs = runCatching { c.imports.replay().totalMs(from, to) }.getOrElse { c.db.plays().totalMs(from, to) }
         if (Rewinds.tells(year, c.settings.current.rewindNotification, prefs.getInt(TOLD, 0), yearMs)) {
             prefs.edit().putInt(TOLD, year).apply()
+            com.prism.family.FamilyDoor.changed(applicationContext, com.prism.family.FamilyDoor.NEWS)
             Notifications.post(
                 applicationContext, Notifications.REWIND, 4800 + year % 100, tr(R.string.your_rewind_is_ready_2, year),
                 tr(R.string.your_year_in_music_your_top), "prism://rewind/$year",

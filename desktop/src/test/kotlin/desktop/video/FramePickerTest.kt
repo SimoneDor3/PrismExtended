@@ -61,4 +61,20 @@ class FramePickerTest {
         assertEquals(0, c.timeMs())
         assertTrue(c.running)
     }
+
+    @Test
+    fun theNextLookIsWhenTheNextFrameIsDue() {
+        assertEquals(25L, FramePicker.waitMs(listOf(1_033, 1_066), 1_000))
+        // Due already, or late: straight away.
+        assertEquals(1L, FramePicker.waitMs(listOf(1_005), 1_000))
+        assertEquals(1L, FramePicker.waitMs(listOf(500), 1_000))
+        // Far ahead (the clock went back, or stands): a jump is still noticed soon.
+        assertEquals(FramePicker.MAX_WAIT_MS, FramePicker.waitMs(listOf(9_000), 1_000))
+        assertTrue(FramePicker.waitMs(emptyList(), 1_000) <= 10)
+        // The video is over and the song goes on: no hurry.
+        assertEquals(FramePicker.MAX_WAIT_MS, FramePicker.waitMs(emptyList(), 60_000, ended = true))
+        assertTrue(FramePicker.fast(listOf(1_000, 1_017)))
+        assertFalse(FramePicker.fast(listOf(1_000, 1_033)))
+        assertFalse(FramePicker.fast(listOf(1_000)))
+    }
 }

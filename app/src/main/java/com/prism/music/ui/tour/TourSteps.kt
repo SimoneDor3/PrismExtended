@@ -145,14 +145,8 @@ const val V1_8_9 = 71
 const val V1_8_9_5 = 72
 /** Prism 1.9.0 (build 73): Prism, everywhere (a Windows preview, playlists in your YouTube account, the car, TV and speakers). */
 const val V1_9_0 = 73
-
-    /**
-     * 1.8.8's headline card (`tour_188_mix_*`) is worded from what Mix ships (2026-11-22, in all languages). Its Show me
-     * opens Playback with the hole on the Crossfade row (now a pick with Automix; the row still carries
-     * [TourAnchor.CROSSFADE]); WhatsNewShowMeAppTest sees it on a device once the build is 1.8.8. `TourTest` fails if
-     * this is true at 1.8.8.
-     */
-    const val MIX_HEADLINE_PLACEHOLDER = false
+/** Prism 1.9.1 (build 74): together (in step on one Wi-Fi, a party by link, guests in a browser), and Offline mode. */
+const val V1_9_1 = 74
 
     /** The release each versionCode with cards is called by (the Guide's "Since 1.8.3"). */
     val versionNames: Map<Int, String> = mapOf(
@@ -160,7 +154,7 @@ const val V1_9_0 = 73
         V1_7_7 to "1.7.7", V1_7_8 to "1.7.8", V1_7_9 to "1.7.9", V1_7_9_2 to "1.7.9.2", V1_8_0 to "1.8.0", V1_8_1 to "1.8.1",
         V1_8_2 to "1.8.2", V1_8_3 to "1.8.3", V1_8_4 to "1.8.4", V1_8_5 to "1.8.5", V1_8_6 to "1.8.6", V1_8_7 to "1.8.7",
         V1_8_7_5 to "1.8.7.5", V1_8_7_6 to "1.8.7.6", V1_8_8 to "1.8.8", V1_8_8_5 to "1.8.8.5", V1_8_9 to "1.8.9", V1_8_9_5 to "1.8.9.5",
-        V1_9_0 to "1.9.0",
+        V1_9_0 to "1.9.0", V1_9_1 to "1.9.1",
     )
 
     /**
@@ -955,6 +949,35 @@ const val V1_9_0 = 73
         // has its two cards (two-card rule). Sync's point is point 3 of the card below (tour_190_everywhere_point_3).
         // 1.8.8, the first release under the two-card rule (plan-tour.md §3 C, D8): the headline, whose Show me uses the
         // coach, then "Also new"; four points each at most.
+        // 1.9.1 "Together": Listen together in step, a party by link and what plays on the other device (headline, Show me on
+        // Listen together's Party by link row), then the rest.
+        TourStep(
+            V1_9_1, PrismIcons.Groups, tr(R.string.tour_191_together_title),
+            tr(R.string.tour_191_together_about),
+            listOf(
+                tr(R.string.tour_191_together_point_1, tr(R.string.listen_together)),
+                tr(R.string.tour_191_together_point_2),
+                tr(R.string.tour_191_together_point_3, tr(R.string.party_link_title)),
+                tr(R.string.tour_191_together_point_4, tr(R.string.device_sync)),
+            ),
+            listOf(PrismIcons.Link, PrismIcons.Sync),
+            showMe = Routes.TOGETHER,
+            topic = TourTopic.DEVICES,
+            coach = ShowMeCoach(TourAnchor.PARTY_LINK, tr(R.string.tour_191_together_coach, tr(R.string.party_link_title))),
+        ),
+        TourStep(
+            V1_9_1, PrismIcons.Check, tr(R.string.also_new),
+            tr(R.string.tour_189_also_about),
+            listOf(
+                tr(R.string.tour_191_also_offline, tr(R.string.offline_mode)),
+                tr(R.string.tour_191_also_quality, tr(R.string.download_quality)),
+                tr(R.string.tour_191_also_dial, tr(R.string.add_to_speed_dial)),
+                tr(R.string.tour_191_also_data),
+            ),
+            listOf(PrismIcons.CloudOff, PrismIcons.Pin),
+            support = true,
+            topic = TourTopic.PLAYING,
+        ),
         // 1.9.0 "Prism, everywhere": the Windows preview and playlists in the account (headline, Show me on the mirror's
         // switch in Accounts & sharing), then the previews and the rest.
         TourStep(

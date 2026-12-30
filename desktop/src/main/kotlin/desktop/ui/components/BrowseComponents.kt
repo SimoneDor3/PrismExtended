@@ -37,7 +37,16 @@ import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalFontFamilyResolver
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -55,6 +64,18 @@ import com.prism.music.data.model.SongItem
 import com.prism.music.data.model.formatDuration
 import desktop.ui.state.Route
 import desktop.ui.theme.PrismDesktopTheme
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+
+/**
+ * A page's load as a Result. A load that was stopped (the next one has started) throws instead: its failure must not
+ * be written over the newer answer (a blocking request only notices the stop once it ends).
+ */
+internal suspend fun <T> loadResult(load: suspend () -> T): Result<T> {
+    val result = runCatching { load() }
+    currentCoroutineContext().ensureActive()
+    return result
+}
 
 @Composable
 fun ScreenLoadingState(
@@ -242,6 +263,9 @@ fun SecondaryActionButton(
             text = label,
             style = MaterialTheme.typography.labelLarge,
             color = colors.material.onSurface,
+            // A button's name stays whole: in a narrow page the buttons go to another line (the page's header), never a word broken in two.
+            maxLines = 1,
+            softWrap = false,
         )
     }
 }
@@ -457,6 +481,21 @@ fun MoodTile(
     }
 }
 
+private val numberWidths = HashMap<List<Any>, Dp>()
+
+/** The width of [digits] digits in [style]: measured once for each style, size and scaling, then kept. */
+internal fun trackNumberWidth(
+    digits: Int, style: TextStyle, density: Density, resolver: FontFamily.Resolver, direction: LayoutDirection,
+): Dp = synchronized(numberWidths) {
+    if (numberWidths.size > 48) numberWidths.clear()
+    numberWidths.getOrPut(listOf(digits, style, density, resolver)) {
+        with(density) { TextMeasurer(resolver, density, direction).measure("0".repeat(digits), style).size.width.toDp() }
+    }
+}
+
+/** The digits the row numbers of a list need: the longest number in it ([listSize] rows), or this row's own when the size isn't known. */
+internal fun trackNumberDigits(index: Int, listSize: Int): Int = maxOf(index + 1, listSize).toString().length
+
 @Composable
 fun TrackRow(
     index: Int,
@@ -477,6 +516,8 @@ fun TrackRow(
      * phone's LocalPageColor): its title takes it. Null draws the row as it is.
      */
     playingMark: Color? = null,
+    /** How many rows the list has, so every row's number column is as wide as the longest number needs (titles stay in one column). */
+    listSize: Int = 0,
 ) {
     val colors = PrismDesktopTheme.colors
     val shapes = PrismDesktopTheme.shapes
@@ -509,12 +550,21 @@ fun TrackRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (showIndex) {
+            val numberStyle = MaterialTheme.typography.labelMedium
+            val digits = trackNumberDigits(index, listSize)
+            // 24 dp holds two digits (lists under 100 are as they were, and nothing is measured); more digits widen the column,
+            // on one line, by a width worked out once for all the rows of that many digits.
+            val numberWidth = if (digits <= 2) 24.dp else trackNumberWidth(
+                digits, numberStyle, LocalDensity.current, LocalFontFamilyResolver.current, LocalLayoutDirection.current,
+            )
             Text(
                 text = "${index + 1}",
-                style = MaterialTheme.typography.labelMedium,
+                style = numberStyle,
                 color = colors.material.onSurfaceVariant,
                 textAlign = TextAlign.End,
-                modifier = Modifier.width(24.dp),
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.width(maxOf(24.dp, numberWidth)).testTag("track_row_number"),
             )
         }
         if (showCover) {

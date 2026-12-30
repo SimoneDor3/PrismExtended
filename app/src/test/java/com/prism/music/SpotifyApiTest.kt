@@ -3,6 +3,12 @@ package com.prism.music
 import android.content.Context
 import com.prism.music.data.Backup
 import com.prism.music.data.BackupPart
+import com.prism.music.data.spotify.ApiLibrary
+import com.prism.music.data.spotify.SessionFetch
+import com.prism.music.data.spotify.SessionFetcher
+import com.prism.music.data.spotify.SessionToken
+import com.prism.music.data.spotify.SessionTokens
+import com.prism.music.data.spotify.TokenBox
 import com.prism.music.data.spotify.SpotifyApi
 import com.prism.music.data.spotify.SpotifyError
 import com.prism.music.data.spotify.SpotifyFeature
@@ -147,6 +153,62 @@ class SpotifyApiTest {
         net.routes["https://api.spotify.com/v1/me/tracks"] = { 200 to SpotifyFixtures.page(emptyList()) }
         api.next("https://api.spotify.com/v1/me/tracks?offset=50&limit=50")
         assertEquals("50", net.requests.last().url.queryParameter("offset"))
+    }
+
+    @Test fun beingOfflineIsNotSpotifyNotAnsweringAndAPauseEndsByItself() {
+        val guard = SpotifyGuard(prefs, SpotifyFeature.PLAYLISTS, now = { clock })
+        val live = com.prism.music.data.imports.LiveGuard(prefs, "offline-test", now = { clock })
+        repeat(SpotifyGuard.LIMIT) {
+            assertFalse(guard.failed(java.net.UnknownHostException("x")))
+            assertFalse(live.failed(java.net.SocketTimeoutException("x")))
+        }
+        assertEquals(SpotifyGuard.State.OK, guard.state.value)
+        assertEquals(com.prism.music.data.imports.LiveGuard.State.OK, live.state.value)
+        repeat(SpotifyGuard.LIMIT) { guard.failed(SpotifyError.Unavailable(500, "x")) }
+        repeat(com.prism.music.data.imports.LiveGuard.LIMIT) { live.failed(RuntimeException("x")) }
+        assertEquals(SpotifyGuard.State.PAUSED, guard.state.value)
+        assertEquals(com.prism.music.data.imports.LiveGuard.State.PAUSED, live.state.value)
+        clock += SpotifyGuard.DAY_MS + 1
+        assertEquals(SpotifyGuard.State.OK, guard.state.value)
+        assertEquals(com.prism.music.data.imports.LiveGuard.State.OK, live.state.value)
+    }
+
+    @Test fun disconnectingWhileATokenIsRenewedKeepsNothing() = runBlocking {
+        connect(expiresAt = clock - 1)
+        net.routes["https://accounts.spotify.com/api/token"] = { auth.edit().clear().commit(); 200 to SpotifyFixtures.tokens("acc-2", "ref-2") }
+        try { api.get("/me"); fail() } catch (_: SpotifyError.NotConnected) {}
+        assertNull(store.tokens())
+    }
+
+    @Test fun disconnectingWhileASessionTokenIsFetchedKeepsNothing() = runBlocking {
+        store.saveSession(SessionToken("sess", 0))
+        val tokens = SessionTokens(store, SessionFetcher { auth.edit().clear().commit(); SessionFetch.Got(SessionToken("new", clock + 3_600_000)) }, now = { clock })
+        try { tokens.token(); fail() } catch (_: SpotifyError.NotConnected) {}
+        assertFalse(store.sessionOn)
+    }
+
+    @Test fun tokensThatCantBeOpenedAskForANewSignIn() = runBlocking {
+        connect()
+        val lost = SpotifyStore(auth, prefs, object : TokenBox {
+            override fun seal(plain: String) = plain
+            override fun open(sealed: String): String? = null
+        })
+        try { SpotifyApi(net.client, lost, now = { clock }, pause = {}).get("/me"); fail() } catch (_: SpotifyError.Revoked) {}
+        assertTrue(lost.revoked)
+    }
+
+    @Test fun aNewTokenRefusedToo() = runBlocking {
+        connect()
+        net.routes["https://accounts.spotify.com/api/token"] = { 200 to SpotifyFixtures.tokens("acc-2", "ref-2") }
+        net.routes["https://api.spotify.com/v1/me"] = { 401 to "" }
+        try { api.get("/me"); fail() } catch (_: SpotifyError.Revoked) {}
+        assertTrue(store.revoked)
+    }
+
+    @Test fun aPlaylistCheckPassesARateLimitOn() = runBlocking {
+        connect()
+        net.routes["https://api.spotify.com/v1/playlists/p1"] = { 429 to "" }
+        try { ApiLibrary(api).playlistSnapshot("p1"); fail() } catch (_: SpotifyError.RateLimited) {}
     }
 
     @Test fun theKillSwitchPausesAFeatureForADay() {

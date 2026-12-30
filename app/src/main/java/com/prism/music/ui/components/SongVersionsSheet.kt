@@ -59,14 +59,7 @@ fun SongVersionsSheet(song: Song, onDismiss: () -> Unit) {
         value = withContext(Dispatchers.IO) {
             runCatching {
                 val query = "${song.title} ${song.primaryArtist}".trim()
-                coroutineScope {
-                    val songs = async { runCatching { c.ytm.search(query, SearchFilter.SONGS).items }.getOrDefault(emptyList()) }
-                    val videos = async { runCatching { c.ytm.search(query, SearchFilter.VIDEOS).items }.getOrDefault(emptyList()) }
-                    val all = (songs.await() + videos.await()).filterIsInstance<SongItem>().map { it.song }
-                    // Neither search answered (offline, or refused): shown as "couldn't look".
-                    if (all.isEmpty()) throw java.io.IOException()
-                    SongVersions.candidates(song, all)
-                }
+                SongVersions.candidates(song, searchBoth(c.ytm, query))
             }
         }
     }
@@ -94,13 +87,7 @@ fun SongVersionsSheet(song: Song, onDismiss: () -> Unit) {
         value = null
         value = withContext(Dispatchers.IO) {
             runCatching {
-                coroutineScope {
-                    val songs = async { runCatching { c.ytm.search(words, SearchFilter.SONGS).items }.getOrDefault(emptyList()) }
-                    val videos = async { runCatching { c.ytm.search(words, SearchFilter.VIDEOS).items }.getOrDefault(emptyList()) }
-                    val all = (songs.await() + videos.await()).filterIsInstance<SongItem>().map { it.song }
-                    if (all.isEmpty()) throw java.io.IOException()
-                    SongVersions.searched(song, all)
-                }
+                SongVersions.searched(song, searchBoth(c.ytm, words))
             }
         }
     }
@@ -143,6 +130,9 @@ fun SongVersionsSheet(song: Song, onDismiss: () -> Unit) {
             }
             val r = found
             val listed = r?.getOrNull()?.let { SongVersions.matching(it, query) }
+            if (r != null) unlistedPick(picks[song.id]?.song, r.getOrNull().orEmpty() + searched?.getOrNull().orEmpty())?.let { v ->
+                VersionRow(v, null, true, Modifier.testTag("version:${v.id}")) {}
+            }
             when {
                 r == null -> PrismSpinner(Modifier.padding(22.dp).size(22.dp), stroke = 2.dp)
                 r.isFailure -> if (!filtering) Quiet(tr(R.string.couldn_t_look_for_other_versions))
@@ -181,6 +171,16 @@ fun SongVersionsSheet(song: Song, onDismiss: () -> Unit) {
     }
 }
 
+/** YouTube's songs and then its videos for [query]; throws when neither search answered (offline, or refused). */
+private suspend fun searchBoth(ytm: com.prism.music.data.innertube.YouTubeMusic, query: String): List<Song> = coroutineScope {
+    val songs = async { runCatching { ytm.search(query, SearchFilter.SONGS).items }.getOrDefault(emptyList()) }
+    val videos = async { runCatching { ytm.search(query, SearchFilter.VIDEOS).items }.getOrDefault(emptyList()) }
+    (songs.await() + videos.await()).filterIsInstance<SongItem>().map { it.song }.ifEmpty { throw java.io.IOException() }
+}
+
+/** The picked YouTube version that none of [listed] holds (found through a search since gone): it gets its own row. */
+internal fun unlistedPick(pick: Song?, listed: List<Song>): Song? = pick?.takeIf { p -> !p.isLocal && listed.none { it.id == p.id } }
+
 /** Test tags of the versions sheet's filter field and its "Search YouTube" row (#393). */
 internal const val VERSIONS_FILTER = "versions:filter"
 internal const val VERSIONS_SEARCH = "versions:search"
@@ -199,11 +199,13 @@ private fun fileLabel(f: Song): String = listOf(tr(R.string.your_file), versionL
 @Composable
 private fun PhoneFilePicker(files: List<Song>, onPick: (Song?) -> Unit) {
     var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
-    val shown = remember(files, query) {
+    // Prepared once for the list, not again for every letter typed.
+    val hays = remember(files) { files.map { f -> f to com.prism.music.data.LibrarySearch.norm("${f.title} ${f.artistText} ${f.album?.title.orEmpty()}") } }
+    val shown = remember(hays, query) {
         if (query.isBlank()) files.take(300)
         else {
             val words = com.prism.music.data.LibrarySearch.norm(query).split(' ').filter { it.isNotBlank() }
-            files.filter { f -> com.prism.music.data.LibrarySearch.norm("${f.title} ${f.artistText} ${f.album?.title.orEmpty()}").let { hay -> words.all { it in hay } } }.take(300)
+            hays.asSequence().filter { (_, hay) -> words.all { it in hay } }.map { it.first }.take(300).toList()
         }
     }
     PrismSheet({ onPick(null) }) { _ ->

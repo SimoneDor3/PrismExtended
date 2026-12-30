@@ -56,6 +56,54 @@ class CoverCacheCapTest {
         }
     }
 
+    /** The picture cache's most, in MB, on a device with a 256 MB memory class and [memGb] of memory. */
+    private fun ceiling(memGb: Double, memoryClass: Int = 256, lowRam: Boolean = false, tv: Boolean = false): Double {
+        val context = RuntimeEnvironment.getApplication()
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        shadowOf(am).setMemoryClass(memoryClass)
+        shadowOf(am).setIsLowRamDevice(lowRam)
+        shadowOf(am).setMemoryInfo(ActivityManager.MemoryInfo().apply { totalMem = (memGb * 1e9).toLong() })
+        if (tv) shadowOf(context.getSystemService(android.app.UiModeManager::class.java))
+            .setCurrentModeType(android.content.res.Configuration.UI_MODE_TYPE_TELEVISION)
+        val loader = PrismApp().newImageLoader(context)
+        try {
+            return loader.memoryCache!!.maxSize / (1024.0 * 1024)
+        } finally {
+            loader.shutdown()
+        }
+    }
+
+    /** C23 (1.9.1): the A16 calls itself a 256 MB class like phones with 12 GB, and kept 30 MB of closed pages' covers. */
+    @Test
+    @Config(qualifiers = "w384dp-h832dp")
+    fun aPhoneWithLittleMemoryKeepsSixteenMegabytes() {
+        assertEquals("Galaxy A16 (3.6 GB)", 16.0, ceiling(3.618), 0.01)
+        assertEquals("a 4 GB phone", 16.0, ceiling(4.29), 0.01)
+        assertEquals("one that says it's low on memory", 16.0, ceiling(6.0, lowRam = true), 0.01)
+    }
+
+    /** Three full-width covers of a 1080-pixel phone fit, so going back a page or two never waits for one. */
+    @Test
+    fun theSmallPhonesCeilingHoldsThreeFullWidthCovers() {
+        assertTrue(IMAGE_MEMORY_CACHE_SMALL_PHONE >= 3L * 1080 * 1080 * 4)
+    }
+
+    @Test
+    @Config(qualifiers = "w384dp-h832dp")
+    fun otherPhonesKeepTheirShare() {
+        assertEquals("6 GB", 30.72, ceiling(5.8), 0.01)
+        assertEquals("12 GB", 30.72, ceiling(11.6), 0.01)
+        assertEquals("a small phone whose share is less already", 15.36, ceiling(2.9, memoryClass = 128), 0.01)
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h1280dp")
+    fun aTabletKeepsItsShare() = assertEquals(30.72, ceiling(3.618), 0.01)
+
+    @Test
+    @Config(qualifiers = "w384dp-h832dp")
+    fun aTvKeepsItsShare() = assertEquals(30.72, ceiling(1.9, tv = true), 0.01)
+
     @Test
     fun imageLoaderMemoryCacheScalesWithLowerMemoryClass() {
         val context = RuntimeEnvironment.getApplication()

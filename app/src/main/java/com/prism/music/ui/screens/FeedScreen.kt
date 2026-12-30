@@ -156,16 +156,19 @@ class FeedModel(app: Application) : AndroidViewModel(app) {
         fetching = true
         viewModelScope.launch {
             val seen = _cards.value.map { FeedPicks.key(it.song) }.toSet()
-            val got = runCatching { songs.more(seen) }.getOrDefault(emptyList())
+            // #878: the first card shows as soon as one source has it; the rest fill in behind.
+            val got = runCatching { songs.more(seen, first = { s -> viewModelScope.launch { add(listOf(s)) } }) }.getOrDefault(emptyList())
             fetching = false
-            if (got.isNotEmpty()) {
-                _cards.update { it + got.map { s -> Card(s) } }
-                _loading.value = Loading.READY
-                show(current)
-            } else if (_cards.value.isEmpty()) {
+            if (got.isNotEmpty()) add(got) else if (_cards.value.isEmpty()) {
                 _loading.value = if (c.network.isOnline()) Loading.EMPTY else Loading.OFFLINE
             }
         }
+    }
+
+    private fun add(more: List<Song>) {
+        _cards.update { it + more.map { s -> Card(s) } }
+        _loading.value = Loading.READY
+        show(current)
     }
 
     /** Works out where the card on screen and the next two start (the heat curve and lyrics: a moment each). */
@@ -245,20 +248,25 @@ fun FeedScreen() {
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTag("feed")) {
         when {
-            cards.isNotEmpty() -> FeedPager(cards.size, key = { cards[it].song.id }, onSettled = model::show) { page ->
-                val card = cards[page]
-                FeedCardView(
-                    card.song, paused = paused, failed = card.song.id in failed, liked = card.song.id in liked, plain = plain,
-                    onTap = model::togglePause,
-                    onLike = { model.like(card.song) },
-                    onAdd = { picking = card.song },
-                    onNotForMe = { model.notForMe(card.song) },
-                    onWhole = { model.playWhole(card.song); nav.back() },
-                )
+            cards.isNotEmpty() -> {
+                // #878: one list for the pager's count, keys and cards. Reading [cards] inside the lambdas gives the new,
+                // shorter list after "Not for me" while the pager still has the old count.
+                val shown = cards
+                FeedPager(shown.size, key = { shown.getOrNull(it)?.song?.id ?: it }, onSettled = model::show) { page ->
+                    val card = shown.getOrNull(page) ?: return@FeedPager
+                    FeedCardView(
+                        card.song, paused = paused, failed = card.song.id in failed, liked = card.song.id in liked, plain = plain,
+                        onTap = model::togglePause,
+                        onLike = { model.like(card.song) },
+                        onAdd = { picking = card.song },
+                        onNotForMe = { model.notForMe(card.song) },
+                        onWhole = { model.playWhole(card.song); nav.leave() },
+                    )
+                }
             }
             loading == FeedModel.Loading.LOADING -> LoadingState(Modifier.align(Alignment.Center))
             else -> Text(
-                if (loading == FeedModel.Loading.OFFLINE) tr(R.string.you_re_offline_check_your_connection) else tr(R.string.feed_empty),
+                if (loading == FeedModel.Loading.OFFLINE) c.network.offlineMessage() else tr(R.string.feed_empty),
                 Modifier.align(Alignment.Center).padding(32.dp),
                 style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

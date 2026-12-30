@@ -43,7 +43,6 @@ import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
@@ -144,7 +143,7 @@ fun CoverMakerSheet(key: String, title: String, onDismiss: () -> Unit) {
     var design by remember { mutableStateOf(CoverDesign(title)) }
     var picking by remember { mutableStateOf<Int?>(null) }
     val measurer = rememberTextMeasurer()
-    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss) {
+    com.prism.music.ui.components.PrismSheet(onDismiss = onDismiss) { _ ->
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 28.dp)) {
             Text(tr(R.string.make_a_cover), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp))
             Box(Modifier.fillMaxWidth().padding(vertical = 14.dp), contentAlignment = Alignment.Center) {

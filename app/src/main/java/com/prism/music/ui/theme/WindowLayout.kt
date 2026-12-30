@@ -43,9 +43,10 @@ data class WindowLayout(
     /**
      * A small window the player's normal column doesn't fit: a Razr's 400 × 400 dp cover screen, an app made smaller to
      * clear the cameras, a short cover screen (I291, #809). Not about orientation: 1.8.9.5's [shortLandscape] leaves
-     * these upright near-square screens alone.
+     * these upright near-square screens alone. Up to 490 dp tall (1.9.1, #809 again): that Razr's whole cover screen,
+     * 1056 × 1066 px with a navigation bar, is a little over the 420 dp this was, and got the phone's column.
      */
-    val compact: Boolean get() = heightDp < 420 && widthDp < 480
+    val compact: Boolean get() = heightDp < 490 && widthDp < 480
 
     /** [compact] and so short that the optional lines (the current lyric, the lyrics' buttons) go too. */
     val compactTight: Boolean get() = compact && heightDp < 340

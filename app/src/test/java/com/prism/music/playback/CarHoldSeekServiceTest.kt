@@ -207,59 +207,83 @@ class CarHoldSeekServiceTest {
         assertEquals("nolength", s.player.currentMediaItem?.mediaId)
     }
 
-    @Test fun twoCarNextsCloseTogetherTheSecondSeeks() {
+    @Test fun oneCarPressSkipsOnceAfter600Ms() {
         switch(on = true)
         val s = started()
-        assertEquals("the first goes ahead (a skip)", SessionResult.RESULT_SUCCESS, carCommand(s, Player.COMMAND_SEEK_TO_NEXT))
-        later(300)
-        assertEquals("the second, 300 ms on, is taken over", SessionResult.RESULT_INFO_SKIPPED, carCommand(s, Player.COMMAND_SEEK_TO_NEXT))
-        assertEquals(40_000L, s.player.currentPosition)
-        assertEquals("hold1", s.player.currentMediaItem?.mediaId)
-        later(300)
-        assertEquals(SessionResult.RESULT_INFO_SKIPPED, carCommand(s, Player.COMMAND_SEEK_TO_NEXT))
-        assertEquals(50_000L, s.player.currentPosition)
+        assertEquals("first press is held back to check for hold", SessionResult.RESULT_INFO_SKIPPED, carCommand(s, Player.COMMAND_SEEK_TO_NEXT))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(500))
+        assertEquals("not yet skipped at 500 ms", "hold1", s.player.currentMediaItem?.mediaId)
+        assertEquals(30_000L, s.player.currentPosition)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100))
+        assertEquals("plain skip after 600 ms", "hold2", s.player.currentMediaItem?.mediaId)
         assertFalse("never started", s.player.playWhenReady)
-        // Let go, then a press 600 ms later: a skip again.
-        later(600)
-        assertEquals(SessionResult.RESULT_SUCCESS, carCommand(s, Player.COMMAND_SEEK_TO_NEXT))
-        assertEquals(50_000L, s.player.currentPosition)
+        // No extra skip after more time passes.
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1_000))
+        assertEquals("hold2", s.player.currentMediaItem?.mediaId)
+    }
+
+    @Test fun twoCarNexts500MsApartSeekOnceAndNeverSkip() {
+        switch(on = true)
+        val s = started()
+        assertEquals(SessionResult.RESULT_INFO_SKIPPED, carCommand(s, Player.COMMAND_SEEK_TO_NEXT))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(500))
+        assertEquals("still on hold1 before second press", "hold1", s.player.currentMediaItem?.mediaId)
+        assertEquals(SessionResult.RESULT_INFO_SKIPPED, carCommand(s, Player.COMMAND_SEEK_TO_NEXT))
+        assertEquals("seeked +10 s", 40_000L, s.player.currentPosition)
+        assertEquals("never skipped", "hold1", s.player.currentMediaItem?.mediaId)
+        assertFalse("never started", s.player.playWhenReady)
+        // Waiting past 600 ms after the hold does not trigger a delayed skip.
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1_000))
+        assertEquals("hold1", s.player.currentMediaItem?.mediaId)
+        assertEquals(40_000L, s.player.currentPosition)
+        // A third press starts over: waits 600 ms, then skips once if alone.
+        assertEquals(SessionResult.RESULT_INFO_SKIPPED, carCommand(s, Player.COMMAND_SEEK_TO_NEXT))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(300))
+        assertEquals("hold1", s.player.currentMediaItem?.mediaId)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(300))
+        assertEquals("hold2", s.player.currentMediaItem?.mediaId)
     }
 
     @Test fun carNextsFarApartOrSwitchOffSkip() {
         val s = started()
-        // Off: two nexts 300 ms apart both go ahead.
+        // Off: immediate skip (RESULT_SUCCESS, no wait).
         assertEquals(SessionResult.RESULT_SUCCESS, carCommand(s, Player.COMMAND_SEEK_TO_NEXT))
-        later(300)
+        later(500)
         assertEquals(SessionResult.RESULT_SUCCESS, carCommand(s, Player.COMMAND_SEEK_TO_NEXT))
         assertEquals(30_000L, s.player.currentPosition)
-        // On: 600 ms apart, both go ahead.
+        // On: 700 ms apart, each skips after its 600 ms wait.
         switch(on = true)
         later(1_000)
-        assertEquals(SessionResult.RESULT_SUCCESS, carCommand(s, Player.COMMAND_SEEK_TO_NEXT))
-        later(600)
-        assertEquals(SessionResult.RESULT_SUCCESS, carCommand(s, Player.COMMAND_SEEK_TO_NEXT))
-        assertEquals(30_000L, s.player.currentPosition)
-        // Not a car (another app's next): never taken over.
+        assertEquals(SessionResult.RESULT_INFO_SKIPPED, carCommand(s, Player.COMMAND_SEEK_TO_NEXT))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(700))
+        assertEquals("hold2", s.player.currentMediaItem?.mediaId)
+        assertEquals(SessionResult.RESULT_INFO_SKIPPED, carCommand(s, Player.COMMAND_SEEK_TO_NEXT))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(700))
+        assertEquals("hold3", s.player.currentMediaItem?.mediaId)
+        // Not a car (another app's next): immediate skip, never held back.
         val widget = MediaSession.ControllerInfo.createTestOnlyControllerInfo("com.example.widget", 3, 3, 0, 0, false, Bundle.EMPTY, true)
         assertEquals(SessionResult.RESULT_SUCCESS, carCommand(s, Player.COMMAND_SEEK_TO_NEXT, widget))
         later(100)
         assertEquals(SessionResult.RESULT_SUCCESS, carCommand(s, Player.COMMAND_SEEK_TO_NEXT, widget))
-        assertEquals(30_000L, s.player.currentPosition)
     }
 
     @Test fun aCarsHeldPreviousSeeksBackNeverBelowTheStart() {
         switch(on = true)
         val s = started(positionMs = 15_000)
-        assertEquals(SessionResult.RESULT_SUCCESS, carCommand(s, Player.COMMAND_SEEK_TO_PREVIOUS))
-        later(250)
+        assertEquals(SessionResult.RESULT_INFO_SKIPPED, carCommand(s, Player.COMMAND_SEEK_TO_PREVIOUS))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(500))
         assertEquals(SessionResult.RESULT_INFO_SKIPPED, carCommand(s, Player.COMMAND_SEEK_TO_PREVIOUS))
         assertEquals(5_000L, s.player.currentPosition)
-        later(250)
+        assertEquals("hold1", s.player.currentMediaItem?.mediaId)
+        // Another hold (two presses 500 ms apart) seeks to 0 without skipping.
+        assertEquals(SessionResult.RESULT_INFO_SKIPPED, carCommand(s, Player.COMMAND_SEEK_TO_PREVIOUS))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(500))
         assertEquals(SessionResult.RESULT_INFO_SKIPPED, carCommand(s, Player.COMMAND_SEEK_TO_PREVIOUS))
         assertEquals(0L, s.player.currentPosition)
         assertEquals("hold1", s.player.currentMediaItem?.mediaId)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1_000))
+        assertEquals("hold1", s.player.currentMediaItem?.mediaId)
         // Other commands from the car are left alone.
-        later(100)
         assertEquals(SessionResult.RESULT_SUCCESS, carCommand(s, Player.COMMAND_PLAY_PAUSE))
     }
 }

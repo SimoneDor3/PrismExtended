@@ -88,9 +88,12 @@ class TransitionStore(
     /** After a restore: the transitions waiting in [file] ([PENDING]) put in place of these, once. Nothing to do otherwise. */
     suspend fun readPending(file: File) {
         if (!file.isFile) return
-        runCatching { writes.withLock { dao.replaceAll(InnerTube.json.decodeFromString(TransitionsFile.serializer(), file.readText()).rows) } }
-            .onFailure { android.util.Log.w("PrismTransitions", "the restored transitions didn't read", it) }
-        file.delete()
+        val rows = runCatching { InnerTube.json.decodeFromString(TransitionsFile.serializer(), file.readText()).rows }
+            .onFailure { android.util.Log.w("PrismTransitions", "the restored transitions didn't read", it) }.getOrNull()
+        // Not written (a full phone): kept, and tried again at the next start.
+        val done = rows == null || runCatching { writes.withLock { dao.replaceAll(rows) } }
+            .onFailure { android.util.Log.w("PrismTransitions", "the restored transitions weren't written", it) }.isSuccess
+        if (done) file.delete()
     }
 
     /** [from] ran into [to] by its saved transition: it is in use (the yearly prune leaves it). */

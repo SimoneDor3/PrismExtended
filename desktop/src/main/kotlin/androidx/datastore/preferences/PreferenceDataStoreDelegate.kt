@@ -2,6 +2,7 @@ package androidx.datastore.preferences
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
@@ -28,8 +29,11 @@ import kotlin.properties.ReadOnlyProperty
  * this file. The desktop keeps it sealed with Windows' protection (desktop.signin.SignInStore, `sign-in.bin`) and puts it
  * into the settings at start, where it is held in memory only ([MemoryKeysStore]).
  */
-fun preferencesDataStore(name: String): ReadOnlyProperty<Context, DataStore<Preferences>> =
-    ReadOnlyProperty { context, _ -> DesktopDataStores.forFile(DesktopDataStores.fileOf(context.dataDir, name)) }
+fun preferencesDataStore(
+    name: String,
+    corruptionHandler: ReplaceFileCorruptionHandler<Preferences>? = null,
+): ReadOnlyProperty<Context, DataStore<Preferences>> =
+    ReadOnlyProperty { context, _ -> DesktopDataStores.forFile(DesktopDataStores.fileOf(context.dataDir, name), corruptionHandler) }
 
 /** The settings that are held in memory only, never in the store's file. */
 object SecretKeys {
@@ -48,9 +52,9 @@ object DesktopDataStores {
     fun fileOf(dataDir: File, name: String): File = File(File(dataDir, "datastore"), "$name.preferences_pb")
 
     /** The one store for [file] in this process. */
-    fun forFile(file: File): DataStore<Preferences> = open.getOrPut(file.canonicalPath) {
+    fun forFile(file: File, corruptionHandler: ReplaceFileCorruptionHandler<Preferences>? = null): DataStore<Preferences> = open.getOrPut(file.canonicalPath) {
         file.parentFile?.mkdirs()
-        MemoryKeysStore(PreferenceDataStoreFactory.create(scope = scope) { file.canonicalFile }, SecretKeys.NAMES)
+        MemoryKeysStore(PreferenceDataStoreFactory.create(corruptionHandler, scope = scope) { file.canonicalFile }, SecretKeys.NAMES)
     }
 }
 

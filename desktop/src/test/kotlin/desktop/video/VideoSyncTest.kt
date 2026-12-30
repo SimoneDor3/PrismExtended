@@ -1,5 +1,8 @@
 package desktop.video
 
+import desktop.player.RangeServer
+import com.prism.music.data.stream.StreamResolver
+import org.junit.Assert.fail
 import com.prism.music.playback.VideoSync
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -50,5 +53,20 @@ class VideoSyncTest {
         assertNull(sync.lagMs("song", "video"))
         assertTrue("${sync.last}", sync.last!!.contains("no resolver"))
         assertTrue(File(dir, "video_sync.json").let { !it.exists() || !it.readText().contains("x:song") })
+    }
+
+    @Test
+    fun aRefusedSoundIsAFailureNotAMismatch() {
+        val dir = File(System.getProperty("prism.data") ?: "build/test-data", "video-sync-${System.nanoTime()}").apply { mkdirs() }
+        val sync = DesktopVideoSync(OkHttpClient(), { null }, File(dir, "video_sync.json"), CoroutineScope(SupervisorJob() + Dispatchers.Default))
+        RangeServer(mapOf("v" to TestMedia.mp4)).use { server ->
+            server.answer = { _, _, _ -> 403 }
+            try {
+                sync.fingerprint(StreamResolver.AnalysisStream(server.url("v", 1), TestMedia.mp4.length(), 10), 10, "song")
+                fail("measured a refused sound")
+            } catch (e: java.io.IOException) {
+                assertTrue("${e.message}", e.message!!.contains("403"))
+            }
+        }
     }
 }

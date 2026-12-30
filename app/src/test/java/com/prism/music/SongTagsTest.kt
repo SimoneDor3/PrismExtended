@@ -144,4 +144,24 @@ class SongTagsTest {
         assertEquals(setOf("Alpha", "Bravo"), read.tags.single().songs.map { it.song.title }.toSet())
         assertNull("not a database", TagStore.readFrom(File(dir, "nothing.db").apply { writeText("old history") }))
     }
+
+    /** 1.9.1: tags that couldn't be written (a full phone) wait for the next start; a file that doesn't read goes. */
+    @Test fun restoredTagsThatWerentWrittenAreKept() = runBlocking {
+        store.add("gym", listOf(a))
+        val pending = File(dir, TagStore.PENDING).apply { writeText(store.exportJson(store.export())) }
+        val broken = Room.inMemoryDatabaseBuilder(context, PrismDatabase::class.java).allowMainThreadQueries().build()
+        try {
+            broken.openHelper.writableDatabase.execSQL("CREATE TRIGGER full BEFORE INSERT ON song_tags BEGIN SELECT RAISE(ABORT, 'full'); END")
+            TagStore(broken, scope, dir).readPending()
+        } finally { broken.close() }
+        assertTrue("kept", pending.exists())
+        store.delete("gym")
+        store.readPending()
+        assertEquals(listOf("gym"), names())
+        assertFalse(pending.exists())
+        pending.writeText("not tags")
+        store.readPending()
+        assertFalse(pending.exists())
+        assertEquals(listOf("gym"), names())
+    }
 }

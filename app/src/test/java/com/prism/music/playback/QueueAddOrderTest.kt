@@ -15,7 +15,7 @@ class QueueAddOrderTest {
         val queued = mutableSetOf<Int>()
         fun ahead() = (current + 1 until items.size).toList()
         fun add(name: String) {
-            val at = QueueEdit.nextInOrderSpot(ahead(), current) { it in queued }
+            val at = QueueEdit.nextInOrderAfter(ahead(), current) { it in queued } + 1
             items.add(at, name)
             val shifted = queued.map { if (it >= at) it + 1 else it }.toMutableSet()
             queued.clear(); queued += shifted; queued += at
@@ -57,7 +57,7 @@ class QueueAddOrderTest {
 
     @Test fun aQueuedSongThatPlayedIsNoLongerInTheWay() {
         // Queue index 1 was queued and has played (the player is on 2 now): an add goes after the playing song.
-        val spot = QueueEdit.nextInOrderSpot(listOf(3, 4), current = 2) { it == 1 }
+        val spot = QueueEdit.nextInOrderAfter(listOf(3, 4), current = 2) { it == 1 } + 1
         assertEquals(3, spot)
     }
 
@@ -65,7 +65,7 @@ class QueueAddOrderTest {
         // Shuffled play order: 0 (playing), 5 (queued by the listener), 2, 7, 1, 3, 4, 6.
         val order = intArrayOf(0, 5, 2, 7, 1, 3, 4, 6)
         val ahead = order.drop(1)
-        val spot = QueueEdit.nextInOrderSpot(ahead, current = 0) { it == 5 }
+        val spot = QueueEdit.nextInOrderAfter(ahead, current = 0) { it == 5 } + 1
         assertEquals(6, spot)
         // The player's shuffle order puts it straight after 5.
         val after = HistoryShuffleOrder(order) { 0 }.cloneAndInsert(spot, 1)

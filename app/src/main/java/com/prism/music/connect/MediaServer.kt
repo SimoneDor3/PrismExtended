@@ -13,7 +13,7 @@ class MediaServer(preferredPort: Int = PORT) {
     private val bodies = object : LinkedHashMap<String, CastBody>(16, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, CastBody>?) = size > KEEP
     }
-    /** Requests served, for the log and tests: "GET key bytes=a-b". */
+    /** The last requests served, for the log and tests: "GET key bytes=a-b". */
     val log = java.util.concurrent.ConcurrentLinkedQueue<String>()
 
     private val http = HttpServer("prism-cast", preferredPort, maxBody = 0, handler = ::handle)
@@ -60,6 +60,7 @@ class MediaServer(preferredPort: Int = PORT) {
         )
         val range = ByteRange.parse(req.header("range"), total)
         log += "${req.method} $key ${req.header("range") ?: "whole"}"
+        while (log.size > 50) log.poll()
         when (range) {
             ByteRange.Unsatisfiable -> res.send(416, null, ByteArray(0), headers + ("Content-Range" to "bytes */$total"))
             ByteRange.Whole -> {

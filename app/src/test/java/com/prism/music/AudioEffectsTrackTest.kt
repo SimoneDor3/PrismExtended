@@ -118,9 +118,8 @@ class AudioEffectsTrackTest {
     private val eqKinds = setOf("dynamics", "equalizer")
 
     /** A live session with these settings; what was asked of Android. */
-    private fun playing(s: EqSettings, normalizationDb: Float = 0f): AudioEffects = effects().also { e ->
+    private fun playing(s: EqSettings): AudioEffects = effects().also { e ->
         e.attach(42)
-        if (normalizationDb != 0f) e.setNormalization(normalizationDb)
         e.apply(s)
         e.trackReady()
         settle()
@@ -146,10 +145,6 @@ class AudioEffectsTrackTest {
         // On but flat, nothing moved: nothing at all.
         playing(EqSettings(enabled = true))
         assertEquals("flat: $events", emptyList<String>(), kinds())
-        events.clear()
-        // A normalization gain with the equalizer off: only the equalizer (its input gain), not bass or loudness.
-        playing(EqSettings(enabled = false, bassBoost = 600, loudnessGainMb = 400), normalizationDb = -2f)
-        assertTrue("normalization: $events", kinds().size == 1 && kinds().single() in eqKinds)
         events.clear()
         // Off, with values left on the sliders: nothing.
         playing(EqSettings(enabled = false, bands = List(10) { 5f }, bassBoost = 600, loudnessGainMb = 400, preampDb = 2f))

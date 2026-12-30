@@ -417,7 +417,8 @@ class ThemeColorsPageTest : ThemeLooksPageHarness() {
         assertEquals(listOf("Theme"), titles(d.copy(pureBlack = true)))
         assertEquals(listOf("Reduce motion"), titles(d.copy(reduceMotion = true)))
         assertEquals(listOf("Preset"), titles(d.copy(lightStyle = LightStyle.WHITE)))
-        assertEquals(listOf("Preset"), titles(d.copy(spectrumStops = listOf(1, 2))))
+        assertEquals("colors left over from a custom light", emptyList<String>(), titles(d.copy(spectrumStops = listOf(1, 2))))
+        assertEquals(listOf("Preset"), titles(d.copy(spectrumPreset = "CUSTOM", spectrumStops = listOf(1, 2))))
         assertEquals(listOf("Smooth or bands"), titles(d.copy(spectrumBands = true)))
         assertEquals(listOf("Accent from"), titles(d.copy(colorSource = ColorSource.ARTWORK)))
         assertEquals(listOf("Accent color", "How it's used", "Light mode accent"), titles(d.copy(accent = 1, accentExact = true, accentLight = 2)))
@@ -505,5 +506,11 @@ class ThemeColorsPageTest : ThemeLooksPageHarness() {
         prefs.setThemeMode(ThemeMode.DARK); await { stored.themeMode == ThemeMode.DARK }
         show(glass = true) { ThemeColorsPage(0.dp, onSearch = {}) }
         save("theme-colors", "whole-dark")
+    }
+
+    /** Colors left over from a custom light printed "Preset: X → X". */
+    @Test fun leftoverCustomColorsAreNotAChangedPreset() {
+        val leftover = AppSettings(spectrumStops = listOf(0xFF112233.toInt(), 0xFF445566.toInt()))
+        assertEquals(themeColorsChanges(AppSettings(), true), themeColorsChanges(leftover, true))
     }
 }

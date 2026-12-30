@@ -97,7 +97,7 @@ class HomeDislikedPreviewTest {
         compose.onNodeWithText("Tidewater").assertIsDisplayed()
 
         // Tapping Play/Shuffle on a pinned tile uses OwnSections.songs(c, key) too.
-        val playable = runBlocking { OwnSections.songs(c, key) }
+        val playable = runBlocking { OwnSections.songs(c, key, read = { null }) }
         assertEquals(listOf("s1"), playable.map { it.id })
     }
 
@@ -111,7 +111,7 @@ class HomeDislikedPreviewTest {
         showOwnSection(key)
         compose.onNodeWithText("Tidewater").assertIsDisplayed()
         compose.onNodeWithText("Low Light").assertDoesNotExist()
-        assertEquals(listOf("s1"), runBlocking { OwnSections.songs(c, key) }.map { it.id })
+        assertEquals(listOf("s1"), runBlocking { OwnSections.songs(c, key, read = { null }) }.map { it.id })
     }
 
     @Test fun pinnedListenersOwnPlaylistKeepsDislikedSongs() {
@@ -124,7 +124,7 @@ class HomeDislikedPreviewTest {
         showOwnSection(key)
         compose.onNodeWithText("Tidewater").assertIsDisplayed()
         compose.onNodeWithText("Low Light").assertIsDisplayed()
-        assertEquals(listOf("s1", "s2"), runBlocking { OwnSections.songs(c, key) }.map { it.id })
+        assertEquals(listOf("s1", "s2"), runBlocking { OwnSections.songs(c, key, read = { null }) }.map { it.id })
     }
 
     @Test fun discoverMixOnHomeHidesDislikedSongsImmediately() {

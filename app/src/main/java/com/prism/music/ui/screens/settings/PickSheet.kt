@@ -192,18 +192,19 @@ fun <T> PickListRow(
  * (the lock screen's options, a device's codes, the two streaming qualities). The pick sheets' look (grab handle, the
  * [title] and its ⓘ, [info]), then [content]: the kit's rows, top to bottom, scrolling when they're taller than the
  * sheet (at most 85% of the screen). Tagged [SettingsTags.SHEET]. Rows apply at once; swiping the sheet down, Back or
- * a tap outside closes it, and [onDismiss] is called once it's gone: clear the state that shows it there.
+ * a tap outside closes it, and [onDismiss] is called once it's gone: clear the state that shows it there. A null
+ * [title] is for content that heads itself.
  */
 @Composable
-fun RowsSheet(title: String, onDismiss: () -> Unit, info: String? = null, content: @Composable ColumnScope.() -> Unit) {
+fun RowsSheet(title: String?, onDismiss: () -> Unit, info: String? = null, content: @Composable ColumnScope.() -> Unit) {
     SettingsSheet(onDismiss) { _ -> SheetRows(title, info, content) }
 }
 
 /** What a [RowsSheet] shows under its handle (apart, so it's tested and drawn without a sheet's window). */
 @Composable
-internal fun SheetRows(title: String, info: String?, content: @Composable ColumnScope.() -> Unit) {
+internal fun SheetRows(title: String?, info: String?, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxWidth().heightIn(max = LocalConfiguration.current.screenHeightDp.dp * 0.85f).testTag(SettingsTags.SHEET)) {
-        SheetHeader(title, info)
+        if (title != null) SheetHeader(title, info)
         Column(
             Modifier.fillMaxWidth().weight(1f, fill = false).nestedScroll(KeepUpwardScroll).verticalScroll(rememberScrollState()).padding(bottom = 22.dp),
             content = content,
@@ -353,22 +354,28 @@ internal fun <T> PickList(
             items(shown.size) { i ->
                 val o = shown[i]
                 val on = o == selected
-                val second = detail(o)
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = if (second != null) 64.dp else 56.dp)
-                        .testTag(SettingsTags.SHEET_OPTION).semantics { role = Role.RadioButton; this.selected = on }
-                        .clickable { pick(o) }.padding(horizontal = 20.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(label(o), style = MaterialTheme.typography.titleMedium, color = scheme.onSurface)
-                        if (second != null) Text(second, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurface.copy(alpha = 0.7f))
-                    }
-                    if (on) Icon(PrismIcons.Check, tr(R.string.picked), Modifier.size(20.dp), tint = scheme.onSurface)
-                }
+                PickListOption(label(o), detail(o), on, SettingsTags.SHEET_OPTION) { pick(o) }
             }
             item { Spacer(Modifier.height(16.dp)) }
         }
+    }
+}
+
+/** One option of a list of words: [label], an optional second line ([second]), ticked when it is the pick. */
+@Composable
+internal fun PickListOption(label: String, second: String?, on: Boolean, tag: String, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = if (second != null) 64.dp else 56.dp)
+            .testTag(tag).semantics { role = Role.RadioButton; this.selected = on }
+            .clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.titleMedium, color = scheme.onSurface)
+            if (second != null) Text(second, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurface.copy(alpha = 0.7f))
+        }
+        if (on) Icon(PrismIcons.Check, tr(R.string.picked), Modifier.size(20.dp), tint = scheme.onSurface)
     }
 }
 

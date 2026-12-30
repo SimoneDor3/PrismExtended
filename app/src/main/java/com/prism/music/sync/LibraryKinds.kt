@@ -10,6 +10,7 @@ import com.prism.music.data.model.Song
 import com.prism.music.playback.together.fromPeer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import java.lang.ref.SoftReference
 
 /**
  * The sync kinds of Prism's own library file ([PrismLibrary], `library/prism.json`): the same file and code on the phone
@@ -66,7 +67,7 @@ object LibraryKinds {
      * own state even while a change waits, as the engine needs to tell a local edit from no edit.
      */
     class Held(private val store: SyncStore?, private val kind: String) {
-        private val waiting: Set<String> = store?.pending()?.filter { it.kind == kind }?.mapTo(HashSet()) { it.id }.orEmpty()
+        private val waiting: Set<String> = store?.pendingIds(kind).orEmpty()
 
         fun value(id: String): String? = store?.let { s -> if (id in waiting) s.pendingBase(ItemKey(kind, id))?.value else s.value(kind, id) }
     }
@@ -119,10 +120,18 @@ object LibraryKinds {
     class PlaylistSongs(private val library: PrismLibrary) : ListKind {
         override val name = SyncKinds.PLAYLIST_SONG
         override val parent = SyncKinds.PLAYLIST
+
+        private class Read(val songs: List<Song>, val members: List<Member>)
+        /** The members as last read, by playlist: a scan writes out only the playlists whose list is another one now. */
+        @Volatile private var last = SoftReference<Map<String, Read>>(null)
+
         override fun lists(): Map<String, List<Member>>? {
             if (!library.readable) return null
-            return library.lists.value.filter { PrismLibrary.isPrismList(it.id) && it.smart == null && '/' !in it.id }
-                .associate { l -> l.id to l.songs.mapNotNull(::memberOf) }
+            val before = last.get().orEmpty()
+            val now = library.lists.value.filter { PrismLibrary.isPrismList(it.id) && it.smart == null && '/' !in it.id }
+                .associate { l -> l.id to (before[l.id]?.takeIf { it.songs === l.songs } ?: Read(l.songs, l.songs.mapNotNull(::memberOf))) }
+            last = SoftReference(now)
+            return now.mapValues { it.value.members }
         }
 
         override fun applyIncoming(changed: Map<String, List<Member>>) {

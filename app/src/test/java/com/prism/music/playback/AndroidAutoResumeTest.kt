@@ -92,6 +92,25 @@ class AndroidAutoResumeTest {
         assertTrue(r.startPositionMs != C.TIME_UNSET)
     }
 
+    /** A party by link (1.9.1): its songs are never the saved queue, whatever ends Prism; a queue put on by the car is again. */
+    @Test fun aPartysSongsAreNeverTheSavedQueue() {
+        queueFile.writeText(saved())
+        val s = startService()
+        val q = app.container.queue
+        try {
+            s.saveQueue(now = true)
+            val before = queueFile.readText()
+            q.partySource = QueueSource(QueueKind.OTHER, "Party by link")
+            q.source.value = q.partySource!!
+            s.player.setMediaItems(queueItems(listOf(Song("party000001", "Made-up party song", durationSec = 200)), emptySet()))
+            s.saveQueue(now = true)
+            assertEquals(before, queueFile.readText())
+            q.source.value = QueueSource(QueueKind.PLAYLIST, "From the car")
+            s.saveQueue(now = true)
+            assertTrue(queueFile.readText().contains("party000001"))
+        } finally { q.partySource = null; q.source.value = QueueSource(QueueKind.OTHER, "") }
+    }
+
     /**
      * The car started the service, nothing was restored or played, then the car left and the service ended: its last
      * save used to write an empty queue over the saved one, so the next reconnect found nothing.
@@ -269,6 +288,25 @@ class AndroidAutoResumeTest {
         markDownloaded("car1", "car2")
         idle()
         assertEquals(Player.STATE_IDLE, s.player.playbackState)
+    }
+
+    /** 1.9.1: Prism swiped away with nothing playing ends the Listen together session it hosts, page for guests and all. */
+    @Test fun aSessionHostedHereEndsWhenPrismIsSwipedAwayPaused() {
+        online(false)
+        val s = restarted()
+        val together = app.container.together
+        val was = together.openServer
+        val local = java.net.InetAddress.getLoopbackAddress()
+        together.openServer = { java.net.ServerSocket(0, 5, local) }
+        try {
+            together.host()
+            val until = System.currentTimeMillis() + 15_000
+            while (together.state.value !is com.prism.music.playback.together.TogetherState.Hosting) { assertTrue("no session", System.currentTimeMillis() < until); idle(); Thread.sleep(10) }
+            val port = (together.state.value as com.prism.music.playback.together.TogetherState.Hosting).port
+            s.onTaskRemoved(null)
+            assertEquals(com.prism.music.playback.together.TogetherState.Idle, together.state.value)
+            assertTrue("its port is closed", runCatching { java.net.Socket(local, port).close() }.isFailure)
+        } finally { together.leave(); together.openServer = was }
     }
 
     /** The same when the restored song was still waiting for the download list as Prism was swiped away. */

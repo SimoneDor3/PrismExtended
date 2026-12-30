@@ -119,6 +119,19 @@ class CanvasCropTest {
         assertEquals(listOf(false, false, false, true, true, true, true), (0..6).map { isHot(it) })
     }
 
+    /** #779: every heat level Android has (0 none to 6 shutdown) with "Keep moving when the phone is warm" off and on. */
+    @Test fun theHeatLevelsAndTheWarmSwitch() {
+        fun moves(level: Int, warm: Boolean) =
+            canvasMoves(true, false, false, false, isHot(level), false, critical = isCritical(level), movesWarm = warm)
+        //                 none  light moderate severe critical emergency shutdown
+        assertEquals("switch off (as before)", listOf(true, true, true, false, false, false, false), (0..6).map { moves(it, warm = false) })
+        assertEquals("switch on: severe moves, critical and up never", listOf(true, true, true, true, false, false, false), (0..6).map { moves(it, warm = true) })
+        // The switch changes heat alone: battery saver, Reduce motion and a long pause hold it as before.
+        assertFalse(canvasMoves(true, false, false, true, true, false, movesWarm = true))
+        assertFalse(canvasMoves(true, false, true, false, true, false, movesWarm = true))
+        assertFalse(canvasMoves(true, false, false, false, true, true, movesWarm = true))
+    }
+
     /** #550 (1.8.8.5): "Move in battery saver" lets it move in battery saver, and nothing else. */
     @Test fun moveInBatterySaverLetsItMoveThereOnly() {
         fun moves(save: Boolean = false, saver: Boolean = false, reduce: Boolean = false, hot: Boolean = false, paused: Boolean = false, foreground: Boolean = true, hold: Boolean = false) =

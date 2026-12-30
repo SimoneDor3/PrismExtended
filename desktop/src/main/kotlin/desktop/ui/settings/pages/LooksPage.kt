@@ -77,12 +77,13 @@ object LooksTags {
 /** Every half hour of the day, for "Day starts at" and "Night starts at". */
 private val halfHours: List<Int> = (0 until 48).map { it * 30 }
 
-/** A moment's time of day, as this computer writes it ("8:42 PM"). */
-private fun timeAt(at: java.time.Instant): String =
-    at.atZone(java.time.ZoneId.systemDefault()).toLocalTime().format(java.time.format.DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT))
+/** A time of day as this computer writes it ("8:42 PM"). */
+private fun clockText(time: java.time.LocalTime): String =
+    time.format(java.time.format.DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT))
 
-private fun timeText(minutes: Int): String =
-    java.time.LocalTime.of(minutes / 60, minutes % 60).format(java.time.format.DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT))
+private fun timeAt(at: java.time.Instant): String = clockText(at.atZone(java.time.ZoneId.systemDefault()).toLocalTime())
+
+private fun timeText(minutes: Int): String = clockText(java.time.LocalTime.of(minutes / 60, minutes % 60))
 
 /**
  * Settings → Looks, as on the phone: which Look is on (save it, copy its code) · the season's Look in its month · Prism's
@@ -283,8 +284,7 @@ private fun LooksBody(ctx: PageContext, looks: LookStore, onPending: (Look) -> U
     Group(tr(R.string.tl_history_and_editing)) {
         if (steps.isEmpty()) StateLine(tr(R.string.your_last_changes_to_the_look, LookStore.MAX_STEPS))
         steps.forEachIndexed { i, step ->
-            val at = java.time.Instant.ofEpochMilli(step.at).atZone(java.time.ZoneId.systemDefault()).toLocalTime()
-                .format(java.time.format.DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT))
+            val at = timeAt(java.time.Instant.ofEpochMilli(step.at))
             LinkRow(
                 step.label, value = if (i == 0) tr(R.string.d_override_look_step_undo, at) else tr(R.string.d_override_look_step_go_back, at),
                 icon = PrismIcons.Undo, action = true,

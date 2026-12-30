@@ -232,4 +232,10 @@ class FinishM4SettingsUiTest {
         override fun backgroundAllowed() = true
         override fun notificationsAllowed() = true
     }
+
+    @Test fun checkForUpdatesSaysWhatItFound() {
+        show(SettingsPage.BACKUP_ABOUT, SettingsActions(checkUpdates = { "9.9.9" }))
+        rule.onNodeWithTag(BackupAboutTags.CHECK_UPDATES).performScrollTo().performClick()
+        rule.waitUntil(10_000) { rule.onAllNodesWithText(tr(R.string.prism_is_available, "9.9.9")).fetchSemanticsNodes().isNotEmpty() }
+    }
 }

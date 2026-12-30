@@ -1,6 +1,7 @@
 package com.prism.music.data.stream
 
 import com.prism.music.core.KeyValueStore
+import com.prism.music.data.innertube.InnerTube
 import okhttp3.Dns
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -117,36 +118,119 @@ data class StreamWay(val name: String, val ipv4: Boolean) {
 }
 
 /**
+ * I430: how many links one song may be asked for, sized from the ways there are, for all that read one (the phone's
+ * player and downloads, Windows' player, downloads and music videos). The other visitors came on top of the ways: three
+ * numbers of their own ran out before NewPipe and the account, which some songs only play by (#101, "Beat It"), had a turn.
+ */
+object LinkTries {
+    /** Visitor ids a song is refused on before it goes on to the next way ([VisitorRefusals]). */
+    const val VISITORS = 3
+
+    /** Fresh links after a refused one: the other visitors', then over IPv4 only, NewPipe's and the account's. */
+    const val FRESH = VISITORS - 1 + 3
+}
+
+/**
+ * I430 (1.9.1): what YouTube refuses the visionOS app's links by. Measured live on 20 Dec: it's the visitor id they were
+ * asked with. About one new visitor id in four has every link refused, for every song, for as long as it was watched
+ * (4 minutes, 60 asks each); the others none (240 asks). So a refused link says "another visitor id", not "another way":
+ * only a song refused on [LinkTries.VISITORS] of them in a row (1.6 % by chance) goes on to the next way.
+ */
+internal class VisitorRefusals(private val now: () -> Long = System::currentTimeMillis) {
+    private class Count(val n: Int, val at: Long)
+
+    private val visitors = LinkedHashSet<InnerTube.VisionVisitor>()
+    private val songs = HashMap<String, Count>()
+    private val left = HashMap<String, MutableMap<String, Long>>()
+
+    /**
+     * [visitor]'s links are refused, those of lookups under way with it too. Handed out again since, the same id is the
+     * only one YouTube has for us: that is another [InnerTube.VisionVisitor], and its links are taken as they come.
+     */
+    @Synchronized fun refuse(visitor: InnerTube.VisionVisitor) {
+        visitors += visitor
+        while (visitors.size > KEPT) visitors.remove(visitors.first())
+    }
+
+    /** Links asked for as [visitor] are refused; null: a link that has none. */
+    @Synchronized fun isRefused(visitor: InnerTube.VisionVisitor?): Boolean = visitor != null && visitor in visitors
+
+    /** [song]'s link was refused again; true while it's worth asking the same way with another visitor id. */
+    @Synchronized fun askAgain(song: String): Boolean {
+        val at = now()
+        songs.values.removeAll { at - it.at !in 0..SONG_MS } // a time ahead of now: the clock was set back
+        val n = (songs[song]?.n ?: 0) + 1
+        songs[song] = Count(n, at)
+        return n < LinkTries.VISITORS
+    }
+
+    /** [song] went on from the visionOS app's own links on [network]. */
+    @Synchronized fun leftDirect(network: String, song: String) {
+        left.getOrPut(network) { HashMap() }[song] = now()
+    }
+
+    /** Enough songs did, lately, for it to be [network]'s doing: NewPipe (~2 s a lookup, not 0.2) may go first there. */
+    @Synchronized fun networkRefuses(network: String): Boolean {
+        val at = now()
+        val songs = left[network] ?: return false
+        songs.values.removeAll { at - it !in 0..NETWORK_MS }
+        return songs.size >= PER_NETWORK
+    }
+
+    /** Another network: each song starts afresh. */
+    @Synchronized fun anotherNetwork() = songs.clear()
+
+    companion object {
+        const val PER_NETWORK = 3
+        const val SONG_MS = 10 * 60_000L
+        const val NETWORK_MS = 60 * 60_000L
+        private const val KEPT = 16
+    }
+}
+
+/**
  * Which way last worked on each network after the usual one was refused (#408), tried first there next time and
- * forgotten when it's refused. Keyed by the resolver's opaque network id; at most [cap] networks, the least recently
+ * forgotten when it's refused, and after [KEEP_MS] (I430), so the usual way gets another try. Keyed by the resolver's opaque network id; at most [cap] networks, the least recently
  * used going first. Kept in [prefs] (never in a backup: Backup's PREFS_PARTS maps [PREFS] to null).
  */
-class WayMemory(private val prefs: KeyValueStore?, private val cap: Int = CAP) {
-    private val ways = LinkedHashMap<String, StreamWay>(16, 0.75f, true)
+class WayMemory(private val prefs: KeyValueStore?, private val cap: Int = CAP, private val now: () -> Long = System::currentTimeMillis) {
+    private class Kept(val way: StreamWay, val at: Long, val since: Long)
+
+    private val ways = LinkedHashMap<String, Kept>(16, 0.75f, true)
 
     init {
         // Oldest first, by when each was written: the access order starts as it was.
         prefs?.all()?.toList()
-            ?.mapNotNull { (k, v) -> decode(v)?.let { Triple(k, it.first, it.second) } }
-            ?.sortedBy { it.third }
-            ?.forEach { (k, way, _) -> ways[k] = way }
+            ?.mapNotNull { (k, v) -> decode(v)?.let { k to it } }
+            ?.sortedBy { it.second.at }
+            ?.forEach { (k, kept) -> ways[k] = kept }
         trim()
     }
 
-    @Synchronized fun get(network: String): StreamWay? = ways[network]
+    @Synchronized fun get(network: String): StreamWay? {
+        val kept = ways[network] ?: return null
+        if (now() - kept.since in 0..KEEP_MS) return kept.way
+        forget(network)
+        return null
+    }
 
     @Synchronized fun worked(network: String, way: StreamWay) {
-        ways[network] = way
-        prefs?.putString(network, encode(way, System.currentTimeMillis()))
+        val kept = Kept(way, now(), if (get(network) == way) ways.getValue(network).since else now())
+        ways[network] = kept
+        prefs?.putString(network, encode(kept))
         trim()
     }
 
     /** [way] was refused on [network]: forgotten there if it's the one remembered (whether or not over IPv4 only). */
     @Synchronized fun refused(network: String, way: StreamWay): Boolean {
-        if (ways[network]?.name != way.name) return false
+        if (get(network)?.name != way.name) return false
+        forget(network)
+        return true
+    }
+
+    private fun forget(network: String) {
         ways.remove(network)
         prefs?.remove(network)
-        return true
     }
 
     @Synchronized fun size() = ways.size
@@ -154,21 +238,24 @@ class WayMemory(private val prefs: KeyValueStore?, private val cap: Int = CAP) {
     private fun trim() {
         while (ways.size > cap) {
             val oldest = ways.keys.first()
-            ways.remove(oldest)
-            prefs?.remove(oldest)
+            forget(oldest)
         }
     }
 
     companion object {
         const val PREFS = "stream_ways"
         const val CAP = 20
+        const val KEEP_MS = 6 * 60 * 60_000L
 
-        private fun encode(way: StreamWay, at: Long) = "${way.name}|${if (way.ipv4) 4 else 0}|$at"
+        private fun encode(k: Kept) = "${k.way.name}|${if (k.way.ipv4) 4 else 0}|${k.at}|${k.since}"
 
-        private fun decode(text: String): Pair<StreamWay, Long>? {
+        /** Up to 1.9.0 a way was kept without [Kept.since]; NewPipe was then kept after one refusal, so it isn't believed. */
+        private fun decode(text: String): Kept? {
             val parts = text.split('|')
-            if (parts.size != 3 || parts[0].isBlank()) return null
-            return StreamWay(parts[0], parts[1] == "4") to (parts[2].toLongOrNull() ?: 0L)
+            if (parts.size !in 3..4 || parts[0].isBlank()) return null
+            if (parts.size == 3 && parts[0] == StreamWay.NEWPIPE) return null
+            val at = parts[2].toLongOrNull() ?: 0L
+            return Kept(StreamWay(parts[0], parts[1] == "4"), at, parts.getOrNull(3)?.toLongOrNull() ?: at)
         }
     }
 }

@@ -262,4 +262,25 @@ class DesktopUploadsTest {
         assertEquals(listOf("up2"), u.lists.value.songs.map { it.id })
         assertEquals(listOf("MPREb_a"), u.lists.value.albums.map { it.id })
     }
+
+    /** The page only asks: the work and what it says outlive it. */
+    @Test fun openingAndSendingRunOnTheirOwnAndSayHowItWent() {
+        remote.pages = mutableListOf(listOf(song(1)))
+        val u = uploads()
+        fun waitFor(done: () -> Boolean) {
+            val end = System.currentTimeMillis() + 5_000
+            while (!done() && System.currentTimeMillis() < end) Thread.sleep(10)
+            assertTrue(done())
+        }
+        u.open()
+        waitFor { u.state.value == DesktopUploads.State.Ready(more = false) }
+        u.send(File(tmp.root, "made-up song.mp3").apply { writeBytes(ByteArray(64)) })
+        waitFor { u.message.value != null }
+        assertEquals(listOf("made-up song.mp3" to 64L), remote.uploaded)
+        u.remove(song(9))
+        val sent = u.message.value
+        waitFor { u.message.value != sent }
+        u.forget()
+        assertNull(u.message.value)
+    }
 }

@@ -88,4 +88,14 @@ class Mp3DecoderTest {
         }
         assertTrue("mid-stream IOException must propagate instead of returning EOF", sawIo)
     }
+
+    /** Files joined into one keep the first one's Xing header, which counts only that one: the rest plays all the same. */
+    @Test fun filesJoinedIntoOnePlayToTheEnd() {
+        val f = java.io.File.createTempFile("joined", ".mp3").apply { deleteOnExit() }
+        f.writeBytes(TestMedia.chirpMp3Vbr().readBytes() + TestMedia.chirpMp3().readBytes())
+        TestMedia.open(f).use { d ->
+            val (pcm, _) = TestMedia.decodeAll(d)
+            assertEquals(2.0 * TestMedia.CHIRP_SECONDS, pcm.size / 2.0 / d.sampleRate, 0.3)
+        }
+    }
 }

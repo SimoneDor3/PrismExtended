@@ -127,6 +127,8 @@
     <string name="d_prism_mini_player">Pemain Mini Prism</string>
     <string name="d_close_mini_player">Tutup pemain mini</string>
     <string name="d_close_player">Tutup pemain</string>
+    <string name="d_hide_side_panel">Sembunyikan panel sisi</string>
+    <string name="d_show_side_panel">Tunjukkan panel sisi</string>
 
     <!-- Update banner (UpdateStrings) -->
     <string name="d_update_is_out">Prism %1$s sudah keluar</string>
@@ -243,7 +245,6 @@
     <string name="d_related">Berkaitan</string>
     <string name="d_loading">Memuatkan…</string>
     <string name="d_loading_named">Memuatkan %1$s…</string>
-    <string name="d_replay_subtitle">Statistik pendengaran merentas peranti anda</string>
     <string name="d_home_shortcuts_hint">Space main/jeda · Ctrl → seterusnya · Ctrl L lirik</string>
     <string name="d_home_loading">Memuatkan Laman Utama…</string>
     <string name="d_home_error">Tidak dapat memuatkan Laman Utama</string>
@@ -322,7 +323,6 @@
     <string name="d_imp_bring_from_info">Spotify: di spotify.com, Akaun → Privasi → Muat turun data anda. Data akaun tiba dalam beberapa hari (setahun rekod main); Sejarah penstriman lanjutan tiba dalam masa sehingga 30 hari (setiap rekod main sejak anda menyertai). Pilih zip yang diterima, atau fail di dalamnya.\n\nYouTube Music: di takeout.google.com, pilih YouTube dan YouTube Music, sejarah sahaja, sebagai JSON. Pilih zip atau watch-history.json.\n\nTiada apa yang dihantar ke mana-mana. Untuk mencari setiap lagu, Prism mencarinya seperti carian sendiri.</string>
     <string name="d_imp_spotify_detail">Muat turun datanya: rekod main anda</string>
     <string name="d_imp_brought">%1$s rekod main daripada %2$s lagu dibawa masuk. Prism sedang memadankannya sekarang.</string>
-    <string name="d_imp_library_on_phone">Lagu yang disukai, senarai main, album dan artisnya belum dibawa pada komputer. Bawa muat turun ini pada telefon anda untuk itu.</string>
     <string name="d_imp_remove_text">Rekod mainnya keluar daripada Replay, Rewind dan campuran anda.</string>
     <string name="d_imp_matching_now">Sedang memadankan: %1$s daripada %2$s</string>
     <!-- desktop/lyric-tools -->
@@ -375,9 +375,7 @@
     <string name="d_smart_days">Hari</string>
     <string name="d_tag_delete_confirm">Buang tag \"%1$s\" daripada setiap lagu?</string>
     <!-- desktop/finish-m9 -->
-    <string name="d_open_files_not_ready">Fail muzik setempat belum boleh dibuka.</string>
     <string name="d_link_opening">Membuka pautan…</string>
-    <string name="d_link_invalid">Pautan itu tidak dapat dibuka.</string>
     <string name="d_blend_subtitle">Senarai main untuk dua citarasa. Minta rakan imbas kod QR anda pada telefonnya, atau tampal kodnya di sini.</string>
     <string name="d_blend_copy_code">Salin kod saya</string>
     <string name="d_blend_paste_hint">Tampal kod PRISMBLEND1:</string>
@@ -385,7 +383,7 @@
     <string name="d_tour_step_player">Klik bar pemain untuk membuka lirik penuh dan baris gilir anda.</string>
     <string name="d_tour_step_library">Buka Pustaka untuk lagu yang disukai, senarai main, podcast dan Blend anda.</string>
     <string name="d_tour_step_settings">Buka Tetapan untuk memilih Gaya, melaras bunyi atau membaca Panduan.</string>
-    <string name="d_guide_playing_body">Tekan Space untuk main atau jeda, Ctrl+Kiri/Kanan untuk langkau, Ctrl+Atas/Bawah untuk kelantangan, dan Ctrl+M untuk pemain mini.</string>
+    <string name="d_guide_playing_body">Tekan Space untuk main atau jeda, Ctrl+Kiri/Kanan untuk langkau, Ctrl+Atas/Bawah untuk kelantangan, dan Ctrl+M untuk pemain mini. Shift+Kiri/Kanan melompat 10 saat, dan M meredam bunyi.</string>
     <string name="d_guide_lyrics_body">Tekan Ctrl+L untuk lirik tetingkap penuh dan baris gilir anda, atau Ctrl+Shift+A untuk skrin meja Ambien yang tenang (Esc menutupnya).</string>
     <string name="d_guide_library_body">Lagu yang disukai dan senarai main anda kekal disegerakkan dengan YouTube Music. Gunakan Blend dalam Pustaka untuk menggabungkan citarasa dengan rakan melalui kod QR atau kod yang ditampal.</string>
     <string name="d_guide_looks_body">Sesuaikan warna, kaca, latar dan fon dalam Tetapan → Gaya, atau tampal kod Gaya daripada telefon anda.</string>
@@ -465,9 +463,18 @@
     <string name="d_whats_new_sync_2">Imbas kod QR di sini dengan kamera telefon: Prism membawa senarai main, Look dan Replay anda, dan pada Wi-Fi yang sama ia kekal seiring. Terdapat dalam %1$s.</string>
     <string name="d_sync_too_long">Terlalu lama. Pastikan telefon anda pada Wi-Fi yang sama dengan Prism dibuka.</string>
     <string name="d_sync_not_pairing">%1$s tidak menggandingkan untuk segerak sekarang. Buka %2$s padanya, kemudian cuba lagi.</string>
-    <string name="d_sync_sign_in_first">%1$s belum log masuk. Imbas kod QR-nya sahaja: itu akan log masuk dan menggandingkannya.</string>
     <string name="d_sync_scan_signed_out_2">Log keluar di sini: imbas kod QR dengan kamera telefon. Ia menggandingkan komputer ini untuk penyegerakan, dan log masuk juga jika telefon anda sudah log masuk.</string>
     <string name="d_sync_waiting">Menunggu telefon. Jika tidak segerak tidak lama lagi, imbas kod QR sekali lagi.</string>
     <string name="d_sync_mark_failed">Log masuk pada %1$s, tetapi gandingan segerak tidak dapat disimpan. Imbas kod QR-nya sekali lagi.</string>
     <string name="d_sync_firewall">Windows mungkin bertanya sama ada Prism boleh menggunakan rangkaian anda. Pilih Benarkan akses. Wi-Fi rumah anda patut ditetapkan kepada Peribadi dalam tetapan Windows.</string>
+    <string name="d_once_lastfm">Last.fm bersambung di sini sebagai %1$s, daripada %2$s</string>
+    <string name="d_once_settings">Tetapan disalin daripada %1$s: %2$d</string>
+    <string name="d_once_spotify">%1$s menggunakan Spotify. Log masuk ke Spotify di sini juga?</string>
+    <string name="d_override_offline_mode_info">Menghentikan semua permintaan internet supaya Prism hanya menggunakan muzik, lirik dan kulit album yang sudah ada pada komputer ini. Hantaran, penyegerakan dan Dengar Bersama di rangkaian rumah masih berfungsi.</string>
+    <string name="d_live_view_info">Semasa muzik dimainkan pada peranti yang anda pasangkan untuk penyegerakan, bar pemain di sini menunjukkan lagu itu. Anda boleh mengawalnya dari sini, atau klik Main di sini untuk terus mendengar pada komputer ini. Ia berfungsi apabila kedua-dua peranti berada pada Wi-Fi yang sama dengan Prism dibuka, dan perlu dihidupkan pada kedua-duanya. Tiada apa-apa dihantar semasa ia dimatikan.</string>
+    <string name="d_pause_canvas_hidden">Jeda Canvas semasa tersembunyi</string>
+    <string name="d_pause_canvas_hidden_info">Semasa Prism diminimumkan atau berada dalam dulang, tiada Canvas dicari atau dimuat turun. Canvas mungkin mengambil beberapa saat untuk muncul apabila anda membuka Prism semula.</string>
+    <string name="d_party_paste">Tampal pautan parti</string>
+    <string name="d_party_copied">Pautan disalin. Tampalkannya dalam mesej kepada kawan-kawan anda.</string>
+    <string name="d_party_waits">Ia bermula sendiri jika Prism sedang berjalan ketika itu.</string>
 </resources>

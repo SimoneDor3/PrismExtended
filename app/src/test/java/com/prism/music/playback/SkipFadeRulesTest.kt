@@ -36,6 +36,8 @@ class SkipFadeRulesTest {
         var headWants = true
         var headFailed = false
         var headVolume = 0f
+        /** The song left is over: the main player went on by itself. */
+        var ranOn = false
         val mainVolumes = ArrayList<Float>()
         val headVolumes = ArrayList<Float>()
         var moves = 0
@@ -50,6 +52,7 @@ class SkipFadeRulesTest {
         fun read() = SkipNow(
             now, mainPlaying(), mainWants, mainIndex, mainPos.toLong(),
             headPlaying = headPlaying(), headPos = headPos.toLong(), headFailed = !headAlive || headFailed, speed = speed,
+            ranOn = ranOn,
         )
 
         fun apply(s: SkipStep) {
@@ -98,6 +101,55 @@ class SkipFadeRulesTest {
         assertFalse("head left alive", sim.headAlive)
         assertNotNull("how it ended", sim.lastEnd)
         for (v in sim.mainVolumes + sim.headVolumes) assertTrue("volume $v", v in 0f..1f)
+    }
+
+    // --- 1.9.1 audit: the song left ends, or the queue changes, under the run ---
+
+    @Test fun theSongLeftEndingInTheFadeSilencesTheMainPlayerAtOnce() {
+        val sim = Sim()
+        val rules = SkipFadeRules { CrossfadeCurve.EQUAL_POWER }.also { it.start(0, target = 3, warm = true) }
+        run(rules, sim) { r ->
+            if (sim.ranOn || r.phase != SkipFadeRules.Phase.FADING || r.progress < 0.3f) return@run
+            // It went on to its next song by itself: that one isn't to be heard.
+            sim.ranOn = true; sim.mainIndex = 1; sim.mainPos = 0.0
+            sim.apply(r.step(sim.read()))
+            assertEquals("main volume", 0f, sim.mainVolume)
+            assertEquals("the chosen song's", 1f, sim.headVolume)
+            assertEquals("on the chosen song", 3, sim.mainIndex)
+            assertEquals(SkipFadeRules.Phase.CATCHING, r.phase)
+        }
+        assertTrue(sim.ranOn)
+        assertNormal(rules, sim)
+        assertEquals(1, sim.moves)
+    }
+
+    @Test fun theSongLeftEndingWhileTheChosenOneLoadsGoesStraightToIt() {
+        // Not played on as long as the chosen one takes to load (up to 6 s) ...
+        val sim = Sim(headReadyAt = 4_000)
+        val rules = SkipFadeRules { CrossfadeCurve.EQUAL_POWER }.also { it.start(0, target = 3, warm = true) }
+        run(rules, sim) { if (sim.now >= 500 && !sim.ranOn) { sim.ranOn = true; sim.mainIndex = 1 } }
+        assertNormal(rules, sim)
+        assertEquals(1, sim.plains)
+        assertEquals(3, sim.mainIndex)
+        assertTrue("over at ${sim.now} ms", sim.now < 600)
+        // ... and not started over when it's the very song it went on to.
+        val same = Sim(headReadyAt = 4_000)
+        val r = press(same)
+        run(r, same) { if (same.now >= 500 && !same.ranOn) { same.ranOn = true; same.mainIndex = 1 } }
+        assertNormal(r, same)
+        assertEquals(0, same.plains)
+        assertEquals(1, same.mainIndex)
+    }
+
+    @Test fun theChosenSongTakenOutOfTheQueueLeavesTheMainPlayerWhereItIs() {
+        for (until in listOf(100L, 1_000L)) {
+            val sim = Sim()
+            val rules = press(sim)
+            run(rules, sim) { if (sim.now >= until) it.retarget(-1) }
+            assertNormal(rules, sim)
+            assertEquals(0, sim.moves + sim.plains + sim.seeks)
+            assertEquals(0, sim.mainIndex)
+        }
     }
 
     // --- The run as it should go ---

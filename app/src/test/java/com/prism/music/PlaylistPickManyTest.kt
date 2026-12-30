@@ -47,11 +47,11 @@ class PlaylistPickManyTest {
 
     private fun has(list: String) = container.prismLibrary.list(list)!!.songs.any { it.id == song.id }
 
-    private fun show() {
+    private fun show(picker: @androidx.compose.runtime.Composable () -> Unit = { PlaylistPicker(song) {} }) {
         compose.setContent {
             val nav = Navigator(rememberNavController(), openPlayer = {})
             CompositionLocalProvider(LocalContainer provides container, LocalNavigator provides nav) {
-                PrismTheme(AppSettings(), artworkColor = null) { PlaylistPicker(song) {} }
+                PrismTheme(AppSettings(), artworkColor = null) { picker() }
             }
         }
         compose.waitForIdle()
@@ -107,6 +107,24 @@ class PlaylistPickManyTest {
         compose.waitUntil(5_000) { idle(); has(list) }
         // Back in its old place, not at the end.
         assertEquals(before.map { it.id }, container.prismLibrary.list(list)!!.songs.map { it.id })
+    }
+
+    /** #935: a whole playlist (or album) "added" to a playlist that has it all already takes nothing out: only one song toggles. */
+    @Test fun aWholePlaylistTappedOnItselfKeepsAllItsSongs() {
+        val all = listOf(Song(id = "aaaaaaaaaaa", title = "First"), song, Song(id = "ccccccccccc", title = "Third"))
+        val list = container.prismLibrary.create("Road trip", all)
+        val notes = Collections.synchronizedList(mutableListOf<UndoNote>())
+        container.scope.launch(Dispatchers.Unconfined) { container.looks.notes.collect { notes += it } }
+        show { PlaylistPicker(all, "Road trip") {} }
+        compose.waitUntil(5_000) {
+            compose.onAllNodes(androidx.compose.ui.test.hasTestTag("inPlaylist:$list"), useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("pick:$list", useUnmergedTree = true).performClick()
+        // Time for a removal to happen, had one been started: it runs on the main thread once the sheet has closed.
+        repeat(20) { idle(); compose.waitForIdle(); Thread.sleep(100) }
+        assertEquals(all.map { it.id }, container.prismLibrary.list(list)!!.songs.map { it.id })
+        assertTrue("nothing to undo", notes.isEmpty())
     }
 
     /** I187: after a song is taken out of a YouTube Music playlist, its kept copy no longer gives the playlist a ✓. */

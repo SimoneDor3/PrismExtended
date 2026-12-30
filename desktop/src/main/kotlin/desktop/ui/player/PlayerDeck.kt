@@ -99,6 +99,8 @@ fun ProgressLine(
     wave: FloatArray? = null,
     marks: List<Float> = emptyList(),
     ribbons: (() -> Float)? = null,
+    /** False: to look at only (a song of unknown length). */
+    enabled: Boolean = true,
 ) {
     val color = ink()
     var dragging by remember { mutableStateOf(false) }
@@ -109,8 +111,9 @@ fun ProgressLine(
     val height by animateDpAsState(if (dragging || hovered) activeHeight else idleHeight, label = "barHeight")
     val strands = remember { List(3) { Path() } }
     Box(
-        modifier.fillMaxWidth().height(activeHeight + 18.dp).hoverable(hover)
-            .pointerInput(Unit) {
+        modifier.fillMaxWidth().height(activeHeight + 18.dp).hoverable(hover, enabled)
+            .pointerInput(enabled) {
+                if (!enabled) return@pointerInput
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     dragging = true
@@ -231,20 +234,26 @@ fun PlayerProgress(
     modifier: Modifier = Modifier,
     bestMark: Float? = null,
     small: Boolean = false,
+    /** False: how long the song is isn't known, so the bar stands empty and can't be moved, and only the time played shows. */
+    lengthKnown: Boolean = true,
     center: @Composable BoxScope.() -> Unit = {},
 ) {
     val s = LocalAppSettings.current
     var scrub by remember { mutableStateOf<Float?>(null) }
     val duration = durationMs.coerceAtLeast(1)
-    val shown = scrub ?: (positionMs.toFloat() / duration).coerceIn(0f, 1f)
+    val shown = if (!lengthKnown) 0f else scrub ?: (positionMs.toFloat() / duration).coerceIn(0f, 1f)
     val style = s.scrubberStyle
     val wave = if (style == ScrubberStyle.WAVE) CALM_WAVE else null
     val thick = if (wave != null) 1f else s.scrubberThickness
     val (idle, held) = if (wave != null) 22.dp to 26.dp else PlayerLook.barHeights(style, thick)
     val phase = remember { mutableFloatStateOf(0f) }
-    if (style == ScrubberStyle.RIBBONS && playing && !s.reduceMotion) LaunchedEffect(Unit) {
+    val rest = com.prism.music.ui.components.LocalFrameRest.current
+    if (style == ScrubberStyle.RIBBONS && playing && !s.reduceMotion) LaunchedEffect(rest) {
         var last = 0L
-        while (true) withFrameNanos { t -> if (last != 0L) phase.floatValue += (t - last) / 1e9f; last = t }
+        while (true) {
+            rest?.invoke()
+            withFrameNanos { t -> if (last != 0L) phase.floatValue += (t - last) / 1e9f; last = t }
+        }
     }
     val muted = PrismDesktopTheme.colors.fullPlayerMuted
     val times = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum")
@@ -255,14 +264,14 @@ fun PlayerProgress(
             modifier = Modifier.testTag("full_player_progress_bar_${style.name.lowercase()}"),
             fill = scrubberFill(s.scrubberColor, cover), knob = PlayerLook.knob(s), wave = wave,
             marks = listOfNotNull(bestMark),
-            ribbons = if (style == ScrubberStyle.RIBBONS) ({ phase.floatValue }) else null,
+            ribbons = if (style == ScrubberStyle.RIBBONS) ({ phase.floatValue }) else null, enabled = lengthKnown,
         )
         val (elapsed, right) = PlayerLook.times(s.player.times)
         if (elapsed || right) Box(Modifier.fillMaxWidth().offset(y = (-6).dp).heightIn(min = 16.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                if (elapsed) Text(PlayerLook.formatTime((shown * duration).toLong()), style = times, color = muted, modifier = Modifier.testTag("full_player_time_elapsed"))
+                if (elapsed) Text(PlayerLook.formatTime(if (lengthKnown) (shown * duration).toLong() else positionMs), style = times, color = muted, modifier = Modifier.testTag("full_player_time_elapsed"))
                 else Spacer(Modifier.width(1.dp))
-                if (right) Text(
+                if (right && lengthKnown) Text(
                     PlayerLook.rightTime((shown * duration).toLong(), durationMs, s.showTrackLength), style = times, color = muted,
                     modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onToggleLength).testTag("full_player_time_right"),
                 )

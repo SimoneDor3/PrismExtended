@@ -92,7 +92,8 @@ class DesktopVideoSync(
         val file = File.createTempFile("sync_$name", ".part", dir)
         try {
             http.newCall(Request.Builder().url(a.url).header("Range", "bytes=0-$end").build()).execute().use { r ->
-                if (!r.isSuccessful) return null
+                // Refused is not "these two don't line up": thrown, so it isn't remembered for a week.
+                if (!r.isSuccessful) throw java.io.IOException("HTTP ${r.code} for $name")
                 // No more than was asked for, whatever the server sends (one that ignores the range sends it all).
                 file.outputStream().use { out ->
                     val src = r.body.source()

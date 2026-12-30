@@ -225,7 +225,7 @@ class LyricsSyncTest {
 
         // Deleting user sync restores normal source resolution.
         repo.deleteUserLyrics(song)
-        assertFalse(repo.hasUserLyrics(song))
+        assertNull(repo.userLyrics!!.get(song.id))
         assertEquals(LyricsSource.APPLE, repo.auto(song)?.source)
     }
 
@@ -248,6 +248,27 @@ class LyricsSyncTest {
         assertTrue("Corrupt synced.json must be preserved in synced.json.bad", bad.isFile)
         assertTrue("synced.json.bad must keep the original bytes", bad.readBytes().contentEquals(corruptBytes))
         assertEquals("[00:01.00]Fresh line", store.get("songNew"))
+    }
+
+    @Test fun aFileThatCannotBeReadRightNowIsLeftInPlace() {
+        val dir = tmp.newFolder("locked_user_lyrics")
+        UserLyricsStore(dir).put("songOld", "[00:01.00]Kept line")
+        val file = java.io.File(dir, UserLyricsStore.FILE_NAME)
+        val store = UserLyricsStore(dir)
+        // A lock stops reads on Windows, the permission bit elsewhere.
+        java.io.RandomAccessFile(file, "rw").use { open ->
+            val lock = open.channel.lock()
+            file.setReadable(false)
+            try {
+                org.junit.Assume.assumeTrue(runCatching { file.readBytes() }.isFailure)
+                assertTrue(runCatching { store.all() }.exceptionOrNull() is java.io.IOException)
+            } finally {
+                file.setReadable(true)
+                lock.release()
+            }
+        }
+        assertFalse(java.io.File(dir, UserLyricsStore.BAD_FILE_NAME).exists())
+        assertEquals("[00:01.00]Kept line", store.get("songOld"))
     }
 
     @Test fun saveUserLyricsReturnsNullWhenPersistThrowsIoException() = runBlocking {

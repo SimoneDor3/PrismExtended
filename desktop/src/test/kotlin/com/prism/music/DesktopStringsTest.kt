@@ -172,11 +172,17 @@ class DesktopStringsTest {
         // The desktop's own "Keep playing in the tray", off by default: closing quits. The phone's swipe-away key plays no part.
         val settings = desktop.test.TestSettings.fresh()
         assertEquals(WindowCloseAction.QUIT, windowCloseAction(settings.keepPlayingInTray))
+        // (A setting is written in the background: seen a moment later.)
+        fun soon(want: WindowCloseAction) {
+            val until = System.nanoTime() + 10_000_000_000L
+            while (windowCloseAction(settings.keepPlayingInTray) != want && System.nanoTime() < until) Thread.sleep(5)
+            assertEquals(want, windowCloseAction(settings.keepPlayingInTray))
+        }
         settings.setStopOnSwipeAway(true)
         assertEquals("the phone's key doesn't decide", WindowCloseAction.QUIT, windowCloseAction(settings.keepPlayingInTray))
         settings.setKeepPlayingInTray(true)
-        assertEquals(WindowCloseAction.HIDE_TO_TRAY, windowCloseAction(settings.keepPlayingInTray))
+        soon(WindowCloseAction.HIDE_TO_TRAY)
         settings.setKeepPlayingInTray(false)
-        assertEquals(WindowCloseAction.QUIT, windowCloseAction(settings.keepPlayingInTray))
+        soon(WindowCloseAction.QUIT)
     }
 }

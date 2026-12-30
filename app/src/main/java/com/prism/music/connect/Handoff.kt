@@ -4,6 +4,8 @@ import com.prism.music.R
 import com.prism.music.tr
 import android.app.Application
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.os.Build
@@ -126,7 +128,7 @@ class Handoff(private val app: Application, private val c: AppContainer) : Hando
     }
 
     override fun forget(device: String) {
-        prefs.edit().remove("k:$device").remove("n:$device").remove(PhoneSyncPairings.markKey(device)).remove("t:$device").commit()
+        prefs.edit().remove("k:$device").remove("n:$device").remove(PhoneSyncPairings.markKey(device)).remove("t:$device").remove(com.prism.music.sync.once.OnceOffers.KEY + device).commit()
         _pairings.value = pairings()
         syncPairings.refresh()
         refreshPaired()
@@ -173,7 +175,10 @@ class Handoff(private val app: Application, private val c: AppContainer) : Hando
      * it once ever (`playlist_mirror_offered`, set by its answer or the switch), and only signed in, so a pairing made
      * signed out doesn't use it up.
      */
-    val syncSetup: SyncSetup by lazy { SyncSetup(syncPairings, { c.sync }, { c.mirrorOffer }, com.prism.music.sync.control.OnceFlag { true }) }
+    val syncSetup: SyncSetup by lazy { SyncSetup(syncPairings, { c.sync }, { c.mirrorOffer }, com.prism.music.sync.control.OnceFlag { true }, once = { c.once.paired(it) }) }
+
+    /** These prefs, for what is kept beside a pairing ([com.prism.music.sync.once.OnceOffers]). */
+    internal val pairingStore: com.prism.music.core.KeyValueStore by lazy { prefs.asStore() }
 
     private fun refreshPaired() {
         _devices.value = _devices.value.map { it.copy(paired = it.id != null && secretFor(it.id) != null) }
@@ -224,6 +229,9 @@ class Handoff(private val app: Application, private val c: AppContainer) : Hando
      * Android (15 and later) won't let an app in the background start playing: its request for the speaker is ignored.
      * So music only moves here while Prism is open here, or already playing (it has the speaker then); otherwise the
      * other device is told so and keeps playing, rather than going quiet with nothing playing here either.
+     *
+     * Done (null) once the music asked for is heard, whatever played here before; anything else means it won't start here
+     * later on either.
      */
     override fun takeOver(s: HandoffSnapshot, from: String): String? {
         val canPlay = runBlocking(Dispatchers.Main) { onScreen() || c.player.isPlaying.value }
@@ -231,17 +239,23 @@ class Handoff(private val app: Application, private val c: AppContainer) : Hando
             Log.i(TAG, "turned down a move from $from: not on screen or playing here")
             return tr(R.string.open_prism_on_first_android_only, name)
         }
-        runBlocking(Dispatchers.Main) {
+        val asked = runBlocking(Dispatchers.Main) {
             c.player.takeOver(s.songs, s.index, s.positionMs, s.playing, s.order.takeIf { s.shuffle }, s.repeat, s.title.ifBlank { tr(R.string.from, from) })
         }
         if (s.playing) {
             // Started for real (the speaker can still be refused): only then does the other device stop.
-            val started = runBlocking { withTimeoutOrNull(START_WAIT_MS) { while (!c.player.isPlaying.value) delay(100); true } } == true
+            val started = asked != null && runBlocking(Dispatchers.Main) {
+                withTimeoutOrNull(startWaitMs) { while (!asked.heard() && !asked.overtaken) delay(100) }
+                !asked.giveUp()
+            }
             if (!started) return tr(R.string.couldn_t_start_playing_open_prism, name)
         }
         _events.tryEmit(tr(R.string.playing_here_from, from))
         return null
     }
+
+    /** Tests make it shorter. */
+    internal var startWaitMs = START_WAIT_MS
 
     private fun onScreen(): Boolean {
         val info = android.app.ActivityManager.RunningAppProcessInfo()
@@ -434,7 +448,8 @@ class Handoff(private val app: Application, private val c: AppContainer) : Hando
                     }
                 }
                 is HandoffResult.Failed -> _events.tryEmit(r.reason)
-                else -> _events.tryEmit(tr(R.string.couldn_t_reach_is_prism_open, ask.name))
+                // No connection at all, and no Wi-Fi to reach it over: say that (I450).
+                else -> _events.tryEmit(tr(if (socket == null && onMobileData(listOfNotNull(ask.address.hostAddress))) R.string.link_mobile_data else R.string.couldn_t_reach_is_prism_open, ask.name))
             }
         }
     }
@@ -549,7 +564,23 @@ class Handoff(private val app: Application, private val c: AppContainer) : Hando
         // Prism's own rows are made from it now: Made for you's mixes again, the rest as Home asks.
         c.scope.launch(Dispatchers.IO) { runCatching { c.forYou.refresh(force = true) } }
         _broughtAt.value = System.currentTimeMillis()
+        restartForIcons()
         return null
+    }
+
+    /**
+     * Icons are drawn as Prism starts: when a look from the phone changed them, the TV starts Prism again by itself (a
+     * moment later, so the phone hears it went through and the TV says so first). On a phone the Looks page offers it.
+     */
+    private fun restartForIcons() {
+        if (!c.looks.iconsNeedRestart()) return
+        c.scope.launch(Dispatchers.Main) {
+            // Never in the middle of a song: the new icons are there the next time Prism starts.
+            if (c.player.isPlaying.value) return@launch
+            android.widget.Toast.makeText(app, tr(R.string.restarting), android.widget.Toast.LENGTH_SHORT).show()
+            delay(2_500)
+            com.prism.music.ui.tv.tvRestart(app)
+        }
     }
 
     override fun bringEnded(from: String, ok: Boolean) {
@@ -568,7 +599,18 @@ class Handoff(private val app: Application, private val c: AppContainer) : Hando
         }
     }
 
-    override fun pairingCode(from: String): String? = if (isTv) tvPairing.value.value else HandoffKeys.newCode().also { showCode(it, from) }
+    /** On a phone one code at a time: another device asking meanwhile doesn't replace the one being typed (the same one, trying again, does). */
+    @Synchronized
+    override fun pairingCode(from: String): String? {
+        if (isTv) return tvPairing.value.value
+        if (_shown.value.let { it != null && it.from != from }) return null
+        return HandoffKeys.newCode().also { showCode(it, from) }
+    }
+
+    @Synchronized
+    override fun codeDone(code: String, from: String) {
+        if (_shown.value?.code == code) showCode(null, from)
+    }
 
     override fun remote(key: RemoteKey, value: Long): String? {
         runBlocking(Dispatchers.Main) {
@@ -618,8 +660,10 @@ class Handoff(private val app: Application, private val c: AppContainer) : Hando
         if (!isTv) return tr(R.string.tv_not_a_tv, name)
         val signIn = values.filterKeys { it in SIGN_IN_KEYS }
         if (signIn["cookie"].isNullOrBlank()) return tr(R.string.tv_not_a_tv, name)
-        // Another account was signed in here: its library, offline copies and Home go first, as on signing out.
-        if (c.settings.current.isLoggedIn) c.library.forgetAccount()
+        // Another account was signed in here: its library, offline copies and Home go first, as on signing out. The same
+        // one signed in again (its sign-in had run out) keeps them, and its likes still to be sent.
+        val theirs = com.prism.music.sync.control.SyncAccount.key(signIn["data_sync_id"]?.removePrefix("s:"))
+        if (c.settings.current.isLoggedIn && (theirs == null || theirs != syncAccount)) c.library.forgetAccount()
         runBlocking {
             c.settings.fromBackup(signIn, settings = false, accounts = true)
             c.settings.setOnboarded(true)
@@ -634,6 +678,7 @@ class Handoff(private val app: Application, private val c: AppContainer) : Hando
         if (!isTv) return tr(R.string.tv_not_a_tv, name)
         val look = c.looks.decode(code) ?: return tr(R.string.that_look_code_couldn_t_be)
         runBlocking { c.looks.apply(look) }
+        restartForIcons()
         return null
     }
 
@@ -882,10 +927,27 @@ class Handoff(private val app: Application, private val c: AppContainer) : Hando
             }
         }
         if (link != null) { _unreachable.value = _unreachable.value - d.key; return link to null }
-        val why = LinkReach.why(d.name, failures)
+        val why = if (failures.isNotEmpty() && onMobileData(d.hosts)) tr(R.string.link_mobile_data, d.name) else LinkReach.why(d.name, failures)
         _unreachable.value = _unreachable.value + (d.key to why)
         return null to why
     }
+
+    /**
+     * Mobile data, and no Wi-Fi or Ethernet (a VPN by itself is neither): [hosts] can't be reached, unless one is on a
+     * network of this phone's own (its hotspot). Only asked after a try failed; it never stops one.
+     */
+    private fun onMobileData(hosts: List<String>): Boolean = runCatching {
+        val cm = app.getSystemService(ConnectivityManager::class.java)
+        @Suppress("DEPRECATION")
+        val all = cm.allNetworks.mapNotNull { cm.getNetworkCapabilities(it) }
+        val local = all.any {
+            !it.hasTransport(NetworkCapabilities.TRANSPORT_VPN) &&
+                (it.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || it.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET))
+        }
+        val own = Lan.ownNetworks()
+        !local && all.any { it.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) } &&
+            hosts.none { h -> LinkReach.literal(h)?.let { Lan.sameNetwork(it, own) } == true }
+    }.getOrDefault(false)
 
     private fun attempt(d: PrismDevice, link: HLink, request: HandoffRequest, repair: Boolean): HandoffResult = runCatching {
         peer.request(link, request, HandoffExpect(device = d.id, repair = repair)) { them ->

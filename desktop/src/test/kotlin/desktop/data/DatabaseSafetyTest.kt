@@ -6,6 +6,7 @@ import com.prism.music.data.db.LyricsEntity
 import com.prism.music.data.db.PlayEventEntity
 import com.prism.music.data.db.SongEntity
 import desktop.data.TestDatabases.songIds
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -147,6 +148,37 @@ class DatabaseSafetyTest {
         }
         assertEquals(listOf("d1"), TestDatabases.peek(db.file) { songIds() })
         DesktopDatabase.open(db.file).use { assertEquals(2, runBlocking { it.db.desktopLibrary().playCount() }) }
+    }
+
+    /** The Recognize window reads its songs while a library is swapped in, and as Prism quits: it follows, and never fails. */
+    @Test
+    fun recognizedSongsFollowASwapAndEndQuietly() {
+        fun row(at: Long, title: String?, status: String = "found") =
+            com.prism.music.data.db.RecognitionEntity(at = at, status = status, title = title, signature = if (status == "pending") "x" else null)
+        val db = desktopWithASong()
+        val dao = db.recognitions
+        val kept = runBlocking { dao.insert(row(1, null, "pending")); dao.pending().single() }
+        val seen = java.util.Collections.synchronizedList(mutableListOf<List<String?>>())
+        val failure = java.util.concurrent.atomic.AtomicReference<Throwable?>()
+        val window = kotlin.concurrent.thread { runCatching { runBlocking { dao.historyFlow().collect { l -> seen += l.map { it.title } } } }.onFailure { failure.set(it) } }
+        fun await(what: String, cond: () -> Boolean) {
+            val end = System.currentTimeMillis() + 10_000
+            while (!cond() && System.currentTimeMillis() < end) Thread.sleep(10)
+            assertTrue("$what: $seen, ${failure.get()}", cond())
+        }
+        await("the kept one shows") { seen.lastOrNull() == listOf<String?>(null) }
+        val prepared = TestDatabases.phoneBuilt(File(tmp.newFolder(), "prism.db"))
+        DesktopDatabase.open(prepared).use { other -> runBlocking { assertEquals(kept.id, other.db.recognitions().insert(row(2, "theirs"))) } }
+        db.replaceWith(prepared, File(tmp.root, "kept"))
+        await("the new library's shows") { seen.lastOrNull() == listOf<String?>("theirs") }
+        // The answer for the old library's fingerprint: not written over the new library's song with the same number.
+        runBlocking { dao.put(kept.copy(status = "found", title = "mine", signature = null)); dao.delete(kept.id) }
+        assertEquals(listOf("theirs"), runBlocking { db.db.recognitions().historyFlow().first() }.map { it.title })
+        db.close()
+        Thread.sleep(200)
+        assertEquals(null, failure.get())
+        window.interrupt()
+        window.join(5_000)
     }
 
     /** Once closed (Prism quitting), nothing can be swapped in any more. */

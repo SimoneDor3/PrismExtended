@@ -454,16 +454,7 @@ internal fun AddToQueueSample(choice: AddToQueue) {
     val now = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
     val yours = MaterialTheme.colorScheme.primary
     val list = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
-    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(44.dp).testTag("addToQueueSample")) {
-        val rows = listOf<Boolean?>(null) + addToQueueRows(choice)
-        val gap = 2.dp.toPx()
-        val h = (size.height - gap * (rows.size - 1)) / rows.size
-        rows.forEachIndexed { i, mine ->
-            val color = when (mine) { null -> now; true -> yours; false -> list }
-            val w = if (mine == null) size.width * 0.55f else size.width * (if (i % 2 == 0) 0.8f else 0.68f)
-            drawRoundRect(color, androidx.compose.ui.geometry.Offset(0f, i * (h + gap)), androidx.compose.ui.geometry.Size(w, h), androidx.compose.ui.geometry.CornerRadius(h / 2))
-        }
-    }
+    QueueBars(addToQueueRows(choice).map { if (it) yours else list }.let { listOf(now) + it }, "addToQueueSample")
 }
 
 /** An example card's drawing, as [AddToQueueSample]'s: the tapped song playing, then the list's songs or your queue. */
@@ -474,13 +465,18 @@ internal fun TapSongSample(choice: TapSong) {
         TapSong.PLAYS_THE_LIST -> MaterialTheme.colorScheme.primary
         TapSong.KEEPS_THE_QUEUE -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
     }
-    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(44.dp).testTag("tapSongSample")) {
-        val rows = 6
+    QueueBars(listOf(now) + List(5) { after }, "tapSongSample")
+}
+
+/** The small queue both examples draw: a bar per song, the playing one (the first) shorter. */
+@Composable
+private fun QueueBars(colors: List<androidx.compose.ui.graphics.Color>, tag: String) {
+    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(44.dp).testTag(tag)) {
         val gap = 2.dp.toPx()
-        val h = (size.height - gap * (rows - 1)) / rows
-        repeat(rows) { i ->
+        val h = (size.height - gap * (colors.size - 1)) / colors.size
+        colors.forEachIndexed { i, color ->
             val w = if (i == 0) size.width * 0.55f else size.width * (if (i % 2 == 0) 0.8f else 0.68f)
-            drawRoundRect(if (i == 0) now else after, androidx.compose.ui.geometry.Offset(0f, i * (h + gap)), androidx.compose.ui.geometry.Size(w, h), androidx.compose.ui.geometry.CornerRadius(h / 2))
+            drawRoundRect(color, androidx.compose.ui.geometry.Offset(0f, i * (h + gap)), androidx.compose.ui.geometry.Size(w, h), androidx.compose.ui.geometry.CornerRadius(h / 2))
         }
     }
 }

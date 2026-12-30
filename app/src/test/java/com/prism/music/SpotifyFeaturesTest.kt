@@ -228,12 +228,49 @@ class SpotifyFeaturesTest {
         val shared = playlists.mirror().lists.first { it.playlist.id == "p3" }.prismId!!
         net.routes["https://api.spotify.com/v1/me/playlists"] = { 200 to SpotifyFixtures.page(listOf(SpotifyFixtures.playlist("p1", "Road trip", "samr", 3))) }
         playlists.refreshAll("samr", now = 4)
+        assertTrue("missing from one list only: kept", hands.exists(shared))
+        playlists.refreshAll("samr", now = 5)
         assertFalse(hands.exists(shared))
 
         // Forgotten (Disconnect): out of Library unless kept.
         playlists.forget(keep = false)
         assertTrue(playlists.mirror().lists.isEmpty())
         assertFalse(File(dir, "playlists.json").exists())
+    }
+
+    @Test fun aListThatCantBeReadWholeNeverDeletes() = runBlocking {
+        net.routes["https://api.spotify.com/v1/me/playlists"] = { 200 to SpotifyFixtures.page(listOf(SpotifyFixtures.playlist("p1", "Road trip", "samr", 1))) }
+        net.routes["https://api.spotify.com/v1/playlists/p1/items"] = { 200 to SpotifyFixtures.page(listOf(SpotifyFixtures.playlistItem(blinding))) }
+        val hands = FakeHands()
+        val playlists = SpotifyPlaylists(api, db, importer, dir, hands, matchOf(), pause = {})
+        playlists.refreshAll("samr", now = 1)
+        net.routes["https://api.spotify.com/v1/me/playlists"] = { 200 to SpotifyFixtures.page(emptyList(), total = 1) }
+        playlists.refreshAll("samr", now = 2)
+        playlists.refreshAll("samr", now = 3)
+        assertEquals(1, hands.lists.size)
+        assertEquals(listOf("p1"), playlists.mirror().lists.map { it.playlist.id })
+    }
+
+    @Test fun aRateLimitLateInTheFirstReadKeepsWhatWasRead() = runBlocking {
+        val ids = (1..7).map { "p$it" }
+        net.routes["https://api.spotify.com/v1/me/playlists"] = { 200 to SpotifyFixtures.page(ids.map { SpotifyFixtures.playlist(it, it, "samr", 1) }) }
+        ids.forEach { id -> net.routes["https://api.spotify.com/v1/playlists/$id/items"] = { 200 to SpotifyFixtures.page(listOf(SpotifyFixtures.playlistItem(blinding))) } }
+        net.routes["https://api.spotify.com/v1/playlists/p7/items"] = { 429 to "" }
+        val playlists = SpotifyPlaylists(api, db, importer, dir, FakeHands(), matchOf(), pause = {})
+        assertTrue(runCatching { playlists.refreshAll("samr", now = 1) }.isFailure)
+        assertEquals(ids.take(5), playlists.mirror().lists.map { it.playlist.id })
+    }
+
+    @Test fun likesLandedBeforeARateLimitStayPrismsOwnDoing() = runBlocking {
+        db.songs().upsert(ytSong("ytCreep0001", "Creep", "Radiohead", 239).toEntity().copy(liked = true, likedAt = 100))
+        net.routes["https://api.spotify.com/v1/me/tracks"] = { 200 to SpotifyFixtures.page(listOf(SpotifyFixtures.saved(blinding, "2025-01-01T00:00:00Z"))) }
+        net.routes["https://api.spotify.com/v1/search"] = { 429 to "" }
+        val bl = ytSong("fHI8X4OXluQ", "Blinding Lights", "The Weeknd", 200)
+        val likes = SpotifyLikes(api, db, importer, dir, { songs ->
+            songs.forEach { db.songs().upsert(it.toEntity(db.songs().get(it.id)).copy(liked = true, likedAt = 500)) }
+        }, { emptySet() }, matchOf("Blinding Lights" to bl), pause = {})
+        assertTrue(runCatching { likes.sync(now = 1) }.isFailure)
+        assertEquals(LikesPlan.OURS, likes.state().seenPrism["fHI8X4OXluQ"])
     }
 
     @Test fun removingAnImportKeepsTheMatchesTheConnectionNeeds() = runBlocking {
@@ -287,7 +324,7 @@ class SpotifyFeaturesTest {
         // Parsed: the owner's name comes along; split into what this app can read and the rest.
         val parsed = SpotifyParse.playlists(body).items
         assertEquals(listOf("samr", "Lofi Girl", "Spotify", "friend"), parsed.map { it.ownerName })
-        val (yours, others) = SpotifyPlaylists.split(parsed, "samr")
+        val (yours, others) = parsed.partition { SpotifyPlaylists.isYours(it, "samr") }
         assertEquals(listOf("p1", "p4"), yours.map { it.id })
         assertEquals(listOf("lofi", "emo"), others.map { it.id })
         assertEquals("https://open.spotify.com/playlist/lofi", SpotifyPlaylists.openLink("lofi"))
@@ -317,6 +354,8 @@ class SpotifyFeaturesTest {
         }
         net.routes["https://api.spotify.com/v1/playlists/copy/items"] = { 200 to SpotifyFixtures.page(listOf(SpotifyFixtures.playlistItem(antiHero))) }
         playlists.refreshAll("samr", now = 2)
+        assertEquals("one whole list without it isn't enough", listOf("p1", "copy", "p4"), playlists.mirror().lists.map { it.playlist.id })
+        playlists.refreshAll("samr", now = 3)
         assertEquals(listOf("p1", "copy"), playlists.mirror().lists.map { it.playlist.id })
         assertEquals(listOf("lofi"), playlists.followed.value.map { it.id })
 

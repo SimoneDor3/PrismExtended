@@ -64,11 +64,19 @@ class LikedPlaylist(private val c: AppContainer) {
             runCatching {
                 val ids = likedOldestFirst()
                 // Made with the first few, then filled in batches: one huge create request can be refused.
-                val id = c.ytm.createPlaylist(name, ids.take(50), tr(R.string.every_song_liked_in_prism_kept), privacy)
+                val first = ids.take(50)
+                val id = c.ytm.createPlaylist(name, first, tr(R.string.every_song_liked_in_prism_kept), privacy)
                     ?: throw java.io.IOException(tr(R.string.youtube_music_didn_t_make_the))
-                if (ids.size > 50) c.ytm.addAllToPlaylist(id, ids.drop(50))
-                save(id, name, ids.toSet())
+                // It's on the account now, so it's kept at once: when the rest failed, Prism didn't know it, and trying
+                // again made a second one. Songs that don't go in now go in with the next sync.
+                save(id, name, first.toSet())
                 c.library.created(id, name, ids.size)
+                lastError.value = null
+                try {
+                    if (ids.size > 50) { c.ytm.addAllToPlaylist(id, ids.drop(50)); saveIfStill(id, ids.toSet()) }
+                } catch (e: java.io.IOException) {
+                    lastError.value = e.friendlyMessage(tr(R.string.couldn_t_update_the_playlist))
+                }
                 id
             }.onFailure { lastError.value = it.friendlyMessage() }
         }
@@ -80,12 +88,16 @@ class LikedPlaylist(private val c: AppContainer) {
             val id = playlistId.value ?: return@withLock Result.success(Unit)
             runCatching { if (delete) c.ytm.deletePlaylist(id) }.onSuccess {
                 forget()
-                if (delete) c.library.refreshCollections()
+                if (delete) {
+                    c.library.playlistDeleted(id)
+                    c.library.refreshCollections()
+                }
             }
         }
     }
 
     /** Called when the playlist itself is deleted elsewhere in Prism. */
+    @Synchronized
     fun forget() {
         playlistId.value = null
         title.value = null
@@ -115,14 +127,14 @@ class LikedPlaylist(private val c: AppContainer) {
                 if (!full && (mirrored - likedSet).isEmpty()) {
                     val add = liked.filter { it !in mirrored }
                     if (add.isNotEmpty()) c.ytm.addAllToPlaylist(id, add)
-                    save(id, title.value, mirrored + add)
+                    saveIfStill(id, mirrored + add)
                 } else {
                     val slots = c.ytm.playlistSlots(id)
                     val add = liked.filter { it !in slots }
                     val remove = slots.filterKeys { it !in likedSet }.toList()
                     if (remove.isNotEmpty()) c.ytm.removeAllFromPlaylist(id, remove)
                     if (add.isNotEmpty()) c.ytm.addAllToPlaylist(id, add)
-                    save(id, title.value, likedSet)
+                    saveIfStill(id, likedSet)
                 }
                 lastError.value = null
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -135,6 +147,11 @@ class LikedPlaylist(private val c: AppContainer) {
         }
     }
 
+    /** [save], unless the playlist was let go of meanwhile ([forget] doesn't wait for a sync): saving it brought it back. */
+    @Synchronized
+    private fun saveIfStill(id: String, ids: Set<String>) { if (playlistId.value == id) save(id, title.value, ids) }
+
+    @Synchronized
     private fun save(id: String, name: String?, ids: Set<String>) {
         mirrored = ids
         val now = System.currentTimeMillis()

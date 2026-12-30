@@ -4,7 +4,6 @@ import com.prism.music.data.prefs.AppSettings
 import com.prism.music.ui.screens.settings.MobileDataStored
 import com.prism.music.ui.screens.settings.MobileUse
 import com.prism.music.ui.screens.settings.mobileDataToMerged
-import com.prism.music.ui.screens.settings.mobileDataToStored
 import com.prism.music.ui.screens.settings.mobileUsesShown
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -16,8 +15,7 @@ import org.robolectric.annotation.Config
 
 /**
  * 1.8.4, Downloads & data → "Use mobile data for" (plan §2.5): one row of chips over the eight "… on mobile data"
- * switches of before. Every combination of the eight stored values maps to the chips and back unchanged, a chip is one
- * stored switch, and the chips that only show under another switch keep what they hold while hidden. Data saver is not
+ * switches of before. Every combination of the eight stored values reads as chips of its own, and the chips that only show under another switch keep what they hold while hidden. Data saver is not
  * one of them (the ledger: a mode, its own switch).
  */
 @RunWith(RobolectricTestRunner::class)
@@ -28,38 +26,12 @@ class DownloadsDataMergeTest {
         canvasOnCellular = bits and 16 != 0, canvasWithDownloadsCellular = bits and 32 != 0, mixTempoOnCellular = bits and 64 != 0, singOnCellular = bits and 128 != 0,
     )
 
-    @Test fun everyStoredCombinationGoesToTheChipsAndBackUnchanged() {
+    @Test fun everyStoredCombinationReadsAsChipsOfItsOwn() {
         val seen = HashSet<Set<MobileUse>>()
         for (bits in 0 until 256) {
-            val before = stored(bits)
-            val chips = mobileDataToMerged(before)
-            assertEquals("stored combination $bits", before, mobileDataToStored(chips))
-            seen += chips
+            seen += mobileDataToMerged(stored(bits))
         }
         assertEquals("256 stored combinations are 256 different sets of chips", 256, seen.size)
-    }
-
-    @Test fun everySetOfChipsGoesToTheStoreAndBackUnchanged() {
-        val all = MobileUse.entries
-        assertEquals(8, all.size)
-        for (bits in 0 until 256) {
-            val chips = all.filterIndexed { i, _ -> bits and (1 shl i) != 0 }.toSet()
-            assertEquals(chips, mobileDataToMerged(mobileDataToStored(chips)))
-        }
-    }
-
-    /** One chip, one stored switch: ticking a chip changes that switch and no other. "Videos" is stored the other way round. */
-    @Test fun aChipIsOneStoredSwitch() {
-        val none = mobileDataToStored(emptySet())
-        assertEquals(MobileDataStored(true, false, false, false, false, false, false, false), none)
-        assertEquals(none.copy(noVideoOnData = false), mobileDataToStored(setOf(MobileUse.VIDEOS)))
-        assertEquals(none.copy(preloadCellular = true), mobileDataToStored(setOf(MobileUse.LOAD_AHEAD)))
-        assertEquals(none.copy(smartDownloadsCellular = true), mobileDataToStored(setOf(MobileUse.SMART_DOWNLOADS)))
-        assertEquals(none.copy(lyricsOnMobileData = true), mobileDataToStored(setOf(MobileUse.LYRICS)))
-        assertEquals(none.copy(canvasOnCellular = true), mobileDataToStored(setOf(MobileUse.ANIMATED_COVERS)))
-        assertEquals(none.copy(canvasWithDownloadsCellular = true), mobileDataToStored(setOf(MobileUse.SAVING_COVERS)))
-        assertEquals(none.copy(mixTempoOnCellular = true), mobileDataToStored(setOf(MobileUse.MEASURING)))
-        assertEquals(none.copy(singOnCellular = true), mobileDataToStored(setOf(MobileUse.SING)))
     }
 
     /** As Prism comes: lyrics and animated covers may use mobile data, videos aren't held back, the rest wait for Wi-Fi. */

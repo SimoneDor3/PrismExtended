@@ -205,9 +205,6 @@ sealed interface SyncIdentity {
     data object Unknown : SyncIdentity
     /** Signed in to [key] ([SyncAccount.key]). */
     data class Known(val key: String) : SyncIdentity
-
-    /** The account key, when known. */
-    val keyOrNull: String? get() = (this as? Known)?.key
 }
 
 /**

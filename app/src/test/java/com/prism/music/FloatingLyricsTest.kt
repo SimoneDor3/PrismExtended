@@ -54,6 +54,8 @@ import java.time.Duration
 @Config(sdk = [34], application = Application::class)
 @androidx.annotation.OptIn(UnstableApi::class)
 class FloatingLyricsTest {
+    companion object { @org.junit.BeforeClass @JvmStatic fun englishLabels() = EnglishLabels.read() }
+
     private class FakePlayer : SimpleBasePlayer(Looper.getMainLooper()) {
         var playing = true
         var songs = listOf("one")
@@ -200,6 +202,19 @@ class FloatingLyricsTest {
         front.value = true
         idle()
         assertFalse(up())
+        front.value = false
+        idle()
+        assertTrue(up())
+    }
+
+    /** Another lyrics version picked in Prism, or a look-up that failed offline: asked again on the way out of Prism. */
+    @Test fun backFromPrismTheLyricsAreLookedUpAgain() {
+        lyricsFor = { null }
+        start()
+        assertFalse(up())
+        lyricsFor = { timed }
+        front.value = true
+        idle()
         front.value = false
         idle()
         assertTrue(up())

@@ -46,7 +46,7 @@ class TvHolidayAheadTest {
         val seasonal = SeasonalMixes(
             tmp.root, scope,
             { m, _ -> made += m.key; (1..45).map { Song("${m.key}-$it", "Song $it", listOf(ArtistRef("Artist")), durationSec = 200) } },
-            {}, { true }, aheadAfterMs = 0,
+            {}, { true }, aheadAfterMs = 0, betweenMs = 0,
         ).also { it.clock = december }
         var shown by mutableStateOf(false)
         compose.setContent { TvHolidayAhead(seasonal, shown, shownMixes) }

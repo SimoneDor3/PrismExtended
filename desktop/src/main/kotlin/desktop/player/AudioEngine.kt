@@ -225,19 +225,21 @@ class AudioEngine(
      * [rampSec] (the phone's two seconds mid-song; a tenth before its sound starts).
      */
     fun setSongGain(key: Long, db: Float, rampSec: Float = 0.1f) { levels[key] = Level(Leveling.linear(db), rampSec); levelsVersion++ }
-    fun forgetSongGain(key: Long) { levels.remove(key); levelsVersion++ }
     /** Forgets every song's leveling but [keys]'. */
     fun keepSongGains(keys: Set<Long>) { levels.keys.retainAll(keys); levelsVersion++ }
     /** The leveling gain being applied now to the song heard (diagnostics, tests). */
     val levelGain: Float get() = levelNow[lead]
 
     // The fade (fade on pause and play, the sleep timer's): a gain on the sound before the taps and the volume.
-    @Volatile private var fadeTarget = 1f
-    @Volatile private var fadeFramesLeft = 0L
-    @Volatile private var fadeSquared = false
+    private class FadeAsk(val target: Float, val frames: Long, val squared: Boolean)
+    /** The newest fade asked for, whole, until the render thread takes it with its next block. */
+    private val fadeAsk = java.util.concurrent.atomic.AtomicReference<FadeAsk?>()
+    // Render thread only from here.
+    private var fadeTarget = 1f
+    private var fadeFramesLeft = 0L
+    private var fadeSquared = false
     private var fadeFrom = 1f
     private var fadeTotal = 0L
-    @Volatile private var fadeNew = false
     /** The fade's gain now (1: none). */
     @Volatile var fadeGain = 1f; private set
 
@@ -246,11 +248,9 @@ class AudioEngine(
      * goes as the square of the way through; else straight). [ms] 0 sets it at once.
      */
     fun fadeTo(target: Float, ms: Long, squared: Boolean = true) {
-        fadeTarget = target.coerceIn(0f, 1f)
-        fadeSquared = squared
-        fadeFramesLeft = ms * rate / 1000
-        fadeNew = true
-        if (ms <= 0) fadeGain = fadeTarget
+        val to = target.coerceIn(0f, 1f)
+        if (ms <= 0) fadeGain = to
+        fadeAsk.set(FadeAsk(to, (ms * rate / 1000).coerceAtLeast(0), squared))
     }
     private val timeline = ArrayDeque<Piece>()
     private val timelineLock = Any()
@@ -297,9 +297,10 @@ class AudioEngine(
     fun play() = lock.withLock {
         if (!output.isOpen) {
             val reopen = output.framesPlayed() > 0 || reopens > 0 || timeline.isNotEmpty() || hasLast
-            if (reopen) reopenOutput("the sound output was closed while paused") else openOutput()
+            // No device to open: playing all the same, so the render thread keeps trying, says so, and plays once there is one.
+            runCatching { if (reopen) reopenOutput("the sound output was closed while paused") else openOutput() }
         }
-        output.resume()
+        runCatching { output.resume() }
         if (!playing) resetGain = true
         playing = true
         changed.signalAll()
@@ -367,8 +368,7 @@ class AudioEngine(
         changed.signalAll()
     }
 
-    /** A blend is armed (waiting for its moment) or being heard. */
-    val blendArmed: Boolean get() = lock.withLock { blend?.phase == BlendPhase.ARMED }
+    /** A blend is being heard (not only armed, waiting for its moment). */
     val blendHeard: Boolean get() = lock.withLock { blend.let { it != null && it.phase != BlendPhase.ARMED } }
 
     private fun dropBlend(b: Blend) {
@@ -563,7 +563,11 @@ class AudioEngine(
 
     /** The fade on the mixed block. */
     private fun fade(frames: Int) {
-        if (fadeNew) { fadeNew = false; fadeFrom = fadeGain; fadeTotal = fadeFramesLeft }
+        fadeAsk.getAndSet(null)?.let { ask ->
+            fadeTarget = ask.target; fadeSquared = ask.squared
+            fadeFramesLeft = ask.frames; fadeTotal = ask.frames; fadeFrom = fadeGain
+            if (ask.frames == 0L) fadeGain = ask.target
+        }
         val left = fadeFramesLeft
         if (left <= 0) {
             val g = fadeGain

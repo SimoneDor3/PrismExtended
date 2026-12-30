@@ -127,6 +127,8 @@
     <string name="d_prism_mini_player">มินิเพลเยอร์ Prism</string>
     <string name="d_close_mini_player">ปิดมินิเพลเยอร์</string>
     <string name="d_close_player">ปิดเพลเยอร์</string>
+    <string name="d_hide_side_panel">ซ่อนแผงด้านข้าง</string>
+    <string name="d_show_side_panel">แสดงแผงด้านข้าง</string>
 
     <!-- Update banner (UpdateStrings) -->
     <string name="d_update_is_out">Prism %1$s ออกแล้ว</string>
@@ -243,7 +245,6 @@
     <string name="d_related">ที่เกี่ยวข้อง</string>
     <string name="d_loading">กำลังโหลด…</string>
     <string name="d_loading_named">กำลังโหลด %1$s…</string>
-    <string name="d_replay_subtitle">สถิติการฟังจากทุกอุปกรณ์ของคุณ</string>
     <string name="d_home_shortcuts_hint">Space เล่น/หยุด · Ctrl → เพลงถัดไป · Ctrl L เนื้อเพลง</string>
     <string name="d_home_loading">กำลังโหลดหน้าแรก…</string>
     <string name="d_home_error">โหลดหน้าแรกไม่ได้</string>
@@ -322,7 +323,6 @@
     <string name="d_imp_bring_from_info">Spotify: ที่ spotify.com ไปที่ บัญชี → ความเป็นส่วนตัว → ดาวน์โหลดข้อมูลของคุณ ข้อมูลบัญชีมาถึงในไม่กี่วัน (การเล่นหนึ่งปี) ประวัติการสตรีมแบบขยายมาถึงภายใน 30 วัน (ทุกการเล่นตั้งแต่คุณสมัคร) เลือกไฟล์ zip ที่ได้รับ หรือไฟล์ข้างใน\n\nYouTube Music: ที่ takeout.google.com เลือก YouTube และ YouTube Music เฉพาะประวัติ แบบ JSON เลือกไฟล์ zip หรือ watch-history.json\n\nไม่มีอะไรถูกส่งไปที่ไหน เพื่อหาแต่ละเพลง Prism จะค้นหาเพลงนั้นเหมือนที่การค้นหาของมันทำ</string>
     <string name="d_imp_spotify_detail">ข้อมูลที่ดาวน์โหลดจากบริการนั้น: ประวัติการเล่นของคุณ</string>
     <string name="d_imp_brought">นำเข้า %1$s ครั้งการเล่นจาก %2$s เพลงแล้ว ตอนนี้ Prism กำลังจับคู่</string>
-    <string name="d_imp_library_on_phone">เพลงที่ถูกใจ เพลย์ลิสต์ อัลบั้ม และศิลปินของมันยังไม่ถูกนำเข้าบนคอมพิวเตอร์ ให้นำการดาวน์โหลดนี้เข้าบนโทรศัพท์แทน</string>
     <string name="d_imp_remove_text">ประวัติการเล่นของมันจะหายไปจาก Replay, Rewind และมิกซ์ของคุณ</string>
     <string name="d_imp_matching_now">กำลังจับคู่: %1$s จาก %2$s</string>
     <!-- desktop/lyric-tools -->
@@ -375,9 +375,7 @@
     <string name="d_smart_days">วัน</string>
     <string name="d_tag_delete_confirm">ลบแท็ก \"%1$s\" ออกจากทุกเพลงไหม</string>
     <!-- desktop/finish-m9 -->
-    <string name="d_open_files_not_ready">ยังเปิดไฟล์เพลงในเครื่องไม่ได้</string>
     <string name="d_link_opening">กำลังเปิดลิงก์…</string>
-    <string name="d_link_invalid">เปิดลิงก์นั้นไม่ได้</string>
     <string name="d_blend_subtitle">เพลย์ลิสต์จากรสนิยมของสองคน ให้เพื่อนสแกนรหัส QR ของคุณบนโทรศัพท์ของเขา หรือวางรหัสของเพื่อนที่นี่</string>
     <string name="d_blend_copy_code">คัดลอกรหัสของฉัน</string>
     <string name="d_blend_paste_hint">วางรหัส PRISMBLEND1:</string>
@@ -385,7 +383,7 @@
     <string name="d_tour_step_player">คลิกแถบเครื่องเล่นเพื่อเปิดเนื้อเพลงเต็มและคิวเพลงของคุณ</string>
     <string name="d_tour_step_library">เปิดคลังเพลงเพื่อดูเพลงที่ชอบ เพลย์ลิสต์ พอดแคสต์ และ Blend</string>
     <string name="d_tour_step_settings">เปิดการตั้งค่าเพื่อเลือกลุค ปรับเสียง หรืออ่านคู่มือ</string>
-    <string name="d_guide_playing_body">กด Space เพื่อเล่นหรือหยุดชั่วคราว Ctrl+ซ้าย/ขวา เพื่อข้ามเพลง Ctrl+ขึ้น/ลง เพื่อปรับระดับเสียง และ Ctrl+M เพื่อเปิดมินิเพลเยอร์</string>
+    <string name="d_guide_playing_body">กด Space เพื่อเล่นหรือหยุดชั่วคราว Ctrl+ซ้าย/ขวา เพื่อข้ามเพลง Ctrl+ขึ้น/ลง เพื่อปรับระดับเสียง และ Ctrl+M เพื่อเปิดมินิเพลเยอร์ Shift+ซ้าย/ขวา ข้าม 10 วินาที และ M ปิดเสียง</string>
     <string name="d_guide_lyrics_body">กด Ctrl+L เพื่อดูเนื้อเพลงเต็มหน้าต่างและคิวเพลง หรือ Ctrl+Shift+A เพื่อเปิดหน้าจอบรรยากาศแบบสงบ (กด Esc เพื่อปิด)</string>
     <string name="d_guide_library_body">เพลงที่ชอบและเพลย์ลิสต์ของคุณซิงค์กับ YouTube Music อยู่เสมอ ใช้ Blend ในคลังเพลงเพื่อผสมรสนิยมกับเพื่อนผ่านรหัส QR หรือรหัสที่วาง</string>
     <string name="d_guide_looks_body">ปรับแต่งสี กระจก พื้นหลัง และแบบอักษรได้ที่การตั้งค่า → ลุค หรือวางรหัสลุคจากโทรศัพท์ของคุณ</string>
@@ -465,9 +463,18 @@
     <string name="d_whats_new_sync_2">สแกนคิวอาร์โค้ดที่นี่ด้วยกล้องโทรศัพท์: Prism จะนำเพลย์ลิสต์, Look และ Replay ของคุณมา และใน Wi-Fi เดียวกันจะซิงค์กันอยู่เสมอ อยู่ใน %1$s</string>
     <string name="d_sync_too_long">ใช้เวลานานเกินไป ตรวจสอบว่าโทรศัพท์อยู่ใน Wi-Fi เดียวกันและเปิด Prism ไว้</string>
     <string name="d_sync_not_pairing">%1$s ไม่ได้เปิดจับคู่เพื่อซิงค์อยู่ตอนนี้ เปิด %2$s บนเครื่องนั้นแล้วลองอีกครั้ง</string>
-    <string name="d_sync_sign_in_first">%1$s ยังไม่ได้ลงชื่อเข้าใช้ สแกนคิวอาร์โค้ดของเครื่องนั้นแทน: จะลงชื่อเข้าใช้และจับคู่ให้</string>
     <string name="d_sync_scan_signed_out_2">ออกจากระบบอยู่ที่นี่: สแกนคิวอาร์โค้ดด้วยกล้องโทรศัพท์ จะจับคู่คอมพิวเตอร์เครื่องนี้เพื่อซิงค์ และลงชื่อเข้าใช้ให้ถ้าโทรศัพท์ของคุณลงชื่อเข้าใช้อยู่</string>
     <string name="d_sync_waiting">กำลังรอโทรศัพท์ ถ้ายังไม่ซิงค์ในไม่ช้า ให้สแกนคิวอาร์โค้ดอีกครั้ง</string>
     <string name="d_sync_mark_failed">ลงชื่อเข้าใช้บน %1$s แล้ว แต่บันทึกการจับคู่เพื่อซิงค์ไม่ได้ สแกนคิวอาร์โค้ดของเครื่องนั้นอีกครั้ง</string>
     <string name="d_sync_firewall">Windows อาจถามว่า Prism ใช้เครือข่ายของคุณได้หรือไม่ ให้เลือก อนุญาต และ Wi-Fi ที่บ้านของคุณควรตั้งเป็น เครือข่ายส่วนตัว ในการตั้งค่า Windows</string>
+    <string name="d_once_lastfm">Last.fm เชื่อมต่อที่นี่ในชื่อ %1$s จาก %2$s</string>
+    <string name="d_once_settings">การตั้งค่าที่คัดลอกจาก %1$s: %2$d</string>
+    <string name="d_once_spotify">%1$s ใช้ Spotify ลงชื่อเข้าใช้ Spotify ที่นี่ด้วยไหม</string>
+    <string name="d_override_offline_mode_info">หยุดคำขออินเทอร์เน็ตทั้งหมดเพื่อให้ Prism ใช้เฉพาะเพลง เนื้อเพลง และปกที่มีอยู่ในคอมพิวเตอร์เครื่องนี้แล้ว การแคสต์ การซิงค์ และการฟังด้วยกันในเครือข่ายบ้านยังคงใช้งานได้</string>
+    <string name="d_live_view_info">ขณะที่เพลงเล่นบนอุปกรณ์ที่คุณจับคู่ไว้เพื่อซิงค์ แถบเพลเยอร์ที่นี่จะแสดงเพลงนั้น คุณควบคุมได้จากที่นี่ หรือคลิก “เล่นที่นี่” เพื่อฟังต่อบนคอมพิวเตอร์เครื่องนี้ ใช้ได้เมื่ออุปกรณ์ทั้งสองใช้ Wi-Fi เดียวกันและเปิด Prism อยู่ และต้องเปิดตัวเลือกนี้ทั้งสองเครื่อง เมื่อปิดอยู่จะไม่มีการส่งข้อมูลใด ๆ</string>
+    <string name="d_pause_canvas_hidden">หยุด Canvas ไว้ขณะซ่อนอยู่</string>
+    <string name="d_pause_canvas_hidden_info">ขณะที่ Prism ถูกย่อหรืออยู่ในถาดระบบ จะไม่มีการค้นหาหรือดาวน์โหลด Canvas เมื่อเปิด Prism อีกครั้งอาจใช้เวลาสองสามวินาทีกว่าจะแสดง</string>
+    <string name="d_party_paste">วางลิงก์ปาร์ตี้</string>
+    <string name="d_party_copied">คัดลอกลิงก์แล้ว วางในข้อความถึงเพื่อนของคุณ</string>
+    <string name="d_party_waits">จะเริ่มเองถ้าตอนนั้น Prism ทำงานอยู่</string>
 </resources>

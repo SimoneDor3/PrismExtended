@@ -18,6 +18,8 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = android.app.Application::class)
 class Words189Test {
+    companion object { @org.junit.BeforeClass @JvmStatic fun englishLabels() = EnglishLabels.read() }
+
     @Before fun freshLanguage() { Strings.resources = null }
     // Strings keeps the language it first loads for the JVM's life: it mustn't leak into the next test class.
     @After fun forgetLanguage() { Strings.resources = null }

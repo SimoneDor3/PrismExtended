@@ -2,13 +2,19 @@ package com.prism.music
 
 import com.prism.music.data.imports.LibraryAlbum
 import com.prism.music.data.imports.LibraryJob
+import com.prism.music.data.imports.LibraryJobFile
 import com.prism.music.data.imports.LibraryPlaylist
 import com.prism.music.data.imports.LibraryTrack
 import com.prism.music.data.imports.ParsedLibrary
 import com.prism.music.data.model.ArtistRef
 import com.prism.music.data.model.Song
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -35,6 +41,8 @@ class LibraryJobTest {
         val albums = ArrayList<String>()
         val starred = ArrayList<String>()
         var albumFails = true
+        /** What happens while an album is being looked up. */
+        var duringAlbum: suspend () -> Unit = {}
         override suspend fun matched(keys: Collection<String>) = songs.filterKeys { it in keys }
         override suspend fun pending(keys: Collection<String>) = pending.filter { it in keys }.toSet()
         override suspend fun like(songs: List<Song>) { liked += songs.map { it.id } }
@@ -42,6 +50,7 @@ class LibraryJobTest {
         override fun addToPlaylist(id: String, songs: List<Song>) { playlists.getValue(id) += songs.map { it.id } }
         override fun playlistExists(id: String) = id in playlists
         override suspend fun saveAlbum(album: LibraryAlbum): Boolean {
+            duringAlbum()
             if (album.title == "Rumours" && albumFails) { albumFails = false; throw java.io.IOException("offline") }
             if (album.title == "Rumours") albums += album.title
             return album.title == "Rumours"
@@ -76,7 +85,7 @@ class LibraryJobTest {
         job = LibraryJob.load(file).apply(hands)
         assertEquals(listOf("a", "b"), hands.playlists.values.single())
         assertEquals(listOf("c", "a"), hands.liked)
-        assertTrue(job.settled)
+        assertEquals("the playlist is made, every album and artist looked up", listOf(true, 2, 1), listOf(job.playlists.all { it.prismId != null }, job.albumsDone.size, job.artistsDone.size))
         // The same download again adds nothing new.
         assertEquals(job.liked, job.plus(lib, LibraryJob.LibraryChoice()).liked)
         assertEquals(1, job.plus(lib, LibraryJob.LibraryChoice()).playlists.size)
@@ -146,5 +155,117 @@ class LibraryJobTest {
         val job = LibraryJob().plus(lib, LibraryJob.LibraryChoice(liked = false, playlists = true, albums = false, artists = false))
         assertTrue(job.liked.isEmpty() && job.albums.isEmpty() && job.artists.isEmpty())
         assertEquals(setOf(a.key, b.key), job.keys)
+    }
+
+    /** I438 (#865): a deleted imported playlist can be imported again from the same link. */
+    @Test fun aDeletedImportedPlaylistCanBeReimportedFromTheSameLink() = runBlocking {
+        val uri = "spotify:playlist:reimport123"
+        val playlist = LibraryPlaylist("Road trip", listOf(a, b), uri = uri)
+        val parsed = ParsedLibrary(playlists = listOf(playlist))
+        val choice = LibraryJob.LibraryChoice(liked = false, playlists = true, albums = false, artists = false)
+        val hands = Hands(mutableMapOf(a.key to s("a"), b.key to s("b")), mutableSetOf())
+
+        // First import creates prism:0.
+        var job = LibraryJob().plus(parsed, choice).apply(hands)
+        assertEquals(1, hands.playlists.size)
+        val firstId = hands.playlists.keys.single()
+        assertEquals(listOf("a", "b"), hands.playlists[firstId])
+
+        // Listener deletes the playlist from Prism.
+        hands.playlists.remove(firstId)
+        assertTrue(hands.playlists.isEmpty())
+
+        // Without forgetting deleted entries, news says already here; with forgetDeleted, it is new again.
+        val cleaned = job.forgetDeleted(playlist) { hands.playlistExists(it) }
+        val news = cleaned.news(parsed)
+        assertEquals("deleted playlist is treated as new on re-import", 1, news.playlists)
+
+        // Re-importing recreates the playlist with its matched songs.
+        job = cleaned.plus(parsed, choice).apply(hands)
+        assertEquals(1, hands.playlists.size)
+        assertEquals(listOf("a", "b"), hands.playlists.values.single())
+    }
+
+    // ---- One file for the job: a run and a change at the same time, a run cut short (1.9.1)
+
+    private val all = LibraryJob.LibraryChoice()
+    private fun jobFile() = LibraryJobFile(File.createTempFile("library", ".json").also { it.delete(); it.deleteOnExit() })
+
+    @Test fun aDownloadBroughtDuringARunIsNotLost() = runBlocking {
+        val file = jobFile()
+        val hands = Hands(mutableMapOf(a.key to s("a"), b.key to s("b"), c.key to s("c")), mutableSetOf())
+        hands.albumFails = false
+        file.update { it.plus(lib, all) }
+        // While Rumours is looked up: a second download, with a playlist of its own and a new song for Road trip.
+        val gym = LibraryPlaylist("Gym", listOf(c))
+        hands.duringAlbum = { hands.duringAlbum = {}; file.update { it.plus(ParsedLibrary(playlists = listOf(LibraryPlaylist("Road trip", listOf(a, b, c)), gym)), all) } }
+        file.load().apply(hands, file::update)
+        val job = file.load()
+        assertEquals(listOf("Road trip", "Gym"), job.playlists.map { it.name })
+        assertEquals("what the run made is known", "prism:0", job.playlists[0].prismId)
+        assertEquals("the new song still waits", listOf(a.key, b.key, c.key), job.playlists[0].keys)
+        assertEquals(setOf(a.key, b.key), job.playlists[0].added)
+        assertEquals(setOf(a.key, c.key), job.likedDone)
+        assertEquals(2, job.albumsDone.size)
+
+        job.apply(hands, file::update)
+        assertEquals("one Road trip, one Gym", 2, hands.playlists.size)
+        assertEquals(listOf("a", "b", "c"), hands.playlists.values.first())
+        assertEquals(listOf("c", "a"), hands.liked)
+    }
+
+    @Test fun aRunCutShortNeverMakesAPlaylistTwice() = runBlocking {
+        val file = jobFile()
+        val hands = Hands(mutableMapOf(a.key to s("a"), b.key to s("b"), c.key to s("c")), mutableSetOf())
+        hands.albumFails = false
+        file.update { it.plus(lib, all) }
+        val asking = CompletableDeferred<Unit>()
+        hands.duringAlbum = { asking.complete(Unit); awaitCancellation() }
+        var ended = false
+        val run = launch { file.load().apply(hands, file::update); ended = true }
+        asking.await()
+        run.cancelAndJoin()
+        assertFalse("stopping stops it", ended)
+        assertTrue("the artists weren't gone on with", hands.starred.isEmpty())
+        val job = file.load()
+        assertEquals("prism:0", job.playlists.single().prismId)
+        assertEquals(setOf(a.key, c.key), job.likedDone)
+        assertTrue("the album it stopped at is asked again", job.albumsDone.isEmpty())
+
+        hands.duringAlbum = {}
+        job.apply(hands, file::update)
+        assertEquals(1, hands.playlists.size)
+        assertEquals("liked once", listOf("c", "a"), hands.liked)
+        assertEquals(listOf("Rumours"), hands.albums)
+    }
+
+    @Test fun whatWasForgottenOrRemovedDuringARunStaysSo() = runBlocking {
+        val file = jobFile()
+        val hands = Hands(mutableMapOf(a.key to s("a"), b.key to s("b"), c.key to s("c")), mutableSetOf())
+        hands.albumFails = false
+        file.update { it.plus(lib, all) }
+        hands.duringAlbum = { hands.duringAlbum = {}; file.update { it.remembered() } }
+        file.load().apply(hands, file::update)
+        assertTrue("the removed history waits on no song again", file.load().keys.isEmpty())
+        assertEquals("prism:0", file.load().playlists.single().prismId)
+
+        // Its playlist deleted in Prism and forgotten while a run that knew it tops it up.
+        val before = file.load().plus(ParsedLibrary(playlists = lib.playlists), all)
+        file.update { before }
+        hands.playlists.clear()
+        file.update { it.forgetDeleted(lib.playlists[0]) { id -> hands.playlistExists(id) } }
+        before.copy(playlists = before.playlists.map { it.copy(added = emptySet()) }).apply(hands, file::update)
+        assertTrue(file.load().playlists.isEmpty())
+    }
+
+    @Test fun anEarlierVersionsJobFileOpens() {
+        val file = File.createTempFile("library", ".json").also { it.deleteOnExit() }
+        file.writeText("""{"liked":[{"title":"Africa","artist":"TOTO"}],"likedDone":["x"],"playlists":[{"name":"Road trip","keys":["a"],"prismId":"prism:0","added":["a"]}],"albumsDone":["y"]}""")
+        val job = LibraryJobFile(file).load()
+        assertEquals(listOf(a), job.liked)
+        assertEquals("prism:0", job.playlists.single().prismId)
+        // And written as before: the same names, nothing new in it.
+        LibraryJobFile(file).update { it.copy(artistsDone = setOf("z")) }
+        assertEquals(setOf("liked", "likedDone", "playlists", "albumsDone", "artistsDone"), (kotlinx.serialization.json.Json.parseToJsonElement(file.readText()) as kotlinx.serialization.json.JsonObject).keys)
     }
 }

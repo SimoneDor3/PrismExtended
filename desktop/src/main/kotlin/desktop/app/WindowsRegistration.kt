@@ -56,7 +56,16 @@ object WindowsRegistration {
 
     /** Whether the registry (as `reg query` printed it) needs writing for [exe]. */
     internal fun needsWrite(protocolQuery: String, openWithQuery: String?, exe: String): Boolean =
-        !protocolQuery.contains("\"$exe\"", ignoreCase = true) || openWithQuery == null
+        !names(protocolQuery, exe) || openWithQuery == null
+
+    /**
+     * Whether [query] names [exe]. reg.exe writes in the console's code page, so a letter like é comes back as other
+     * characters: any few stand for each letter outside ASCII, or every start would write the keys again.
+     */
+    private fun names(query: String, exe: String): Boolean {
+        val letters = "\"$exe\"".map { if (it.code < 128) Regex.escape(it.toString()) else "[^\"]{1,4}?" }.joinToString("")
+        return Regex(letters, RegexOption.IGNORE_CASE).containsMatchIn(query)
+    }
 
     /**
      * Runs [args]. A quote inside one is written as \" : Java passes it on as it is, where it would end the argument and

@@ -69,9 +69,11 @@ enum class Script {
     }
 }
 
+private val MARKS = Regex("\\p{M}+")
+
 /** Accents and marks taken off (ISO-style transliterations are full of them): "mērē" → "mere". */
 fun plainLatin(s: String): String =
-    Normalizer.normalize(s, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
+    Normalizer.normalize(s, Normalizer.Form.NFD).replace(MARKS, "")
         .replace('ʼ', '\'').replace('ʻ', '\'').replace('ʹ', '\'').replace('ʺ', '"')
 
 /** Cyrillic in Latin letters, the way songs' fans write it ("Я тебя люблю" → "Ya tebya lyublyu"). */

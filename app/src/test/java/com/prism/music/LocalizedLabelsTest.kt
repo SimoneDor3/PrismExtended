@@ -32,4 +32,12 @@ class LocalizedLabelsTest {
         assertTrue(SearchRank.audience("Artista • 65 M usuarios mensuales") >= 1_000_000)
         assertEquals(65_000_000L, SearchRank.audience("कलाकार • हर महीने 6.5 क॰ दर्शक"))
     }
+
+    /** Words and year forms the discography's singles and EPs come with in more languages. */
+    @Test fun singlesAndEpsInMoreLanguages() {
+        assertEquals("Single • X • 2025", Parser.canonical("Kislemez • X • 2025."))
+        assertEquals("Single • 2026", Parser.canonical("সিঙ্গেল • 2026"))
+        assertEquals("EP • X", Parser.canonical("迷你专辑 • X"))
+        assertEquals("EP • 2024", Parser.canonical("Мініальбом • 2024"))
+    }
 }

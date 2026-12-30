@@ -143,6 +143,28 @@ class HandoffTest {
         assertTrue(got.songs.none { it.id.startsWith("local:") })
     }
 
+    /** Of a queue longer than can come, the songs around the one playing do; not its first ones, whatever plays. */
+    @Test
+    fun aLongQueueMovesFromTheSongPlaying() {
+        val yt = (0 until 2_500).map { i -> song("v" + i.toString().padStart(10, '0')) }
+        val plain = HandoffSnapshot(songs = yt, index = 2_300, positionMs = 1_000, playing = true).cleaned()!!
+        assertEquals(HandoffSnapshot.MAX_SONGS, plain.songs.size)
+        assertEquals(yt[2_300].id, plain.songs[plain.index].id)
+        assertEquals(yt.drop(2_300).map { it.id }, plain.songs.drop(plain.index).map { it.id })
+        // Near its start: what's next, and all that came before.
+        val early = HandoffSnapshot(songs = yt, index = 100, positionMs = 1_000, playing = true).cleaned()!!
+        assertEquals(yt.take(HandoffSnapshot.MAX_SONGS).map { it.id }, early.songs.map { it.id })
+        assertEquals(100, early.index)
+        // Shuffled: what's next is what the play order says.
+        val order = yt.indices.shuffled(java.util.Random(7))
+        val shuffled = HandoffSnapshot(songs = yt, index = order[2_100], positionMs = 1_000, playing = true, shuffle = true, order = order).cleaned()!!
+        assertEquals(HandoffSnapshot.MAX_SONGS, shuffled.songs.size)
+        assertEquals(yt[order[2_100]].id, shuffled.songs[shuffled.index].id)
+        assertTrue(shuffled.shuffle)
+        val plays = shuffled.order.map { shuffled.songs[it].id }
+        assertEquals(order.drop(2_100).map { yt[it].id }, plays.drop(plays.indexOf(yt[order[2_100]].id)))
+    }
+
     /** Pulling from a device playing files too: they stay there (never sent), and how many is said. */
     @Test
     fun aPullLeavesTheOtherDevicesFilesThere() {

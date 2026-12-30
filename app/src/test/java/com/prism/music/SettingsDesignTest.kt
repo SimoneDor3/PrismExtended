@@ -449,6 +449,8 @@ class SettingsDesignTest {
             val page = e.page ?: continue // the root's own lines (the account, Performance mode): found in place
             val line = "${e.pageTitle} › ${e.group} › ${e.title}"
             if (e.route != null) {
+                // Bring your history's two lines open its screen (its row is on Accounts & sharing).
+                if (e.route == Routes.BRING_HISTORY && page == SettingsPageId.RECOMMENDATIONS_HISTORY) continue
                 if (e.routeTitle != customizeHome || page != SettingsPageId.HOME_LIBRARY) wrong += "$line: a line with a route that is not Customize Home's (${e.route})"
                 else if (e.route != customizeHomeRoute(e.group.ifBlank { null })) wrong += "$line: opens ${e.route}, not Customize Home at its group"
                 else if (e.group.isNotBlank() && e.group !in drawn.getValue(customizeHome)) wrong += "$line: Customize Home draws no group \"${e.group}\" (${drawn.getValue(customizeHome)})"

@@ -277,7 +277,7 @@ private fun StageSwitch(c: ThemeColors) {
         Modifier.width(38.dp).height(22.dp).clip(CircleShape).background(Brush.horizontalGradient(*c.run.toTypedArray())),
         contentAlignment = Alignment.CenterEnd,
     ) {
-        Box(Modifier.padding(end = 3.dp).size(16.dp).clip(CircleShape).background(if (c.white && c.whiteAccent == null) c.scheme.background else Color.White))
+        Box(Modifier.padding(end = 3.dp).size(16.dp).clip(CircleShape).background(if (c.white) c.scheme.background else Color.White))
     }
 }
 
@@ -336,7 +336,7 @@ fun ColorSample(c: ThemeColors, modifier: Modifier = Modifier, marks: Boolean = 
                 }
                 Spacer(Modifier.width(8.dp))
                 Box(Modifier.width(26.dp).height(15.dp).clip(CircleShape).background(Brush.horizontalGradient(*run.toTypedArray())), contentAlignment = Alignment.CenterEnd) {
-                    Box(Modifier.padding(end = 2.dp).size(11.dp).clip(CircleShape).background(if (c.white && c.whiteAccent == null) s.background else Color.White))
+                    Box(Modifier.padding(end = 2.dp).size(11.dp).clip(CircleShape).background(if (c.white) s.background else Color.White))
                 }
                 if (marks) PartMark(ColorPart.LIGHT, c, Modifier.padding(start = 5.dp))
                 Spacer(Modifier.weight(1f))

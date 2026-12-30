@@ -59,6 +59,7 @@ class ClosingServerSocket(port: Int, backlog: Int, at: InetAddress?) : ServerSoc
 
     override fun close() {
         super.close()
-        live.toList().forEach { runCatching { it.close() } }
+        // (As it is, not toList(): that fails when the only one left closes at this moment.)
+        for (s in live) runCatching { s.close() }
     }
 }

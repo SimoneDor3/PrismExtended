@@ -33,8 +33,8 @@ val prismPreview = true
 
 /**
  * Windows Installer takes three numbers (major.minor.build, build up to 65535), the phone's versions have four:
- * 1.8.9.6 -> 1.8.906, 1.9.0 -> 1.9.0, 1.9.1 -> 1.9.100. Always rising with the phone's. desktop.app.Versions.msiVersionOf is
- * the same rule, and VersionsTest checks the two agree.
+ * 1.8.9.6 -> 1.8.906, 1.9.0 -> 1.9.0, 1.9.1 -> 1.9.100. Always rising with the phone's. VersionsTest has
+ * the same rule, and checks the built number against it.
  */
 fun msiVersionOf(v: String): String {
     val p = v.substringBefore('-').split('.').map { it.toInt() }
@@ -52,6 +52,8 @@ val copyShared by tasks.registering(Sync::class) {
             "com/prism/music/data/BestPart.kt",
             // What counts as a play, and pausing history: the phone's own rules (desktop.data.PlayHistory).
             "com/prism/music/data/HistoryRules.kt",
+            // Watch links that name a list (desktop.app.LaunchLinks).
+            "com/prism/music/data/ShareLinks.kt",
             // Likes sent to YouTube that no sync has seen land yet (the phone's L1 rules, desktop.data.LibraryActions).
             "com/prism/music/data/LikeWaiting.kt",
             // Home & library's settings: a song and its video shown once, and artist pages' Wikipedia bios.
@@ -68,7 +70,18 @@ val copyShared by tasks.registering(Sync::class) {
             "com/prism/music/sync/link/SyncTransport.kt",
             "com/prism/music/sync/link/SyncNode.kt",
             "com/prism/music/sync/link/SyncRounds.kt",
+            // The live view ("playing on your other device", 1.9.1): the phone's own, over that link (desktop.sync.DesktopLive).
+            "com/prism/music/sync/live/LiveRemote.kt",
+            "com/prism/music/sync/live/LiveWire.kt",
+            "com/prism/music/sync/live/LiveLink.kt",
             "com/prism/music/playback/together/Protocol.kt",
+            "com/prism/music/playback/together/Party.kt",
+            "com/prism/music/playback/together/PartyRoom.kt",
+            "com/prism/music/playback/together/PartyVisit.kt",
+            "com/prism/music/playback/together/PartyByLink.kt",
+            "com/prism/music/playback/together/PartyWords.kt",
+            // The party's page for guests without Prism (1.9.1), served on the home network card as the web remote is.
+            "com/prism/music/playback/together/PartyWeb.kt",
             // Made for you and radio: the phone's own mixing, as it is (desktop.foryou drives it from this computer's plays).
             "com/prism/music/data/foryou/MixMaker.kt",
             "com/prism/music/data/foryou/Variety.kt",
@@ -101,6 +114,7 @@ val copyShared by tasks.registering(Sync::class) {
             "com/prism/music/ui/screens/HolidayCovers.kt",
             // The settings model (AppSettings, its groups, the keys, SettingsRepository) and Looks, as on the phone;
             // DataStore runs on the JVM, its file in the data folder (androidx.datastore.preferences, the stand-in).
+            "com/prism/music/data/OfflineMode.kt",
             "com/prism/music/data/prefs/Settings.kt",
             "com/prism/music/data/prefs/LookValue.kt",
             "com/prism/music/data/prefs/BackupValue.kt",
@@ -323,6 +337,7 @@ val copyShared by tasks.registering(Sync::class) {
             // desktop/picture (B28): the phone's music-video sync (its matching: desktop.video.DesktopVideoSync decodes).
             "com/prism/music/playback/VideoSync.kt",
             "com/prism/music/playback/Downmix.kt",
+            "com/prism/music/playback/Radix2Fft.kt",
         )
         // desktop/devices: the shared servers (the web remote, the casting media server) listen on the one address
         // DesktopBind names (this computer's home network card; 127.0.0.1 until one is picked, and in every test), never on
@@ -357,6 +372,11 @@ val copySharedTests by tasks.registering(Sync::class) {
             "com/prism/music/RewindPartsTest.kt",
             "com/prism/music/FinishLyricTest.kt",
             "com/prism/music/ReplayGridsTest.kt",
+            // The live view's two sides over the real link (1.9.1), as the phone runs them.
+            "com/prism/music/sync/live/LiveLinkTest.kt",
+            "com/prism/music/sync/live/LiveWireTest.kt",
+            // The party's page for guests without Prism (1.9.1), as the phone runs it.
+            "com/prism/music/playback/together/PartyWebTest.kt",
             // desktop/sound: the phone's own tests of the shared Mix maths (Automix's moves, transitions' lengths, the scan's
             // tempo, key, energy and shape, DJ mode's order), run on the desktop's copy. (SkipFadeRulesTest and TransitionFxTest
             // need the phone's SkipFade and Media3 itself: they stay on the phone.)
@@ -397,7 +417,7 @@ tasks.processResources {
     // Prism's icon drawings, read by the desktop's PrismIcons (com.prism.music.ui.theme) as the phone's generator reads them.
     from("../design/icons") { include("*.svg"); into("icons/prism") }
     // desktop/devices: the web remote's page, as the phone serves it (read only).
-    from("../app/src/main/assets") { include("remote/**") }
+    from("../app/src/main/assets") { include("remote/**", "party/**") }
 }
 
 val graalSpike by configurations.creating
@@ -469,9 +489,22 @@ dependencies {
     testImplementation(compose.desktop.uiTestJUnit4)
 }
 
+/**
+ * The packaged app's Java options (Prism.cfg). Memory: Java would take up to a quarter of the computer's (12 GB of 48),
+ * starting at a 64th. Prism starts small and gives memory back sooner (the free ratios). 2 GB is a limit, not what it takes: a
+ * library of 20,000 songs needs about 200 MB, but a playlist's page draws every row at once, and 10,000 likes took 680 MB.
+ * START_ARCHIVE is the class data archive Prism makes for itself after its first start (desktop.app.StartArchive): named
+ * from the app's folder (%LOCALAPPDATA%\PrismApp) into the data folder beside it. Not there, or not right for these jars:
+ * Java starts without it (forward slashes: jpackage drops the others). VerifySharedSpaces checks its contents first (no
+ * measurable time), so a damaged one is passed over.
+ */
+val HEAP_OPTIONS = listOf("-Xms64m", "-Xmx2g", "-XX:MinHeapFreeRatio=20", "-XX:MaxHeapFreeRatio=40")
+val START_ARCHIVE = listOf("-XX:SharedArchiveFile=\$ROOTDIR/../Prism/start/prism.jsa", "-XX:+VerifySharedSpaces")
+
 compose.desktop {
     application {
         mainClass = "desktop.app.MainKt"
+        jvmArgs += HEAP_OPTIONS + START_ARCHIVE
         nativeDistributions {
             targetFormats(TargetFormat.Msi, TargetFormat.Exe)
             packageName = "Prism"
@@ -479,7 +512,9 @@ compose.desktop {
             vendor = "Yigder"
             description = "Prism"
             licenseFile.set(file("../LICENSE"))
-            modules("java.instrument", "java.management", "java.net.http", "jdk.dynalink", "jdk.unsupported", "java.naming", "jdk.crypto.ec", "java.sql")
+            // jdk.management: whether Java runs on the start archive (desktop.app.StartArchive.javaUsesIt).
+            // I405 (#877): jdk.accessibility is required when Windows has Java Access Bridge enabled, or the JVM fails to launch.
+            modules("java.instrument", "java.management", "jdk.management", "java.net.http", "jdk.accessibility", "jdk.dynalink", "jdk.unsupported", "java.naming", "jdk.crypto.ec", "java.sql")
             // B49: no installer file associations (they can take a music type over); the installed app adds itself to
             // "Open with" and registers prism:// links instead (desktop.app.WindowsRegistration).
             // The program goes to %LOCALAPPDATA%\PrismApp. Uninstalling, and so every update, deletes the whole install
@@ -494,13 +529,15 @@ compose.desktop {
 // -Dprism.volume / -Dprism.autoplay (only for `run`; nothing is baked into the packaged app).
 afterEvaluate {
     tasks.withType<JavaExec>().matching { it.name == "run" }.configureEach {
+        // $ROOTDIR means something to the packaged Prism.exe only.
+        jvmArgs = jvmArgs.orEmpty() - START_ARCHIVE.toSet()
         project.properties.filterKeys { it.startsWith("prism.") }.forEach { (k, v) -> systemProperty(k, v.toString()) }
     }
 }
 
 tasks.register<JavaExec>("spike") {
     group = "spike"
-    classpath = sourceSets.main.get().runtimeClasspath + graalSpike
+    classpath = sourceSets.test.get().runtimeClasspath + graalSpike
     mainClass.set(providers.gradleProperty("main").orElse("desktop.spike.SpikeKt"))
     args = (providers.gradleProperty("args").orNull ?: "").split(" ").filter { it.isNotBlank() }
     workingDir = projectDir

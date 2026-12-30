@@ -62,6 +62,12 @@ object SyncRounds {
      */
     const val DATA: Byte = 0
 
+    /**
+     * A live view frame's first byte (1.9.1, [com.prism.music.sync.live.LiveLink]), in sessions of its own; only after the
+     * account check too. A Prism from before it answers "failed", and nothing there changes.
+     */
+    const val LIVE: Byte = 1
+
     private val json = Json { ignoreUnknownKeys = true }
 
     /**
@@ -115,13 +121,28 @@ object SyncRounds {
     /**
      * The answering side in the apps: the account check as above, then each data frame's request goes to [serve] (the
      * adapters' runner's `serve`, which checks the pairing and answers in its own format) under the pairing the
-     * handshake proved. Nothing else is taken: the engine-level ops are only the link's tests'.
+     * handshake proved. [live] answers the live view's frames; a bad one ends its session. Nothing else is taken: the
+     * engine-level ops are only the link's tests'.
      */
-    fun handler(serve: suspend (com.prism.music.sync.control.SyncPeer, ByteArray) -> ByteArray, gate: SyncAccountGate) = SyncHandler { peer, bytes ->
-        if (bytes.isEmpty() || bytes[0] != DATA) return@SyncHandler accountAnswer(peer, bytes, gate)
+    fun handler(
+        serve: suspend (com.prism.music.sync.control.SyncPeer, ByteArray) -> ByteArray,
+        gate: SyncAccountGate,
+        live: SyncHandler? = null,
+    ) = SyncHandler { peer, bytes ->
+        val kind = bytes.firstOrNull()
+        if (kind != DATA && (kind != LIVE || live == null)) return@SyncHandler accountAnswer(peer, bytes, gate)
         // No data unless this session's account check said GO.
         val session = coroutineContext[SyncSessionContext] ?: error("no session")
         if (session.state != SyncAccountCheck.Outcome.GO) error("no account check")
+        if (kind == LIVE && live != null) {
+            val back = try {
+                live.onRequest(peer, bytes.copyOfRange(1, bytes.size))
+            } catch (e: com.prism.music.sync.live.LiveBadMessage) {
+                session.over = true
+                throw e
+            }
+            return@SyncHandler ByteArray(back.size + 1).also { out -> out[0] = LIVE; back.copyInto(out, 1) }
+        }
         val back = serve(com.prism.music.sync.control.SyncPeer(peer.device, peer.name), bytes.copyOfRange(1, bytes.size))
         ByteArray(back.size + 1).also { out -> out[0] = DATA; back.copyInto(out, 1) }
     }
@@ -570,10 +591,14 @@ class SyncLinkTransport(
             pairings: SyncPairings,
             scope: CoroutineScope,
             findMs: Long = FIND_MS,
+            /** Answers what a phone hands over once (the computer's [com.prism.music.sync.once.OnceAnswerer]); null leaves a request to the runner. */
+            once: suspend (com.prism.music.sync.control.SyncPeer, ByteArray) -> ByteArray? = { _, _ -> null },
+            /** The live view's answers ([com.prism.music.sync.live.LiveLink]), on the same link. */
+            live: SyncHandler? = null,
             log: (String) -> Unit = {},
         ): SyncLinkTransport {
             val t = SyncLinkTransport(link, gate, scope, log = log, findMs = findMs, keyOf = pairings::keyFor)
-            link.handler = SyncRounds.handler(runner::serve, gate)
+            link.handler = SyncRounds.handler({ peer, bytes -> once(peer, bytes) ?: runner.serve(peer, bytes) }, gate, live)
             runner.transport = t
             SyncRounds.forgetUnpaired({ runner.engine() }, pairings, scope)
             return t

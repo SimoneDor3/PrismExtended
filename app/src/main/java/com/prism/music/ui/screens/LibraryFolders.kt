@@ -166,7 +166,7 @@ fun FolderScreen(id: String, bottomPadding: Dp) {
         }
         com.prism.music.ui.components.SheetAction(PrismIcons.Edit, tr(R.string.rename_folder)) { close { renaming = true } }
         com.prism.music.ui.components.SheetAction(PrismIcons.Delete, tr(R.string.take_the_folder_apart)) {
-            close { c.prismLibrary.deleteFolder(id); nav.back() }
+            close { c.prismLibrary.deleteFolder(id); nav.leave() }
         }
         Spacer(Modifier.height(16.dp))
     }

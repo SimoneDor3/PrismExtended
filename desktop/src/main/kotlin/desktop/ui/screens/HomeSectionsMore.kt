@@ -54,6 +54,7 @@ import desktop.ui.state.Route
 import desktop.ui.theme.PrismDesktopTheme
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import kotlinx.coroutines.delay
 import com.prism.music.ui.theme.PrismIcons as PhoneIcons
 
 /** A section's strapline and title; with [onOpen], the title opens the section's own page. */
@@ -115,7 +116,7 @@ internal fun NewReleasesSection(title: String, extras: HomeExtras, onPlaySongs: 
  * the row shows, the mixes are made ahead one at a time, so opening one is quick.
  */
 @Composable
-internal fun HolidaySection(title: String, extras: HomeExtras, onNavigate: (Route) -> Unit, today: LocalDate = LocalDate.now()) {
+internal fun HolidaySection(title: String, extras: HomeExtras, onNavigate: (Route) -> Unit, today: LocalDate = rememberToday()) {
     val mixes = remember(today) { HolidayMixes.on(today) }
     if (mixes.isEmpty()) return
     LaunchedEffect(mixes, extras) { extras.holidays?.makeAhead(mixes) }
@@ -138,10 +139,22 @@ internal fun HolidaySection(title: String, extras: HomeExtras, onNavigate: (Rout
     }
 }
 
+/** Today's date, kept right on a page left open over midnight. */
+@Composable
+internal fun rememberToday(now: () -> LocalDate = LocalDate::now): LocalDate {
+    val today by produceState(now()) {
+        while (true) {
+            delay(60_000)
+            value = now()
+        }
+    }
+    return today
+}
+
 /** On this day: what was played here a year ago today. */
 @Composable
 internal fun OnThisDaySection(title: String, plays: List<Played>, onPlaySongs: (List<Song>, Int) -> Unit, onNavigate: (Route) -> Unit) {
-    val today = remember { LocalDate.now() }
+    val today = rememberToday()
     val songs = remember(plays, today) { YourLists.onThisDay(plays, today) }
     if (songs.isEmpty()) return
     val day = remember(today) { today.minusYears(1).format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM).withLocale(com.prism.music.Strings.activeLocale())) }

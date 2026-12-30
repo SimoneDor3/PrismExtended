@@ -94,4 +94,19 @@ class HistoryRemovalTest {
         assertEquals(5_000L, db.songs().get("b")!!.lastPlayed)
         assertNull(HistoryRemoval.remove(db, listOf(999L)))
     }
+
+    @Test fun removeAllOfSongRemovesEveryPlayFromStatsAndUndoRestoresAll() = runBlocking {
+        seed()
+        val before = all()
+        val removed = HistoryRemoval.removeAllOfSong(db, "a")!!
+        assertEquals(2, removed.count)
+        assertEquals(listOf("b"), all().map { it.songId })
+        assertEquals(0L, db.songs().get("a")!!.lastPlayed)
+        assertEquals("stats only count remaining song", 60_000L, plays.totalMs(0, Long.MAX_VALUE))
+        assertNull(HistoryRemoval.removeAllOfSong(db, "a"))
+        HistoryRemoval.restore(db, removed)
+        assertEquals(before, all())
+        assertEquals(2_900L, db.songs().get("a")!!.lastPlayed)
+        assertEquals(180_000L, plays.totalMs(0, Long.MAX_VALUE))
+    }
 }

@@ -26,7 +26,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.prism.music.data.prefs.AppSettings
 import dev.chrisbanes.haze.hazeSource
@@ -107,38 +106,6 @@ fun PageSample(c: ThemeColors, modifier: Modifier = Modifier, label: String? = n
     }
 }
 
-/** An example that is a few words in a framed box (a choice whose result is words: a size, a weight). */
-@Composable
-fun WordSample(text: String, style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.titleMedium) {
-    val shape = RoundedCornerShape(10.dp)
-    Box(
-        Modifier.fillMaxWidth().height(56.dp).clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHighest)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape).padding(horizontal = 10.dp),
-        contentAlignment = Alignment.Center,
-    ) { Text(text, style = style, textAlign = TextAlign.Center, maxLines = 2) }
-}
-
-/** A shape's example: a cover-sized tile drawn in [shape]. */
-@Composable
-fun ShapeSample(shape: androidx.compose.ui.graphics.Shape, wide: Boolean = false) {
-    Box(Modifier.fillMaxWidth().height(64.dp), contentAlignment = Alignment.Center) {
-        Box(
-            Modifier.size(if (wide) 96.dp else 52.dp, 52.dp).clip(shape)
-                .background(Brush.linearGradient(listOf(Color(0xFF8A6BFF), Color(0xFFFF7A59)))),
-        )
-    }
-}
-
-/** A row of bars standing for lines of a page at a spacing (density, card size). */
-@Composable
-fun BarsSample(rows: Int, gap: androidx.compose.ui.unit.Dp, height: androidx.compose.ui.unit.Dp = 8.dp) {
-    Column(Modifier.fillMaxWidth().height(64.dp), verticalArrangement = Arrangement.spacedBy(gap, Alignment.CenterVertically)) {
-        repeat(rows) { i ->
-            Box(Modifier.fillMaxWidth(if (i % 2 == 0) 0.9f else 0.6f).height(height).clip(CircleShape).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)))
-        }
-    }
-}
-
 /** Fills the space it's given in [color] (a thumbnail of a color). */
 @Composable
 fun Swatch(color: Color) = Box(Modifier.fillMaxSize().background(color))
@@ -152,7 +119,7 @@ fun LightThumb(c: ThemeColors) = Box(Modifier.fillMaxSize().background(Brush.hor
 fun DarkAndLight(s: AppSettings, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         PageSample(rememberColors(s, true), Modifier.weight(1f).fillMaxHeight(), com.prism.music.tr(com.prism.music.R.string.dark))
-        PageSample(rememberColors(s, false), Modifier.weight(1f).fillMaxHeight(), com.prism.music.tr(com.prism.music.R.string.light))
+        PageSample(rememberColors(s, false), Modifier.weight(1f).fillMaxHeight(), com.prism.music.tr(com.prism.music.R.string.theme_light))
     }
 }
 

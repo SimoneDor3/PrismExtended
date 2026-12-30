@@ -1,5 +1,6 @@
 package desktop.player
 
+import com.prism.music.data.stream.LinkTries
 import okhttp3.Call
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -40,7 +41,10 @@ class LinkChangedException(message: String) : IOException(message)
  * sound starts fast, then ranges grow to [maxPages]. A 403, or a 5xx after the
  * interceptor's own quick retries, asks [links] for a fresh link and carries on from the same byte when it's the same
  * file; network errors are tried again after [retryPausesMs]. Only when all that fails does a read waiting for the
- * missing bytes throw; everything already fetched stays readable.
+ * missing bytes throw; what is kept stays readable.
+ *
+ * What is far behind the reader ([keepBehindBytes]) is let go, but for the first pages, so an episode of some hours
+ * doesn't fill the memory; going back there fetches it again.
  */
 class HttpSource(
     private val client: OkHttpClient,
@@ -50,10 +54,16 @@ class HttpSource(
     /** How far ahead of the reader to fetch. */
     private val aheadBytes: Long = 8L shl 20,
     private val retryPausesMs: List<Long> = listOf(500, 1000, 2000),
-    private val maxRefreshes: Int = 3,
+    private val maxRefreshes: Int = LinkTries.FRESH,
     name: String = "song",
+    /** How far behind the reader bytes are kept. */
+    private val keepBehindBytes: Long = 8L shl 20,
 ) : ByteSource {
-    companion object { const val PAGE = 64 * 1024 }
+    companion object {
+        const val PAGE = 64 * 1024
+        /** The pages at the start that always stay (the file's headers). */
+        private const val KEEP_FIRST = 16
+    }
 
     private val lock = ReentrantLock()
     private val changed = lock.newCondition()
@@ -121,18 +131,6 @@ class HttpSource(
         }
     }
 
-    /** Whether every byte is here (nothing more will be fetched). */
-    fun complete(): Boolean = lock.withLock { len >= 0 && pages.all { it != null } }
-
-    /** How many bytes from [pos] on are here without a gap. */
-    fun bufferedFrom(pos: Long): Long = lock.withLock {
-        if (len < 0) return 0
-        var p = (pos / PAGE).toInt()
-        var n = 0L
-        while (p < pages.size && pages[p] != null) { n += pages[p]!!.size; p++ }
-        maxOf(0, n - (pos % PAGE))
-    }
-
     override fun close() {
         closed = true
         call?.cancel()
@@ -190,6 +188,10 @@ class HttpSource(
                 if (netFailures >= retryPausesMs.size) { fail(e); return }
                 try { Thread.sleep(retryPausesMs[netFailures++]) } catch (_: InterruptedException) { if (closed) return }
                 lastEnd = -1
+            } catch (e: Throwable) {
+                // Anything else would end this thread without a word, and the read waiting for it would wait forever.
+                if (closed) return
+                fail(IOException("the download stopped: $e", e)); return
             }
         }
     }
@@ -235,6 +237,7 @@ class HttpSource(
                 lock.withLock {
                     if (pages[page] == null) pages[page] = buf
                     if (wanted == page) wanted = -1
+                    letGoBehind()
                     changed.signalAll()
                 }
                 page++
@@ -244,6 +247,11 @@ class HttpSource(
             }
             return page
         }
+    }
+
+    /** Lets go of the pages far behind the reader (under the lock). */
+    private fun letGoBehind() {
+        for (i in KEEP_FIRST until minOf(readerPage - (keepBehindBytes / PAGE).toInt(), pages.size)) pages[i] = null
     }
 
     /** After a refusal: a fresh link for the same file carries on; another file, or too many, fails the source. */

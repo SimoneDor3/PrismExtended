@@ -89,6 +89,9 @@ class MixBlendTest {
         /** What the service does as the player is let go (its analytics' onPlayerReleased). */
         var onRelease: () -> Unit = {}
         var repeat = Player.REPEAT_MODE_OFF
+        /** Another app has the sound for a moment: silent, with playWhenReady still true (Media3's transient focus loss). */
+        var suppression = Player.PLAYBACK_SUPPRESSION_REASON_NONE
+            set(v) { hold(); field = v }
         /** When non-null, reported position freezes at this value even while playing (simulates an AudioTrack timestamp stall). */
         var stalledPosition: Long? = null
         /** Every volume set: when, and to what. */
@@ -99,7 +102,7 @@ class MixBlendTest {
         val seeks = ArrayList<Seek>()
 
         fun duration(): Long = items.getOrNull(index)?.mediaMetadata?.durationMs ?: C.TIME_UNSET
-        private fun running() = playWhenReady && state == Player.STATE_READY && !released
+        private fun running() = playWhenReady && suppression == Player.PLAYBACK_SUPPRESSION_REASON_NONE && state == Player.STATE_READY && !released
         fun position(): Long {
             stalledPosition?.let { return it }
             val p = if (running()) base + ((now() - since) * speed).toLong() else base
@@ -139,6 +142,7 @@ class MixBlendTest {
                 "isPlaying" -> isPlaying()
                 "getPlayWhenReady" -> playWhenReady
                 "setPlayWhenReady" -> { playWhenReady = args!![0] as Boolean; null }
+                "getPlaybackSuppressionReason" -> suppression
                 "getPlaybackState" -> playbackState()
                 "getCurrentMediaItem" -> items.getOrNull(index)
                 "getCurrentMediaItemIndex" -> index
@@ -398,6 +402,58 @@ class MixBlendTest {
         run(100)
         assertTrue(main.volume >= v - 0.05f)
         runUntil("the blend is done") { tails.single().released && !engine.blending }
+        assertAllBack()
+    }
+
+    /**
+     * 1.9.1 audit: held mid-blend, by a pause or by another app taking the sound for a moment (a voice message: the player
+     * still means to play). The ending song played on alone over the message, came back up to full, the cover shown went
+     * back to it, and the players were asked where they are 33 times a second for as long as it lasted.
+     */
+    private fun heldMidBlend(hold: () -> Unit, goOn: () -> Unit) {
+        toLeadIn(); toBlend()
+        val tail = tails.single()
+        val volumes = main.volume to tail.volume
+        val shown = state.blend.value
+        hold()
+        run(100)
+        assertFalse("the ending song plays on", tail.isPlaying())
+        main.looks = 0; tail.looks = 0
+        run(10_000)
+        assertFalse(tail.isPlaying())
+        assertEquals("volumes", volumes, main.volume to tail.volume)
+        assertEquals("what the player shows", shown, state.blend.value)
+        assertTrue("looked at ${main.looks} times in 10 s", main.looks <= 60)
+        goOn()
+        engine.wake()
+        run(100)
+        assertTrue("the ending song goes on too", tail.isPlaying())
+        assertEquals("it goes on from where it was", volumes.first, main.volume, 0.08f)
+        assertEquals("it goes on from where it was", volumes.second, tail.volume, 0.08f)
+        runUntil("the blend is done") { tail.released && !engine.blending }
+        assertAllBack()
+    }
+
+    @Test
+    fun pausedMidBlendBothWaitAsTheyAre() =
+        heldMidBlend({ main.playWhenReady = false }, { main.playWhenReady = true })
+
+    @Test
+    fun anotherAppTakingTheSoundMidBlendBothWaitAsTheyAre() =
+        heldMidBlend({ main.suppression = Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS }, { main.suppression = Player.PLAYBACK_SUPPRESSION_REASON_NONE })
+
+    @Test
+    fun anotherAppTakingTheSoundInTheLeadInTheSecondPlayerWaitsToo() {
+        toLeadIn()
+        main.suppression = Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS
+        run(300)
+        assertFalse("the second player plays on", tails.single().isPlaying())
+        run(5_000)
+        assertFalse(tails.single().isPlaying())
+        main.suppression = Player.PLAYBACK_SUPPRESSION_REASON_NONE
+        engine.wake()
+        runUntil("the hand-over") { handOver != null }
+        runUntil("the blend is done") { tails.all { it.released } && !engine.blending }
         assertAllBack()
     }
 
@@ -1069,5 +1125,55 @@ class MixBlendTest {
             assertEquals(0, (SoundRing::class.java.getDeclaredField("data").apply { isAccessible = true }.get(r) as FloatArray).size)
         }
         assertNull(SoundAligner::class.java.getDeclaredField("last").apply { isAccessible = true }.get(aligner))
+    }
+
+    /** The ending song's scan: its music ends at [lastSoundMs], abruptly. */
+    private fun scanEnding(lastSoundMs: Long) = prefs.edit()
+        .putString("ending", Tempo(120.0, 5.0, 0, lastSoundMs, 0, lastSoundMs - 1_000, fadeOutMs = 0, quietIntroMs = 0).encode()).commit()
+
+    /** 1.9.0 check, S4: the blend was got ready before the ending song's scan was done, and stayed where it was, past the music's end. */
+    @Test fun aScanThatLandsOnceTheBlendIsGotReadyMovesItToTheMusicsEnd() {
+        runUntil("the second player is made") { tails.size == 1 }
+        assertEquals(194_000L, state.mark.value?.startMs)
+        scanEnding(196_000)
+        runUntil("the hand-over") { handOver != null }
+        assertTrue("from ${handOver!!.fromMs} ms, for a blend at 190 s", handOver!!.fromMs in 189_800..190_400)
+        runUntil("the blend is over") { phase() == "IDLE" }
+        assertAllBack()
+    }
+
+    /** Too late to get a new one ready: the blend planned is better than none. */
+    @Test fun aScanThatLandsTooLateToMoveTheBlendLeavesItAsPlanned() {
+        toLeadIn(191_000)
+        scanEnding(196_000)
+        runUntil("the hand-over") { handOver != null }
+        assertTrue("from ${handOver!!.fromMs} ms", handOver!!.fromMs in 193_800..194_400)
+        assertEquals(1, tails.size)
+    }
+
+    /**
+     * The last moment a new blend could still be planned for is gone by the time it is: the one got ready isn't given up
+     * for it. (195.5 s of music: a blend at 189.5 s could start late until 187.5 s. The engine looks for the scan four
+     * times a second, so the music's end is moved through that second instead.)
+     */
+    @Test fun aScanThatLandsAtTheLastMomentStillLeavesABlend() {
+        for (end in 195_000L..195_600L step 20) {
+            engine.release()
+            tails.clear()
+            start()
+            runUntil("the second player is made") { tails.size == 1 }
+            runUntil("the ending song at 187 s") { main.position() >= 187_000 }
+            scanEnding(end)
+            runUntil("a hand-over, the music ending at $end ms") { handOver != null }
+        }
+    }
+
+    @Test fun aScanThatLandsDuringTheBlendChangesNothing() {
+        toBlend()
+        scanEnding(196_000)
+        runUntil("the blend is over") { phase() == "IDLE" }
+        assertEquals("one hand-over", 1, main.seeks.count { it.toIndex != it.fromIndex })
+        assertEquals(1, tails.size)
+        assertAllBack()
     }
 }

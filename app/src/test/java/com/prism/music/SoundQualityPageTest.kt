@@ -209,6 +209,25 @@ class SoundQualityPageTest : ListeningPageHarness(SettingsPageId.SOUND_QUALITY) 
         assertEquals(quality, SettingsIndex.entries.single { it.title == video }.group)
     }
 
+    /** The setting was left on and file access taken back in the phone's settings: the row that asks for it shows. */
+    @Test fun withFileAccessTakenBackTheRowAsksForItAgain() {
+        container.settings.setLosslessLocal(true)
+        until("lossless_local") { it.losslessLocal }
+        show()
+        assertTrue(hasRow(allowFiles))
+        assertFalse(hasRow(scanAgain))
+    }
+
+    /** Refused with no dialog (Android stops showing it): Prism's page in the phone's settings opens. */
+    @Test fun whenAndroidNoLongerAsksTheAllowRowOpensThePhonesSettings() {
+        show()
+        tap(allowFiles)
+        refuseFileAccess()
+        compose.waitForIdle()
+        val opened = shadowOf(RuntimeEnvironment.getApplication()).nextStartedActivity
+        assertEquals(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, opened.action)
+    }
+
     @Test fun atLargeTextNothingIsCutOff() {
         container.settings.setSpatial(true)
         until("spatial") { it.spatial }
@@ -236,4 +255,14 @@ class SoundQualityPageTest : ListeningPageHarness(SettingsPageId.SOUND_QUALITY) 
     /** Everything showing: no lossless (a quality to pick), signed in, Spatial on. */
     @Test @Config(qualifiers = "w360dp-h1400dp-xxhdpi") fun drawnWithEverythingOn() =
         drawn("sound-quality-dark-everything-on", true) { signedIn(it).copy(themeMode = ThemeMode.DARK, lossless = false, spatial = true, premiumStream = true, audioQuality = AudioQuality.NORMAL) }
+
+    /** 29% of the slider read 28%: the figure was cut off, not rounded. */
+    @Test fun aPercentageIsRounded() {
+        container.settings.setSpatial(true)
+        container.settings.setSpatialAmount(0.29f)
+        until("29%") { it.spatial && it.spatialAmount == 0.29f }
+        show()
+        val lines = resetLines(confirm = false)
+        assertTrue("$lines", lines.any { t(R.string.prism_spatial_intensity) in it && "29%" in it })
+    }
 }

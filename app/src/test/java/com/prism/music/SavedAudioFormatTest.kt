@@ -36,6 +36,22 @@ class SavedAudioFormatTest {
         assertTrue(CachedFormat.mayAdd(before = cached, now = other, saved = false))
     }
 
+    @Test fun aSongPartlyLoadedStaysWithItsFileOnMobileData() {
+        val high = CachedFormat(251, 4_000_000)
+        val low = CachedFormat(249, 1_500_000)
+        fun stays(before: CachedFormat, picked: CachedFormat, position: Long, saved: Long, metered: Boolean = true) = CachedFormat.stays(before, picked, position, saved, metered)
+        // Part-way in, always: a place in one file is nowhere in the other.
+        assertTrue(stays(high, low, position = 1_000_000, saved = 1_000_000))
+        assertTrue(stays(low, high, position = 1_000_000, saved = 0, metered = false))
+        // From its start, the rest of it has to be no more than the other whole.
+        assertTrue(stays(high, low, position = 0, saved = 3_000_000))
+        assertFalse(stays(high, low, position = 0, saved = 1_000_000))
+        assertFalse(stays(high, low, position = 0, saved = 0))
+        // On Wi-Fi the quality set for it, and never a lesser file than the one for this network.
+        assertFalse(stays(high, low, position = 0, saved = 3_000_000, metered = false))
+        assertFalse(stays(low, high, position = 0, saved = 1_000_000))
+    }
+
     @Test fun whatWasRecordedReadsBackAndAnItagAloneIsntTakenOnTrust() {
         val f = CachedFormat(774, 7_654_321, "1700000000123456")
         assertEquals(f, CachedFormat.decode(f.encode()))

@@ -690,6 +690,7 @@ fun SmartPlaylistScreen(
                         song = song,
                         showIndex = true,
                         showCover = true,
+                        listSize = songs.size,
                         onClick = {
                             val playIdx = playable.indexOfFirst { it.id == song.id }
                             if (playIdx >= 0) tap(playable, playIdx)
@@ -854,6 +855,8 @@ fun TagScreen(
     onNavigate: (Route) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    /** The tag has another name now: the page's place in the history takes it too. */
+    onRenamed: (String) -> Unit = {},
 ) {
     val tap = onPlayTapped ?: onPlaySongs
     val colors = PrismDesktopTheme.colors
@@ -861,7 +864,9 @@ fun TagScreen(
     val scope = rememberCoroutineScope()
 
     var currentTag by remember(tag) { mutableStateOf(tag) }
-    val songs by remember(own, currentTag) { own.tagSongs(currentTag) }.collectAsState(emptyList())
+    // Null until they are read: nothing is said about an empty tag before then.
+    val loaded by remember(own, currentTag) { own.tagSongs(currentTag) }.collectAsState(null as List<Song>?)
+    val songs = loaded.orEmpty()
     val playable = remember(songs) { songs.filter { !it.unavailable } }
     var renaming by remember(tag) { mutableStateOf(false) }
     var confirmDelete by remember(tag) { mutableStateOf(false) }
@@ -886,7 +891,7 @@ fun TagScreen(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = trp(R.plurals.n_songs, songs.size),
+                    text = if (loaded != null) trp(R.plurals.n_songs, songs.size) else "",
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.material.onSurfaceVariant,
                 )
@@ -923,23 +928,26 @@ fun TagScreen(
         }
 
         Spacer(Modifier.height(spacing.md))
-        if (songs.isEmpty()) {
+        if (loaded == null) {
+            Spacer(Modifier.weight(1f))
+        } else if (songs.isEmpty()) {
             ScreenEmptyState(
                 title = tr(R.string.nothing_found),
                 tag = "tag_empty",
                 modifier = Modifier.weight(1f),
             )
         } else {
-            Column(
-                modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+            LazyColumn(
+                modifier = Modifier.weight(1f).fillMaxWidth().testTag("tag_songs"),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                songs.forEachIndexed { idx, song ->
+                itemsIndexed(songs) { idx, song ->
                     TrackRow(
                         index = idx,
                         song = song,
                         showIndex = true,
                         showCover = true,
+                        listSize = songs.size,
                         onClick = {
                             val playIdx = playable.indexOfFirst { it.id == song.id }
                             if (playIdx >= 0) tap(playable, playIdx)
@@ -949,7 +957,7 @@ fun TagScreen(
                         modifier = Modifier.testTag("tag_song_${song.id}"),
                     )
                 }
-                Spacer(Modifier.height(spacing.lg))
+                item { Spacer(Modifier.height(spacing.lg)) }
             }
         }
     }
@@ -963,7 +971,10 @@ fun TagScreen(
                 renaming = false
                 scope.launch {
                     val renamed = own.renameTag(currentTag, newName)
-                    if (renamed != null) currentTag = renamed
+                    if (renamed != null) {
+                        currentTag = renamed
+                        onRenamed(renamed)
+                    }
                 }
             },
             onDismiss = { renaming = false },

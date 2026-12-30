@@ -357,4 +357,15 @@ class TabsMiniPlayerPageTest : TextTabsPageHarness(SettingsPageId.TABS_MINI_PLAY
         show(glass = true)
         save("dark-whole")
     }
+
+    /** Renamed, then hidden: the name was never listed, and alone it offered no reset. */
+    @Test fun resetListsTheNameOfAHiddenTab() {
+        container.settings.setTabName(NavTab.DOWNLOADS, "Shelf")
+        await("tab_names") { stored.tabNames[NavTab.DOWNLOADS] == "Shelf" }
+        show()
+        compose.onNodeWithTag(SettingsTags.PAGE_MORE).performClick()
+        compose.onNodeWithTag(SettingsTags.RESET_ITEM).performClick()
+        compose.waitForIdle()
+        compose.onNode(hasText("Shelf", substring = true) and hasTestTag(SettingsTags.RESET_CHANGE)).assertExists()
+    }
 }

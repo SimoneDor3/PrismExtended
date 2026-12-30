@@ -6,7 +6,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -110,6 +113,29 @@ class LyricsLookTest {
         // A letter whose capital is longer (ß → SS) would push the sweep out of line: that word stays as it is.
         val street = LyricLine(0, "Straße", 1000, listOf(LyricWord(0, 1000, "Straße")))
         assertEquals("Straße", street.upper().words.single().text)
+        // ...and only that word: the rest of its line is in capitals, as its words are.
+        val long = LyricLine(0, "Straße am Meer", 1000, listOf(LyricWord(0, 300, "Straße "), LyricWord(300, 600, "am "), LyricWord(600, 1000, "Meer")))
+        assertEquals("Straße AM MEER", long.upper().text)
+        assertEquals("Straße AM MEER", long.upper().words.joinToString("") { it.text })
+        assertEquals("Straße AM MEER", LyricLine(0, "Straße am Meer").upper().text)
+    }
+
+    /** Center and Right: a typed line's text is as wide as the line it's given, so it can be aligned in it. */
+    @Test
+    fun aTypewriterLineFillsTheWidthItsGiven() {
+        val line = LyricLine(0, "Hi there", 1000, listOf(LyricWord(0, 400, "Hi "), LyricWord(400, 1000, "there")))
+        val look = lookOf(LyricsLookPrefs().startFrom(LyricsStyle.TYPEWRITER))
+        compose.setContent {
+            val clock = androidx.compose.runtime.remember { androidx.compose.runtime.mutableLongStateOf(2000L) }
+            androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.width(300.dp)) {
+                com.prism.music.ui.player.SungLine(
+                    line, clock, androidx.compose.ui.text.TextStyle(textAlign = androidx.compose.ui.text.style.TextAlign.Center), look, null,
+                    androidx.compose.ui.Modifier.fillMaxWidth().testTag("line"),
+                )
+            }
+        }
+        val width = compose.onNodeWithText("Hi there").fetchSemanticsNode().size.width
+        assertEquals(with(compose.density) { 300.dp.roundToPx() }, width)
     }
 
     @Test

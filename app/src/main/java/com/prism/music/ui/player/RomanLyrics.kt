@@ -1,9 +1,10 @@
 package com.prism.music.ui.player
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import com.prism.music.data.ModelStore
 import com.prism.music.data.lyrics.LyricLine
@@ -46,17 +47,25 @@ fun rememberRomanized(state: LyricsState): List<LyricLine?>? {
     val jaReady = models[ModelStore.Model.JAPANESE] == ModelStore.State.Ready
     // Back online, a song spelled out without Google is asked for again (#613: a downloaded song played offline).
     val online by c.network.online.collectAsState()
-    val roman by produceState<List<LyricLine?>?>(null, state.song.id, lines, skip, mode == RomanizeMode.OFF, jaReady, online) {
-        value = null
-        if (mode == RomanizeMode.OFF || lines.isEmpty()) return@produceState
-        if (lines.none { (Script.foreignIn(it.text) - skip).isNotEmpty() }) return@produceState
+    // Emptied only for other lines or another mode: a change of network keeps the old ones on screen meanwhile.
+    val roman = remember(state.song.id, lines, skip, mode == RomanizeMode.OFF) { mutableStateOf<List<LyricLine?>?>(null) }
+    LaunchedEffect(roman, jaReady, online) {
+        // Going offline brings nothing new.
+        if (!online && roman.value != null) return@LaunchedEffect
+        if (mode == RomanizeMode.OFF || lines.isEmpty()) return@LaunchedEffect
+        if (lines.none { (Script.foreignIn(it.text) - skip).isNotEmpty() }) return@LaunchedEffect
         // Only the lyrics' text goes to Google (a few KB), so data saver doesn't hold it back.
-        value = runCatching { c.romanizer.romanize(state.song.id, lines, skip, network = c.network.online.value, title = state.song.title,
-            artist = state.song.artists.joinToString(" ") { it.name }, album = state.song.album?.title.orEmpty()) }
-            .onFailure { android.util.Log.w("PrismRoman", "Couldn't romanize the lyrics: $it") }.getOrNull()
-            ?.takeIf { r -> r.any { it != null } }
+        try {
+            c.romanizer.romanize(state.song.id, lines, skip, network = c.network.online.value, title = state.song.title,
+                artist = state.song.artists.joinToString(" ") { it.name }, album = state.song.album?.title.orEmpty())
+                .takeIf { r -> r.any { it != null } }?.let { roman.value = it }
+        } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            android.util.Log.w("PrismRoman", "Couldn't romanize the lyrics: $e")
+        }
     }
-    return roman
+    return roman.value
 }
 
 /** Whether [state]'s lyrics have any line in a script other than Latin letters (the ⋯ menu offers romanizing). */

@@ -314,7 +314,7 @@ object LookLabels {
         // 1.8.0 lyrics look
         "lyrics_motion" to tr(R.string.lyrics_animation), "lyrics_word_by_word" to tr(R.string.lyrics_word_by_word),
         "lyrics_card" to tr(R.string.lyrics_on_bold_card), "lyrics_halo" to tr(R.string.lyrics_glow), "lyrics_bold_lines" to tr(R.string.bold_card_s_bold_lines),
-        "panel_player" to tr(R.string.player_over_lyrics_queue), "queue_headings" to tr(R.string.queue_headings), "queue_dj_chip" to tr(R.string.dj_in_the_queue), "cast_mark" to tr(R.string.cast_mark_under_the_player),
+        "panel_player" to tr(R.string.player_over_lyrics_queue), "queue_headings" to tr(R.string.queue_headings), "queue_dj_chip" to tr(R.string.dj_in_the_queue), "cast_mark" to tr(R.string.cast_mark_under_the_player), "output_icon" to tr(R.string.output_as), "home_square_videos" to tr(R.string.home_video_cards),
         "immersive_video" to tr(R.string.video_in_immersive_mode), "bleed_fit" to tr(R.string.full_bleed_artwork_s_fit), "cover_flight" to tr(R.string.cover_flies_into_the_player),
         "video_controls_hide" to tr(R.string.controls_hide_over_videos), "crossfade_mark" to tr(R.string.crossfade_mark), "blend_covers" to tr(R.string.cover_and_title_blend_in_a_crossfade), "player_buttons_pill" to tr(R.string.player_buttons_in_a_capsule),
         "crossfade_shape" to tr(R.string.crossfade_on_the_progress_bar),
@@ -435,11 +435,32 @@ object LookLabels {
     /** Whether [name] has its own words (LookTest: every look setting does). */
     fun named(name: String): Boolean = name in titles
 
+    /** Boolean settings whose row shows words instead of On / Off: key -> (false label, true label). */
+    private val boolChoices: Map<String, Pair<String, String>> by lazy {
+        mapOf(
+            "output_icon" to (tr(R.string.name) to tr(R.string.output_as_icon)),
+            "home_square_videos" to (tr(R.string.video_cards_wide) to tr(R.string.video_cards_square)),
+            "player_cover_sharp" to (tr(R.string.cover_picture_blurred) to tr(R.string.cover_picture_sharp)),
+            "player_buttons_pill" to (tr(R.string.apart) to tr(R.string.in_a_capsule)),
+            "player_artist_links" to (tr(R.string.one_tap_asks_which) to tr(R.string.each_name_opens_its_artist)),
+            "canvas_fills_background" to (tr(R.string.settings_player_on_the_cover) to tr(R.string.full_screen)),
+            "replay_story_font" to (tr(R.string.replay_story_font_poster) to tr(R.string.replay_story_font_own)),
+            "type_classic" to (tr(R.string.prism_s_own) to tr(R.string.classic)),
+            "play_outlined" to (tr(R.string.filled) to tr(R.string.outlined)),
+            "controls_classic" to (tr(R.string.prism_s_own) to tr(R.string.classic)),
+            "spectrum_bands" to (tr(R.string.smooth) to tr(R.string.bands)),
+            "accent_exact" to (tr(R.string.softened) to tr(R.string.exactly_as_picked)),
+            "page_picture_accent" to (tr(R.string.your_accent) to tr(R.string.picture_s_color)),
+            "show_track_length" to (tr(R.string.time_left) to tr(R.string.song_length)),
+        )
+    }
+
     /** [tagged] as it reads ("Sharp", "On", "110%", "#3A86FF"); null is the setting's default. */
     fun value(name: String, tagged: String?): String {
         val v = LookValue.text(tagged) ?: return tr(R.string.default_text)
         return when (tagged!![0]) {
-            'b' -> if (v == "1") tr(R.string.on_2) else tr(R.string.off)
+            'b' -> boolChoices[name]?.let { (off, on) -> if (v == "1") on else off }
+                ?: if (v == "1") tr(R.string.on_2) else tr(R.string.off)
             // "Show background" reads as its slider does (#309: its 0% is below the stored 0).
             'f' -> v.toFloatOrNull()?.let { f ->
                 if (name == "player_backdrop_show") "${kotlin.math.round(com.prism.music.ui.player.backdropShowOnSlider(f) * 100).toInt()}%"
@@ -478,7 +499,7 @@ object LookLabels {
             "mini_player_style", "mini_skip_buttons", "mini_prev_button", "mini_play_button", "mini_progress", "mini_progress_color", "mini_fill_strength", "library_view", "library_views", "library_columns", "library_subtitles", "home_header", "home_header_height", "playlist_hero_cover", "replay_theme_colors", "replay_card",
             "replay_card_graph", "replay_story_font",
             "hide_status_bar", "hide_status_bar_player", "tab_names", "nav_bar_size", "nav_bar_fill", "mini_player_joined", "controls_classic", "tab_line_hidden", "mini_cover_color", "mini_large_cover",
-            "downloads_albums", "album_hero_cover",
+            "downloads_albums", "album_hero_cover", "home_square_videos",
         ),
         "player" to setOf(
             "player_background", "player_backdrop_show", "player_art_corners", "transport_style", "cover_size", "scrubber_style", "art_shrink_on_pause",
@@ -488,7 +509,7 @@ object LookLabels {
             "scrubber_thickness", "scrubber_thumb", "volume_matches_progress", "player_handle", "player_nav_band", "play_ring", "visualizer", "visualizer_color",
             "panel_player", "queue_headings", "queue_dj_chip", "cast_mark", "immersive_video", "bleed_fit", "cover_flight", "video_controls_hide", "crossfade_mark", "blend_covers", "player_buttons_pill",
             "player_hidden_parts", "crossfade_shape", "player_artist_links", "player_gradient_depth",
-            "cover_flight_back", "video_buttons_hide", "bleed_roomy", "queue_lengths", "queue_played_moves", "queue_tidy",
+            "cover_flight_back", "video_buttons_hide", "bleed_roomy", "queue_lengths", "queue_played_moves", "queue_tidy", "output_icon",
             "lock_screen_player_look",
         ),
         "lyrics" to setOf(
@@ -558,7 +579,8 @@ internal fun codeBody(rest: String): String {
     while (i < rest.length) {
         val c = rest[i]
         if (c == BACKSLASH && i + 1 < rest.length && (rest[i + 1] == '_' || rest[i + 1] == '-')) { i++; continue }
-        if (c.isLetterOrDigit() || c == '-' || c == '_') sb.append(c) else break
+        // ASCII only: a comment in any script may follow the code with no space between.
+        if (c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9' || c == '-' || c == '_') sb.append(c) else break
         i++
     }
     return sb.toString()

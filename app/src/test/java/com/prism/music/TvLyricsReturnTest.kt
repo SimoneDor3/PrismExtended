@@ -63,7 +63,7 @@ class TvLyricsReturnTest {
         TvTheme(AppSettings()) {
             val memory = remember { TvFocusMemory() }
             CompositionLocalProvider(LocalTvFocusMemory provides memory, LocalTvScreen provides "lyrics") {
-                TvLyricsPlace(now, lines, 2, remember { mutableLongStateOf(8_500L) }, loading = false, unavailable = false, source = null, accent = null) {}
+                TvLyricsPlace(now, lines, 2, remember { mutableLongStateOf(8_500L) }, loading = false, unavailable = false, source = null) {}
             }
         }
     }
@@ -92,7 +92,7 @@ class TvLyricsReturnTest {
                 androidx.activity.compose.BackHandler { left++ }
                 val memory = remember { TvFocusMemory() }
                 CompositionLocalProvider(LocalTvFocusMemory provides memory, LocalTvScreen provides "lyrics") {
-                    TvLyricsPlace(now, lines, 2, remember { mutableLongStateOf(8_500L) }, loading = false, unavailable = false, source = null, accent = null) { seekedTo = it }
+                    TvLyricsPlace(now, lines, 2, remember { mutableLongStateOf(8_500L) }, loading = false, unavailable = false, source = null) { seekedTo = it }
                 }
             }
         }
@@ -113,7 +113,7 @@ class TvLyricsReturnTest {
                 val memory = remember { TvFocusMemory() }
                 CompositionLocalProvider(LocalTvFocusMemory provides memory, LocalTvScreen provides "lyrics") {
                     TvLyricsPlace(
-                        now, lines, 2, remember { mutableLongStateOf(8_500L) }, loading = false, unavailable = false, source = null, accent = null,
+                        now, lines, 2, remember { mutableLongStateOf(8_500L) }, loading = false, unavailable = false, source = null,
                         // A stand-in for the song's timing (it needs the player): the nudge, focusable.
                         timingPanel = { f ->
                             Box(Modifier.align(Alignment.BottomCenter).size(200.dp).focusRequester(f).testTag("$TAG_LYRICS/nudge").focusable())
@@ -139,7 +139,7 @@ class TvLyricsReturnTest {
             TvTheme(AppSettings()) {
                 val memory = remember { TvFocusMemory() }
                 CompositionLocalProvider(LocalTvFocusMemory provides memory, LocalTvScreen provides "lyrics") {
-                    TvLyricsPlace(now, shown.value, 0, remember { mutableLongStateOf(8_500L) }, loading = false, unavailable = false, source = null, accent = null) {}
+                    TvLyricsPlace(now, shown.value, 0, remember { mutableLongStateOf(8_500L) }, loading = false, unavailable = false, source = null) {}
                 }
             }
         }
@@ -150,6 +150,27 @@ class TvLyricsReturnTest {
         compose.runOnUiThread { shown.value = plain.map { it.copy(endMs = 0) } }
         compose.waitForIdle()
         assertTrue("kept when the same lyrics come again", chip())
+    }
+
+    /** OK on a picked line of lyrics without timing plays or pauses: it seeked to the start of the song. */
+    @Test fun okOnAPickedPlainLineDoesNotRestartTheSong() {
+        var seekedTo = -1L
+        var plays = 0
+        val plain = (0 until 10).map { i -> LyricLine(-1, "Plain line ${i + 1}") }
+        compose.setContent {
+            TvTheme(AppSettings()) {
+                val memory = remember { TvFocusMemory() }
+                CompositionLocalProvider(LocalTvFocusMemory provides memory, LocalTvScreen provides "lyrics") {
+                    TvLyricsPlace(now, plain, 0, remember { mutableLongStateOf(8_500L) }, loading = false, unavailable = false, source = null, onPlayPause = { plays++ }) { seekedTo = it }
+                }
+            }
+        }
+        pick()
+        compose.onNode(hasTestTag("$TAG_LYRICS/lines")).performKeyInput { pressKey(Key.DirectionCenter) }
+        compose.waitForIdle()
+        assertEquals("no seek", -1L, seekedTo)
+        assertEquals(1, plays)
+        assertTrue("the pick is let go", !chip())
     }
 
     @Test fun aPickedLineLetsGoAfterAMoment() {

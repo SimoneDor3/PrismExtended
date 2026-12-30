@@ -47,8 +47,8 @@ class OwnLibrary(
     /** Songs' saved genres (the phone's MetaRepository.cachedGenres; asks nobody). */
     private val genres: suspend (List<Song>) -> Map<String, String> = { emptyMap() },
 ) {
-    val playlists = PrismLibrary(File(dataDir, "library"))
     private val libraryDir = File(dataDir, "library")
+    val playlists = PrismLibrary(libraryDir)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     /** The runner for each database (it keeps a little of what it learned between runs). */
@@ -93,6 +93,8 @@ class OwnLibrary(
     suspend fun open(id: String, now: Long = System.currentTimeMillis()): SmartResult? {
         val list = playlists.list(id) ?: return null
         val rules = list.smart ?: return SmartResult(list.songs, 0)
+        // No database this run: the songs kept last time stay, rather than "none" written over them.
+        if (database == null) return SmartResult(list.songs, 0)
         val result = run(rules, now)
         withContext(Dispatchers.IO) { playlists.keepFound(id, result.songs) }
         return result

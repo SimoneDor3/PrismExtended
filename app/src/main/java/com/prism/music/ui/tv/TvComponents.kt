@@ -171,7 +171,6 @@ fun TvSongRow(
     number: Int? = null,
     art: String? = null,
     playing: Boolean = false,
-    onLongClick: (() -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val interaction = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
@@ -180,7 +179,6 @@ fun TvSongRow(
     ListItem(
         selected = playing,
         onClick = onClick,
-        onLongClick = onLongClick,
         modifier = modifier,
         interactionSource = interaction,
         scale = ListItemDefaults.scale(focusedScale = 1.02f),

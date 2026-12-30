@@ -234,4 +234,18 @@ class LyricsSyncUiTest {
         rule.waitForIdle()
         rule.onNodeWithTag(SyncTags.LRCLIB_SEND).assertExists()
     }
+
+    @Test fun holdingSpaceMarksOneLine() {
+        val fake = Fake()
+        show(fake)
+        fake.position = 1_000
+        // Held past the key's repeat delay: the repeats must not mark the lines after it.
+        rule.onNodeWithTag(SyncTags.EDITOR).performKeyInput {
+            keyDown(Key.Spacebar)
+            advanceEventTime(1_500)
+            keyUp(Key.Spacebar)
+        }
+        rule.waitForIdle()
+        rule.onNodeWithTag(SyncTags.PROGRESS).assertTextEquals("1 of 3 lines")
+    }
 }

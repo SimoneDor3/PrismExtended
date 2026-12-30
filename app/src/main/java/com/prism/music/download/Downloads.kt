@@ -25,18 +25,22 @@ import androidx.work.WorkerParameters
 import com.prism.music.AppContainer
 import com.prism.music.R
 import com.prism.music.container
-import com.prism.music.data.db.toEntity
 import com.prism.music.data.innertube.InnerTube
 import com.prism.music.data.model.Song
 import com.prism.music.data.model.SongItem
 import com.prism.music.data.prefs.AudioQuality
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
@@ -129,9 +133,9 @@ class DownloadRepository(private val context: Context, private val c: AppContain
         Executors.newFixedThreadPool(4),
     ).apply {
         maxParallelDownloads = 4
-        // Media3 tries a failing download 5 times by itself, each with a fresh link; 3 is plenty (#185's log: the same
-        // refused songs fetched and refused all day long).
-        minRetryCount = 3
+        // Each of Media3's tries has a fresh link: as many as there are ways to get one, no more (#185's log: the same
+        // refused songs fetched and refused all day long). It was 3 while there were three.
+        minRetryCount = com.prism.music.data.stream.LinkTries.FRESH
         requirements = Requirements(if (c.settings.current.downloadWifiOnly) Requirements.NETWORK_UNMETERED else Requirements.NETWORK)
     }
 
@@ -308,6 +312,10 @@ class DownloadRepository(private val context: Context, private val c: AppContain
     }
     /** Bytes each running download had at the last look, and how many looks in a row it hasn't moved. */
     private val progressSeen = HashMap<String, Pair<Long, Int>>()
+    private val loaded = CompletableDeferred<Unit>()
+
+    /** Waits until [downloads] and [videos] hold what was here before Prism started. */
+    suspend fun awaitLoaded() = loaded.await()
 
     init {
         ensureDownloadChannel(context)
@@ -324,10 +332,12 @@ class DownloadRepository(private val context: Context, private val c: AppContain
             }
             // I296: stop reason 8 is kept in the index; held by a "Download now" before the app died, nothing would let them go.
             if (stuck.isNotEmpty()) mainHandler.post { for (id in stuck) manager.setStopReason(id, Download.STOP_REASON_NONE) }
-            _media.value = map
-            _videoParts.value = parts
+            // One that changed while the list was read is newer than what was read.
+            _media.update { map + it }
+            _videoParts.update { parts + it }
             publish()
             publishVideos()
+            loaded.complete(Unit)
             refreshSmartIds()
             // Songs downloaded before lyrics came with them (or while offline) get theirs now.
             backfillLyrics()
@@ -338,7 +348,7 @@ class DownloadRepository(private val context: Context, private val c: AppContain
             // Downloads that failed (a stream link that ran out, a dropped connection) try again by themselves (#55).
             retryFailedWhenQuiet()
             _waiting.value = manager.notMetRequirements != 0
-        }
+        }.invokeOnCompletion { loaded.complete(Unit) }
         c.network.onReconnect { retryFailedWhenQuiet(); saveCovers() }
         watchStalls(scope)
         manager.addListener(object : DownloadManager.Listener {
@@ -347,6 +357,11 @@ class DownloadRepository(private val context: Context, private val c: AppContain
                     _videoParts.update { it + (download.request.id to download) }
                     publishVideos()
                     applyRequirements()
+                    // Kept for the parts too: a refused one waits its turn before it tries again by itself ([retryFailed]).
+                    when (download.state) {
+                        Download.STATE_FAILED -> noteFailure(download.request.id, DownloadFailures.describe(finalException))
+                        Download.STATE_COMPLETED -> noteFailure(download.request.id, null)
+                    }
                     return
                 }
                 _media.update { it + (download.request.id to download.info()) }
@@ -379,6 +394,7 @@ class DownloadRepository(private val context: Context, private val c: AppContain
                 if (isVideoPart(download.request.id)) {
                     _videoParts.update { it - download.request.id }
                     publishVideos()
+                    noteFailure(download.request.id, null)
                     return
                 }
                 _media.update { it - download.request.id }
@@ -404,12 +420,14 @@ class DownloadRepository(private val context: Context, private val c: AppContain
                 }
                 publish()
                 // Lyrics come with synced songs too, like with any download (same Wi-Fi-only rule).
-                val metered = context.getSystemService(android.net.ConnectivityManager::class.java)?.isActiveNetworkMetered != false
-                if (!metered || !c.settings.current.downloadWifiOnly) {
-                    // One song at a time (#621): a launch per song started every synced song's look at its file at
-                    // once, at every start (the first list counts them all as new).
-                    val fresh = synced.keys.filter { it !in known }.mapNotNull { id -> synced[id]?.first }
-                    if (fresh.isNotEmpty()) c.scope.launch(Dispatchers.IO) { inTurn(fresh) { s -> ensureLyrics(s) } }
+                if (!c.network.isOfflineMode()) {
+                    val metered = context.getSystemService(android.net.ConnectivityManager::class.java)?.isActiveNetworkMetered != false
+                    if (!metered || !c.settings.current.downloadWifiOnly) {
+                        // One song at a time (#621): a launch per song started every synced song's look at its file at
+                        // once, at every start (the first list counts them all as new).
+                        val fresh = synced.keys.filter { it !in known }.mapNotNull { id -> synced[id]?.first }
+                        if (fresh.isNotEmpty()) c.scope.launch(Dispatchers.IO) { inTurn(fresh) { s -> ensureLyrics(s) } }
+                    }
                 }
             }
         }
@@ -420,7 +438,7 @@ class DownloadRepository(private val context: Context, private val c: AppContain
                     .addCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
                     .addCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED).build(),
                 object : android.net.ConnectivityManager.NetworkCallback() {
-                    override fun onAvailable(network: android.net.Network) = saveCanvases()
+                    override fun onAvailable(network: android.net.Network) { if (!c.network.isOfflineMode()) saveCanvases() }
                 },
             )
         }
@@ -430,10 +448,39 @@ class DownloadRepository(private val context: Context, private val c: AppContain
         // Back on Wi-Fi: nothing needs holding for a "Download now" any more (I296).
         scope.launch { c.network.metered.collect { applyRequirements() } }
         scope.launch(Dispatchers.Main) { c.visible.collect { holdInBackground() } }
+        // Once the music has loaded, so downloads don't hold it up.
+        scope.launch(Dispatchers.Main) { loaded.await(); c.visible.collectLatest { if (it) { c.quietNetwork(); goOn() } } }
+        scope.launch(Dispatchers.Main) { c.network.offlineMode.collect { holdOffline(it) } }
     }
 
     /** Downloads held back while Prism is out of sight ([holdInBackground]); they go on when it's opened. */
     private var heldInBackground = false
+    /** Downloads paused while Offline mode is on; resumed when it turns off. */
+    private var heldOffline = false
+
+    private fun holdOffline(on: Boolean) {
+        if (on) {
+            if (!heldOffline) { heldOffline = true; manager.pauseDownloads() }
+        } else if (heldOffline) {
+            heldOffline = false
+            if (!heldInBackground) manager.resumeDownloads()
+        }
+    }
+
+    /**
+     * Downloads left unfinished when Prism was closed go on once it's open again. Media3 starts out paused until its
+     * service first comes up, so they stood still until something else was downloaded. Main thread.
+     */
+    private fun goOn() {
+        if (!manager.downloadsPaused || heldOffline || c.network.isOfflineMode()) return
+        val done = setOf(Download.STATE_COMPLETED, Download.STATE_FAILED)
+        if (_media.value.values.all { it.state in done } && _videoParts.value.values.all { it.state in done }) return
+        runCatching { DownloadService.sendResumeDownloads(context, PrismDownloadService::class.java, false) }
+            .onFailure { manager.resumeDownloads() }
+    }
+
+    /** Media3's service sets the downloads going each time it first comes up, held or not (Offline mode on: an album's songs all failed, one by one). */
+    internal fun holdStill() { if (heldOffline || heldInBackground || c.network.isOfflineMode()) manager.pauseDownloads() }
 
     /**
      * Android 12+ only lets the download service put up its notification (become a foreground service) while Prism is
@@ -444,14 +491,10 @@ class DownloadRepository(private val context: Context, private val c: AppContain
      */
     private fun holdInBackground() {
         if (c.visible.value) {
-            if (heldInBackground) { heldInBackground = false; manager.resumeDownloads() }
+            if (heldInBackground) { heldInBackground = false; if (!heldOffline) manager.resumeDownloads() }
             return
         }
-        if (android.os.Build.VERSION.SDK_INT < 31) return
-        if (shouldHold(heldInBackground, manager.currentDownloads.map { it.state })) {
-            heldInBackground = true
-            manager.pauseDownloads()
-        }
+        if (android.os.Build.VERSION.SDK_INT >= 31) holdInBackgroundNow()
     }
 
     /** Hold only when not held yet and nothing is downloading (a running one has its notification up already). */
@@ -538,7 +581,7 @@ class DownloadRepository(private val context: Context, private val c: AppContain
             }
         }.getOrDefault(emptyList()).filter { only == null || it.request.id in only }.filter { d ->
             val id = d.request.id
-            if (!auto || _failures.value[id]?.contains("(403)") != true) return@filter true
+            if (!auto || _failures.value[id]?.contains("403") != true) return@filter true
             val last = autoRetried.getLong(id, 0L)
             (now - last >= AUTO_RETRY_GAP_MS || last > now).also { go -> if (go) autoRetried.edit().putLong(id, now).apply() }
         }
@@ -576,13 +619,12 @@ class DownloadRepository(private val context: Context, private val c: AppContain
      */
     fun belowPremium(): List<String> = _downloads.value.filter { (id, d) ->
         d.state == Download.STATE_COMPLETED && !d.lossless && !isVideoPart(id) && !id.startsWith(Song.LOCAL_PREFIX)
-    }.keys.filter { id ->
+    }.filter { (id, d) ->
         c.downloadedItag(id)?.let { it !in PREMIUM_ITAGS } ?: run {
-            val dl = runCatching { manager.downloadIndex.getDownload(id) }.getOrNull() ?: return@run false
-            val sec = runCatching { InnerTube.json.decodeFromString(Song.serializer(), String(dl.request.data)).durationSec }.getOrDefault(0)
-            sec > 30 && dl.bytesDownloaded * 8 / 1000 / sec < PREMIUM_KBPS
+            val sec = d.song?.durationSec ?: 0
+            sec > 30 && d.bytes * 8 / 1000 / sec < PREMIUM_KBPS
         }
-    }
+    }.keys.toList()
 
     /** Fetches [ids] again, whole (in Premium quality when it's on and the account has it). */
     fun downloadAgain(ids: Collection<String>) = ids.forEach { redownload(it) }
@@ -728,7 +770,7 @@ class DownloadRepository(private val context: Context, private val c: AppContain
             .setData(InnerTube.json.encodeToString(Song.serializer(), song).toByteArray())
             .build()
         c.scope.launch(Dispatchers.IO) {
-            c.db.songs().upsert(song.toEntity(c.db.songs().get(song.id)))
+            c.db.songs().put(song)
             // Lyrics come down with the song (karaoke if any source has it), so they're there offline too.
             ensureLyrics(song, force = true)
             // ...and its loudness, so normalization works offline.
@@ -786,13 +828,29 @@ class DownloadRepository(private val context: Context, private val c: AppContain
             val picture = DownloadRequest.Builder(VIDEO_PICTURE + song.id, android.net.Uri.parse("prism://video/$videoId"))
                 .setCustomCacheKey("video:$videoId").setData(data).build()
             add(picture)
-            if (videoId != song.id) {
+            if (videoId != song.id || comesAsItsSong(song)) {
                 val audio = DownloadRequest.Builder(VIDEO_AUDIO + song.id, android.net.Uri.parse("prism://audio/$videoId"))
                     .setCustomCacheKey(videoId).setData(data).build()
                 add(audio)
             }
         }
     }
+
+    /**
+     * Whether a video being saved comes down as its song in [download]: then its own sound has to come with its picture,
+     * or it has none offline. Waits for [download] to find out, so the sound is never fetched twice under one key.
+     */
+    private suspend fun comesAsItsSong(song: Song): Boolean {
+        val kept = keptAs(song.id)
+        if (kept != song.id && kept in _downloads.value) return true
+        if (song.id in _media.value || !downloadsAsSong(song, c.settings.current)) return false
+        return withTimeoutOrNull(10_000) {
+            combine(_standIns, _media) { standIns, media -> (song.id in standIns) to (song.id in media) }.first { it.first || it.second }.first
+        } == true
+    }
+
+    /** The videos saved for [ids], or for a music video that came down as one of them. */
+    private fun removeVideos(ids: Set<String>) = (ids + _standIns.value.filterValues { it in ids }.keys).forEach(::removeVideo)
 
     /** Takes back a saved video (the song stays downloaded). */
     fun removeVideo(songId: String) {
@@ -809,7 +867,7 @@ class DownloadRepository(private val context: Context, private val c: AppContain
         // so it can't be made to start in the background (#631): the manager removes it directly then.
         if (c.visible.value) DownloadService.sendRemoveDownload(context, PrismDownloadService::class.java, id, false)
         else mainHandler.post { manager.removeDownload(id) }
-        removeVideo(id)
+        removeVideos(setOf(asked, id))
         c.scope.launch(Dispatchers.IO) { c.db.songs().setSmart(id, false); refreshSmartIds() }
     }
 
@@ -818,7 +876,8 @@ class DownloadRepository(private val context: Context, private val c: AppContain
         val ids = asked.map(::keptAs).distinct()
         c.keptPlaylists.noteDeleted(asked.toSet() + ids)
         c.losslessSync.hide(ids.filter(::isLosslessOnly))
-        ids.forEach { manager.removeDownload(it); removeVideo(it) }
+        ids.forEach { manager.removeDownload(it) }
+        removeVideos(asked.toSet() + ids)
         c.scope.launch(Dispatchers.IO) { ids.forEach { c.db.songs().setSmart(it, false) }; refreshSmartIds() }
     }
 
@@ -840,6 +899,7 @@ class DownloadRepository(private val context: Context, private val c: AppContain
 
 
     private fun online(): Boolean {
+        if (c.network.isOfflineMode()) return false
         val cm = context.getSystemService(android.net.ConnectivityManager::class.java) ?: return false
         val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
         return caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
@@ -869,10 +929,12 @@ class DownloadRepository(private val context: Context, private val c: AppContain
 
     /** Fills in lyrics for every downloaded song that's missing them (or only has them line by line). */
     fun backfillLyrics(force: Boolean = false) {
+        if (c.network.isOfflineMode()) return
         c.scope.launch(Dispatchers.IO) {
             val songs = completedSongs()
             // What's saved already, first (this runs at every start): kept answers, handed over in batches (I122, #679).
             val have = c.lyrics.savedLevels(songs, fresh = force) { found -> _lyricLevels.update { it + found } }
+            if (c.network.isOfflineMode()) return@launch
             // Same rule as the downloads themselves: no mobile data when they're set to Wi-Fi only.
             val metered = context.getSystemService(android.net.ConnectivityManager::class.java)?.isActiveNetworkMetered != false
             if (metered && c.settings.current.downloadWifiOnly && !force) return@launch
@@ -887,6 +949,7 @@ class DownloadRepository(private val context: Context, private val c: AppContain
      * it. True when it was saved or asked for (or nothing's needed); false when it waits for Wi-Fi.
      */
     private fun saveCanvas(song: Song): Boolean {
+        if (c.network.isOfflineMode()) return false
         val s = c.settings.current
         if (!s.behavior.canvas.enabled || !s.behavior.canvas.withDownloads || song.isLocal || c.canvas.saved.value.has(song.id, null)) return true
         val metered = context.getSystemService(android.net.ConnectivityManager::class.java)?.isActiveNetworkMetered != false
@@ -899,6 +962,7 @@ class DownloadRepository(private val context: Context, private val c: AppContain
 
     /** Saves the covers downloaded songs don't have yet (at launch, after the setting's turned on, back on Wi-Fi). */
     fun saveCanvases() {
+        if (c.network.isOfflineMode()) return
         c.scope.launch(Dispatchers.Main) { for (song in completedSongs()) if (!saveCanvas(song)) break }
     }
 
@@ -925,6 +989,7 @@ class PrismDownloadService : DownloadService(
         ensureDownloadChannel(this)
         if (!container.visible.value) container.downloads.holdInBackgroundNow()
         super.onCreate()
+        container.downloads.holdStill()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -1027,8 +1092,8 @@ private const val PREMIUM_KBPS = 200
 /** The stop reason [DownloadRepository] uses for a moment to restart a stalled download. */
 private const val STALL_STOP = 7
 
-/** Sizes offered for Smart Downloads' space (its picks and the songs you've streamed), in GB. */
-val SMART_DOWNLOAD_SIZES = listOf(0.25f, 0.5f, 1f, 2f, 3f, 5f, 7.5f, 10f, 15f, 20f, 30f, 50f)
+/** Sizes offered for Smart Downloads' space, in GB. */
+val SMART_DOWNLOAD_SIZES get() = com.prism.music.data.prefs.SettingLimits.SMART_DOWNLOAD_SIZES
 
 fun formatGb(gb: Float): String = when {
     gb < 1f -> "${(gb * 1024).roundToInt()} MB"

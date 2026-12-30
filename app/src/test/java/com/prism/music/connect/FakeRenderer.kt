@@ -52,6 +52,10 @@ class FakeRenderer(
     @Volatile var meta: String? = null; private set
     @Volatile var nextUri: String? = null; private set
     @Volatile var volume = 30
+    /** Runs before each action does anything (a test holds one here to have the phone do something meanwhile). */
+    @Volatile var before: (String) -> Unit = {}
+    /** Takes a song, but can't play it: it stays stopped with ERROR_OCCURRED. */
+    @Volatile var cantPlay = false
     @Volatile private var nextMeta: String? = null
     @Volatile private var baseMs = 0L
     @Volatile private var since = 0L
@@ -125,6 +129,7 @@ class FakeRenderer(
         val body = ex.requestBody.readBytes().toString(Charsets.UTF_8)
         val args = with(Xml) { Xml.parse(body)!!.documentElement.all(action).first().let { a -> a.childNodes.let { l -> (0 until l.length).mapNotNull { l.item(it) as? org.w3c.dom.Element }.associate { it.name() to it.textContent } } } }
         actions += action
+        before(action)
         val service = when {
             path.contains("RenderingControl") -> "rc"
             path.contains("ConnectionManager") -> "cm"
@@ -149,7 +154,7 @@ class FakeRenderer(
             }
             "Play" -> {
                 if (uri == null) return fault(ex, 701, "Transition not available")
-                if (state != "PLAYING") {
+                if (state != "PLAYING" && !cantPlay) {
                     if (state == "STOPPED" && baseMs >= durationMs && durationMs > 0) baseMs = 0
                     since = System.currentTimeMillis()
                     state = "PLAYING"
@@ -167,7 +172,7 @@ class FakeRenderer(
                 if (state == "PLAYING") startPlayer(to)
                 emptyMap()
             }
-            "GetTransportInfo" -> mapOf("CurrentTransportState" to state, "CurrentTransportStatus" to "OK", "CurrentSpeed" to "1")
+            "GetTransportInfo" -> mapOf("CurrentTransportState" to state, "CurrentTransportStatus" to if (cantPlay && uri != null) "ERROR_OCCURRED" else "OK", "CurrentSpeed" to "1")
             "GetPositionInfo" -> mapOf(
                 "Track" to "1", "TrackDuration" to UpnpTime.format(durationMs), "TrackMetaData" to meta.orEmpty(), "TrackURI" to uri.orEmpty(),
                 // Whole seconds, as most TVs report.

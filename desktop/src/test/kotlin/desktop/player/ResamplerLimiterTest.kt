@@ -128,4 +128,14 @@ class ResamplerLimiterTest {
             assertEquals("volume 0 is silence", 0f, out.peak, 0f)
         } finally { engine.close() }
     }
+
+    /** A rate with no short ratio to the output's (a file made at 44,099 Hz) plays too, at the right speed. */
+    @Test fun anOddRatePlays() {
+        val out = resample(tone(1000.0, 44_099, 88_198), 44_099, 48_000)
+        assertEquals("frames out for 2 s", 96_000.0, out.size / 2.0, 2.0)
+        val db = purityDb(out, 48_000, 1000.0, 200, 96_000 - 200)
+        assertTrue("1000 Hz stays 1000 Hz: $db dB", db > 60)
+        // The usual rates keep their exact ratio.
+        Resampler(44_100, 48_000).let { assertEquals(160, it.l); assertEquals(147, it.m) }
+    }
 }

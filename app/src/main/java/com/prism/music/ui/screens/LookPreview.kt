@@ -369,10 +369,8 @@ fun MiniLyrics(c: ThemeColors, song: Song?) {
     val ground = when (s.lyricsPageBackground()) {
         com.prism.music.data.prefs.LyricsBackground.PLAYER -> Brush.verticalGradient(listOf(standIns[0][0], Color.Black))
         com.prism.music.data.prefs.LyricsBackground.DARK -> Brush.verticalGradient(listOf(Color(0xFF0C0C10), Color(0xFF0C0C10)))
-        com.prism.music.data.prefs.LyricsBackground.COLOR -> com.prism.music.ui.player.cardColor(Color(s.lyricsBgColor)).let { top ->
-            Brush.verticalGradient(listOf(top, if (s.lyricsBgColor2 == 0) androidx.compose.ui.graphics.lerp(top, Color.Black, 0.3f) else com.prism.music.ui.player.cardColor(Color(s.lyricsBgColor2))))
-        }
-        com.prism.music.data.prefs.LyricsBackground.COVER_COLOR -> (look.card ?: com.prism.music.ui.player.cardColor(standIns[0][0])).let { Brush.verticalGradient(listOf(it, androidx.compose.ui.graphics.lerp(it, Color.Black, 0.35f))) }
+        com.prism.music.data.prefs.LyricsBackground.COLOR -> pickedColorGround(s.lyricsBgColor, s.lyricsBgColor2)
+        com.prism.music.data.prefs.LyricsBackground.COVER_COLOR -> coverColorGround(look.card ?: com.prism.music.ui.player.cardColor(standIns[0][0]))
         else -> Brush.verticalGradient(listOf(androidx.compose.ui.graphics.lerp(standIns[0][0], Color.Black, 0.45f), Color(0xFF0E0E12)))
     }
     Box(Modifier.fillMaxSize().background(ground)) {

@@ -34,7 +34,9 @@ object Duplicates {
         return LibrarySearch.norm(t)
     }
 
-    private fun versions(s: Song) = VERSION_WORDS.findAll(s.title).map { it.value.lowercase().replace(Regex("\\s+"), "") }.toSortedSet()
+    private val SPACES = Regex("\\s+")
+
+    private fun versions(s: Song) = VERSION_WORDS.findAll(s.title).map { it.value.lowercase().replace(SPACES, "") }.toSortedSet()
 
     /** Whether [a] and [b] are the same song. */
     fun same(a: Song, b: Song): Boolean {

@@ -35,6 +35,10 @@ object HistoryRemoval {
         }
     }
 
+    /** Takes every play of [songId] out of this phone's history (I435, #882), keeping them for Undo. */
+    suspend fun removeAllOfSong(db: PrismDatabase, songId: String): Removed? =
+        remove(db, db.plays().idsOfSong(songId))
+
     private suspend fun removeInDb(db: PrismDatabase, list: List<Long>): Removed? {
         return db.withTransaction {
             val plays = db.plays()

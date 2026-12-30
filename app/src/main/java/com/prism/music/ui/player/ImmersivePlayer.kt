@@ -191,13 +191,14 @@ fun ImmersivePlayer(
         val ctl = window?.let { WindowCompat.getInsetsController(it, view) }
         ctl?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         ctl?.hide(WindowInsetsCompat.Type.systemBars())
-        view.keepScreenOn = true
         onDispose {
             // Back to the bars as the settings have them (#115: the status bar may stay hidden).
             com.prism.music.ui.components.SystemBars.apply(ctl, com.prism.music.ui.components.SystemBars.hidden(c.settings.current))
-            view.keepScreenOn = false
         }
     }
+    // The screen stays on by the window's flag, held by name: the view's own flag is the player's (lyrics, a video),
+    // and leaving immersive mode must not switch that off.
+    com.prism.music.ui.KeepScreenOnWhile(true, "immersive")
 
     var drag by remember { mutableFloatStateOf(0f) }
     // Sideways, the cover follows the finger a little; past the mark, letting go changes the song.
@@ -254,21 +255,23 @@ fun ImmersivePlayer(
         if (!coverShown && !video) LyricsBackdrop(ground, settings, com.prism.music.data.PlaylistCovers.artOf(song), blurred, null, canvasSaved, isPlaying, Modifier.fillMaxSize())
 
         // ---- Behind a zoomed-out cover, the cover blurred, so it still fills the screen.
-        if (coverShown && art != ImmersiveArt.FILL) FullArtworkBlurBackdrop(blurred, scrim = 0.8f)
+        val fullScreen = art == ImmersiveArt.FILL || art == ImmersiveArt.STRETCH
+        val stretch = art == ImmersiveArt.STRETCH
+        if (coverShown && !fullScreen) FullArtworkBlurBackdrop(blurred, scrim = 0.8f)
 
         // ---- The cover; the animated one over it once its first frame is in.
         if (coverShown) BoxWithConstraints(Modifier.fillMaxSize()) {
-            val fill = art == ImmersiveArt.FILL
             // Zoomed out, a square from the top: as wide as the screen at most (the whole cover), as tall at least.
             val side = lerp(minOf(maxWidth, maxHeight), maxOf(maxWidth, maxHeight), art.zoom)
-            val fade = if (fill) 0f else 0.3f
+            val fade = if (fullScreen) 0f else 0.3f
             var canvasCover by remember(canvas) { mutableFloatStateOf(0f) }
             Box(
-                (if (fill) Modifier.fillMaxSize() else Modifier.align(Alignment.TopCenter).requiredSize(side))
+                (if (fullScreen) Modifier.fillMaxSize() else Modifier.align(Alignment.TopCenter).requiredSize(side))
                     .graphicsLayer { translationX = swipe * 0.35f },
             ) {
                 AsyncImage(
-                    hiRes(com.prism.music.data.PlaylistCovers.artOf(song), 1200), null, contentScale = ContentScale.Crop,
+                    hiRes(com.prism.music.data.PlaylistCovers.artOf(song), 1200), null,
+                    contentScale = if (stretch) ContentScale.FillBounds else ContentScale.Crop,
                     modifier = Modifier
                         .fillMaxSize()
                         .graphicsLayer { alpha = 1f - canvasCover; compositingStrategy = CompositingStrategy.Offscreen }
@@ -281,11 +284,11 @@ fun ImmersivePlayer(
                         },
                 )
                 // Filling a phone held upright, a tall version of the clip (when there is one) fits better than the square one.
-                val clip = remember(canvas, fill) {
-                    canvas?.let { cv -> if (fill) cv.fallbackUrl?.let { tall -> cv.copy(url = tall, fallbackUrl = cv.url) } ?: cv else cv }
+                val clip = remember(canvas, fullScreen) {
+                    canvas?.let { cv -> if (fullScreen) cv.fallbackUrl?.let { tall -> cv.copy(url = tall, fallbackUrl = cv.url) } ?: cv else cv }
                 }
                 clip?.let {
-                    CanvasPlayer(it, canvasSaved, isPlaying, Modifier.fillMaxSize(), bottomFade = fade, onCoverChanged = { v -> canvasCover = v })
+                    CanvasPlayer(it, canvasSaved, isPlaying, Modifier.fillMaxSize(), bottomFade = fade, stretch = stretch, onCoverChanged = { v -> canvasCover = v })
                 }
             }
         }
@@ -334,7 +337,7 @@ fun ImmersivePlayer(
         val dark = true
         Box(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(2.dp).drawBehind {
-                val duration = c.player.duration.coerceAtLeast(1L)
+                val duration = c.player.shownDuration.coerceAtLeast(1L)
                 drawRect(Color.White.copy(alpha = 0.12f))
                 drawRect(
                     com.prism.music.ui.theme.PrismTokens.spectrum(dark, 0f, size.width),
@@ -389,8 +392,8 @@ fun ImmersivePlayer(
         }
     }
 
-    if (menu) ActionSheet(song.thumbnail, { menu = false; button = false }) { close ->
-        ActionHeader(song.thumbnail, song.title, song.artistText)
+    if (menu) ActionSheet(c.covers.art(song), { menu = false; button = false }) { close ->
+        ActionHeader(c.covers.art(song), song.title, song.artistText)
         ActionGroup(
             tr(R.string.immersive_mode),
             listOf(

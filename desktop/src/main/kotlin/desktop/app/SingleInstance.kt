@@ -57,11 +57,6 @@ object SingleInstance {
 
     fun acquire(
         dataDir: File = defaultDataDir(),
-        onActivate: () -> Unit,
-    ): AcquireResult = acquire(dataDir, args = emptyList(), onActivate = onActivate, onArgs = {})
-
-    fun acquire(
-        dataDir: File = defaultDataDir(),
         args: List<String>,
         onActivate: () -> Unit,
         onArgs: (List<String>) -> Unit,

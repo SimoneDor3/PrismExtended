@@ -117,6 +117,8 @@ class Blends(private val c: AppContainer) {
     suspend fun remove(who: String) {
         c.db.blends().delete(who)
         clearCover(who)
+        // Added again later, it starts as one this phone hasn't sent back yet.
+        prefs.edit().remove("both:$who").apply()
     }
 
     // ------------------------------------------------------------ Covers

@@ -117,7 +117,14 @@ class WebSocketCdp private constructor(private val timeoutMs: Long) : Cdp {
         private val JSON = Json { ignoreUnknownKeys = true }
 
         /** A client of its own: no read time limit (a WebSocket waits as long as the browser is open), local only. */
-        private val client by lazy { OkHttpClient.Builder().readTimeout(0, TimeUnit.MILLISECONDS).connectTimeout(5, TimeUnit.SECONDS).build() }
+        private val client by lazy {
+            OkHttpClient.Builder()
+                .readTimeout(0, TimeUnit.MILLISECONDS)
+                .connectTimeout(5, TimeUnit.SECONDS)
+                .addInterceptor(com.prism.music.data.OfflineMode.Interceptor())
+                .addNetworkInterceptor(com.prism.music.data.OfflineMode.Interceptor())
+                .build()
+        }
 
         /** Connects to [url] (`ws://127.0.0.1:<port>/devtools/browser/<id>`); only a loopback address is accepted. */
         fun connect(url: String, timeoutMs: Long = 15_000): WebSocketCdp {

@@ -20,6 +20,7 @@ import java.util.concurrent.TimeUnit
 class AccountPullWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val c = applicationContext.container
+        if (c.network.isOfflineMode()) return Result.success()
         if (!c.settings.current.isLoggedIn || c.isTv) { cancel(applicationContext); return Result.success() }
         c.library.sync()
         return Result.success()

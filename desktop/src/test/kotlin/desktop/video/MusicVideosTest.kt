@@ -83,4 +83,14 @@ class MusicVideosTest {
         assertNull(videos.video.value)
         assertFalse("no switch for it any more", videos.mayHaveVideo(song))
     }
+
+    @Test
+    fun aSearchThatFailedDoesNotMeanThereIsNoVideo() = kotlinx.coroutines.runBlocking {
+        val offline = OkHttpClient.Builder().addInterceptor { throw java.io.IOException("offline") }.build()
+        val ytm = com.prism.music.data.innertube.YouTubeMusic(com.prism.music.data.innertube.InnerTube(offline, { settings }))
+        val videos = MusicVideos(ytm, { null }, OkHttpClient(), OkHttpClient(), tmp.root, scope, { settings })
+        val song = Song("s2", "Made-up song", listOf(com.prism.music.data.model.ArtistRef("Made-up Artist", null)))
+        assertNull(videos.videoOf(song))
+        assertTrue("asked again next time", videos.mayHaveVideo(song))
+    }
 }

@@ -1,5 +1,12 @@
 package desktop.blend
 
+import com.prism.music.data.db.PlayEventEntity
+import com.prism.music.data.db.toEntity
+import com.prism.music.data.foryou.Excluded
+import com.prism.music.data.foryou.Exclusions
+import com.prism.music.data.model.ArtistRef
+import desktop.data.DesktopDatabase
+import java.io.File
 import android.content.FilePrefs
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -168,5 +175,30 @@ class BlendTest {
         rule.waitForIdle()
         assertTrue(wentBack)
         assertNull(runBlocking { blends.get("friend-who-1") })
+    }
+
+    @Test
+    fun theCodeLeavesOutExcludedOnesAndCarriesGenres() = runBlocking {
+        fun song(id: String, artist: String) = Song(id, "Made-up $id", listOf(ArtistRef(artist, "UC$artist")), durationSec = 200)
+        val songs = listOf(song("keptSong001", "Kept"), song("mutedSong01", "Muted"), song("skipSong001", "Kept"))
+        DesktopDatabase.open(File(temp.root, "prism.db")).use { db ->
+            db.write { r ->
+                songs.forEach { s ->
+                    r.songs().upsert(s.toEntity())
+                    r.plays().insert(PlayEventEntity(songId = s.id, timestamp = System.currentTimeMillis() - 1_000, playedMs = 60_000))
+                }
+            }
+            val exclusions = Exclusions(android.content.FilePrefsContext.shared(temp.newFolder("prefs")))
+            exclusions.setArtist(Excluded("UCMuted", "Muted"), true)
+            exclusions.setSong(Excluded("skipSong001", "Made-up skipSong001"), true)
+            val blends = DesktopBlends.create(
+                db, FilePrefs(temp.newFile("blend-db.json")), exclusions = exclusions,
+                cachedGenres = { list -> list.associate { it.id to "Indie" } },
+            )
+            val code = blends.myCode()
+            assertEquals(listOf("keptSong001"), code.songs.map { it.id })
+            assertEquals(listOf("Kept"), code.artists.map { it.name })
+            assertEquals(mapOf("Indie" to 100), code.genres)
+        }
     }
 }

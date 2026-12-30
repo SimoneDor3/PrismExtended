@@ -23,6 +23,8 @@ class TvActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         container.updates.check()
+        // A TV app stays alive for days: the account's library is read again, as on the phone (at most every 5 minutes).
+        container.library.pullOnReturn()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

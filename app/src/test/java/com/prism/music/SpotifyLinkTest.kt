@@ -97,6 +97,12 @@ class SpotifyLinkTest {
         assertTrue(SpotifyLink.isShortLink("https://spoti.fi/3AbCdEf"))
         assertFalse(SpotifyLink.isShortLink("https://spotify.link/"))
         assertFalse(SpotifyLink.isShortLink("https://evil.spotify.link/abc"))
+        // Typed or pasted without its https://.
+        assertTrue(SpotifyLink.isShortLink("spotify.link/abc123XYZ"))
+        assertEquals("https://spotify.link/abc123XYZ", SpotifyLink.findIn(" spotify.link/abc123XYZ "))
+        assertFalse(SpotifyLink.isShortLink("spotify.link"))
+        assertNull(SpotifyLink.findIn("evil.example/abc"))
+        assertNull(SpotifyLink.findIn("my road trip songs"))
 
         assertEquals(
             "https://open.spotify.com/playlist/5siKKcOnuhWQdX4RHe3Zbb?si=22b",
@@ -236,6 +242,7 @@ class SpotifyLinkTest {
             }
         }
         val ok = SpotifyLink.fetch("https://spotify.link/abc123", okClient)
+        assertTrue("typed without https:// too", SpotifyLink.fetch("spotify.link/abc123", okClient) is SpotifyLink.Outcome.Loaded)
         assertTrue(ok is SpotifyLink.Outcome.Loaded)
         assertEquals("Short Linked", (ok as SpotifyLink.Outcome.Loaded).playlist.name)
 
@@ -280,5 +287,70 @@ class SpotifyLinkTest {
         assertEquals(1, job2.playlists.size)
         assertEquals("Mountain (Renamed)", job2.playlists.single().name)
         assertEquals(2, job2.playlists.single().keys.size)
+    }
+
+    /** I438 (#865): an embed at the 100-item cap with a non-track entry (99 parsed tracks) still triggers fullRead. */
+    @Test fun embedAtCapWithNonTrackItemStillTriggersFullRead() = runBlocking {
+        val id = "5siKKcOnuhWQdX4RHe3Zbb"
+        val items = (1..99).map { i ->
+            """{"uri":"spotify:track:t$i","title":"Track $i","subtitle":"Artist $i","duration":200000,"entityType":"track"}"""
+        } + """{"uri":"spotify:episode:ep1","title":"Podcast Ep","subtitle":"Host","duration":600000,"entityType":"episode"}"""
+        val html = """
+            <html><body><script id="__NEXT_DATA__" type="application/json">
+            {"props":{"pageProps":{"state":{"data":{"entity":{"type":"playlist","id":"$id","name":"Mixed 150","trackList":[${items.joinToString(",")}]}}}}}}
+            </script></body></html>
+        """.trimIndent()
+        val full = (1..150).map { SpotifyTrack("spotify:track:f$it", "Full $it", listOf("Artist $it"), "Album", 180_000L) }
+        var called = false
+        val outcome = SpotifyLink.fetch(
+            "https://open.spotify.com/playlist/$id",
+            embedOnlyClient(id, html),
+            fullRead = { called = true; full },
+        ) as SpotifyLink.Outcome.Loaded
+        assertTrue("100 raw embed entries hit the cap, so fullRead must be called", called)
+        assertEquals(150, outcome.tracks.size)
+        assertFalse(outcome.truncated)
+    }
+
+    /** I438 (#890): signed out, a 100-item embed where one song has no artist name (99 kept) still marks truncated. */
+    @Test fun signedOutEmbedAtCapWithMissingArtistStillMarksTruncated() = runBlocking {
+        val id = "5siKKcOnuhWQdX4RHe3Zbb"
+        val items = (1..99).map { i ->
+            """{"uri":"spotify:track:t$i","title":"Track $i","subtitle":"Artist $i","duration":200000,"entityType":"track"}"""
+        } + """{"uri":"spotify:track:t100","title":"Mystery Song","subtitle":"","duration":200000,"entityType":"track"}"""
+        val html = """
+            <html><body><script id="__NEXT_DATA__" type="application/json">
+            {"props":{"pageProps":{"state":{"data":{"entity":{"type":"playlist","id":"$id","name":"Long 143","trackList":[${items.joinToString(",")}]}}}}}}
+            </script></body></html>
+        """.trimIndent()
+        val outcome = SpotifyLink.fetch(
+            "https://open.spotify.com/playlist/$id",
+            embedOnlyClient(id, html),
+            fullRead = null,
+        ) as SpotifyLink.Outcome.Loaded
+        assertEquals("dropped artistless song leaves 99 tracks", 99, outcome.tracks.size)
+        assertTrue("dropped song must not hide the truncation notice", outcome.truncated)
+    }
+
+    /** I438 (#865): readPages reads every page and advances by actual returned items so short pages never skip tracks. */
+    @Test fun readPagesReadsEveryPageIncludingShortPagesWithoutSkipping() = runBlocking {
+        val total = 135
+        val allItems: List<SpotifyTrack?> = (1..total).map { i ->
+            if (i % 40 == 0) null // an episode or local item
+            else SpotifyTrack("spotify:track:p$i", "Track $i", listOf("Artist $i"), "Album", 180_000L)
+        }
+        val pageSizes = listOf(50, 25, 35, 25)
+        val seenOffsets = mutableListOf<Int>()
+        var call = 0
+        val tracks = SpotifyLink.readPages(pageSize = 50) { offset, _ ->
+            seenOffsets += offset
+            val take = pageSizes.getOrElse(call++) { 50 }
+            val end = (offset + take).coerceAtMost(total)
+            com.prism.music.data.spotify.SpotifyPage(allItems.subList(offset, end), next = null, total = total)
+        }
+        assertEquals(listOf(0, 50, 75, 110), seenOffsets)
+        assertEquals("all 132 non-null tracks across 4 pages", 132, tracks.size)
+        assertEquals("Track 1", tracks.first().title)
+        assertEquals("Track 135", tracks.last().title)
     }
 }

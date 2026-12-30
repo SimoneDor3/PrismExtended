@@ -141,6 +141,25 @@ class SyncSettingsTest : ListeningPageHarness(SettingsPageId.SPEAKERS_TVS_BROWSE
         assertNull(container.handoff.secretFor(pc.id))
     }
 
+    /** 1.9.1 (I379): the live view's switch, only with a device paired to show. */
+    @Test fun whatPlaysOnTheOtherDeviceHasItsSwitchOnceOneIsPaired() {
+        val title = tr(R.string.live_view)
+        assertFalse("off as Prism comes", AppSettings().behavior.liveView)
+        show()
+        assertFalse("nothing to show it for", hasRow(title))
+        pairComputer()
+        compose.waitUntil(5_000) { hasRow(title) }
+        assertBudgets("a computer paired")
+        assertEquals(SettingsTags.ROW_SWITCH, typeOf(title))
+        tap(title)
+        until("live_view on") { it.behavior.liveView }
+        assertEquals(1, changedRows())
+        tap(title)
+        until("live_view off") { !it.behavior.liveView }
+        assertTrue(SettingsIndex.search(title).any { it.title == title && it.page == SettingsPageId.SPEAKERS_TVS_BROWSER })
+        assertTrue("by other words", SettingsIndex.search("play here").any { it.title == title })
+    }
+
     @Test fun theWordsAndSearch() {
         assertEquals(tr(R.string.device_sync_not_yet), lastSyncedLine(null))
         assertEquals(tr(R.string.syncing), syncNowValue(SyncState.Syncing(pc), null))

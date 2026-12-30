@@ -4,7 +4,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -213,7 +212,7 @@ class LibrarySettingsUiTest {
     @Test
     fun locatePlayingFindsThePlayingSong() {
         playlist(songs = many, playing = "s140", start = HomeLibKit.settings { copy(behavior = behavior.copy(locatePlaying = true)) })
-        rule.onNodeWithTag("playlist_track_s140").assertIsNotDisplayed()
+        gone("playlist_track_s140") // not on screen, so not made
         rule.onNodeWithTag("playlist_locate").performClick()
         rule.waitForIdle()
         rule.onNodeWithTag("playlist_track_s140").assertIsDisplayed()

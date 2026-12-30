@@ -76,12 +76,12 @@ internal object ClassicIcons {
     val Home = icon("Home") { line(d = house) }
     val HomeFilled = icon("HomeFilled") { solid(d = house) }
 
-    private fun search(width: Float) = icon("Search$width") {
+    private fun search(name: String, width: Float) = icon(name) {
         line(width) { circle(10.5f, 10.5f, 6.5f) }
         line(width) { moveTo(15.4f, 15.4f); lineTo(20f, 20f) }
     }
-    val Search = search(STROKE)
-    val SearchBold = search(2.5f)
+    val Search = search("Search", STROKE)
+    val SearchBold = search("SearchBold", 2.5f)
 
     /** A stack of cards, the library's records. */
     val Library = icon("Library") {

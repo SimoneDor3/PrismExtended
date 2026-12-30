@@ -24,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -68,6 +69,8 @@ import com.prism.music.ui.theme.PrismIcons
 import com.prism.music.ui.theme.PrismTokens
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.prism.music.ui.screens.RowOnlyWith
+import androidx.compose.ui.platform.LocalContext
 
 /** The root's own lines in Settings' search: what sits on the root itself, not on a page. */
 val rootIndex: List<SettingEntry> by lazy {
@@ -121,6 +124,8 @@ fun SettingsRoot(
 ) {
     val c = LocalContainer.current
     val nav = LocalNavigator.current
+    // "Same look in all Prism apps" shows (and is found) only with another Prism app: looked up as Settings opens.
+    LaunchedEffect(Unit) { c.familyLooks.look() }
     // #336: whether this screen has a mode faster than its slowest (90 or 120 Hz); read once, it doesn't change.
     val view = androidx.compose.ui.platform.LocalView.current
     val fastScreen = remember(view) {
@@ -184,6 +189,7 @@ internal fun SettingsRootContent(
                 SettingsSearchResults(query, results, settings) { e ->
                     // The keyboard goes with the search: left up, the page's first Back only closed it.
                     keyboard?.hide()
+                    SettingsSearchTarget.set(e.group.ifBlank { null }, e.title)
                     when {
                         // A page outside Settings' own (Customize Home) opens as itself, beside the root or not.
                         e.route != null -> onRoute(e.route)
@@ -290,7 +296,22 @@ internal fun RootRow(pageKey: String, icon: ImageVector, tile: Color, title: Str
  * and, when it's hidden behind another switch, what to turn on first; or a line saying nothing matches.
  */
 @Composable
-internal fun SettingsSearchResults(query: String, results: List<SettingEntry>, settings: AppSettings, onOpen: (SettingEntry) -> Unit) {
+internal fun SettingsSearchResults(query: String, found: List<SettingEntry>, settings: AppSettings, onOpen: (SettingEntry) -> Unit) {
+    // A row that shows only with a device paired is offered only then: a result must lead to what it names.
+    val paired by com.prism.music.ui.theme.LocalContainer.current.sync.pairedPeers.collectAsState()
+    val family by com.prism.music.ui.theme.LocalContainer.current.familyLooks.installed.collectAsState()
+    val imported by com.prism.music.ui.theme.LocalContainer.current.imports.summaries.collectAsState(emptyList())
+    val wide = com.prism.music.ui.theme.LocalWindowLayout.current.rail
+    val context = LocalContext.current
+    val results = found.filterNot { (it.needsPairedDevice && paired.isEmpty()) || (it.needsFamilyApp && !family) }.filter {
+        when (it.onlyWith) {
+            null -> true
+            RowOnlyWith.WIDE_WINDOW -> wide
+            RowOnlyWith.BROUGHT_HISTORY -> imported.isNotEmpty()
+            RowOnlyWith.PLACED_WIDGET -> anyWidgetPlaced(context)
+            RowOnlyWith.GLASS_BLUR -> android.os.Build.VERSION.SDK_INT >= 31
+        }
+    }
     if (results.isEmpty()) {
         Text(
             tr(R.string.no_settings_match, query.trim()),
@@ -346,6 +367,7 @@ internal fun SettingsSearchOverlay(bottomPadding: Dp, onClose: () -> Unit) {
             if (query.isNotBlank()) SettingsSearchResults(query, results, settings) { e ->
                 keyboard?.hide()
                 onClose()
+                SettingsSearchTarget.set(e.group.ifBlank { null }, e.title)
                 // The root's own (the account, Performance mode) are on the root.
                 nav.go(e.opens ?: Routes.SETTINGS)
             }

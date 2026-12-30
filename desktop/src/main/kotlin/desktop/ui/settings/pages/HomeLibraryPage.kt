@@ -44,6 +44,7 @@ import com.prism.music.data.prefs.ListRows
 import com.prism.music.data.prefs.QuickPicksSource
 import com.prism.music.data.prefs.RecentShows
 import com.prism.music.data.prefs.SearchSection
+import com.prism.music.data.prefs.SettingLimits
 import com.prism.music.data.prefs.SettingsRepository
 import com.prism.music.tr
 import com.prism.music.ui.screens.HomeChoices
@@ -71,9 +72,8 @@ import kotlin.math.roundToInt
 
 /** Library's tabs, by the name each is stored under (the phone's libraryTabs). */
 private val libraryTabs: List<Pair<String, String>>
-    get() = listOf(
-        "PLAYLISTS" to tr(R.string.playlists), "SONGS" to tr(R.string.songs), "ALBUMS" to tr(R.string.albums), "ARTISTS" to tr(R.string.artists),
-        "HISTORY" to tr(R.string.history), "DOWNLOADS" to tr(R.string.downloads),
+    get() = SettingLimits.LIBRARY_TABS.zip(
+        listOf(tr(R.string.playlists), tr(R.string.songs), tr(R.string.albums), tr(R.string.artists), tr(R.string.history), tr(R.string.downloads)),
     )
 
 /** The three tabs that can be a grid or a list: stored name, row name, stored view. */
@@ -385,12 +385,7 @@ private fun SectionsRow(
                 Box(Modifier.weight(1f)) {
                     SwitchRow(cfg.titled(), cfg.visible) { v -> onChange(layout.toMutableList().also { it[i] = cfg.copy(visible = v) }) }
                 }
-                IconButton(onClick = { onChange(layout.toMutableList().apply { add(i - 1, removeAt(i)) }) }, enabled = i > 0) {
-                    Icon(PrismIcons.named("ChevronUp"), tr(R.string.move_up), Modifier.size(18.dp))
-                }
-                IconButton(onClick = { onChange(layout.toMutableList().apply { add(i + 1, removeAt(i)) }) }, enabled = i < layout.lastIndex) {
-                    Icon(PrismIcons.named("ChevronDown"), tr(R.string.move_down), Modifier.size(18.dp))
-                }
+                desktop.ui.settings.MoveButtons(up = i > 0, down = i < layout.lastIndex) { by -> onChange(layout.toMutableList().apply { add(i + by, removeAt(i)) }) }
                 // A pin or a rule section is the listener's own: it can go (Prism's and YouTube's are only hidden).
                 if (desktop.ui.screens.OwnSections.isOwn(cfg.key)) IconButton(
                     onClick = { onChange(layout.filterNot { it.key == cfg.key }) }, modifier = Modifier.testTag("home_section_remove_${cfg.key}"),

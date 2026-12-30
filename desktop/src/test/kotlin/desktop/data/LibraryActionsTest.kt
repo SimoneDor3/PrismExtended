@@ -157,6 +157,27 @@ class LibraryActionsTest {
         assertTrue(db.db.songs().get(song1.id)?.liked == true)
     }
 
+    /** A sync doesn't make every like one from today: only a new one is, and YouTube's order holds. */
+    @Test
+    fun aLaterSyncKeepsWhenSongsWereLiked() = withDb { db, scope ->
+        val remote = RecordingLibraryRemote()
+        remote.account = com.prism.music.data.innertube.YouTubeMusic.LikedRead(listOf(song2), complete = true)
+        actions(remote, db, scope = scope, now = 50_000L).syncLiked()
+        remote.account = com.prism.music.data.innertube.YouTubeMusic.LikedRead(listOf(song1, song2), complete = true)
+        actions(remote, db, scope = scope, now = 90_000L).syncLiked()
+        assertEquals(50_000L, db.db.songs().get(song2.id)!!.likedAt)
+        assertEquals(90_000L, db.db.songs().get(song1.id)!!.likedAt)
+    }
+
+    @Test
+    fun likedTimesFollowYouTubesOrder() {
+        assertEquals(listOf(100L, 99L, 98L), YouTubeLibraryActions.likedTimes(listOf(null, null, null), 100))
+        // A like new here in between two kept ones, and an old one liked again elsewhere (at the top of the list now).
+        assertEquals(listOf(80L, 79L, 40L), YouTubeLibraryActions.likedTimes(listOf(80L, null, 40L), 100))
+        assertEquals(listOf(81L, 80L, 40L), YouTubeLibraryActions.likedTimes(listOf(10L, 80L, 40L), 100))
+        assertEquals(emptyList<Long>(), YouTubeLibraryActions.likedTimes(emptyList(), 100))
+    }
+
     @Test
     fun aLikeOnlyOnThisComputerIsNeverTakenAwayBySync() {
         assertEquals(listOf("vid_9"), YouTubeLibraryActions.likesToDrop(setOf("vid_9", "local:abc", "vid_8"), setOf("vid_1"), setOf("vid_8")))

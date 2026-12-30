@@ -120,6 +120,7 @@ Player	bleed_roomy	B	look	Smaller controls over full picture	Left-half cover fil
 Player	queue_lengths	A	look	Song lengths in queue	
 Player	queue_played_moves	A	look	Drag already played songs	
 Player	queue_tidy	B	look	No remove buttons in queue	Show remove on hover / right-click only
+Player	output_icon	D	look	Output device as an icon	1.9.1 (#846): not on Windows yet
 Player	scroll_shows_controls	B		Scrolling up brings controls back	Goes with auto-hiding controls
 Player	crossfade_mark	D	look	Crossfade mark on progress bar	Mix
 Player	blend_covers	D	look	Covers dissolve during crossfade	Mix
@@ -148,6 +149,7 @@ Player	canvas_videos_cellular	C		Video loops on mobile data
 Player	canvas_spotify_first	A		Spotify's canvas first	Canvas sheet, while signed in with the Spotify session (desktop/picture)
 Player	canvas_spotify_offered	X		Spotify canvas offer answered	
 Player	canvas_moves_in_saver	D		Canvas moves in battery saver	Canvas
+Player	canvas_moves_warm	C		Canvas moves on a warm phone	Windows has no such heat level
 Player	canvas_immersive_source	D		Canvas source in immersive	Canvas
 Player	canvas_brightness	A	look	Canvas brightness	Canvas sheet (desktop/picture)
 Player	lock_screen_player_look	C	look	Lock screen copies player look	
@@ -240,6 +242,7 @@ Home & library	library_tiles	A		Library's top tiles
 Home & library	library_playlists_first	A		Playlists first	
 Home & library	playlist_hero_cover	B	look	Full-width playlist picture	Wide page banner
 Home & library	list_rows	A	look	Plain, lined or alternating rows	
+Home & library	home_square_videos	D	look	Square music video cards on Home	1.9.1 (#804): not on Windows yet
 Home & library	recent_shows	A		Recently played: songs or albums	
 Home & library	quick_picks_source	A		Prism's or YouTube's Quick picks	
 Home & library	speed_dial_yours_first	A		Your plays first in Speed dial	
@@ -364,6 +367,8 @@ Downloads & data	download_likes	A		Download liked songs	Downloads; a sync downlo
 Downloads & data	smart_downloads	A		Smart Downloads	
 Downloads & data	offline_gb	A		Space for downloads and cache	
 Downloads & data	smart_downloads_cellular	C		Smart Downloads on mobile data	
+Downloads & data	offline_mode	A		Offline mode	1.9.1 (N3): wired on Windows
+Downloads & data	download_quality	A		Download quality	1.9.1 (N4): wired on Windows
 Downloads & data	local_sections	D		Local files sections	Local files
 Downloads & data	no_video_on_data	C		No video on mobile data	
 Downloads & data	local_skip_folders	D		Folders left out	Local files
@@ -395,6 +400,7 @@ Car	car_lyrics_translation	C		Translation in car
 Speakers, TVs & browser	web_remote	A		Browser remote	Connect and casting
 Speakers, TVs & browser	handoff_available	A		Others can move playback here	Connect and casting
 Speakers, TVs & browser	sync_look_settings	A		Keep look and settings the same on synced devices	Phone/desktop sync (plan-sync.md D3)
+Speakers, TVs & browser	live_view	A		Playing on your other device	1.9.1 (I379): what a synced device plays, with its controls
 Accounts & sharing	discord_presence	B		Discord status	Through the Discord app on this computer (local pipe), no Discord sign-in
 Accounts & sharing	share_youtube_links	A		Share youtube.com links	
 Accounts & sharing	playlist_mirror	A		Keep Prism's playlists in the YouTube account	Sync 1b: the same switch and mirrors (PrismPlaylistMirror)
@@ -405,6 +411,7 @@ Backup & about	audio_diagnostics	A		Playback diagnostics log
 Backup & about	supported	A		"I've supported Prism"	Turns support asks off
 Not on a page	onboarded	X		First run done	
 Not on a page	new_install_look	X		New-install defaults written	
+Not on a page	setup_step	X		Step of the phone's first-run set-up under way (1.9.1)	The computer has its own first run
 Not on a page	cookie	X		YouTube sign-in cookie	
 Not on a page	visitor_data	X		Visitor token	
 Not on a page	data_sync_id	X		Account request id	
@@ -435,6 +442,7 @@ Not on a page	car_lyrics_on_phone_split_184	X		One-time migration flag
 Not on a page	new_install_look_repaired_1876	X		One-time migration flag	
 Not on a page	smart_downloads_kept_1811	X		One-time migration flag	
 # desktop/on-core: phone settings merged in from main (1.8.9.6); the orchestrator may re-sort them.
+Speakers, TVs & browser	party_delays	A		Listen together's delay for each sound device (1.9.1, N6)	On the page only in a session; each device keeps its own
 Playback	face_down_stay_paused	C		Picking the phone up leaves the music paused	Phone sensor
 Playback	face_down_sensitivity	C		How long the phone lies face down before the pause	Phone sensor
 Home & library	library_last_tab	D		The Library tab last used, for "Open Library on" Last used	Waits for Last used on the desktop's Library
@@ -453,4 +461,9 @@ Lyrics & Sing	lyrics_sing_score	D		Scores your singing against the song while Si
 Player	player_cover_sharp	D		Player background cover drawn sharp, not blurred (1.9.0)	Waits for a sharp background on the desktop player
 Player	canvas_edge_cover	D		Canvas edge to edge at the top while the cover stays (1.9.0)	Canvas sheet; waits for an edge-to-edge banner on the desktop player
 Home & library	home_youtube_only	D		Home shows only YouTube's own sections (1.9.0)	Waits for the switch in the desktop's Customize Home
+Recommendations & history	genre_mixes	D		How many of your top genres get a mix (1.9.1 #865)	Waits for the mixes from your music on the desktop
+Recommendations & history	long_mixes	D		Mixes of up to 100 songs (1.9.1 #577)	Waits for the desktop's own mix making to read it
 Recommendations & history	skip_ai_songs	D		Skips songs by AI-made artists (1.9.0 I335)	Waits for AI skipping in the desktop's radio and queue (the phone does it in Exclusions)
+Not on a page	playlist_songs_only	D		Hide music videos in playlists (1.9.1 I395 #860)	Playlist sort menu; waits for the filter on the desktop
+Not on a page	tv_stop_on_back	C		Back out of the TV app stops the music (1.9.1 I441 #887)	TV only
+Recommendations & history	replay_hide_milestones	D		Show on Replay: Milestones (1.9.1 I446)	Not on Windows yet: its Replay page always shows them

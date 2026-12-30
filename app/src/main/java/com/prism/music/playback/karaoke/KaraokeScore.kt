@@ -19,6 +19,8 @@ class KaraokeScore(
     private val tolerance: Int = 7,
     private val full: Float = 0.5f,
     private val zero: Float = 1.0f,
+    /** The tune's steps, where they're worked out already. */
+    private val steps: List<Pair<KaraokeReference.Note, KaraokeReference.Note>> = KaraokeReference.steps(KaraokeReference.notes(ref)),
 ) {
     @Volatile var key: Float = 0f
 
@@ -33,7 +35,6 @@ class KaraokeScore(
     private var last = -1
     private var sum = 0.0
     private var counted = 0
-    private val steps = KaraokeReference.steps(KaraokeReference.notes(ref))
 
     /** The last frame heard, -1 before any. */
     val lastIndex: Int get() = last

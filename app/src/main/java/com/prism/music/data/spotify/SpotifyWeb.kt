@@ -156,7 +156,7 @@ class SpotifyWeb(
         return when {
             status == 412 || error?.contains("PersistedQueryNotFound", ignoreCase = true) == true -> Answer.UnknownCode
             status == 401 && !retried -> post(op, code, variables, retried = true)
-            status == 401 -> throw SpotifyError.Revoked("401 after a new token")
+            status == 401 -> { tokens.end(); throw SpotifyError.Revoked("401 after a new token") }
             status == 429 -> {
                 val ms = (retryAfter?.trim()?.toLongOrNull() ?: 60L).coerceIn(1, 86_400) * 1000
                 quietUntil = maxOf(quietUntil, now() + ms)

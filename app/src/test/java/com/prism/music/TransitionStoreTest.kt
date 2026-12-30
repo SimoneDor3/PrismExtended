@@ -173,4 +173,23 @@ class TransitionStoreTest {
             Thread.sleep(20)
         }
     }
+
+    /** 1.9.1: transitions that couldn't be written (a full phone) wait for the next start; a file that doesn't read goes. */
+    @Test fun restoredTransitionsThatWerentWrittenAreKept() = runBlocking {
+        val theirs = TransitionEntity("PL9", "x", "y", 1, 2, 3, "cut", false, changedAt = 4, usedAt = 5)
+        val f = java.io.File(RuntimeEnvironment.getApplication().cacheDir, "transitions-${System.nanoTime()}.json")
+        f.writeText(TransitionStore.exportJson(com.prism.music.data.TransitionsFile(listOf(theirs))))
+        val sql = db.openHelper.writableDatabase
+        sql.execSQL("CREATE TRIGGER full BEFORE INSERT ON transitions BEGIN SELECT RAISE(ABORT, 'full'); END")
+        store.readPending(f)
+        assertTrue("kept", f.exists())
+        sql.execSQL("DROP TRIGGER full")
+        store.readPending(f)
+        assertEquals(listOf(theirs), store.export().rows)
+        assertTrue(!f.exists())
+        f.writeText("not transitions")
+        store.readPending(f)
+        assertTrue(!f.exists())
+        assertEquals(listOf(theirs), store.export().rows)
+    }
 }

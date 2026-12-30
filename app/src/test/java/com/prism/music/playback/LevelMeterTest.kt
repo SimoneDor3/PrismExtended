@@ -1,8 +1,13 @@
 package com.prism.music.playback
 
+import androidx.media3.common.C
+import androidx.media3.common.audio.AudioProcessor
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -91,6 +96,26 @@ class LevelMeterTest {
         feedPeaks(l, 0.3, 1.0, 200)
         feedPeaks(l, 0.3, 0.6, 1_490)
         assertEquals(1f, l.peak, 1e-4f)
+    }
+
+    /** 1.9.1: with "Blend when I skip" off nobody asks, so nothing is measured; the sound is the same either way. */
+    @Test fun switchedOffItPassesTheSoundThroughAndMeasuresNothing() {
+        val m = LevelMeter()
+        m.configure(AudioProcessor.AudioFormat(rate, 2, C.ENCODING_PCM_16BIT))
+        m.flush(AudioProcessor.StreamMetadata.Builder().setPositionOffsetUs(0).build())
+        val pcm = ByteArray(rate * 2) { (it * 31).toByte() } // Half a second.
+        fun pass(): ByteArray {
+            m.queueInput(ByteBuffer.allocateDirect(pcm.size).order(ByteOrder.nativeOrder()).apply { put(pcm); flip() })
+            return m.output.let { o -> ByteArray(o.remaining()).also { o.get(it) } }
+        }
+        assertArrayEquals(pcm, pass())
+        assertTrue(!m.db.isNaN() && !m.peak.isNaN())
+        m.on = false
+        assertArrayEquals(pcm, pass())
+        assertTrue("an old level kept: ${m.db}", m.db.isNaN() && m.peak.isNaN())
+        m.on = true
+        assertArrayEquals(pcm, pass())
+        assertTrue(!m.db.isNaN() && !m.peak.isNaN())
     }
 
     @Test fun aFlushStartsAfresh() {

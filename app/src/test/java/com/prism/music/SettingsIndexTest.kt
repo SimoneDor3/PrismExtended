@@ -50,7 +50,9 @@ class SettingsIndexTest {
     fun everyRowIsSearchable() {
         val rows = rows(rowCalls)
         assertTrue("the pages' rows were read (${rows.size})", rows.size > 250)
-        val missing = rows.filter { row -> SettingsIndex.entries.none { it.title == row || row.startsWith(it.title) } }
+        // Shown in the scan row's place while the phone's permission is off: found by that row's line.
+        val instead = strings.getValue("allow_access_to_music_files")
+        val missing = (rows - instead).filter { row -> SettingsIndex.entries.none { it.title == row || row.startsWith(it.title) } }
         assertTrue("Not in SettingsIndex: $missing", missing.isEmpty())
         // The kit's rows are read, and the pages' own rows built on them.
         for (id in listOf(R.string.content_country, R.string.performance_mode, R.string.what_s_on_the_player, R.string.songs_covers)) {
@@ -183,6 +185,24 @@ class SettingsIndexTest {
         val haptics = SettingsIndex.entries.first { it.title == "Haptics" }
         org.junit.Assert.assertEquals(com.prism.music.ui.Routes.settings("gestures_buttons", haptics.group), haptics.opens)
         org.junit.Assert.assertEquals(null, SettingsIndex.entries.first { it.page == null }.opens)
+    }
+
+    /** 1.9.1 (settings walk B2): whole words in titles come first; a short word is never buried under "main" and "again". */
+    @Test
+    fun theTitleThatSaysItComesFirst() {
+        fun titles(q: String) = SettingsIndex.search(q).map { it.title }
+        val ai = titles("ai")
+        assertTrue("ai: $ai", Regex("\\bAI\\b").containsMatchIn(ai.first()))
+        for (q in listOf("ai", "sync", "eq", "car", "mix", "wi-fi", "lyrics")) {
+            val word = Regex("\\b" + Regex.escape(q) + "\\b", RegexOption.IGNORE_CASE)
+            val found = titles(q)
+            val last = found.indexOfLast { word.containsMatchIn(it) }
+            val buried = found.take(last + 1).filterNot { word.containsMatchIn(it) }
+            assertTrue("$q: $buried come before a title with the word itself: $found", buried.isEmpty())
+        }
+        // Several words, in any order, all in the title: before those only found by their page or search words.
+        val several = titles("grid covers")
+        org.junit.Assert.assertEquals(com.prism.music.tr(R.string.covers_in_a_grid), several.first())
     }
 
     /**

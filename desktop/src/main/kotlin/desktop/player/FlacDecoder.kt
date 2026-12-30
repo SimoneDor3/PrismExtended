@@ -142,12 +142,17 @@ class FlacDecoder(private val src: ByteSource) : Decoder, HiResInfo {
     }
 
     private var chanBufs = Array(streamChannels) { IntArray(maxOf(maxBlock, 4096)) }
+    /** One for all frames: what it read ahead of a frame serves the next one. */
+    private val reader = BitReader(src, 0)
 
     /** Decodes the frame at [pos]; returns its first sample and block size, leaving [pos] after it. Null at the end. */
     private fun decodeFrame(): Pair<Long, Int>? {
         if (pos >= src.length) return null
         val h = header(pos) ?: return resync()
-        val r = BitReader(src, pos + h.length)
+        // Its side channel has 33 bits a sample, more than is read here.
+        if (h.bits == 32 && h.assignment >= 8) throw IOException("32-bit joint-stereo FLAC isn't supported")
+        val r = reader
+        r.moveTo(pos + h.length)
         val n = h.blockSize
         if (chanBufs[0].size < n) chanBufs = Array(streamChannels) { IntArray(n) }
         val chans = if (h.assignment < 8) h.assignment + 1 else 2
@@ -332,12 +337,20 @@ internal class BitReader(private val src: ByteSource, start: Long) {
     private var acc = 0L
     private var accBits = 0
 
+    /** Reads on from byte [at]; what is already in the buffer isn't read again. */
+    fun moveTo(at: Long) {
+        acc = 0; accBits = 0
+        if (at >= bufStart && at <= bufStart + bufLen) bufPos = (at - bufStart).toInt()
+        else { bufStart = at; bufLen = 0; bufPos = 0 }
+    }
+
     private fun byte(): Int {
         if (bufPos >= bufLen) {
             bufStart += bufLen
-            bufLen = src.read(bufStart, buf, 0, buf.size)
-            bufPos = 0
-            if (bufLen <= 0) { bufLen = 0; throw EOFException("end of the FLAC stream") }
+            bufLen = 0; bufPos = 0
+            val n = src.read(bufStart, buf, 0, buf.size)
+            if (n <= 0) throw EOFException("end of the FLAC stream")
+            bufLen = n
         }
         return buf[bufPos++].toInt() and 0xFF
     }

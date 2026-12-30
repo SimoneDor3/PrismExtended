@@ -53,6 +53,10 @@
              see it to accept them as a known controller. -->
         <package android:name="com.google.android.apps.wear.companion" />
         <package android:name="com.google.android.wearable.app" />
+        <!-- Other Prism apps, found by their family door (com.prism.family). -->
+        <intent>
+            <action android:name="com.prism.family.DOOR" />
+        </intent>
     </queries>
 
     <application
@@ -431,6 +435,20 @@
             android:exported="true"
             tools:ignore="ExportedContentProvider" />
 
+        <!-- The family door (1.9.1): other Prism apps ask what's playing, share a look and so on. It answers no one else:
+             FamilyDoorProvider checks the caller's family card on every call. -->
+        <provider
+            android:name=".family.MusicDoor"
+            android:authorities="${applicationId}.family"
+            android:exported="true"
+            tools:ignore="ExportedContentProvider">
+            <intent-filter>
+                <action android:name="com.prism.family.DOOR" />
+            </intent-filter>
+        </provider>
+        <!-- Says this app, with this signing key, is one of the Prism family. Not a secret: it fits no other app. -->
+        <meta-data android:name="com.prism.family.CARD" android:value="${familyCard}" />
+
         <!-- Sharing Replay cards (images saved to the app's cache). -->
         <provider
             android:name="androidx.core.content.FileProvider"
@@ -534,6 +552,10 @@
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <receiver
             android:name=".widget.WidgetActionReceiver"
+            android:exported="false" />
+        <!-- A tap on a song or list in another Prism app (the family door): Prism's own, never anyone else's. -->
+        <receiver
+            android:name=".family.DoorTapReceiver"
             android:exported="false" />
 
         <!-- The downloads notification's Cancel (1.7.8). -->

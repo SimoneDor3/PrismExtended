@@ -1,10 +1,8 @@
 package com.prism.music.data.looks
 
 import java.time.Clock
-import java.time.Instant
 import java.time.LocalDate
 import java.time.Month
-import java.time.ZoneId
 
 /**
  * Prism's seasonal Looks (1.8.0): Harvest for Thanksgiving in November, Holiday for Christmas in December. Each is only
@@ -37,20 +35,11 @@ object Seasons {
     /** Today, on the phone's clock in its own time zone (or the test's [clock]). */
     fun today(): LocalDate = LocalDate.now(clock ?: Clock.systemDefaultZone())
 
-    /** The local date at [instant] in [zone]. */
-    fun dateAt(instant: Instant, zone: ZoneId): LocalDate = instant.atZone(zone).toLocalDate()
-
     /** The season [date] is in, if any. */
     fun current(date: LocalDate = today()): Season? = Season.entries.firstOrNull { it.contains(date) }
 
     /** The season whose Look is [lookId], if it's a seasonal one. */
     fun of(lookId: String?): Season? = Season.entries.firstOrNull { it.lookId == lookId }
-
-    /** The season whose background is [backdrop] (a `Backdrop` name), if it's a seasonal one. */
-    fun ofBackdrop(backdrop: String?): Season? = Season.entries.firstOrNull { it.backdrop == backdrop }
-
-    /** The season whose light preset is [key], if it's a seasonal one. */
-    fun ofLight(key: String?): Season? = Season.entries.firstOrNull { it.light == key }
 
     /** Whether the Look [lookId] may be shown on [date]: every Look but a seasonal one out of its month. */
     fun shown(lookId: String, date: LocalDate = today()): Boolean = of(lookId)?.contains(date) ?: true

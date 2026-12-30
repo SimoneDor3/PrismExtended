@@ -98,8 +98,7 @@ class KeptPlaylists(
 
     private fun fetch(id: String, songs: List<Song>) {
         val deleted = synchronized(lock) { deleted(id) }
-        PlaylistDownloads.toFetch(songs, downloads.skips.value, emptyMap(), downloads.knownIds(), downloads.failedIds(), deleted)
-            .forEach { downloads.download(it) }
+        downloads.downloadMany(PlaylistDownloads.toFetch(songs, downloads.skips.value, emptyMap(), downloads.knownIds(), downloads.failedIds(), deleted))
     }
 
     companion object {

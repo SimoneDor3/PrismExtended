@@ -66,6 +66,8 @@ class Karaoke(private val c: AppContainer) {
         private set
     private var scoringId: String? = null
     private var scoringTitle = ""
+    /** Where the scored song was at the last look, for telling when it starts over ([startedOver]). */
+    private var scoringAtMs = 0L
 
     private val main = CoroutineScope(Dispatchers.Main.immediate)
     private val worker by lazy {
@@ -78,7 +80,7 @@ class Karaoke(private val c: AppContainer) {
     private var attached = 0
     private var session: KaraokeSession? = null
     /** References in hand (song id → reference, or null: being made / none to be had). */
-    private val refs = HashMap<String, FloatArray>()
+    private val refs = HashMap<String, Reference>()
     private val making = HashSet<String>()
     private val notScored = HashSet<String>()
     /** The song whose reference is being worked out now. */
@@ -90,6 +92,11 @@ class Karaoke(private val c: AppContainer) {
     @Volatile private var inputs = KaraokeGate.Inputs(false, false, 1f, false, null, false, false, false)
     @Volatile private var clock = PlayClock(null, 0, 0, false)
     @Volatile private var micFailed = false
+
+    /** A song's pitch and its tune's steps (a while to work out for a long song, so off the main thread). */
+    private class Reference(val pitch: FloatArray) {
+        val steps = KaraokeReference.steps(KaraokeReference.notes(pitch))
+    }
 
     /** Sing's score came on screen with Prism in the foreground. */
     fun attach() {
@@ -135,8 +142,10 @@ class Karaoke(private val c: AppContainer) {
         val playing = c.player.isPlaying.value
         val ended = p?.playbackState == androidx.media3.common.Player.STATE_ENDED
         val scoreOn = c.settings.current.lyrics.singScore
-        // A song over (another one on, or the queue's end): its final score.
-        if (scoringId != null && (song?.id != scoringId || ended)) finish()
+        val position = c.player.position
+        // A song over (another one on, the same one from its start again, or the queue's end): its final score.
+        if (scoringId != null && (song?.id != scoringId || ended || startedOver(scoringAtMs, position, p?.duration ?: 0))) finish()
+        scoringAtMs = position
         if (!scoreOn || !sing.onNow || song == null || !sing.canSing(song)) {
             inputs = inputs.copy(scoreOn = scoreOn, singOn = sing.onNow, songId = song?.id, playing = playing)
             stopMic()
@@ -150,7 +159,8 @@ class Karaoke(private val c: AppContainer) {
         val scored = ref != null && song.id !in notScored
         val granted = granted()
         inputs = KaraokeGate.Inputs(scoreOn, sing.onNow, sing.levelNow, playing, song.id, attached > 0, granted, scored)
-        clock = PlayClock(song.id, c.player.position, System.nanoTime(), playing)
+        val heard = p?.playbackParameters
+        clock = PlayClock(song.id, position, System.nanoTime(), playing, heard?.speed ?: 1f)
         if (!scored) {
             stopMic()
             _state.value = when {
@@ -162,13 +172,14 @@ class Karaoke(private val c: AppContainer) {
             return
         }
         if (scoringId != song.id) {
-            scoring = KaraokeScore(ref)
+            scoring = KaraokeScore(ref.pitch, steps = ref.steps)
             scoringId = song.id
             scoringTitle = song.title
             micFailed = false
         }
         val score = scoring!!
-        score.key = sing.semitones.value.toFloat()
+        // As it's heard: the player's pitch is Sing's key and the listener's own pitch together.
+        score.key = heard?.let { keyOf(it.pitch) } ?: sing.semitones.value.toFloat()
         when {
             inputs.voice > KaraokeGate.VOICE_OFF -> { stopMic(); _state.value = State.VoiceOn }
             !granted -> { stopMic(); _state.value = State.NoMic(permission = true) }
@@ -221,7 +232,7 @@ class Karaoke(private val c: AppContainer) {
     }
 
     /** The reference for [id], loading or making it in the background if need be; null till it's there. */
-    private fun reference(id: String, sing: Sing): FloatArray? {
+    private fun reference(id: String, sing: Sing): Reference? {
         refs[id]?.let { return it }
         if (id in making || id in notScored) return null
         // Looked for at most once a second (Sing's state is read from its files).
@@ -233,17 +244,18 @@ class Karaoke(private val c: AppContainer) {
             val ref = withContext(worker) {
                 runCatching {
                     val file = File(dir, safe(id) + ".kref")
-                    file.takeIf { it.isFile }?.readBytes()?.let(KaraokeReference::decode)
+                    val pitch = file.takeIf { it.isFile }?.readBytes()?.let(KaraokeReference::decode)
                         ?: run {
                             file.delete()
                             // Only from the song's own separation, never the quick way's stand-in.
                             if (sing.status(id) == Sing.Status.Out) make(id, sing)?.also { file.writeBytes(KaraokeReference.encode(it)); trim() } else null
                         }
+                    pitch?.let(::Reference)
                 }.onFailure { Log.w("PrismKaraoke", "no reference for $id: $it") }.getOrNull()
             }
             making -= id
             if (ref != null) {
-                if (KaraokeReference.stepsPerMinute(ref) < KaraokeReference.MIN_STEPS_PER_MINUTE) notScored += id
+                if (KaraokeReference.stepsPerMinute(ref.pitch, ref.steps) < KaraokeReference.MIN_STEPS_PER_MINUTE) notScored += id
                 if (refs.size > 4) refs.clear()
                 refs[id] = ref
             }
@@ -295,5 +307,14 @@ class Karaoke(private val c: AppContainer) {
         /** Under this many of the song's voiced frames heard (5 s), no final score. */
         const val FINAL_MIN_FRAMES = 250
         const val KEEP = 500
+        /** This near a song's end, then this near its start: it was played through and starts over (repeat one). */
+        private const val EDGE_MS = 3_000L
+
+        /** The song went from its end ([beforeMs]) back to its start ([nowMs]); [lengthMs] isn't positive while unknown. */
+        internal fun startedOver(beforeMs: Long, nowMs: Long, lengthMs: Long): Boolean =
+            lengthMs > 2 * EDGE_MS && beforeMs >= lengthMs - EDGE_MS && nowMs <= EDGE_MS
+
+        /** The player's pitch in semitones. */
+        internal fun keyOf(pitch: Float): Float = 12f * kotlin.math.log2(pitch)
     }
 }

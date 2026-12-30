@@ -125,7 +125,7 @@ class FirstStepsTest {
      * at nothing. Without the tab, Home's profile picture is where Settings opens: the step goes to Home first.
      */
     @Test fun withoutASettingsTabTheLastStepGoesHomeWhereThePictureOpensSettings() {
-        val looks = FirstSteps.steps { }[FirstSteps.LOOKS_STEP]
+        val looks = FirstSteps.steps(loadPick = {})[FirstSteps.LOOKS_STEP]
         val noTab = AppSettings(navTabs = listOf(com.prism.music.data.prefs.NavTab.HOME, com.prism.music.data.prefs.NavTab.LIBRARY, com.prism.music.data.prefs.NavTab.SEARCH))
         var went: String? = null
         val acts = CoachActions(go = { went = it })
@@ -141,7 +141,7 @@ class FirstStepsTest {
      * tab as its tab button does. The last step's way to Home (no Settings tab) too.
      */
     @Test fun stepsGoHomeAsTheTabDoesNotByPushingAnotherHome() {
-        val steps = FirstSteps.steps { }
+        val steps = FirstSteps.steps(loadPick = {})
         val went = ArrayList<String>()
         val tabbed = ArrayList<String>()
         val acts = CoachActions(go = { went += it }, tab = { tabbed += it })
@@ -262,7 +262,7 @@ class FirstStepsTest {
     }
 
     @Test fun theCaptionsAreShortSentences() {
-        val steps = FirstSteps.steps {}
+        val steps = FirstSteps.steps(loadPick = {})
         assertEquals(
             listOf(TourAnchor.QUICK_PICK, TourAnchor.MINI_PLAYER, TourAnchor.PLAYER_LYRICS, TourAnchor.PLAYER_LIKE, TourAnchor.SETTINGS_TAB),
             steps.map { it.anchor },

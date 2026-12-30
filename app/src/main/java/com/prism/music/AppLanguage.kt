@@ -50,6 +50,17 @@ object AppLanguage {
     internal fun alreadyPicked(tag: String, now: String): Boolean =
         tag == now || (tag != PHONE && now != PHONE && same(tag, first(now)))
 
+    /**
+     * The phone's own first language. On Android 13+ a language picked for Prism is in the system's resources too, so
+     * "Your phone's language" named the picked one; Android keeps the phone's list apart.
+     */
+    fun phoneLocale(c: Context): java.util.Locale {
+        val phones = if (Build.VERSION.SDK_INT >= 33) runCatching { c.getSystemService(android.app.LocaleManager::class.java)?.systemLocales }.getOrNull() else null
+        return phoneLocale(phones, android.content.res.Resources.getSystem().configuration.locales[0])
+    }
+
+    internal fun phoneLocale(phones: LocaleList?, system: java.util.Locale): java.util.Locale = phones?.takeIf { !it.isEmpty }?.get(0) ?: system
+
     /** A configuration's first language tag, or "" when it has none. */
     private fun firstTag(conf: Configuration): String = if (conf.locales.isEmpty) "" else conf.locales[0].toLanguageTag()
 

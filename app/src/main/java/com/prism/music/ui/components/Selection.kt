@@ -72,11 +72,11 @@ class SongSelection {
         picked = if (song.id in p) p - song.id else p + (song.id to song)
     }
 
-    /** Picks every song of the list; with all of them picked already, none. */
+    /** Picks every song shown; with all of them picked already, unpicks them. Picks the list doesn't show now stay. */
     fun all() {
         val p = picked ?: return
         val songs = scope?.songs.orEmpty()
-        picked = if (songs.isNotEmpty() && songs.all { it.id in p }) emptyMap() else LinkedHashMap<String, Song>().apply { songs.forEach { put(it.id, it) } }
+        picked = if (songs.isNotEmpty() && songs.all { it.id in p }) p - songs.map { it.id }.toSet() else LinkedHashMap(p).apply { songs.forEach { put(it.id, it) } }
     }
 
     fun clear() {
@@ -142,6 +142,9 @@ object SelectionPlan {
         return if (allDown) false to loadable else true to loadable.filterNot(downloaded)
     }
 
+    /** What a Listen Together guest may send to the host's queue: not files on the phone, not feed episodes. */
+    fun maySuggest(song: Song): Boolean = !song.isLocal && !song.isRss
+
     /** What may go into a playlist: not feed episodes (files on the phone only into Prism playlists, the picker's rule). */
     fun forPlaylist(songs: Collection<Song>): List<Song> = songs.filter { !it.isRss }
 }
@@ -193,14 +196,17 @@ fun SelectionBar(selection: SongSelection, modifier: Modifier = Modifier) {
                 if (selection.scope?.songs.orEmpty().size > 1) PrismTextButton({ selection.all() }) { Text(tr(R.string.all), color = action) }
             }
             val none = songs.isEmpty()
+            val sendable = songs.filter(SelectionPlan::maySuggest)
+            // A guest with nothing that can be sent gets no button to say it was.
+            val mayQueue = if (guest != null) sendable.isNotEmpty() else !none
             val actions = ArrayList<BarAction>()
-            actions += BarAction(PrismIcons.PlaylistPlay, tr(R.string.play_next), enabled = !none) {
-                if (guest != null) songs.filter { !it.isLocal && !it.isRss }.forEach { c.together.suggest(it, next = true) }
+            actions += BarAction(PrismIcons.PlaylistPlay, tr(R.string.play_next), enabled = mayQueue) {
+                if (guest != null) sendable.forEach { c.together.suggest(it, next = true) }
                 else c.player.playNext(songs, null)
                 toast(tr(R.string.playing_next)); selection.clear()
             }
-            actions += BarAction(PrismIcons.QueueMusic, tr(R.string.add_to_queue), enabled = !none) {
-                if (guest != null) songs.filter { !it.isLocal && !it.isRss }.forEach { c.together.suggest(it, next = false) }
+            actions += BarAction(PrismIcons.QueueMusic, tr(R.string.add_to_queue), enabled = mayQueue) {
+                if (guest != null) sendable.forEach { c.together.suggest(it, next = false) }
                 else c.player.addToQueue(songs, null)
                 toast(tr(R.string.added_to_queue)); selection.clear()
             }

@@ -112,6 +112,9 @@ internal fun libraryLine(p: ImportPreview): String? {
     return tr(R.string.d_imp_library_comes, count(p.libraryNews.liked), count(p.libraryNews.playlists))
 }
 
+/** Whether there's anything in the picked files to bring: plays, or songs and playlists for Library. */
+internal fun canBring(p: ImportPreview): Boolean = p.newPlays > 0 || !p.libraryNews.isEmpty
+
 /** What the page says when picked files are looked at, or null to show what's in them (the phone's rules). */
 internal fun pickedMessage(p: ImportPreview?): String? = when {
     p == null -> tr(R.string.imp_nothing_found)
@@ -120,7 +123,7 @@ internal fun pickedMessage(p: ImportPreview?): String? = when {
     p.plays == 0 && (p.library.liked.isNotEmpty() || p.library.playlists.isNotEmpty()) -> null
     p.plays == 0 -> tr(R.string.imp_nothing_found)
     // An older or the same download again.
-    p.isRepeat && p.newPlays == 0 -> tr(R.string.imp_nothing_new_range, day(p.firstAt), day(p.lastAt))
+    p.isRepeat && p.nothingNew -> tr(R.string.imp_nothing_new_range, day(p.firstAt), day(p.lastAt))
     else -> null
 }
 
@@ -236,7 +239,11 @@ fun BringHistoryPage(actions: ImportActions, onBack: () -> Unit) {
                     )
                     Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         TextButton(
-                            onClick = { lastFmPeek = null; scope.launch { message = broughtMessage(runCatching { imports.bringLastFm() }.getOrNull()) } },
+                            onClick = {
+                                lastFmPeek = null
+                                val brought = imports.startBringLastFm()
+                                scope.launch { message = broughtMessage(brought.await()) }
+                            },
                             enabled = reading == null,
                             modifier = Modifier.testTag(BringHistoryTags.LASTFM_BRING),
                         ) { Text(tr(R.string.imp_bring_them)) }
@@ -262,9 +269,10 @@ fun BringHistoryPage(actions: ImportActions, onBack: () -> Unit) {
                                 val s = source ?: return@TextButton
                                 val picked = files
                                 preview = null; message = null
-                                scope.launch { message = broughtMessage(runCatching { imports.bring(s, picked, p) }.getOrNull()) }
+                                val brought = imports.startBring(s, picked, p)
+                                scope.launch { message = broughtMessage(brought.await()) }
                             },
-                            enabled = p.newPlays > 0 && reading == null,
+                            enabled = canBring(p) && reading == null,
                             modifier = Modifier.testTag(BringHistoryTags.BRING),
                         ) { Text(tr(R.string.imp_bring_them)) }
                         TextButton(onClick = { preview = null }, modifier = Modifier.testTag(BringHistoryTags.CANCEL)) { Text(tr(R.string.cancel)) }

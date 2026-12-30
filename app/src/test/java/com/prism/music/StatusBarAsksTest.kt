@@ -7,10 +7,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.core.view.WindowCompat
 import com.prism.music.data.prefs.AppSettings
 import com.prism.music.data.prefs.ThemeMode
+import com.prism.music.ui.player.PlayerSystemBars
 import com.prism.music.ui.theme.PrismTheme
 import com.prism.music.ui.theme.SolidInk
 import com.prism.music.ui.theme.StatusBarIcons
@@ -83,5 +85,27 @@ class StatusBarAsksTest {
         home = false
         compose.waitForIdle()
         assertEquals("the light theme's dark icons", true, lightBar())
+    }
+
+    /** Night to day with the player open: it keeps its light icons, and closing it puts back the day's dark ones. */
+    @Test
+    fun aPagesIconsWaitForThePlayerToClose() {
+        var theme by mutableStateOf(ThemeMode.DARK)
+        var player by mutableStateOf(false)
+        compose.setContent {
+            PrismTheme(AppSettings(themeMode = theme), artworkColor = null) {
+                StatusBarIcons(lightBar = theme == ThemeMode.LIGHT)
+                if (player) PlayerSystemBars(LocalView.current, navBand = false)
+            }
+        }
+        compose.waitForIdle()
+        player = true
+        compose.waitForIdle()
+        theme = ThemeMode.LIGHT
+        compose.waitForIdle()
+        assertEquals("the player's light icons over its dark page", false, lightBar())
+        player = false
+        compose.waitForIdle()
+        assertEquals("the day's dark icons once the player is gone", true, lightBar())
     }
 }

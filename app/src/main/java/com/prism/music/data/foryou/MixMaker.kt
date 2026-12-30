@@ -61,6 +61,8 @@ class MixMaker(private val sources: Sources) {
         val perArtist: Int = 4,
         /** Similar artists' top songs looked at, per seed. */
         val similarArtists: Int = 2,
+        /** "Songs in a mix: up to 100" (#577): the length to carry the mix on to ([Variety.extend]); 0: as [size]. */
+        val longTo: Int = 0,
     )
 
     data class Made(val songs: List<Song>, val familiar: List<Song>, val fresh: List<Song>, val seeds: List<Song>)
@@ -76,11 +78,54 @@ class MixMaker(private val sources: Sources) {
             it.score * Variety.rest(it.playsLately, it.hoursSinceLast, it.servedDaysAgo)
         }.map { it.song }
         // Seeds: today's picks, taken in turn across artists, so new songs come from around the whole mix.
-        val seeds = Variety.roundRobin(familiar.ifEmpty { candidates.map { it.song } }) { it.primaryArtist }.take(recipe.seeds)
+        val order = Variety.roundRobin(familiar.ifEmpty { candidates.map { it.song } }) { it.primaryArtist }
+        val seeds = order.take(recipe.seeds)
         val mixArtists = candidates.map { it.song.primaryArtist.lowercase() }.toSet()
-        val fresh = discover(seeds, recipe, taste, mixArtists, seed, exclude = familiar.map { LocalRadio.sameSong(it) }.toSet())
-        val songs = Variety.arrange(familiar, fresh, recipe.size, recipe.freshShare, recipe.perArtist) { it.primaryArtist.lowercase() }
+        val found = gather(seeds, recipe, mixArtists)
+        val familiarKeys = familiar.map { LocalRadio.sameSong(it) }.toSet()
+        val fresh = draw(found, taste, mixArtists, seed, familiarKeys, want(recipe))
+        var songs = Variety.arrange(familiar, fresh, recipe.size, recipe.freshShare, recipe.perArtist) { it.primaryArtist.lowercase() }
+        if (recipe.longTo > recipe.size && songs.isNotEmpty()) {
+            // Longer (#577): the mix above, then more that isn't resting.
+            val taken = songs.map { LocalRadio.sameSong(it) }.toSet()
+            val rested = candidates.filter { LocalRadio.sameSong(it.song) !in taken && !Variety.resting(it.playsLately, it.hoursSinceLast, it.servedDaysAgo) }
+            val more = Variety.sample(rested, rested.size, seed + 2, sharpness = 1.5) {
+                it.score * Variety.rest(it.playsLately, it.hoursSinceLast, it.servedDaysAgo)
+            }.map { it.song }
+            val freshIds = fresh.map { it.id }.toSet()
+            val freshIn = songs.count { it.id in freshIds }
+            var newer = emptyList<Song>()
+            if (freshIn > 0) {
+                val exclude = taken + candidates.map { LocalRadio.sameSong(it.song) }
+                fun drawNewer() = draw(found, taste, mixArtists, seed + 2, exclude, Int.MAX_VALUE).filter { taste.servedDaysAgo(it.id) !in 1..2 }
+                newer = drawNewer()
+                // Too few to keep the share: as many seeds again, and no more (at most twice the requests).
+                if (freshIn + newer.size < kotlin.math.ceil(recipe.longTo.toDouble() * freshIn / songs.size)) {
+                    found.add(gather(order.drop(recipe.seeds).take(recipe.seeds), recipe, mixArtists))
+                    newer = drawNewer()
+                }
+            }
+            val newerIds = newer.map { it.id }.toSet()
+            songs = Variety.extend(
+                songs, more, newer, recipe.longTo, { it.id in freshIds || it.id in newerIds },
+                { it.primaryArtist.lowercase() }, LocalRadio::sameSong,
+            )
+        }
         return Made(songs, familiar, fresh, seeds)
+    }
+
+    /** How many new songs a mix of [recipe] draws. */
+    private fun want(recipe: Recipe) = (recipe.size * recipe.freshShare).toInt() + recipe.size / 10
+
+    /** What the seeds turned up: each song and how much it's wanted. */
+    class Found internal constructor() {
+        internal val weight = HashMap<String, Double>()
+        internal val byId = HashMap<String, Song>()
+
+        internal fun add(other: Found) {
+            other.weight.forEach { (id, w) -> weight.merge(id, w, Double::plus) }
+            other.byId.forEach { (id, s) -> byId.putIfAbsent(id, s) }
+        }
     }
 
     /**
@@ -90,13 +135,15 @@ class MixMaker(private val sources: Sources) {
     suspend fun discover(
         seeds: List<Song>, recipe: Recipe, taste: Taste, mixArtists: Set<String>, seed: Long, exclude: Set<String>,
         /** How many to draw: by default what the recipe's share of new songs needs. */
-        want: Int = (recipe.size * recipe.freshShare).toInt() + recipe.size / 10,
-    ): List<Song> {
-        val weight = HashMap<String, Double>()
-        val byId = HashMap<String, Song>()
+        want: Int = want(recipe),
+    ): List<Song> = draw(gather(seeds, recipe, mixArtists), taste, mixArtists, seed, exclude, want)
+
+    /** Asks the three ways for each of [seeds]. */
+    suspend fun gather(seeds: List<Song>, recipe: Recipe, mixArtists: Set<String>): Found {
+        val out = Found()
         fun add(list: List<Song>, base: Double) = list.forEachIndexed { rank, s ->
-            weight.merge(s.id, base / (1.0 + rank / 8.0), Double::plus)
-            byId.putIfAbsent(s.id, s)
+            out.weight.merge(s.id, base / (1.0 + rank / 8.0), Double::plus)
+            out.byId.putIfAbsent(s.id, s)
         }
         val gate = Semaphore(3)
         val found = coroutineScope {
@@ -117,12 +164,17 @@ class MixMaker(private val sources: Sources) {
             add(related, 1.2)
             similar.forEach { add(it.take(6), 0.9) }
         }
-        val pool = byId.values.filter { s ->
+        return out
+    }
+
+    /** [want] of what was [found], drawn by weighted chance, without what may not be offered as new. */
+    fun draw(found: Found, taste: Taste, mixArtists: Set<String>, seed: Long, exclude: Set<String>, want: Int): List<Song> {
+        val pool = found.byId.values.filter { s ->
             usable(s) && s.id !in taste.played && LocalRadio.sameSong(s) !in taste.played && LocalRadio.sameSong(s) !in exclude &&
                 !taste.refused(s, false)
         }.distinctBy { LocalRadio.sameSong(it) }
         return Variety.sample(pool, want, seed + 1, sharpness = 1.3) { s ->
-            val w = weight[s.id] ?: 0.0
+            val w = found.weight[s.id] ?: 0.0
             val artist = s.primaryArtist.lowercase()
             // Someone the mix is about: welcome, a little more than a stranger.
             val near = if (artist in mixArtists) 1.15 else 1.0

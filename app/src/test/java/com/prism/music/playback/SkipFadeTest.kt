@@ -68,6 +68,12 @@ class SkipFadeTest {
             set(v) { hold(); field = v }
         var prepared = false
         var failed = false
+        /** Another app has the sound for a moment: silent, with playWhenReady still true (Media3's transient focus loss). */
+        var suppression = Player.PLAYBACK_SUPPRESSION_REASON_NONE
+            set(v) { hold(); field = v }
+        /** Played to the queue's end. */
+        var ended = false
+            set(v) { hold(); field = v }
         var speed = 1f
             set(v) { hold(); field = v }
         var volume = 1f
@@ -76,12 +82,13 @@ class SkipFadeTest {
         val seeks = ArrayList<Pair<Int, Long>>()
 
         private fun ready() = prepared && !failed && !released && now() >= readyAt
-        private fun running() = playWhenReady && ready()
+        private fun running() = playWhenReady && ready() && !ended && suppression == Player.PLAYBACK_SUPPRESSION_REASON_NONE
         fun position(): Long = if (running()) base + ((now() - maxOf(since, readyAt)) * speed).toLong().coerceAtLeast(0) else base
         private fun hold() { base = position(); since = now() }
         fun state() = when {
             released || failed || !prepared -> Player.STATE_IDLE
             !ready() -> Player.STATE_BUFFERING
+            ended -> Player.STATE_ENDED
             else -> Player.STATE_READY
         }
         fun isPlaying() = running()
@@ -90,8 +97,11 @@ class SkipFadeTest {
         fun moveTo(i: Int, ms: Long) {
             seeks += i to ms
             events += "seek $i"
+            ended = false
             index = i; base = ms; since = now(); readyAt = now() + restartMs
         }
+        /** Its song over, it goes on to [i] by itself, without a gap. */
+        fun runOn(i: Int) { index = i; base = 0; since = now() }
         val mediaId: String? get() = items.getOrNull(index)?.mediaId
 
         val player: ExoPlayer = Proxy.newProxyInstance(ExoPlayer::class.java.classLoader, arrayOf(ExoPlayer::class.java)) { self, method, args ->
@@ -103,6 +113,7 @@ class SkipFadeTest {
                 "getPlayWhenReady" -> playWhenReady
                 "setPlayWhenReady" -> { playWhenReady = args!![0] as Boolean; null }
                 "getPlaybackState" -> state()
+                "getPlaybackSuppressionReason" -> suppression
                 "getCurrentMediaItem" -> items.getOrNull(index)
                 "getCurrentMediaItemIndex" -> index
                 "getMediaItemCount" -> items.size
@@ -229,6 +240,110 @@ class SkipFadeTest {
         assertEquals(1, main.seeks.single().first)
         assertTrue("moved to ${main.seeks.single().second} ms", main.seeks.single().second > 1_500)
         assertEquals(1, settled)
+    }
+
+    // --- 1.9.1 audit: the song left ends, the queue changes, or another app takes the sound, under a run ---
+
+    private fun songs(vararg ids: String) = ids.map { item(it) }
+
+    private fun toMidFade() = runUntil("the fade under way") { heads.single().volume in 0.3f..0.7f }
+
+    /** The main player went on by itself: at once silent and on the chosen song ("d"), not that song played under the fade. */
+    private fun ranOnTo(i: Int) {
+        assertTrue(skip.press(SkipKind.JUMP, 3))
+        toMidFade()
+        main.runOn(i)
+        skip.discontinuity(Player.DISCONTINUITY_REASON_AUTO_TRANSITION)
+        run(20)
+        assertEquals("the next song heard over the chosen one", 0f, main.volume)
+        assertEquals("d", main.mediaId)
+        assertEquals(1f, heads.single().volume)
+        runUntil("over") { !skip.active }
+        assertAllBack("d")
+    }
+
+    @Test fun theSongLeftEndingInTheFadeItsNextSongIsntHeard() = ranOnTo(1)
+
+    /** Repeat one: the same song again, which only the player's word for it tells. */
+    @Test fun theSongLeftStartingOverInTheFadeIsntHeardEither() = ranOnTo(0)
+
+    @Test fun theSongLeftEndingWhileTheChosenOneLoads() {
+        headLoadMs = 3_000
+        assertTrue(skip.press(SkipKind.JUMP, 3))
+        run(300)
+        main.runOn(1)
+        skip.discontinuity(Player.DISCONTINUITY_REASON_AUTO_TRANSITION)
+        run(20)
+        assertAllBack("d")
+        assertEquals(listOf(3 to 0L), main.seeks)
+    }
+
+    @Test fun theQueuesLastSongEndingWhileTheChosenOneLoads() {
+        main.moveTo(3, 199_000); run(400); main.seeks.clear()
+        headLoadMs = 3_000
+        assertTrue(skip.press(SkipKind.PREVIOUS, 2))
+        run(300)
+        main.ended = true
+        run(20)
+        assertAllBack("c")
+        assertEquals(listOf(2 to 0L), main.seeks)
+    }
+
+    @Test fun songsAddedOrTakenOutAboveItTheRunStillLandsOnTheChosenSong() {
+        assertTrue(skip.press(SkipKind.NEXT, 1))
+        toMidFade()
+        main.items = songs("a", "x", "b", "c", "d")
+        runUntil("over") { !skip.active }
+        assertAllBack("b")
+        assertEquals(2, main.seeks.first().first)
+        // Taken out above it: its old place is past the queue's end.
+        run(1_000)
+        main.moveTo(0, 60_000); run(400); main.seeks.clear(); heads.clear()
+        main.items = songs("a", "b", "c", "d")
+        assertTrue(skip.press(SkipKind.JUMP, 3))
+        toMidFade()
+        main.items = songs("a", "c", "d")
+        runUntil("over") { !skip.active }
+        assertAllBack("d")
+    }
+
+    @Test fun aSongAddedAboveItASecondNextStillCountsFromTheChosenSong() {
+        assertTrue(skip.press(SkipKind.NEXT, 1))
+        run(600)
+        main.items = songs("a", "x", "b", "c", "d")
+        assertTrue(skip.press(SkipKind.NEXT, 1))
+        assertAllBack("c")
+    }
+
+    @Test fun aSongAddedAboveItInTheShortFadeOutTheCutStillGoesToTheChosenSong() {
+        light = true
+        assertTrue(skip.press(SkipKind.NEXT, 1))
+        run(50)
+        main.items = songs("a", "x", "b", "c", "d")
+        runUntil("over") { !skip.active }
+        assertAllBack("b")
+    }
+
+    @Test fun theChosenSongTakenOutTheSongLeftPlaysOn() {
+        assertTrue(skip.press(SkipKind.NEXT, 1))
+        toMidFade()
+        main.items = songs("a", "c", "d")
+        run(50)
+        assertAllBack("a")
+        assertTrue(main.seeks.isEmpty())
+    }
+
+    @Test fun anotherAppTakingTheSoundTheChosenSongWaitsToo() {
+        assertTrue(skip.press(SkipKind.NEXT, 1))
+        toMidFade()
+        val v = heads.single().volume
+        main.suppression = Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS
+        run(1_000)
+        assertFalse("it plays on over the other app", heads.single().isPlaying())
+        assertEquals(v, heads.single().volume, 0.05f)
+        main.suppression = Player.PLAYBACK_SUPPRESSION_REASON_NONE
+        runUntil("over") { !skip.active }
+        assertAllBack("b")
     }
 
     @Test fun aSecondNextBeforeTheMoveGoesToTheSongAfterTheChosenOne() {

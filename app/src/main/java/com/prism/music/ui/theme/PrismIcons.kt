@@ -311,7 +311,6 @@ object PrismIcons {
     /** The listener's tags on songs (1.8.3). */
     val Tag = drawn("Tag")
     val Folder = drawn("Folder")
-    val FolderFilled = drawn("Folder", filled = true)
     val Pin = drawn("Pin")
     val PinFilled = drawn("Pin", filled = true)
     val Upload = drawn("Upload")

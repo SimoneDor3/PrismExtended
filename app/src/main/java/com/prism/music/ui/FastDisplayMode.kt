@@ -43,12 +43,8 @@ internal fun preferredModeId(modes: List<DisplayModeInfo>, currentId: Int, speed
     }
 }
 
-/** #336 (1.8.7) compatibility wrapper: [ScreenSpeed.FASTEST] when [wanted], else [ScreenSpeed.PHONE]. */
-internal fun fastestModeId(modes: List<DisplayModeInfo>, currentId: Int, wanted: Boolean): Int =
-    preferredModeId(modes, currentId, if (wanted) ScreenSpeed.FASTEST else ScreenSpeed.PHONE)
-
 /** The screen has a faster mode than its slowest at the current resolution (90 or 120 Hz): the pick can do something. */
-internal fun hasFasterMode(modes: List<DisplayModeInfo>, currentId: Int): Boolean = fastestModeId(modes, currentId, wanted = true) != 0
+internal fun hasFasterMode(modes: List<DisplayModeInfo>, currentId: Int): Boolean = preferredModeId(modes, currentId, ScreenSpeed.FASTEST) != 0
 
 /** The modes of [display] and the id of the one it is in now. */
 internal fun displayModes(display: Display?): Pair<List<DisplayModeInfo>, Int> {
@@ -95,7 +91,3 @@ fun ScreenSpeedEffect(speed: ScreenSpeed) {
         }
     }
 }
-
-/** Legacy wrapper kept for tests: delegates to [ScreenSpeedEffect]. */
-@Composable
-fun SmoothScrollingEffect(on: Boolean) = ScreenSpeedEffect(if (on) ScreenSpeed.FASTEST else ScreenSpeed.PHONE)

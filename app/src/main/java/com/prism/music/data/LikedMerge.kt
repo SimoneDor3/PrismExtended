@@ -29,6 +29,10 @@ object LikedMerge {
     private val FEAT = Regex("^(feat|ft|featuring|with)\\b.*", RegexOption.IGNORE_CASE)
     /** "Remastered 2009" is the same recording, freshened: its video is still its video. */
     private val REMASTER = Regex("\\bremaster")
+    private val SPACES = Regex("\\s+")
+    private val REMASTER_TAIL = Regex("\\s-\\s[^-]*remaster[^-]*$")
+    private val FEAT_TAIL = Regex("\\s(feat|ft|featuring)\\.?\\s.*$")
+    private val NOT_LETTERS = Regex("[^\\p{L}\\p{N}]")
     private val WORDS = Regex("\\b(${YouTubeMusic.VIDEO_WORDS.joinToString("|")})\\b")
 
     /**
@@ -39,18 +43,18 @@ object LikedMerge {
     fun titleKey(title: String): String = title.lowercase()
         .replace(BRACKETS) { m ->
             val inside = m.value.trim('(', ')', '[', ']', ' ')
-            if (FEAT.matches(inside) || REMASTER.containsMatchIn(inside) || inside.split(Regex("\\s+")).all { it in YouTubeMusic.VIDEO_WORDS }) " " else m.value
+            if (FEAT.matches(inside) || REMASTER.containsMatchIn(inside) || inside.split(SPACES).all { it in YouTubeMusic.VIDEO_WORDS }) " " else m.value
         }
-        .replace(Regex("\\s-\\s[^-]*remaster[^-]*$"), " ")
-        .replace(Regex("\\s(feat|ft|featuring)\\.?\\s.*$"), " ")
+        .replace(REMASTER_TAIL, " ")
+        .replace(FEAT_TAIL, " ")
         .replace(WORDS, " ")
-        .replace(Regex("[^\\p{L}\\p{N}]"), "")
+        .replace(NOT_LETTERS, "")
 
     /** A video's title as it is, and (for "Artist - Title" uploads) what comes after the dash. */
     private fun videoKeys(title: String): Set<String> =
         setOfNotNull(titleKey(title), title.substringAfter(" - ", "").takeIf { it.isNotBlank() }?.let(::titleKey)).filter { it.isNotEmpty() }.toSet()
 
-    private fun artistKey(name: String) = name.lowercase().replace(Regex("[^\\p{L}\\p{N}]"), "")
+    private fun artistKey(name: String) = name.lowercase().replace(NOT_LETTERS, "")
 
     /**
      * Each artist a song names, whole ("Gorillaz, De La Soul" as one name is both). VEVO channels name the artist with

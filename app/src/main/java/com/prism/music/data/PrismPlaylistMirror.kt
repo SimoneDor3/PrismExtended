@@ -34,8 +34,8 @@ class PrismLists(private val lib: PrismLibrary, private val leaveOut: (String) -
         .filter { it.smart == null && PrismLibrary.isPrismList(it.id) && !leaveOut(it.id) }
         .map { OwnList(it.id, it.title, it.description, it.songs) }
 
-    /** Any playlist at all, smart ones and copies too: with only those, the library did load. */
-    override fun loaded(): Boolean = lib.lists.value.isNotEmpty()
+    /** Any playlist at all, smart ones and copies too: with only those, the library did load. Not after a file that didn't read. */
+    override fun loaded(): Boolean = lib.readable && lib.lists.value.isNotEmpty()
 
     override fun replace(before: OwnList, title: String, description: String, songs: List<Song>): Boolean =
         lib.fromMirrorIf(before.id, { it.title == before.title && it.description == before.description && it.songs.map { s -> s.id } == before.songs.map { s -> s.id } }, title, description, songs)
@@ -85,7 +85,7 @@ class PrismPlaylistMirror(
         lib.addDeleteListener { engine.deleted(it) }
         scope.launch { lib.lists.drop(1).debounce(EDIT_WAIT_MS).collect { run(changedOnly = true) } }
         scope.launch {
-            settings.flow.map { (it.library.mirror && it.isLoggedIn) to accountKey(it) }.distinctUntilChanged().collect { (on, _) ->
+            settings.flow.map { (it.library.mirror && it.isLoggedIn && !it.behavior.offlineMode) to accountKey(it) }.distinctUntilChanged().collect { (on, _) ->
                 if (on) run(changedOnly = false)
             }
         }
@@ -94,11 +94,12 @@ class PrismPlaylistMirror(
     /** The account was just read: edits made to the mirrors elsewhere come in (at most every [FULL_GAP_MS]). */
     fun accountRead() {
         val s = settings.current
-        if (!s.library.mirror || !s.isLoggedIn || now() - lastFull < FULL_GAP_MS) return
+        if (!s.library.mirror || !s.isLoggedIn || s.behavior.offlineMode || OfflineMode.active || now() - lastFull < FULL_GAP_MS) return
         scope.launch { run(changedOnly = false) }
     }
 
     private suspend fun run(changedOnly: Boolean) {
+        if (settings.current.behavior.offlineMode || OfflineMode.active) return
         if (!changedOnly) lastFull = now()
         val r = runCatching { kotlinx.coroutines.withContext(Dispatchers.IO) { engine.sync(changedOnly) } }.getOrNull() ?: return
         if (r.skipped) return

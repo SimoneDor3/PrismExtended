@@ -26,18 +26,18 @@ class DesktopUnitTest {
         val dir = Files.createTempDirectory("prism-single-instance-test").toFile()
         try {
             val activated = CountDownLatch(1)
-            val first = SingleInstance.acquire(dir) { activated.countDown() }
+            val first = SingleInstance.acquire(dir, emptyList(), { activated.countDown() }, {})
             assertTrue("First instance should be Primary", first is SingleInstance.AcquireResult.Primary)
             val primary = first as SingleInstance.AcquireResult.Primary
             primary.use {
-                val second = SingleInstance.acquire(dir) { }
+                val second = SingleInstance.acquire(dir, emptyList(), { }, {})
                 assertTrue("Second instance should be Secondary", second is SingleInstance.AcquireResult.Secondary)
                 assertTrue("Secondary should notify Primary", (second as SingleInstance.AcquireResult.Secondary).notifiedPrimary)
                 assertTrue("Primary callback should fire", activated.await(3, TimeUnit.SECONDS))
             }
 
             // After primary closes, a new instance can acquire the lock again.
-            val third = SingleInstance.acquire(dir) { }
+            val third = SingleInstance.acquire(dir, emptyList(), { }, {})
             assertTrue("Third instance after close should be Primary", third is SingleInstance.AcquireResult.Primary)
             (third as SingleInstance.AcquireResult.Primary).close()
         } finally {
@@ -160,5 +160,17 @@ class DesktopUnitTest {
         assertTrue(nav.canGoForward)
         assertTrue(nav.forward())
         assertEquals(Route.Search("jazz"), nav.current)
+    }
+
+    /** Each typed letter of a search takes the place of the last: Back leaves the search in one press. */
+    @Test
+    fun replaceSwapsTheCurrentPageWithoutAddingToTheHistory() {
+        val nav = DesktopNavigator(Route.Home)
+        nav.navigate(Route.Search("m"))
+        nav.replace(Route.Search("ma"))
+        nav.replace(Route.Search("made"))
+        assertEquals(Route.Search("made"), nav.current)
+        nav.back()
+        assertEquals(Route.Home, nav.current)
     }
 }

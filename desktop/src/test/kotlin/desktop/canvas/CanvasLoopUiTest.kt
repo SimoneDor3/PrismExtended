@@ -2,6 +2,7 @@ package desktop.canvas
 
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -11,6 +12,8 @@ import com.prism.music.ui.components.LocalHiddenByPlayer
 import desktop.video.TestMedia
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -94,5 +97,117 @@ class CanvasLoopUiTest {
         waitFor { ready.get() != null }
         assertEquals("a first frame still shows (${CanvasLoopStats.lastError})", true, ready.get())
         assertFalse(canvasMoves(shown = false, hold = false, reduceMotion = false, pausedLong = false))
+    }
+
+    /** Frames (and real time, the decoder has its own thread) for [ms]. */
+    private fun run(ms: Long) {
+        val end = System.currentTimeMillis() + ms
+        while (System.currentTimeMillis() < end) { rule.mainClock.advanceTimeByFrame(); Thread.sleep(5) }
+    }
+
+    private val stream get() = CanvasLoopStats.stream!!
+    private val playing = mutableStateOf(true)
+    private val song = mutableStateOf(TestMedia.mp4.absolutePath)
+    private val minimized = mutableStateOf(false)
+
+    private fun playingLoop() {
+        CanvasLoopStats.stream = null
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            CompositionLocalProvider(LocalHiddenByPlayer provides { minimized.value }) {
+                CanvasLoop(CanvasArtwork(url = song.value), isPlaying = playing.value, Modifier.size(200.dp, 200.dp))
+            }
+        }
+        waitFor { CanvasLoopStats.stream?.let { it.decoded > 5 } == true }
+    }
+
+    /** Pauses the song and lets [ms] go by on the test's clock. */
+    private fun pauseFor(ms: Long) {
+        playing.value = false
+        run(100)
+        rule.mainClock.advanceTimeBy(ms)
+        run(300)
+    }
+
+    /** The loop's picture goes on: more frames get decoded. */
+    private fun assertMoves() {
+        waitFor { CanvasLoopStats.stream != null && stream.info != null }
+        val from = stream.decoded
+        waitFor { stream.decoded > from + 10 }
+        assertTrue("the loop moves (${stream.decoded} from $from, ${CanvasLoopStats.lastError})", stream.decoded > from + 10)
+    }
+
+    private fun assertRests() {
+        val from = stream.decoded
+        run(400)
+        assertEquals("nothing is decoded while paused", from, stream.decoded)
+    }
+
+    @Test
+    fun aLoopWhoseVideoDiedInALongPauseStartsAgainOnPlayOnce() {
+        playingLoop()
+        pauseFor(31_000)
+        assertRests()
+        val first = stream
+        first.close() // what a link or a decoder that did not outlast the pause looks like
+        playing.value = true
+        run(300)
+        assertMoves()
+        val second = stream
+        assertNotSame(first, second)
+        run(600)
+        assertSame("opened once", second, stream)
+
+        pauseFor(31_000)
+        assertRests()
+        playing.value = true
+        run(300)
+        assertMoves()
+        assertNotSame("the second long pause too", second, stream)
+    }
+
+    @Test
+    fun aShortPauseKeepsTheSameVideo() {
+        playingLoop()
+        val first = stream
+        repeat(2) {
+            pauseFor(10_000)
+            playing.value = true
+            run(300)
+        }
+        assertMoves()
+        assertSame(first, stream)
+    }
+
+    @Test
+    fun aSongChangedInALongPauseShowsItsOwnLoopAndRests() {
+        playingLoop()
+        pauseFor(31_000)
+        song.value = TestMedia.square.absolutePath
+        val old = stream
+        waitFor { stream !== old && stream.decoded > 0 }
+        run(300)
+        assertRests()
+        val changed = stream
+        playing.value = true
+        run(300)
+        assertMoves()
+        assertSame("just opened: not opened a second time", changed, stream)
+    }
+
+    @Test
+    fun aWindowMinimizedInALongPauseRestsAndMovesAgainWhenBack() {
+        playingLoop()
+        pauseFor(31_000)
+        minimized.value = true
+        run(300)
+        assertRests()
+        minimized.value = false
+        run(300)
+        assertRests()
+        stream.close()
+        playing.value = true
+        run(300)
+        assertMoves()
     }
 }

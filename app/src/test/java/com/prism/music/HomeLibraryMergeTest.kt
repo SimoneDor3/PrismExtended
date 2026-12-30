@@ -10,9 +10,7 @@ import com.prism.music.ui.screens.settings.LibraryViews
 import com.prism.music.ui.screens.settings.ListsShow
 import com.prism.music.ui.screens.settings.artistShowToMerged
 import com.prism.music.ui.screens.settings.artistShowToStored
-import com.prism.music.ui.screens.settings.fullWidthToStored
 import com.prism.music.ui.screens.settings.libraryViewsToMerged
-import com.prism.music.ui.screens.settings.libraryViewsToStored
 import com.prism.music.ui.screens.settings.listsShowToMerged
 import com.prism.music.ui.screens.settings.listsShowToStored
 import org.junit.Assert.assertEquals
@@ -55,8 +53,7 @@ class HomeLibraryMergeTest {
 
     /**
      * View: each of the three tabs stored as a grid, a list or not at all (27 maps), over either fallback (54). A tab
-     * reads as its own view, or the fallback's; writing what was read back reads the same; and a pick for one tab (the
-     * sheet writes one tab) leaves the other two as they read.
+     * reads as its own view, or the fallback's; a pick for one tab (the sheet writes one tab) leaves the other two as they read.
      */
     @Test fun viewKeepsEachTabsOwn() {
         val each = listOf(null, LibraryView.GRID, LibraryView.LIST)
@@ -65,7 +62,6 @@ class HomeLibraryMergeTest {
             val stored = listOfNotNull(p?.let { LibraryViews.PLAYLISTS to it }, a?.let { LibraryViews.ALBUMS to it }, r?.let { LibraryViews.ARTISTS to it }).toMap()
             val merged = libraryViewsToMerged(stored, fallback)
             assertEquals(LibraryViews(p ?: fallback, a ?: fallback, r ?: fallback), merged)
-            for (other in LibraryView.entries) assertEquals("$stored over $fallback", merged, libraryViewsToMerged(libraryViewsToStored(merged), other))
             for (pick in LibraryView.entries) {
                 assertEquals(merged.copy(albums = pick), libraryViewsToMerged(stored + (LibraryViews.ALBUMS to pick), fallback))
             }
@@ -78,22 +74,16 @@ class HomeLibraryMergeTest {
     }
 
     /**
-     * Full-width pictures (D55): the switch of before 1.8.4 (on or off, albums never) reads as Playlists or Off and is
-     * written back unchanged; each of the three choices is stored and read back as itself. The fourth stored pair
+     * Full-width pictures (D55): the switch of before 1.8.4 (on or off, albums never) reads as Playlists or Off.
+     * The fourth stored pair
      * (playlists off, albums on) can't be picked and reads as Off: an album never has it without playlists.
      */
     @Test fun fullWidthPicturesKeepsTheOldSwitch() {
         for (old in both) {
             val merged = FullWidthPictures.of(playlists = old, albums = false)
             assertEquals(if (old) FullWidthPictures.PLAYLISTS else FullWidthPictures.OFF, merged)
-            assertEquals(old to false, fullWidthToStored(merged))
-        }
-        for (v in FullWidthPictures.entries) {
-            val (playlists, albums) = fullWidthToStored(v)
-            assertEquals(v, FullWidthPictures.of(playlists, albums))
         }
         assertEquals(FullWidthPictures.OFF, FullWidthPictures.of(playlists = false, albums = true))
-        assertEquals(true to true, fullWidthToStored(FullWidthPictures.ALBUMS_AND_PLAYLISTS))
         // The model reads the two stored switches the same way.
         val d = AppSettings()
         assertEquals(FullWidthPictures.of(d.playlistHeroCover, d.view.albumHeroCover), d.fullWidthPictures)

@@ -4,6 +4,9 @@ import android.app.Application
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -24,6 +27,7 @@ import com.prism.music.data.prefs.MenuGroup
 import com.prism.music.ui.player.LyricsState
 import com.prism.music.ui.player.LyricsSyncDialog
 import com.prism.music.ui.player.ShareToLrclibContent
+import com.prism.music.ui.player.ShareToLrclibDialog
 import com.prism.music.ui.player.formatLrclibPreview
 import com.prism.music.ui.player.menuIcon
 import com.prism.music.ui.player.menuLabel
@@ -303,6 +307,34 @@ class LrclibPublishTest {
         assertEquals("Share to LRCLIB", shareLabel)
         assertEquals("Report wrong lyrics", reportLabel)
         compose.onNodeWithTag("syncSaveButton").assertIsDisplayed().assertIsEnabled()
+    }
+
+    /** A dialog has its own window: on the light theme's white page its bars' icons are dark, on the dark one light. */
+    @Test fun theFullScreenDialogsSetTheirOwnWindowsIcons() {
+        val state = LyricsState(c.lyrics, song, c.scope).apply {
+            lyrics = Lyrics(LyricsSource.LRCLIB, false, listOf(LyricLine(-1, "First line")))
+        }
+        var theme by mutableStateOf(com.prism.music.data.prefs.ThemeMode.LIGHT)
+        var share by mutableStateOf(false)
+        compose.setContent {
+            PrismTheme(AppSettings(themeMode = theme), artworkColor = null) {
+                CompositionLocalProvider(LocalContainer provides c) {
+                    if (share) ShareToLrclibDialog(song, "[00:01.00]First line") {} else LyricsSyncDialog(song, state) {}
+                }
+            }
+        }
+        fun icons(): Pair<Boolean, Boolean> {
+            compose.waitForIdle()
+            val window = org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!
+            val ctl = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+            return ctl.isAppearanceLightStatusBars to ctl.isAppearanceLightNavigationBars
+        }
+        assertEquals("Sync lyrics, light", true to true, icons())
+        theme = com.prism.music.data.prefs.ThemeMode.DARK
+        assertEquals("Sync lyrics, dark", false to false, icons())
+        theme = com.prism.music.data.prefs.ThemeMode.LIGHT
+        share = true
+        assertEquals("Share to LRCLIB, light", true to true, icons())
     }
 
     /** Plain lyrics have no timings to fix: "Report wrong lyrics" starts with tapping instead of an empty adjust step. */

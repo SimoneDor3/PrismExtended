@@ -127,6 +127,8 @@
     <string name="d_prism_mini_player">Prism Mini Oynatıcı</string>
     <string name="d_close_mini_player">Mini oynatıcıyı kapat</string>
     <string name="d_close_player">Oynatıcıyı kapat</string>
+    <string name="d_hide_side_panel">Yan paneli gizle</string>
+    <string name="d_show_side_panel">Yan paneli göster</string>
 
     <!-- Update banner (UpdateStrings) -->
     <string name="d_update_is_out">Prism %1$s çıktı</string>
@@ -244,7 +246,6 @@
     <string name="d_related">Benzerler</string>
     <string name="d_loading">Yükleniyor…</string>
     <string name="d_loading_named">%1$s yükleniyor…</string>
-    <string name="d_replay_subtitle">Tüm cihazlarındaki dinleme istatistikleri</string>
     <string name="d_home_shortcuts_hint">Boşluk oynat/duraklat · Ctrl → sonraki · Ctrl L sözler</string>
     <string name="d_home_loading">Ana sayfa yükleniyor…</string>
     <string name="d_home_error">Ana sayfa yüklenemedi</string>
@@ -323,7 +324,6 @@
     <string name="d_imp_bring_from_info">Spotify: spotify.com\'da Hesap → Gizlilik → Verilerini indir. Hesap verileri birkaç günde gelir (bir yıllık dinleme); genişletilmiş yayın geçmişi en fazla 30 günde gelir (katıldığından beri her dinleme). Gelen zip\'i ya da içindeki dosyaları seç.\n\nYouTube Music: takeout.google.com\'da YouTube ve YouTube Music\'i seç, yalnızca geçmişi, JSON olarak. Zip\'i ya da watch-history.json\'u seç.\n\nHiçbir şey hiçbir yere gönderilmez. Her şarkıyı bulmak için Prism onu, kendi aramasının yaptığı gibi arar.</string>
     <string name="d_imp_spotify_detail">Veri indirmesi: dinlemelerin</string>
     <string name="d_imp_brought">%2$s şarkıdan %1$s dinleme getirildi. Prism şimdi bunları eşleştiriyor.</string>
-    <string name="d_imp_library_on_phone">Beğenilen şarkıları, çalma listeleri, albümleri ve sanatçıları bilgisayara henüz getirilmiyor. Bunlar için bu indirmeyi telefonunda getir.</string>
     <string name="d_imp_remove_text">Dinlemeleri Replay\'den, Rewind\'dan ve mikslerinden çıkar.</string>
     <string name="d_imp_matching_now">Şimdi eşleştiriliyor: %1$s / %2$s</string>
     <!-- desktop/lyric-tools -->
@@ -376,9 +376,7 @@
     <string name="d_smart_days">Gün</string>
     <string name="d_tag_delete_confirm">\"%1$s\" etiketi tüm şarkılardan kaldırılsın mı?</string>
     <!-- desktop/finish-m9 -->
-    <string name="d_open_files_not_ready">Yerel müzik dosyaları henüz açılamıyor.</string>
     <string name="d_link_opening">Bağlantı açılıyor…</string>
-    <string name="d_link_invalid">Bu bağlantı açılamadı.</string>
     <string name="d_blend_subtitle">İki zevkten bir çalma listesi. Bir arkadaşın telefonunda QR kodunu taratsın ya da onun kodunu buraya yapıştır.</string>
     <string name="d_blend_copy_code">Kodumu kopyala</string>
     <string name="d_blend_paste_hint">PRISMBLEND1: kodunu yapıştır</string>
@@ -386,7 +384,7 @@
     <string name="d_tour_step_player">Şarkı sözlerinin tamamını ve sıranı açmak için oynatıcı çubuğuna tıkla.</string>
     <string name="d_tour_step_library">Beğendiğin şarkılar, çalma listeleri, podcast\'ler ve Blend\'ler için Kitaplık\'ı aç.</string>
     <string name="d_tour_step_settings">Bir Görünüm seçmek, sesi ayarlamak ya da Rehber\'i okumak için Ayarlar\'ı aç.</string>
-    <string name="d_guide_playing_body">Space ile oynat ya da duraklat, Ctrl+Sol/Sağ ile şarkı atla, Ctrl+Yukarı/Aşağı ile sesi ayarla, Ctrl+M ile mini oynatıcıyı aç.</string>
+    <string name="d_guide_playing_body">Space ile oynat ya da duraklat, Ctrl+Sol/Sağ ile şarkı atla, Ctrl+Yukarı/Aşağı ile sesi ayarla, Ctrl+M ile mini oynatıcıyı aç. Shift+Sol/Sağ 10 saniye atlar, M ise sesi kapatır.</string>
     <string name="d_guide_lyrics_body">Tam pencere şarkı sözleri ve sıra için Ctrl+L\'ye, sakin Ortam ekranı için Ctrl+Shift+A\'ya bas (Esc kapatır).</string>
     <string name="d_guide_library_body">Beğendiğin şarkılar ve çalma listeleri YouTube Music ile senkron kalır. Bir arkadaşınla QR kodu ya da yapıştırılan kodla zevklerinizi karıştırmak için Kitaplık\'taki Blend\'i kullan.</string>
     <string name="d_guide_looks_body">Renkleri, camı, arka planları ve yazı tiplerini Ayarlar → Görünümler\'den özelleştir ya da telefonundaki bir Görünüm kodunu yapıştır.</string>
@@ -466,9 +464,18 @@
     <string name="d_whats_new_sync_2">QR kodunu buradan telefonunun kamerasıyla tara: Prism çalma listelerini, Look\'larını ve Replay\'i getirir, aynı Wi-Fi\'da eşit kalırlar. Yeri: %1$s.</string>
     <string name="d_sync_too_long">Çok uzun sürdü. Telefonunun aynı Wi-Fi\'da olduğunu ve Prism\'in açık olduğunu kontrol et.</string>
     <string name="d_sync_not_pairing">%1$s şu anda senkronizasyon için eşleme yapmıyor. Orada %2$s\'yi açın ve tekrar deneyin.</string>
-    <string name="d_sync_sign_in_first">%1$s oturum açmamış. Bunun yerine QR kodunu tarayın: bu, oturum açar ve eşler.</string>
     <string name="d_sync_scan_signed_out_2">Burada oturum kapalı: QR kodunu telefonunun kamerasıyla tara. Bu bilgisayarı eşitleme için eşler, telefonunda oturum açıksa bilgisayarda da oturum açar.</string>
     <string name="d_sync_waiting">Telefon bekleniyor. Yakında senkronize olmazsa QR kodunu yeniden tarayın.</string>
     <string name="d_sync_mark_failed">%1$s üzerinde oturum açıldı ama senkronizasyon eşlemesi kaydedilemedi. QR kodunu yeniden tarayın.</string>
     <string name="d_sync_firewall">Windows, Prism\'in ağını kullanıp kullanamayacağını sorabilir. İzin ver\'i seç. Evdeki Wi-Fi\'ın Windows ayarlarında Özel ağ olarak ayarlanmış olmalı.</string>
+    <string name="d_once_lastfm">Last.fm burada %1$s olarak bağlı, gönderen: %2$s</string>
+    <string name="d_once_settings">%1$s cihazından kopyalanan ayarlar: %2$d</string>
+    <string name="d_once_spotify">%1$s Spotify kullanıyor. Burada da Spotify\'da oturum açılsın mı?</string>
+    <string name="d_override_offline_mode_info">Prism\'in yalnızca bu bilgisayarda bulunan müzikleri, sözleri ve kapakları kullanması için tüm internet isteklerini durdurur. Ev ağındaki yansıtma, eşitleme ve Birlikte Dinle çalışmaya devam eder.</string>
+    <string name="d_live_view_info">Eşitleme için eşlediğin bir cihazda müzik çalarken buradaki oynatıcı çubuğu o şarkıyı gösterir. Onu buradan kontrol edebilir ya da bu bilgisayarda dinlemeye devam etmek için “Burada çal”a tıklayabilirsin. İki cihaz da aynı Wi-Fi\'da ve Prism açıkken çalışır; ikisinde de açık olmalıdır. Kapalıyken hiçbir şey gönderilmez.</string>
+    <string name="d_pause_canvas_hidden">Gizliyken Canvas\'ı duraklat</string>
+    <string name="d_pause_canvas_hidden_info">Prism simge durumundayken veya sistem tepsisindeyken Canvas aranmaz ve indirilmez. Prism\'i yeniden açtığında görünmesi birkaç saniye sürebilir.</string>
+    <string name="d_party_paste">Parti bağlantısı yapıştır</string>
+    <string name="d_party_copied">Bağlantı kopyalandı. Arkadaşlarına göndereceğin bir mesaja yapıştır.</string>
+    <string name="d_party_waits">O sırada Prism çalışıyorsa kendiliğinden başlar.</string>
 </resources>

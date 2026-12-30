@@ -43,7 +43,19 @@ class HistoryTabTest {
 
     private val made = lazy { AppContainer(RuntimeEnvironment.getApplication()) }
     private val c by made
-    @org.junit.After fun close() = made.closeAfterTest()
+    @org.junit.Before fun setUpBind() {
+        val app = RuntimeEnvironment.getApplication()
+        org.robolectric.Shadows.shadowOf(app).setComponentNameAndServiceForBindService(
+            android.content.ComponentName(app, com.prism.music.playback.PlaybackService::class.java),
+            android.os.Binder(),
+        )
+    }
+
+    @org.junit.After fun close() {
+        // The shuffle's queue is still on its way to the player: its answer came in the next test, before that one was set up.
+        repeat(10) { org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); Thread.sleep(10) }
+        made.closeAfterTest()
+    }
 
     private val now = System.currentTimeMillis()
     private val filler = Song("fill", "Filler tune", listOf(ArtistRef("Someone")), album = AlbumRef("Padding"), durationSec = 200)
@@ -132,10 +144,77 @@ class HistoryTabTest {
         compose.waitUntil(5_000) { c.queue.source.value?.title == "History" }
     }
 
+    /** I437 (#678): History Shuffle reads the whole history from the DB, not only the 300 rows loaded on screen. */
+    @Test fun historyShuffleIncludesPlaysBeyond300Rows() {
+        seed()
+        show()
+        // Halo is older than the 340 filler plays, so it is not among the 300 rows shown on screen.
+        assert(compose.onAllNodesWithText("Halo").fetchSemanticsNodes().isEmpty())
+        compose.onNode(androidx.compose.ui.test.hasTestTag("historyShuffle")).performClick()
+        compose.waitUntil(5_000) { c.queue.source.value.title == "History" }
+        val exo = androidx.media3.exoplayer.ExoPlayer.Builder(RuntimeEnvironment.getApplication()).build()
+        try {
+            c.player.attachForTest(exo)
+            val queuedIds = (0 until exo.mediaItemCount).map { exo.getMediaItemAt(it).mediaId }.toSet()
+            assertEquals("both recent and older (>300) songs are shuffled", setOf(filler.id, halo.id), queuedIds)
+        } finally {
+            c.player.detach()
+            exo.release()
+        }
+    }
+
+    /** I437 (#678): History Shuffle with a search active shuffles all matching songs beyond 300 rows. */
+    @Test fun historyShuffleWithSearchIncludesAllMatchingBeyond300Rows() {
+        runBlocking(kotlinx.coroutines.Dispatchers.IO) {
+            val matching = (0 until 320).map { i -> Song("m$i", "Alpha $i", listOf(ArtistRef("Alpha Artist")), durationSec = 200) }
+            c.db.songs().upsertAll((matching + filler).map { it.toEntity() })
+            c.db.runInTransaction {
+                runBlocking {
+                    matching.forEachIndexed { i, s -> c.db.plays().insert(PlayEventEntity(songId = s.id, timestamp = now - 60_000L * (i + 1), playedMs = 120_000)) }
+                    c.db.plays().insert(PlayEventEntity(songId = filler.id, timestamp = now, playedMs = 120_000))
+                }
+            }
+        }
+        show()
+        compose.onAllNodes(hasSetTextAction())[0].performTextInput("alpha")
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Alpha 0").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(androidx.compose.ui.test.hasTestTag("historyShuffle")).performClick()
+        compose.waitUntil(5_000) { c.queue.source.value.title == "History" }
+        val exo = androidx.media3.exoplayer.ExoPlayer.Builder(RuntimeEnvironment.getApplication()).build()
+        try {
+            c.player.attachForTest(exo)
+            val queuedIds = (0 until exo.mediaItemCount).map { exo.getMediaItemAt(it).mediaId }.toSet()
+            assertEquals("all 320 matching songs are shuffled", 320, queuedIds.size)
+            assert("m319" in queuedIds)
+            assert(filler.id !in queuedIds)
+        } finally {
+            c.player.detach()
+            exo.release()
+        }
+    }
+
     @Test fun nothingFoundSaysWhatWasTyped() {
         seed()
         show()
         compose.onAllNodes(hasSetTextAction())[0].performTextInput("zzqx")
         compose.waitUntil(10_000) { compose.onAllNodes(hasText("zzqx", substring = true)).fetchSemanticsNodes().size >= 2 }
+    }
+
+    /** I435 (#882): "Remove all plays of this song" removes every play of that song (not just one row) with Undo. */
+    @Test fun removingAllPlaysOfSongRemovesEveryPlayAndUndoRestoresAll() {
+        seedTurns()
+        showTurns()
+        val before = events()
+        val haloCount = before.count { it.songId == halo.id }
+        assert(haloCount > 1)
+        compose.onAllNodesWithContentDescription("More")[0].performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Remove all plays of this song").fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithText("Remove all plays of this song")[0].performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        compose.waitUntil(5_000) { events().none { it.songId == halo.id } }
+        assertEquals(before.filter { it.songId != halo.id }, events())
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Undo").fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithText("Undo")[0].performClick()
+        compose.waitUntil(5_000) { events().size == before.size }
+        assertEquals(before, events())
     }
 }

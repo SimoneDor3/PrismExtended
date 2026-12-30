@@ -107,7 +107,8 @@ class VideoStream(
     private val queue = ArrayDeque<VideoFrame>()
     private val pool = ArrayList<ByteArray>()
     @Volatile private var closed = false
-    @Volatile private var paused = false
+    /** Nothing is decoded ([setPaused]). */
+    @Volatile internal var paused = false; private set
     // A part starts at its own 0 (in the part's time: [rawSeek] puts that at the part's start in the file).
     private var pendingSeek: Long? = if (part != null) 0L else startMs.takeIf { it > 0 }
     /** The decoder has gone past [part]'s end: the pass is over. */
@@ -219,8 +220,9 @@ class VideoStream(
     private fun run() {
         try {
             Ffmpeg.require()
+            val internetLink = (source as? VideoSource.Link)?.let { FfmpegInputs.isInternetUrl(it.url) } == true
             handle = FfmpegCallbacks.handle(object : FfmpegCallbacks.Interruptible, FfmpegCallbacks.FormatPicker {
-                override fun interrupted() = closed
+                override fun interrupted() = closed || (internetLink && com.prism.music.data.OfflineMode.active)
                 override fun hardwareFormat() = hwFormat
             })
             open()
@@ -228,7 +230,8 @@ class VideoStream(
                 val seekTo = synchronized(lock) { pendingSeek.also { pendingSeek = null } }
                 if (seekTo != null) { rawSeek(seekTo); continue }
                 val wait = synchronized(lock) { paused || queue.size >= QUEUE || ended }
-                if (wait) { synchronized(lock) { if (paused || queue.size >= QUEUE || ended) lock.wait(50) }; continue }
+                // (Looked at again under the lock: a seek or the end that came in between has already called.)
+                if (wait) { synchronized(lock) { if (!closed && pendingSeek == null && (paused || queue.size >= QUEUE || ended)) lock.wait(REST_MS) }; continue }
                 val f = decodeNext()
                 if (f == null) {
                     if (closed) break
@@ -257,6 +260,9 @@ class VideoStream(
         } catch (_: InterruptedException) {
         } catch (e: Exception) {
             if (!closed) failure = e
+        } catch (e: LinkageError) {
+            // A DLL missing or held back: a failed video like any other, not a thread lost to an uncaught error.
+            if (!closed) failure = java.io.IOException(e)
         } finally {
             release()
         }
@@ -279,7 +285,7 @@ class VideoStream(
         }
         val opts = AVDictionary(null as Pointer?)
         // A link: FFmpeg keeps to the web (or plain files for a path). Prism's own reader: FFmpeg opens nothing itself.
-        if (remote != null) FfmpegInputs.limit(opts, remote) else av_dict_set(opts, "protocol_whitelist", "none", 0)
+        if (remote != null) FfmpegInputs.limit(opts, remote, url) else av_dict_set(opts, "protocol_whitelist", "none", 0)
         av_dict_set(opts, "rw_timeout", "15000000", 0)
         av_dict_set(opts, "user_agent", USER_AGENT, 0)
         try {
@@ -496,6 +502,8 @@ class VideoStream(
 
         /** Frames decoded ahead of the clock. */
         const val QUEUE = 3
+        /** The decoder's rest while there's nothing to do: whatever ends it (a frame taken, a seek, playing on, closing) wakes it. */
+        private const val REST_MS = 2_000L
         private const val POOL = 4
         /** AVERROR(EAGAIN): EAGAIN is 11 in FFmpeg's Windows (MinGW) build; the presets don't carry the macro. */
         internal const val AVERROR_EAGAIN = -11

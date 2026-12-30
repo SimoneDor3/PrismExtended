@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.prism.music.R
 import com.prism.music.tr
+import com.prism.music.ui.components.LocalHiddenByPlayer
 import desktop.ui.state.Route
 import desktop.ui.theme.PrismDesktopTheme
 import kotlinx.coroutines.delay
@@ -261,7 +262,7 @@ fun DesktopCoachLayer(
     val step = run.steps.getOrNull(i) ?: return
     val current by rememberUpdatedState(state)
     val settings = PrismDesktopTheme.settings
-    val still = settings.reduceMotion || settings.performanceMode
+    val still = settings.reduceMotion || settings.performanceMode || LocalHiddenByPlayer.current()
 
     LaunchedEffect(run, i) {
         if (run.prepped != i) {

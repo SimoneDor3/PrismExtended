@@ -149,13 +149,17 @@ class HeadphoneEq(
     suspend fun search(query: String): List<Entry> {
         val words = normalize(query).split(' ').filter { it.isNotBlank() }
         if (words.isEmpty()) return emptyList()
-        return index().asSequence()
-            .map { it to normalize(it.name) }
-            .filter { (_, n) -> words.all { w -> n.contains(w) } }
-            .sortedWith(compareBy({ (_, n) -> if (n.startsWith(words.first())) 0 else 1 }, { (e, _) -> SOURCE_RANK.indexOf(e.source).let { if (it < 0) 99 else it } }, { (_, n) -> n.length }))
-            .map { it.first }
-            .take(60)
-            .toList()
+        val all = index()
+        // Thousands of names, each cleaned up: not on the thread that draws the typing.
+        return withContext(Dispatchers.Default) {
+            all.asSequence()
+                .map { it to normalize(it.name) }
+                .filter { (_, n) -> words.all { w -> n.contains(w) } }
+                .sortedWith(compareBy({ (_, n) -> if (n.startsWith(words.first())) 0 else 1 }, { (e, _) -> SOURCE_RANK.indexOf(e.source).let { if (it < 0) 99 else it } }, { (_, n) -> n.length }))
+                .map { it.first }
+                .take(60)
+                .toList()
+        }
     }
 
     /** The correction for [e], from its ParametricEQ.txt. */
@@ -182,6 +186,7 @@ class HeadphoneEq(
         private const val SETTLE_MS = 1_000L
         /** AutoEq's own recommendation order for measurement sources. */
         private val SOURCE_RANK = listOf("oratory1990", "crinacle", "Rtings", "Innerfidelity", "Headphone.com Legacy")
+        private val NOT_LETTERS = Regex("[^\\p{L}\\p{N}]+")
         private val LINE = Regex("""^- \[(.+?)]\(\./(.+?)\) by (.+?)(?: on (.+))?\s*$""")
 
         fun parseIndex(text: String): List<Entry> = text.lineSequence().mapNotNull { line ->
@@ -191,7 +196,7 @@ class HeadphoneEq(
             Entry(m.groupValues[1], m.groupValues[3].trim(), m.groupValues[4].takeIf { it.isNotBlank() }?.trim(), segments)
         }.toList()
 
-        private fun normalize(s: String) = s.lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
+        private fun normalize(s: String) = s.lowercase().replace(NOT_LETTERS, " ").trim()
 
         fun isHeadphones(d: AudioDeviceInfo): Boolean = d.type in setOf(
             AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_USB_HEADSET,

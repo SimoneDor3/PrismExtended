@@ -93,7 +93,11 @@ fun LibrarySearchScreen(initial: String, bottomPadding: androidx.compose.ui.unit
     }
     // Titles in other scripts get their Latin spelling, in the background, while this page is open.
     LaunchedEffect(entries) { entries?.let { e -> c.titleSpellings.want(e.flatMap { it.names }) } }
-    val index = remember(entries, spellings) { entries?.let { LibrarySearch.Index(it, spellings) } }
+    // Off the main thread (every name is normalized); the last index answers until the new one is ready.
+    val index by produceState<LibrarySearch.Index?>(null, entries, spellings) {
+        val e = entries ?: return@produceState
+        value = withContext(Dispatchers.Default) { LibrarySearch.Index(e, spellings) }
+    }
     val found by produceState(emptyList<LibEntry>(), index, query, filter) {
         val i = index ?: return@produceState
         value = withContext(Dispatchers.Default) { LibrarySearch.find(i, query, filter) }
@@ -127,7 +131,7 @@ fun LibrarySearchScreen(initial: String, bottomPadding: androidx.compose.ui.unit
         val songs = remember(found) { found.mapNotNull { (it.item as? SongItem)?.song } }
         val source = QueueSource(QueueKind.OTHER, tr(R.string.your_library))
         LazyColumn(Modifier.fillMaxSize().testTag("libraryResults"), contentPadding = PaddingValues(bottom = bottomPadding + 16.dp)) {
-            if (entries != null && found.isEmpty() && (query.isNotBlank() || filter != LibFilter())) item("none") {
+            if (index != null && found.isEmpty() && (query.isNotBlank() || filter != LibFilter())) item("none") {
                 EmptyState(PrismIcons.Search, tr(R.string.nothing_in_your_library_matches), tr(R.string.try_fewer_words_or_another_filter))
             }
             var last: LibKind? = null

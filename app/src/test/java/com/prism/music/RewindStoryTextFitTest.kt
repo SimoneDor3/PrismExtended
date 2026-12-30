@@ -46,6 +46,8 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], application = android.app.Application::class, qualifiers = "w1000dp-h900dp-xhdpi")
 class RewindStoryTextFitTest {
+    companion object { @org.junit.BeforeClass @JvmStatic fun englishLabels() = EnglishLabels.read() }
+
     @get:Rule val compose = createComposeRule()
 
     @Before fun freshLanguage() { Strings.resources = null }

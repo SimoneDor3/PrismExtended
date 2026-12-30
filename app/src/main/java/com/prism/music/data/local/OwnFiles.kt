@@ -90,10 +90,12 @@ object OwnFiles {
 
     private val artistSplit = Regex("\\s*(?:;|,|&|/|\\bfeat\\.?|\\bft\\.?|\\bfeaturing\\b)\\s*", RegexOption.IGNORE_CASE)
 
+    private val andSign = Regex("\\s(&|and)\\s", RegexOption.IGNORE_CASE)
+
     /** "Daft Punk feat. Pharrell Williams; Nile Rodgers" → [daft punk, pharrell williams, nile rodgers], plus the whole name. */
     fun artistNames(artist: String): List<String> {
         fun n(s: String) = norm(s).removePrefix("the ").trim()
-        return (listOf(n(artist.replace(Regex("\\s(&|and)\\s", RegexOption.IGNORE_CASE), " and "))) + artist.split(artistSplit).map(::n))
+        return (listOf(n(artist.replace(andSign, " and "))) + artist.split(artistSplit).map(::n))
             .filter { it.isNotBlank() }.distinct()
     }
 

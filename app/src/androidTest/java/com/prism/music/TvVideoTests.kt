@@ -99,10 +99,13 @@ class TvVideoTests {
         waitFor(20_000) { player.isPlaying.value && player.videoMode.value }
     }
 
-    /** [item] marked as playing in video mode (its own file is the video). */
+    /**
+     * [item] marked as playing in video mode (its own file is the video). Its description says so too: the player doesn't
+     * count changed extras alone as a change, so nothing would hear of it (the app's own switch changes the address as well).
+     */
     private fun asVideo(item: androidx.media3.common.MediaItem): androidx.media3.common.MediaItem {
         val extras = android.os.Bundle(item.mediaMetadata.extras ?: android.os.Bundle()).apply { putString(com.prism.music.playback.EXTRA_VIDEO, item.mediaId) }
-        return item.buildUpon().setMediaMetadata(item.mediaMetadata.buildUpon().setExtras(extras).build()).build()
+        return item.buildUpon().setMediaMetadata(item.mediaMetadata.buildUpon().setExtras(extras).setDescription("video").build()).build()
     }
 
     /** One copy of the test clip in the TV's music, as [title]. */

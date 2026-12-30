@@ -15,6 +15,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okio.source
@@ -46,6 +47,11 @@ class Uploads(private val c: AppContainer) {
     /** Each listed song's id to delete it by (1.8.3, D49), as its row gave it. */
     private val entities = java.util.concurrent.ConcurrentHashMap<String, String>()
 
+    /** Songs deleted since start: a listing begun before the delete still holds them. */
+    private val deleted = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    private fun List<Song>.listed() = distinctBy { it.id }.filterNot { it.id in deleted }
+
     /** The file being uploaded (its name), or null. */
     val uploading = MutableStateFlow<String?>(null)
 
@@ -55,9 +61,11 @@ class Uploads(private val c: AppContainer) {
      */
     suspend fun delete(song: Song): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
-            val id = entities[song.id] ?: run { load(force = true); entities[song.id] }
+            // A listing already under way may bring the id; only then is it asked again.
+            val id = entities[song.id] ?: run { loading.withLock {}; entities[song.id] } ?: run { load(force = true); entities[song.id] }
                 ?: throw java.io.IOException(com.prism.music.tr(com.prism.music.R.string.uploads_couldn_t_find_it))
             c.ytm.deleteUpload(id)
+            deleted.add(song.id)
             entities.remove(song.id)
             val now = lists.value.let { it.copy(songs = it.songs.filterNot { s -> s.id == song.id }) }
             lists.value = now
@@ -178,11 +186,11 @@ class Uploads(private val c: AppContainer) {
             if (!force && (state.value as? State.Ready)?.more == false) return@withContext
             listedFor = account()
             val kept = c.offline.uploads()
-            if (kept != null) lists.value = Lists(kept.songs.distinctBy { it.id }, kept.albums.distinctBy { it.id }, kept.artists.distinctBy { it.id })
+            if (kept != null) lists.value = Lists(kept.songs.listed(), kept.albums.distinctBy { it.id }, kept.artists.distinctBy { it.id })
             fun fallback(message: String) {
                 state.value = if (kept != null) State.Ready(false) else State.Failed(message)
             }
-            if (!c.network.isOnline()) return@withContext fallback(com.prism.music.tr(com.prism.music.R.string.you_re_offline_check_your_connection))
+            if (!c.network.isOnline()) return@withContext fallback(c.network.offlineMessage())
             if (kept == null) state.value = State.Loading
             val account = account()
             coroutineScope {
@@ -199,7 +207,7 @@ class Uploads(private val c: AppContainer) {
                 noted("songs", page.rows, page.items.size)
                 entities.putAll(page.entities)
                 val songs = page.items.toMutableList()
-                lists.value = Lists(songs.toList(), kept?.albums.orEmpty(), kept?.artists.orEmpty())
+                lists.value = Lists(songs.listed(), kept?.albums.orEmpty(), kept?.artists.orEmpty())
                 state.value = State.Ready(true)
                 var pages = 1
                 var stopped = false
@@ -214,14 +222,14 @@ class Uploads(private val c: AppContainer) {
                     }
                     songs += page.items
                     entities.putAll(page.entities)
-                    lists.value = lists.value.copy(songs = songs.distinctBy { it.id })
+                    lists.value = lists.value.copy(songs = songs.listed())
                 }
-                val all = songs.distinctBy { it.id }
+                val all = songs.listed()
                 val albumRows = albums.await()
                 val artistRows = artists.await()
                 val final = Lists(
                     // What was kept that this look didn't reach stays on show until one does.
-                    if (stopped) (all + kept?.songs.orEmpty()).distinctBy { it.id } else all,
+                    if (stopped) (all + kept?.songs.orEmpty()).listed() else all.listed(),
                     settled(albumRows, kept?.albums) { LibraryRepository.albumsFrom(all) },
                     settled(artistRows, kept?.artists) { LibraryRepository.artistsFrom(all) },
                 )

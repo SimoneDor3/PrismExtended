@@ -7,6 +7,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
@@ -229,6 +230,78 @@ class DownloadQueueTest {
         val fresh = DownloadIndex(broken)
         assertTrue(fresh.all().isEmpty())
         assertTrue(File(broken.path + ".bad").isFile)
+    }
+
+    // ------------------------------------------------------------------ Drives, files in use, long lists (1.9.1 review)
+
+    @Test fun aFinishedDownloadOnADriveThatIsntConnectedStaysOnTheList() {
+        val drive = File(tmp.root, "usb-drive-that-is-away")
+        DownloadIndex(File(data, "downloads.json")).put(
+            DownloadEntry(song.id, song, DownloadState.DONE, file = File(drive, "dlSong01.webm").path, length = 5, bytes = 5),
+        )
+        val d = downloads()
+        assertEquals(DownloadState.DONE, d.downloads.value[song.id]?.state)
+        assertNull("it doesn't play from there now", d.fileOf(song.id))
+        d.close()
+        // The drive is back without the file: now it's gone.
+        drive.mkdirs()
+        assertNull(downloads().downloads.value[song.id])
+    }
+
+    @Test fun aRemovedDownloadStillInUseGoesAtTheNextStart() {
+        org.junit.Assume.assumeTrue("only Windows keeps an open file from being deleted", System.getProperty("os.name").startsWith("Windows"))
+        val d = downloads()
+        d.download(song)
+        assertTrue(d.awaitIdle())
+        val f = finished(d)
+        java.io.RandomAccessFile(f, "r").use {
+            d.remove(song.id)
+            assertTrue("it's open: it can't go yet", f.exists())
+        }
+        d.close()
+        val again = downloads()
+        assertFalse(f.exists())
+        // Downloaded again, it is the listener's: later starts leave it alone.
+        again.download(song)
+        assertTrue(again.awaitIdle())
+        again.close()
+        assertTrue(downloads().fileOf(song.id)!!.isFile)
+    }
+
+    @Test fun aSmartPickTheListenerDownloadsIsTheirsFromThenOn() {
+        val folder = File(data, "downloads").apply { mkdirs() }
+        val file = File(folder, "dlSong01.webm").apply { writeBytes(ByteArray(5)) }
+        DownloadIndex(File(data, "downloads.json")).put(
+            DownloadEntry(song.id, song, DownloadState.DONE, file = file.path, length = 5, bytes = 5, smart = true),
+        )
+        val unmarked = java.util.concurrent.CopyOnWriteArrayList<String>()
+        val d = DesktopDownloads(data, FileFetcher(OkHttpClient(), source()), scope, unmarked = { unmarked += it }).also { opened += it }
+        d.download(song, smart = true)
+        assertEquals("Smart Downloads' own asking changes nothing", setOf(song.id), d.smartIds())
+        d.downloadAll(listOf(song))
+        assertTrue(d.smartIds().isEmpty())
+        assertFalse(d.downloads.value[song.id]!!.smart)
+        val end = System.currentTimeMillis() + 5_000
+        while (unmarked.isEmpty() && System.currentTimeMillis() < end) Thread.sleep(20)
+        assertEquals(listOf(song.id), unmarked.toList())
+        d.clearSmart()
+        assertTrue("Smart Downloads tidying up leaves it", file.isFile)
+    }
+
+    @Test fun aLongListsDownloadIsWrittenAndShownOnce() {
+        val d = downloads()
+        // Nothing starts, so only the asking itself is counted.
+        d.holdOffline(true)
+        val shown = java.util.concurrent.CopyOnWriteArrayList<Int>()
+        val watching = scope.launch(Dispatchers.Unconfined) { d.downloads.collect { shown += it.size } }
+        val asks = AtomicInteger()
+        d.onAsked = { asks.incrementAndGet() }
+        d.downloadAll((1..300).map { song.copy(id = "dlMany$it") } + song.copy(id = "dlMany1"))
+        watching.cancel()
+        assertEquals("the empty list, then the whole one", listOf(0, 300), shown.toList())
+        assertEquals(1, asks.get())
+        assertEquals((1..300).map { "dlMany$it" }, d.index.all().map { it.id })
+        assertEquals(300, DownloadIndex(File(data, "downloads.json")).all().size)
     }
 
     // ------------------------------------------------------------------ Other programs' files (review finding 1)

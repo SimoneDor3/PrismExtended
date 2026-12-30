@@ -1,6 +1,7 @@
 package com.prism.music.data.lyrics
 
 import com.prism.music.data.innertube.InnerTube
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import java.io.File
@@ -31,7 +32,6 @@ data class LyricsSyncSession(
     val isComplete: Boolean get() = lines.isNotEmpty() && cursor >= lines.size
     val canUndo: Boolean get() = cursor > 0
     val canSave: Boolean get() = lines.any { it.timeMs != null }
-    val currentLine: SyncLine? get() = lines.getOrNull(cursor)
 
     /** Stamps [positionMs] (clamped >= 0) onto the line at [cursor] and advances [cursor]. */
     fun tap(positionMs: Long): LyricsSyncSession {
@@ -182,11 +182,14 @@ class UserLyricsStore(private val dir: File) {
     private fun loadLocked(): MutableMap<String, String> {
         cache?.let { return it }
         val map = if (file.isFile) {
-            runCatching {
+            try {
                 InnerTube.json.decodeFromString(MAP_SERIALIZER, file.readText(Charsets.UTF_8)).toMutableMap()
-            }.getOrElse {
+            } catch (_: SerializationException) {
                 quarantineCorruptFileLocked()
                 mutableMapOf()
+            } catch (e: Throwable) {
+                // A read that failed for now (I/O, out of memory) says nothing about the file: it stays as it is.
+                throw IOException("Couldn't read ${file.name}", e)
             }
         } else mutableMapOf()
         cache = map
@@ -215,7 +218,9 @@ class UserLyricsStore(private val dir: File) {
         }
     }
 
-    fun get(songId: String): String? = synchronized(lock) { loadLocked()[songId]?.takeIf { it.isNotBlank() } }
+    fun get(songId: String): String? = synchronized(lock) {
+        try { loadLocked()[songId]?.takeIf { it.isNotBlank() } } catch (_: IOException) { null }
+    }
 
     fun put(songId: String, lrc: String) = synchronized(lock) {
         val map = loadLocked()
@@ -235,6 +240,7 @@ class UserLyricsStore(private val dir: File) {
         if (map.remove(songId) != null) { persistLocked(map); com.prism.music.sync.SyncSignal.changed() }
     }
 
+    /** Throws [IOException] when the file can't be read now, as [put] and [remove] do: never "there are none". */
     fun all(): Map<String, String> = synchronized(lock) { loadLocked().toMap() }
 
     /** Clears the in-memory cache so the next read loads fresh from disk (e.g. after a restore). */

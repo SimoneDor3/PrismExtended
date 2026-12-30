@@ -1,7 +1,5 @@
 package com.prism.music.ui.screens.settings
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,6 +12,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -30,10 +29,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.prism.music.R
-import com.prism.music.data.local.LocalLossless
 import com.prism.music.data.model.PlaylistItem
 import com.prism.music.data.model.songCount
 import com.prism.music.data.prefs.AppSettings
+import com.prism.music.data.prefs.DownloadQuality
 import com.prism.music.data.prefs.LocalSection
 import com.prism.music.data.prefs.Preload
 import com.prism.music.download.PlaylistDownloads
@@ -63,6 +62,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.first
 
 private val page = SettingsPageId.DOWNLOADS_DATA
 
@@ -123,18 +123,6 @@ internal fun mobileDataToMerged(stored: MobileDataStored): Set<MobileUse> = buil
     if (stored.mixTempoOnCellular) add(MobileUse.MEASURING)
     if (stored.singOnCellular) add(MobileUse.SING)
 }
-
-/** The stored switches for the row's ticked chips. */
-internal fun mobileDataToStored(uses: Set<MobileUse>) = MobileDataStored(
-    noVideoOnData = MobileUse.VIDEOS !in uses,
-    preloadCellular = MobileUse.LOAD_AHEAD in uses,
-    smartDownloadsCellular = MobileUse.SMART_DOWNLOADS in uses,
-    lyricsOnMobileData = MobileUse.LYRICS in uses,
-    canvasOnCellular = MobileUse.ANIMATED_COVERS in uses,
-    canvasWithDownloadsCellular = MobileUse.SAVING_COVERS in uses,
-    mixTempoOnCellular = MobileUse.MEASURING in uses,
-    singOnCellular = MobileUse.SING in uses,
-)
 
 /**
  * The chips the row shows: as before 1.8.4, one only shows while the thing it is about is on (its switch was hidden
@@ -213,9 +201,16 @@ fun DownloadsDataPage(bottomPadding: Dp, find: String? = null, showBack: Boolean
         SmartDownloadWorker.schedule(context, it, cellular = smartCellular)
         if (it) SmartDownloadWorker.runNow(context, cellular = smartCellular) else c.trimSongCache()
     }
-    val setSpace: (Float) -> Unit = {
-        prefs.setOfflineGb(it)
-        c.trimSongCache()
+    // What the song cache holds, for the "used" figures.
+    var cacheBytes by remember { mutableLongStateOf(c.songCacheBytes()) }
+    val setSpace: (Float) -> Unit = { gb ->
+        prefs.setOfflineGb(gb)
+        // The write is queued and the cache's limit reads the stored figure, so trimming waits for it.
+        c.scope.launch {
+            prefs.flow.first { it.offlineGb == gb }
+            c.trimSongCache().join()
+            cacheBytes = c.songCacheBytes()
+        }
         if (smartOn) SmartDownloadWorker.runNow(context, cellular = smartCellular)
     }
     val setCanvasSave: (Boolean) -> Unit = {
@@ -250,6 +245,7 @@ fun DownloadsDataPage(bottomPadding: Dp, find: String? = null, showBack: Boolean
     }
 
     // What differs from how Prism comes, for the rows' dots and for Reset this page (top to bottom, as the page).
+    val downloadQualityChanged = reset.add(tr(R.string.download_quality), s.behavior.downloadQuality, d.behavior.downloadQuality, { it.label }) { prefs.setDownloadQuality(it) }
     val wifiChanged = reset.add(tr(R.string.download_on_wi_fi_only), s.downloadWifiOnly, d.downloadWifiOnly, onOff) { prefs.setDownloadWifiOnly(it) }
     val likesChanged = reset.add(tr(R.string.download_liked_songs_automatically), s.downloadLikes, d.downloadLikes, onOff, setLikes)
     val ownChanged = reset.add(tr(R.string.use_your_own_song_files), s.sound.ownLossyFiles, d.sound.ownLossyFiles, onOff) { prefs.setOwnLossyFiles(it) }
@@ -259,9 +255,18 @@ fun DownloadsDataPage(bottomPadding: Dp, find: String? = null, showBack: Boolean
     val spaceChanged = reset.add(tr(R.string.space_to_use), s.offlineGb, d.offlineGb, ::formatGb, setSpace)
     val canvasSaveChanged = reset.add(tr(R.string.save_with_downloads), s.behavior.canvas.withDownloads, d.behavior.canvas.withDownloads, onOff, setCanvasSave)
     val preloadChanged = reset.add(tr(R.string.load_ahead), s.preload, d.preload, { it.label }) { prefs.setPreload(it) }
+    val offlineModeChanged = reset.add(tr(R.string.offline_mode), s.behavior.offlineMode, d.behavior.offlineMode, onOff) { prefs.setOfflineMode(it) }
     val saverChanged = reset.add(tr(R.string.data_saver), s.dataSaver, d.dataSaver, onOff) { prefs.setDataSaver(it) }
     val usesChanged = reset.add(tr(R.string.dd_use_mobile_data_for), uses, mobileDataToMerged(MobileDataStored.of(d)), ::usesText) { back ->
         MobileUse.entries.forEach { use -> if ((use in back) != (use in uses)) setUse(use, use in back) }
+    }
+
+    // With Canvas off, the group stays while covers are still stored: its rows are where they are removed.
+    val canvasOn = s.behavior.canvas.enabled
+    val coversStored by produceState(false, canvasOn) {
+        value = withContext(Dispatchers.IO) {
+            c.canvasStore.savedBytes + c.clipFiles.savedBytes + c.canvasStore.recentBytes + c.clipFiles.recentBytes > 0
+        }
     }
 
     SettingsPageScaffold(page.title, bottomPadding, showBack = showBack, onSearch = onSearch, find = find, reset = reset.pageReset()) {
@@ -275,6 +280,10 @@ fun DownloadsDataPage(bottomPadding: Dp, find: String? = null, showBack: Boolean
                 value = tr(R.string.saved_while_playing_tile),
                 info = tr(R.string.saved_while_playing_info),
             ) { nav.go(Routes.SAVED) }
+            ChoiceRow(
+                tr(R.string.download_quality), DownloadQuality.entries, s.behavior.downloadQuality, { it.label },
+                info = tr(R.string.download_quality_info), changed = downloadQualityChanged,
+            ) { prefs.setDownloadQuality(it) }
             SwitchRow(tr(R.string.download_on_wi_fi_only), s.downloadWifiOnly, changed = wifiChanged) { prefs.setDownloadWifiOnly(it) }
             SwitchRow(
                 tr(R.string.download_liked_songs_automatically), s.downloadLikes,
@@ -306,7 +315,6 @@ fun DownloadsDataPage(bottomPadding: Dp, find: String? = null, showBack: Boolean
         // Not "Smart Downloads": that is its first row's name (§2.7).
         group(tr(R.string.dd_downloaded_for_you)) {
             SwitchRow(tr(R.string.smart_downloads), s.smartDownloads, info = tr(R.string.one_space_for_music_on_your), changed = smartChanged, onChange = setSmart)
-            var cacheBytes by remember { mutableLongStateOf(c.songCacheBytes()) }
             val picks by c.downloads.smartIds.collectAsState()
             val downloads by c.downloadState.collectAsState()
             val used = picks.sumOf { downloads[it]?.bytes ?: 0L } + cacheBytes
@@ -315,7 +323,7 @@ fun DownloadsDataPage(bottomPadding: Dp, find: String? = null, showBack: Boolean
             fun size(i: Float) = sizes[i.roundToInt().coerceIn(0, sizes.lastIndex)]
             val freeGb = remember { context.filesDir.usableSpace / 1_073_741_824f }
             // How many songs that is, what is used and what the phone has free: figures, behind the ⓘ.
-            val room = smartSongEstimate(s.offlineGb, s.audioQuality).let { n ->
+            val room = smartSongEstimate(s.offlineGb, s.behavior.downloadQuality.effective(s.audioQuality)).let { n ->
                 trp(R.plurals.about_n_songs_used, n.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), "%,d".format(n), usedText)
             }.format(freeGb) + if (s.offlineGb > freeGb) tr(R.string.it_stops_when_storage_runs_low) else ""
             SliderRow(
@@ -331,8 +339,8 @@ fun DownloadsDataPage(bottomPadding: Dp, find: String? = null, showBack: Boolean
                 cacheBytes = c.songCacheBytes()
             }
         }
-        if (s.behavior.canvas.enabled) group(tr(R.string.animated_covers)) {
-            SwitchRow(
+        if (canvasOn || coversStored) group(tr(R.string.animated_covers)) {
+            if (canvasOn) SwitchRow(
                 tr(R.string.save_with_downloads), s.behavior.canvas.withDownloads,
                 info = tr(R.string.a_downloaded_song_s_animated_cover), changed = canvasSaveChanged, onChange = setCanvasSave,
             )
@@ -341,6 +349,7 @@ fun DownloadsDataPage(bottomPadding: Dp, find: String? = null, showBack: Boolean
         // What is loaded ahead, and what may go over mobile data (1.7.6 gathered the "on mobile data" choices here;
         // streaming quality on mobile data is on Sound & quality).
         group(tr(R.string.mobile_data)) {
+            SwitchRow(tr(R.string.offline_mode), s.behavior.offlineMode, info = tr(R.string.offline_mode_info), changed = offlineModeChanged) { prefs.setOfflineMode(it) }
             ChoiceRow(
                 tr(R.string.load_ahead), Preload.entries, s.preload, { it.label },
                 info = (if (s.preload == Preload.START) tr(R.string.now_the_next_song_s_start) else tr(R.string.now_whole_songs_so_they_play)) + "\n" +
@@ -371,14 +380,18 @@ private fun DdOwnSongFiles(changed: Boolean) {
     val synced by c.losslessSync.songs.collectAsState()
     val syncing by c.losslessSync.working.collectAsState()
     val inDownloads = remember(synced) { synced.values.count { it.second.lossy } }
-    val askFiles = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) prefs.setOwnLossyFiles(true) // lossless sync scans when this turns on
-    }
     val on = s.sound.ownLossyFiles
+    val files = rememberFileAccess(on) { granted ->
+        // Lossless sync scans when this turns on; already on (access given back), it is asked to here.
+        if (granted) {
+            if (on) c.scope.launch { c.losslessSync.sync() } else prefs.setOwnLossyFiles(true)
+        }
+    }
+    LaunchedEffect(on, files.allowed) { if (on && files.allowed && found < 0) c.losslessSync.sync() }
     SwitchRow(
         tr(R.string.use_your_own_song_files), on,
         value = when {
-            !on -> null
+            !on || !files.allowed -> null
             found < 0 -> tr(R.string.own_files_looking)
             found == 0 -> tr(R.string.own_files_none)
             syncing -> tr(R.string.own_files_adding, found)
@@ -388,9 +401,11 @@ private fun DdOwnSongFiles(changed: Boolean) {
     ) { want ->
         if (!want) prefs.setOwnLossyFiles(false)
         else if (c.localLossless.hasPermission()) prefs.setOwnLossyFiles(true)
-        else askFiles.launch(LocalLossless.permission)
+        else files.ask()
     }
-    if (on) LinkRow(tr(R.string.scan_your_song_files_again), info = tr(R.string.also_checked_every_few_hours), action = true) { scope.launch { c.losslessSync.sync() } }
+    // Access taken back: the row that asks for it, in the scan row's place.
+    if (on && !files.allowed) LinkRow(tr(R.string.allow_access_to_music_files), action = true) { files.askFromRow() }
+    if (on && files.allowed) LinkRow(tr(R.string.scan_your_song_files_again), info = tr(R.string.also_checked_every_few_hours), action = true) { scope.launch { c.losslessSync.sync() } }
 }
 
 /**
@@ -526,6 +541,7 @@ val downloadsDataIndex: List<SettingEntry> by lazy {
         listOf(
             SettingEntry(page, downloads, tr(R.string.manage_downloads), tr(R.string.offline_delete)),
             SettingEntry(page, downloads, tr(R.string.saved_while_playing), tr(R.string.dd_saved_while_playing_keywords)),
+            SettingEntry(page, downloads, tr(R.string.download_quality), tr(R.string.download_quality_keywords)),
             SettingEntry(page, downloads, tr(R.string.download_on_wi_fi_only), tr(R.string.cellular_mobile_data)),
             SettingEntry(page, downloads, tr(R.string.download_liked_songs_automatically), tr(R.string.offline_likes)),
             SettingEntry(page, downloads, tr(R.string.keep_playlists_downloaded), tr(R.string.keep_playlists_keywords)),
@@ -540,6 +556,7 @@ val downloadsDataIndex: List<SettingEntry> by lazy {
             SettingEntry(page, covers, tr(R.string.save_with_downloads), tr(R.string.canvas_offline), needs = canvas),
             SettingEntry(page, covers, tr(R.string.saved_animated_covers), tr(R.string.canvas_storage), needs = canvas),
             SettingEntry(page, covers, tr(R.string.recently_played_covers), tr(R.string.canvas_storage_cache), needs = canvas),
+            SettingEntry(page, data, tr(R.string.offline_mode), tr(R.string.offline_mode_keywords)),
             SettingEntry(page, data, tr(R.string.load_ahead), tr(R.string.preload_buffer)),
             SettingEntry(page, data, tr(R.string.data_saver), tr(R.string.cellular_low_data)),
             SettingEntry(page, data, tr(R.string.dd_use_mobile_data_for), MobileUse.entries.joinToString(" ") { it.label } + " " + useWords),

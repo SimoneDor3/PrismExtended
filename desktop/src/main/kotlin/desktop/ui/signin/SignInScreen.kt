@@ -276,7 +276,7 @@ internal fun Avatar(account: Account, modifier: Modifier) {
     val colors = PrismDesktopTheme.colors
     val loader = LocalDesktopImageLoader.current
     val image by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, account.avatar, loader) {
-        value = if (account.avatar.isNotBlank() && loader != null) runCatching { loader.load(account.avatar) }.getOrNull() else null
+        value = if (account.avatar.isNotBlank() && loader != null) runCatching { loader.load(account.avatar, maxPx = desktop.ui.components.CoverSizes.step(256), onDisk = false) }.getOrNull() else null
     }
     Box(modifier.clip(CircleShape).background(colors.material.primary), contentAlignment = Alignment.Center) {
         val img = image

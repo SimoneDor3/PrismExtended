@@ -26,20 +26,22 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.prism.music.data.lyrics.Lyrics
+import com.prism.music.ui.components.LocalHiddenByPlayer
 import desktop.ui.lyrics.activeLineIndex
 import kotlinx.coroutines.delay
 
 /**
  * The line being sung, over a moving picture (B29 Canvas's "Lyrics" over a full-window canvas; B28 lyrics over a music
- * video): one line, white with a soft shadow, at the bottom. Synced lyrics only; nothing between lines.
+ * video; [positionNow] with the lyric timing in it, as every caller counts it): one line, white with a soft shadow, at the bottom. Synced lyrics only; nothing between lines.
  */
 @Composable
 fun SungLine(lyrics: Lyrics?, positionNow: () -> Long, modifier: Modifier = Modifier, reduceMotion: Boolean = false) {
     val lines = lyrics?.takeIf { it.synced }?.lines ?: return
     val now by rememberUpdatedState(positionNow)
     var at by remember(lyrics) { mutableIntStateOf(-1) }
-    LaunchedEffect(lyrics) {
-        while (true) { at = activeLineIndex(lines, now()); delay(LINE_CHECK_MS) }
+    val hidden = LocalHiddenByPlayer.current()
+    LaunchedEffect(lyrics, hidden) {
+        while (!hidden) { at = activeLineIndex(lines, now()); delay(LINE_CHECK_MS) }
     }
     val text = lines.getOrNull(at)?.takeIf { !it.isGap }?.text.orEmpty()
     Box(modifier.fillMaxWidth().padding(horizontal = 48.dp, vertical = 28.dp).testTag("sung_line"), contentAlignment = Alignment.BottomCenter) {

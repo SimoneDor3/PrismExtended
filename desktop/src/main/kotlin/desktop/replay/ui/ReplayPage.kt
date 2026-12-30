@@ -29,6 +29,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -39,6 +40,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -107,6 +110,7 @@ object ReplayPageTags {
     const val SHUFFLE = "replay_shuffle"
     const val OTHER_DATES = "replay_other_dates"
     const val SONG = "replay_song"
+    const val MORE_SONGS = "replay_more_songs"
     fun chip(key: String) = "replay_chip_$key"
 }
 
@@ -166,7 +170,8 @@ fun ReplayPage(
     val years by produceState(listOf(Replay.yearNow(replay)), replay) { value = runCatching { replay.years() }.getOrDefault(value) }
     val data by produceState<ReplayData?>(null, replay, period) {
         value = null
-        value = runCatching { loadReplay(replay, period, genresOf) }.getOrNull() ?: ReplayData(0, 0, 0, 0, emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), null)
+        // Not runCatching: a stretch left behind must not write its "nothing" over the one picked since.
+        value = loadOrEmpty(ReplayData(0, 0, 0, 0, emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), null)) { loadReplay(replay, period, genresOf) }
     }
     var story by remember { mutableStateOf<Story?>(null) }
     var storyLoading by remember { mutableStateOf(false) }
@@ -265,7 +270,7 @@ private fun ReplayBody(
     else if (d.months.size > 1) Section(if (settings.replayHours) tr(R.string.hours_by_month) else tr(R.string.minutes_by_month)) {
         MonthBars(d.months, settings.replayHours, colors.material.onSurface, colors.material.primary, Modifier.fillMaxWidth().height(176.dp))
     }
-    if (ReplaySections.showsClock(period, d.plays)) ClockSection(replay, period)
+    if (ReplaySections.showsClock(period, d.plays)) ClockSection(replay, period, onPlaySongs)
     if (ReplaySections.showsCalendar(period, d.activeDays)) CalendarSection(replay, period)
     if (d.artists.isNotEmpty()) Section(tr(R.string.top_artists)) {
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -374,7 +379,7 @@ internal suspend fun loadClock(replay: Replay, period: Period): ClockData {
 }
 
 @Composable
-private fun ClockSection(replay: Replay, period: Period) {
+private fun ClockSection(replay: Replay, period: Period, onPlaySongs: (List<Song>, Int) -> Unit) {
     val colors = PrismDesktopTheme.colors
     val clock by produceState<ClockData?>(null, replay, period) { value = loadOrEmpty(null) { loadClock(replay, period) } }
     val c = clock ?: return
@@ -397,19 +402,20 @@ private fun ClockSection(replay: Replay, period: Period) {
                 Text(tr(R.string.replay_busiest_day, ClockGrid.dayName(it), listenTime(c.dayMs)), style = MaterialTheme.typography.bodyMedium,
                     color = colors.material.onSurfaceVariant, modifier = Modifier.testTag(ReplayTags.CLOCK_BUSIEST_DAY))
             }
-            hour?.let { h -> HourSongs(replay, period, h) }
+            hour?.let { h -> HourSongs(replay, period, h, onPlaySongs) }
         }
     }
 }
 
 @Composable
-private fun HourSongs(replay: Replay, period: Period, hour: Int) {
+private fun HourSongs(replay: Replay, period: Period, hour: Int, onPlaySongs: (List<Song>, Int) -> Unit) {
     val songs by produceState(emptyList<SongPlays>(), period, hour) {
         val (from, to) = range(period, replay.now())
         value = loadOrEmpty(emptyList()) { replay.stats.topSongsInHour(from, to, hour, 6).mergeUploads().take(3) }
     }
     Text(tr(R.string.clock_top_at, ClockGrid.hourLabel(hour, false)), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 10.dp))
-    songs.forEachIndexed { i, s -> TrackRow(i, s.toSong(), onClick = {}, modifier = Modifier.testTag(ReplayTags.CLOCK_SONG)) }
+    val list = songs.map { it.toSong() }
+    list.forEachIndexed { i, s -> TrackRow(i, s, onClick = { onPlaySongs(list, i) }, modifier = Modifier.testTag(ReplayTags.CLOCK_SONG)) }
 }
 
 /** The calendar's days for [period] (the phone's loadCalendar). */
@@ -474,17 +480,23 @@ private fun MilestonesSection(replay: Replay) {
     }
 }
 
+/** Rows of the top songs made at a time, after "Show all". */
+internal const val SONGS_PAGE = 100
+
 @Composable
 private fun TopSongs(replay: Replay, d: ReplayData, period: Period, onPlaySongs: (List<Song>, Int) -> Unit) {
     var all by remember(d) { mutableStateOf<List<SongPlays>?>(null) }
     val scope = rememberCoroutineScope()
     val listed = all ?: d.songs
     val songs = remember(listed) { listed.map { it.toSong() } }
+    // Every song of a year is thousands of rows and covers: made a page at a time, as the page's end comes into view.
+    var made by remember(listed) { mutableIntStateOf(SONGS_PAGE) }
     Section(tr(R.string.top_songs_3)) {
         Column {
-            listed.forEachIndexed { i, s ->
-                TrackRow(i, songs[i], onClick = { onPlaySongs(songs, i) }, modifier = Modifier.testTag(ReplayPageTags.SONG))
+            for (i in 0 until minOf(made, songs.size)) {
+                TrackRow(i, songs[i], onClick = { onPlaySongs(songs, i) }, listSize = songs.size, modifier = Modifier.testTag(ReplayPageTags.SONG))
             }
+            if (made < songs.size) Spacer(Modifier.fillMaxWidth().height(1.dp).testTag(ReplayPageTags.MORE_SONGS).onGloballyPositioned { if (!it.boundsInWindow().isEmpty) made += SONGS_PAGE })
             if (all == null && ReplaySections.hasMoreSongs(d.songs.size, d.songCount)) TextButton(
                 onClick = { scope.launch { val (a, b) = range(period, replay.now()); all = runCatching { replayEverySong(replay.stats, a, b) }.getOrNull() } },
                 modifier = Modifier.testTag(ReplayTags.SHOW_ALL_SONGS),

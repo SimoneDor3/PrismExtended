@@ -72,10 +72,14 @@ object SpotifyWebParse {
      */
     fun playlists(data: JsonObject): SpotifyPage<SpotifyPlaylist> {
         val lib = data.o("me")?.o("libraryV3") ?: throw IllegalArgumentException("no library")
-        val list = lib.arr("items").mapNotNull { item ->
-            val wrap = item.o("item") ?: return@mapNotNull null
-            val d = wrap.o("data") ?: return@mapNotNull null
-            val id = (wrap.str("_uri") ?: d.str("uri"))?.takeIf { it.startsWith("spotify:playlist:") }?.substringAfterLast(':') ?: return@mapNotNull null
+        val raw = lib.arr("items")
+        var unreadable = 0
+        val list = raw.mapNotNull { item ->
+            val wrap = item.o("item")
+            val d = wrap?.o("data")
+            val uri = wrap?.str("_uri") ?: d?.str("uri")
+            if (d == null || uri == null) { unreadable++; return@mapNotNull null }
+            val id = uri.takeIf { it.startsWith("spotify:playlist:") }?.substringAfterLast(':') ?: return@mapNotNull null
             val owner = d.o("ownerV2")?.o("data")
             val ownerId = owner?.str("uri")?.substringAfterLast(':') ?: owner?.str("username").orEmpty()
             SpotifyPlaylist(
@@ -87,7 +91,10 @@ object SpotifyWebParse {
                 description = d.str("description").orEmpty(),
             )
         }
-        return SpotifyPage(list, null, lib.int("totalCount") ?: list.size)
+        val total = lib.int("totalCount") ?: list.size
+        // Songs counted but no entry named: the answer's shape changed.
+        if (raw.isEmpty() && total > 0) unreadable++
+        return SpotifyPage(list, null, total, unreadable)
     }
 
     /** `fetchPlaylist`: a page of one playlist's songs (null where an item isn't a track, so positions still count). */

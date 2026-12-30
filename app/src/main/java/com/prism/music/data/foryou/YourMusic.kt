@@ -118,7 +118,7 @@ class YourMusic(private val c: AppContainer) {
         val now = System.currentTimeMillis()
         val play: (Song) -> Boolean = { ok(it) && !it.isVideo && (!offlineOnly || c.availableOffline(it.id)) }
         val byId = s.events.groupBy { it.songId }
-        val last = byId.mapValues { (_, e) -> e.maxOf { it.timestamp } }
+        val last = s.last
 
         fun counted(from: Long, to: Long) = s.events.asSequence().filter { it.timestamp in from until to }.groupingBy { it.songId }.eachCount()
 
@@ -152,41 +152,26 @@ class YourMusic(private val c: AppContainer) {
      * downloaded, on the phone), best first with a day's shuffle; and, when there's enough, what's ready offline.
      */
     private fun libraryMixes(s: Snapshot, play: (Song) -> Boolean): List<Mix> {
-        val day = LocalDate.now().toString()
-        fun j(id: String) = 0.85 + 0.3 * (((id + day).hashCode().toLong() and 0xffff) / 65535.0)
-        val candidates = s.songs.values.filter(play)
-        val score = candidates.associate { it.id to s.model.score(it) * j(it.id) }
-        // One copy of each song (the best liked), however many uploads of it you've played.
-        val known = candidates.sortedByDescending { score[it.id] ?: 0.0 }.distinctBy { LocalRadio.sameSong(it) }
-        val out = ArrayList<Mix>()
-
-        // Each mix is drawn by weighted chance (the day's own draw), resting what was heard lately, instead of the same top forty.
-        fun draw(songs: List<Song>, salt: String) = Variety.sample(songs, MIX_SIZE, Variety.daySeed(day, salt), sharpness = 1.5) { (score[it.id] ?: 0.0) * rest(s, it.id) }
-        val byGenre = known.groupBy { s.genres[it.id] }.filterKeys { it != null }
-        byGenre.entries.sortedByDescending { (_, songs) -> songs.sumOf { score[it.id] ?: 0.0 } }.take(3).forEach { (genre, songs) ->
-            if (songs.size < MIN_MIX) return@forEach
-            val list = spread(draw(songs, genre!!))
-            out += Mix("lib:genre:$genre", tr(R.string.your_mix, com.prism.music.data.meta.Genres.word(genre)), MadeForYou.namesLine(artists(list)), artists(list).take(4), color(genre), s.at, list)
+        val choices = c.settings.current.behavior
+        val listener = LibraryMixes.Listener(
+            day = LocalDate.now().toString(),
+            songs = s.songs.values.filter(play),
+            liking = { s.model.score(it) },
+            rest = { rest(s, it) },
+            resting = { Variety.resting(s.lately[it] ?: 0, s.last[it]?.let { t -> (System.currentTimeMillis() - t) / 3_600_000.0 }, c.recFeedback.servedDaysAgo(it)) },
+            genreOf = { s.genres[it] },
+            artistPlays = s.events.groupingBy { s.songs[it.songId]?.primaryArtist.orEmpty() }.eachCount().filterKeys { it.isNotBlank() },
+            coListen = s.coListen,
+            offline = { c.availableOffline(it) },
+        )
+        return LibraryMixes.make(listener, MadeForYou.genreMixes(choices.genreMixes), choices.longMixes).map { d ->
+            val list = d.songs
+            when {
+                d.id.startsWith("lib:genre:") -> Mix(d.id, tr(R.string.your_mix, com.prism.music.data.meta.Genres.word(d.key)), MadeForYou.namesLine(artists(list)), artists(list).take(4), color(d.key), s.at, list)
+                d.id.startsWith("lib:artist:") -> Mix(d.id, tr(R.string.mix_4, d.key), tr(R.string.with_2, MadeForYou.namesLine(artists(list).filterNot { it.equals(d.key, true) }.ifEmpty { listOf(d.key) })), listOf(d.key), color(d.key), s.at, list)
+                else -> Mix(d.id, tr(R.string.ready_offline), tr(R.string.a_mix_of_songs_already_on), artists(d.from).take(4), 0xFF37474F.toInt(), s.at, list)
+            }
         }
-
-        val artistPlays = s.events.groupingBy { s.songs[it.songId]?.primaryArtist.orEmpty() }.eachCount().filterKeys { it.isNotBlank() }
-        artistPlays.entries.sortedByDescending { it.value }.take(3).forEach { (artist, _) ->
-            val theirs = draw(known.filter { it.primaryArtist.equals(artist, ignoreCase = true) }, "artist:$artist")
-            if (theirs.size < 3) return@forEach
-            // Their songs you know, with the ones you play around them.
-            val around = LocalRadio.pick(
-                theirs.take(3), LocalRadio.Pool(known, s.coListen, { s.model.score(it) }, { s.genres[it] }),
-                theirs.map { it.id }.toSet(), 20,
-            ).filter { it.related }.map { it.song }
-            val list = MadeForYou.interleave(theirs.take(20), around, MIX_SIZE) { it.primaryArtist.lowercase() }
-            if (list.size < MIN_MIX) return@forEach
-            out += Mix("lib:artist:$artist", tr(R.string.mix_4, artist), tr(R.string.with_2, MadeForYou.namesLine(artists(list).filterNot { it.equals(artist, true) }.ifEmpty { listOf(artist) })), listOf(artist), color(artist), s.at, list)
-        }
-
-        // What plays with no connection at all: downloads, songs kept whole in the cache, files on the phone.
-        val ready = known.filter { c.availableOffline(it.id) }.sortedByDescending { score[it.id] ?: 0.0 }
-        if (ready.size >= MIN_MIX) out += Mix(OFFLINE_MIX, tr(R.string.ready_offline), tr(R.string.a_mix_of_songs_already_on), artists(ready).take(4), 0xFF37474F.toInt(), s.at, spread(draw(ready, OFFLINE_MIX)))
-        return out
     }
 
     /**
@@ -221,7 +206,7 @@ class YourMusic(private val c: AppContainer) {
         fun j(id: String) = 0.85 + 0.3 * (((id + day + draw).hashCode().toLong() and 0xffff) / 65535.0)
         fun seed(salt: String) = drawSeed(day, salt, draw)
 
-        val last = s.events.groupBy { it.songId }.mapValues { (_, e) -> e.maxOf { it.timestamp } }
+        val last = s.last
         val favourites = s.songs.values
             .filter { fresh(it) && (last[it.id] ?: 0) < now - 3 * DAY && affinity(it) > 0.15 && (it.durationSec == 0 || it.durationSec >= 60) }
             .distinctBy { LocalRadio.sameSong(it) }
@@ -259,9 +244,6 @@ class YourMusic(private val c: AppContainer) {
     }
 
     private fun artists(list: List<Song>) = list.map { it.primaryArtist }.filter { it.isNotBlank() }.distinct()
-
-    /** The same artist not twice running where it can be helped. */
-    private fun spread(list: List<Song>) = MadeForYou.interleave(list, emptyList(), list.size) { it.primaryArtist.lowercase() }
 
     private fun color(key: String) = COLORS[((key.hashCode() % COLORS.size) + COLORS.size) % COLORS.size]
 
@@ -310,8 +292,6 @@ class YourMusic(private val c: AppContainer) {
         private const val MIN_LIST = 4
         /** Plays in 90 days before Quick picks are made around the listener's artists. */
         private const val MIN_PICK_HISTORY = 15
-        private const val MIN_MIX = 8
-        private const val MIX_SIZE = 40
         private val COLORS = listOf(0xFF2E7D6B, 0xFF6A4C93, 0xFFB5523B, 0xFF1F6FB2, 0xFF8C6D1F, 0xFF9C3D6B).map { it.toInt() }
     }
 }

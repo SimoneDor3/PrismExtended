@@ -23,12 +23,15 @@ object PhoneParts {
         ).forEach { put(it, BackupPart.DOWNLOADS) }
         put("lyrics_level", null)
         put("stream_ways", null)
+        // The look shared with the phone's other Prism apps.
+        put("family_look", null)
         put("lastfm", BackupPart.ACCOUNTS)
         put("spotify", BackupPart.ACCOUNTS)
         put("spotify_auth", null)
         listOf("discord", "connect_remote", "connect_handoff").forEach { put(it, null) }
         // 1.9.0: the phone's sync computers' last addresses on its home network.
         put("sync_link_addresses", null)
+        listOf("like_waiting", "sync_received_likes").forEach { put(it, null) }
         put("cache_formats", null)
         put("session_heard", null)
         listOf("premium_quality", "uploads", "widget_state", "home_shelf_ids", "crashlog", "updates", "playback_service").forEach { put(it, null) }
@@ -40,14 +43,14 @@ object PhoneParts {
     /** The folders (and files) right under the phone's `files/` by part. */
     val FILES: Map<String, BackupPart?> = buildMap {
         listOf("library", "blends", "covers", "offline", "artwork").forEach { put(it, BackupPart.LIBRARY) }
-        listOf("rewind", "waves", "queue.json", "imports", "user_lyrics").forEach { put(it, BackupPart.HISTORY) }
+        listOf("rewind", "waves", "queue.json", "queue-place.json", "imports", "user_lyrics").forEach { put(it, BackupPart.HISTORY) }
         put("account", BackupPart.ACCOUNTS)
         put("spotify", BackupPart.ACCOUNTS)
         listOf("downloads", "canvas_saved").forEach { put(it, BackupPart.DOWNLOADS) }
         listOf("restore_pending", "models", "stems", "restore_downloads.json", "restore_settings.json").forEach { put(it, null) }
         put("translations", null)
         put("datastore", null)
-        listOf("diagnostics", "crashes", "canvas_clips", "canvas_index.json").forEach { put(it, null) }
+        listOf("diagnostics", "crashes", "canvas_clips", "canvas_index.json", "spotify_canvas.json").forEach { put(it, null) }
         put("plays_as", null)
         // Sync's own data: never in a backup (the desktop's is <data>\sync, not in DesktopParts either).
         put("sync", null)

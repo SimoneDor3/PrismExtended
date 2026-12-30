@@ -75,6 +75,8 @@ const val FULL_WINDOW_CONTROLS_MS = 3_000L
 @Composable
 fun FullWindowView(
     state: PlayerState,
+    /** The song moves here: playing, and the window can be seen (the lyrics ask for no frames otherwise). */
+    runs: Boolean,
     lyrics: PlayerLyrics,
     lyricsLoader: LyricsLoader,
     onPrevious: () -> Unit,
@@ -91,7 +93,8 @@ fun FullWindowView(
     val ground = s.immersiveBackground
     val coverShown = ground == LyricsBackground.PLAYER || ground == LyricsBackground.CANVAS
     val artPick = s.immersiveArt
-    val blurred = rememberFullArtworkBlur(art.takeIf { coverShown && artPick != ImmersiveArt.FILL || ground == LyricsBackground.BLUR })
+    val fullScreen = artPick == ImmersiveArt.FILL || artPick == ImmersiveArt.STRETCH
+    val blurred = rememberFullArtworkBlur(art.takeIf { coverShown && !fullScreen || ground == LyricsBackground.BLUR })
     var moves by remember { mutableIntStateOf(0) }
     var shown by remember { mutableStateOf(true) }
     LaunchedEffect(moves, s.immersiveControls) {
@@ -102,14 +105,13 @@ fun FullWindowView(
         modifier.fillMaxSize().background(Color.Black).testTag("full_window_view")
             .onPointerEvent(PointerEventType.Move) { moves++ },
     ) {
-        if (!coverShown) LyricsBackdrop(ground, s, art, blurred, null, false, state.playing, Modifier.fillMaxSize().testTag("full_window_ground_${ground.name.lowercase()}"))
-        if (coverShown && artPick != ImmersiveArt.FILL) FullArtworkBlurBackdrop(blurred, Modifier.fillMaxSize(), scrim = 0.8f)
+        if (!coverShown) LyricsBackdrop(ground, s, art, blurred, null, false, runs, Modifier.fillMaxSize().testTag("full_window_ground_${ground.name.lowercase()}"))
+        if (coverShown && !fullScreen) FullArtworkBlurBackdrop(blurred, Modifier.fillMaxSize(), scrim = 0.8f)
         if (coverShown) BoxWithConstraints(Modifier.fillMaxSize().then(cover)) {
-            val fill = artPick == ImmersiveArt.FILL
             val side = lerp(minOf(maxWidth, maxHeight), maxOf(maxWidth, maxHeight), artPick.zoom)
-            val fade = if (fill) 0f else 0.3f
+            val fade = if (fullScreen) 0f else 0.3f
             Box(
-                (if (fill) Modifier.fillMaxSize() else Modifier.align(Alignment.TopCenter).requiredSize(side))
+                (if (fullScreen) Modifier.fillMaxSize() else Modifier.align(Alignment.TopCenter).requiredSize(side))
                     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                     .drawWithContent {
                         drawContent()
@@ -120,7 +122,10 @@ fun FullWindowView(
                     }
                     .testTag("full_window_cover_${artPick.name.lowercase()}"),
             ) {
-                CoverArt(art, song?.id ?: "prism-full", RectangleShape, Modifier.fillMaxSize())
+                CoverArt(
+                    art, song?.id ?: "prism-full", RectangleShape, Modifier.fillMaxSize(),
+                    contentScale = if (artPick == ImmersiveArt.STRETCH) androidx.compose.ui.layout.ContentScale.FillBounds else androidx.compose.ui.layout.ContentScale.Crop,
+                )
             }
         }
         val place = s.immersiveLyrics
@@ -135,7 +140,7 @@ fun FullWindowView(
 
         when (place) {
             ImmersiveLyrics.FULL -> FullPlayerLyricsPane(
-                song, state.playing, lyricsLoader, Modifier.fillMaxSize().padding(horizontal = 80.dp, vertical = 48.dp).testTag("full_window_lyrics_full"), loaded = lyrics,
+                song, runs, lyricsLoader, Modifier.fillMaxSize().padding(horizontal = 80.dp, vertical = 48.dp).testTag("full_window_lyrics_full"), loaded = lyrics,
             )
             else -> {
                 val align = when (place) { ImmersiveLyrics.HIGH -> Alignment.TopCenter; ImmersiveLyrics.MIDDLE -> Alignment.Center; else -> Alignment.BottomCenter }
@@ -157,7 +162,7 @@ fun FullWindowView(
                         val centered = s.copy(lyrics = s.lyrics.copy(stripAlign = com.prism.music.data.prefs.LyricsAlign.CENTER))
                         MaterialTheme(typography = t.copy(titleMedium = t.headlineMedium)) {
                             androidx.compose.runtime.CompositionLocalProvider(LocalAppSettings provides centered) {
-                                CurrentLyricStrip(ls, state.playing, onClick = {})
+                                CurrentLyricStrip(ls, runs, onClick = {})
                             }
                         }
                     }

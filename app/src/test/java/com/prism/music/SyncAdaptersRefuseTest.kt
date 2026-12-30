@@ -125,6 +125,21 @@ class SyncAdaptersRefuseTest {
         assertEquals(listOf("folder:x"), lib.folders.value.map { it.id })
     }
 
+    /** The members are kept between scans: a playlist changed since is read again, in its new order and with its new songs. */
+    @Test
+    fun aChangedPlaylistIsReadAgain() {
+        val lib = PrismLibrary(File(dir, "library"))
+        val id = lib.create("Made-up list", listOf(song("aaaaaaaaaaa"), song("bbbbbbbbbbb")))
+        val other = lib.create("Another", listOf(song("ddddddddddd")))
+        val songs = LibraryKinds.PlaylistSongs(lib)
+        fun ids(of: String) = songs.lists()!![of]?.map { it.id }
+        assertEquals(listOf("aaaaaaaaaaa", "bbbbbbbbbbb"), ids(id))
+        songs.applyIncoming(mapOf(id to listOf("bbbbbbbbbbb", "ccccccccccc", "aaaaaaaaaaa").map { Member(it, songJson(it)) }))
+        assertEquals(listOf("bbbbbbbbbbb", "ccccccccccc", "aaaaaaaaaaa"), ids(id))
+        assertEquals(listOf("ddddddddddd"), ids(other))
+        assertEquals(songJson("ccccccccccc"), songs.lists()!![id]!![1].value)
+    }
+
     // ---------------------------------------------------------------- Prefs files, lyrics, Looks, settings, the database
 
     @Test

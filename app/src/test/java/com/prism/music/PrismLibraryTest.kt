@@ -181,4 +181,64 @@ class PrismLibraryTest {
         }
         dir.deleteRecursively()
     }
+
+    /**
+     * 1.9.1: a prism.json that doesn't read is kept beside the new one, and the library stays "not read" after a restart:
+     * sync and the YouTube copies would take what's missing for deleted.
+     */
+    @Test
+    fun aDamagedFileIsKeptAndSyncStaysAway() {
+        val dir = Files.createTempDirectory("prismlib").toFile()
+        val file = java.io.File(dir, "prism.json")
+        file.writeText("""{"lists":[{"id":"prism:1","title":"Road""")
+        val lib = PrismLibrary(dir)
+        assertFalse(lib.readable)
+        lib.create("After", listOf(song("a")))
+        val kept = java.io.File(dir, PrismLibrary.DAMAGED)
+        assertEquals("""{"lists":[{"id":"prism:1","title":"Road""", kept.readText())
+        // The next start: what was made since is there, and it still isn't the whole library.
+        val again = PrismLibrary(dir)
+        assertEquals(listOf("After"), again.lists.value.map { it.title })
+        assertFalse(again.readable)
+        assertFalse(com.prism.music.data.PrismLists(again).loaded())
+        again.create("Later")
+        assertTrue("the damaged one isn't written over", kept.readText().endsWith("Road"))
+        assertEquals(2, PrismLibrary(dir).lists.value.size)
+        dir.deleteRecursively()
+    }
+
+    /** 1.9.1: a deleted playlist leaves its folder, which went on counting it. */
+    @Test
+    fun aDeletedPlaylistLeavesItsFolder() {
+        val dir = Files.createTempDirectory("prismlib").toFile()
+        val lib = PrismLibrary(dir)
+        val a = lib.create("A")
+        val b = lib.create("B")
+        lib.createFolder("Weekend", a)
+        val folder = lib.folders.value.single().id
+        lib.moveToFolder(b, folder)
+        lib.moveToFolder("PL1", folder)
+        lib.delete(a)
+        assertEquals(setOf(b, "PL1"), lib.folders.value.single().playlists.toSet())
+        // Deleted on another device.
+        lib.syncLists(mapOf(b to null))
+        assertEquals(listOf("PL1"), PrismLibrary(dir).folders.value.single().playlists)
+        // A YouTube one, by its browse id.
+        lib.leaveFolder("VLPL1")
+        assertEquals(emptyList<String>(), PrismLibrary(dir).folders.value.single().playlists)
+        dir.deleteRecursively()
+    }
+
+    /** 1.9.1: many albums in one write come out as they did one by one. */
+    @Test
+    fun manyAlbumsAreSavedInOneGo() {
+        val one = Files.createTempDirectory("prismlib").toFile()
+        val many = Files.createTempDirectory("prismlib").toFile()
+        val albums = listOf("1", "2", "3").map { SavedAlbum("MPREb_$it", "Album $it", "", null, null, 5L) }
+        val first = SavedAlbum("MPREb_0", "First", "", null, null, 1L)
+        PrismLibrary(one).apply { saveAlbum(first); albums.forEach { a -> saveAlbum(a) } }
+        PrismLibrary(many).apply { saveAlbum(first); saveAlbums(albums); saveAlbums(emptyList()) }
+        assertEquals(PrismLibrary(one).albums.value, PrismLibrary(many).albums.value)
+        one.deleteRecursively(); many.deleteRecursively()
+    }
 }

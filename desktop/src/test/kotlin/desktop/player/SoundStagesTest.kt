@@ -252,7 +252,7 @@ class SoundStagesTest {
 
     @Test fun measuredSongsAreKept() {
         val f = File.createTempFile("loudness", ".properties").apply { delete(); deleteOnExit() }
-        LoudnessStore(f).apply { putMeasured("abc", Measured(-9.5f, -0.4f)); putYouTube("xyz", 2.5f); putMeasured("n", Measured(-20f, null)) }
+        LoudnessStore(f).apply { putMeasured("abc", Measured(-9.5f, -0.4f)); putYouTube("xyz", 2.5f); putMeasured("n", Measured(-20f, null)); flush() }
         val again = LoudnessStore(f)
         assertEquals(Measured(-9.5f, -0.4f), again.measured("abc"))
         assertEquals(Measured(-20f, null), again.measured("n"))

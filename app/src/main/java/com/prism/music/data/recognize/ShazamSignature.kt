@@ -84,6 +84,10 @@ class ShazamSignature private constructor(
         private const val WINDOW = 2048
         private const val HOP = 128
         private const val BINS = 1025
+        // Read for every bin of every frame: made once.
+        private val FORMER_FRAMES = intArrayOf(1, 3, 6)
+        private val NEAR_BINS = intArrayOf(-10, -7, -4, -3, 1, 2, 5, 8)
+        private val OTHER_FRAMES = intArrayOf(-53, -45, 165, 172, 179, 186, 193, 200, 214, 221, 228, 235, 242, 249)
 
         private fun sampleRateId(hz: Int) = when (hz) { 8000 -> 1; 11025 -> 2; 16000 -> 3; 32000 -> 4; 44100 -> 5; 48000 -> 6; else -> error("unsupported rate $hz") }
 
@@ -170,7 +174,7 @@ class ShazamSignature private constructor(
             System.arraycopy(real, 0, s, 0, BINS)
             for (p in 0..1022) s[p] = max(max(s[p], s[p + 1]), s[p + 2])
             val copy = s.copyOf()
-            for (p in 0 until BINS) for (former in intArrayOf(1, 3, 6)) {
+            for (p in 0 until BINS) for (former in FORMER_FRAMES) {
                 val f = spread[(spreadPos - former) and 255]
                 f[p] = max(f[p], copy[p])
             }
@@ -184,10 +188,10 @@ class ShazamSignature private constructor(
                 val v = m46[bin]
                 if (v < 1f / 64 || v < m49[bin - 1]) continue
                 var maxNeighbor = 0f
-                for (o in intArrayOf(-10, -7, -4, -3, 1, 2, 5, 8)) maxNeighbor = max(maxNeighbor, m49[bin + o])
+                for (o in NEAR_BINS) maxNeighbor = max(maxNeighbor, m49[bin + o])
                 if (v <= maxNeighbor) continue
                 var maxOther = maxNeighbor
-                for (o in intArrayOf(-53, -45, 165, 172, 179, 186, 193, 200, 214, 221, 228, 235, 242, 249)) {
+                for (o in OTHER_FRAMES) {
                     maxOther = max(maxOther, spread[(spreadPos + o) and 255][bin - 1])
                 }
                 if (v <= maxOther) continue

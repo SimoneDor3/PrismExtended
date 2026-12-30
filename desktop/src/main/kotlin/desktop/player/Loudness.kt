@@ -3,6 +3,9 @@ package desktop.player
 import java.io.File
 import java.util.Properties
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.log10
@@ -152,16 +155,30 @@ class LoudnessStore(private val file: File?) {
     fun putMeasured(id: String, m: Measured) { measured[id] = m; save() }
     fun putYouTube(id: String, db: Float) { youtube[id] = db; save() }
 
-    @Synchronized private fun save() {
+    /** A change waits to be written. */
+    private val waiting = AtomicBoolean(false)
+
+    /** Written a moment later, off the caller's thread (a song's opening), several changes at once. */
+    private fun save() {
+        if (file == null || !waiting.compareAndSet(false, true)) return
+        writer.schedule({ flush() }, 3, TimeUnit.SECONDS)
+    }
+
+    /** Writes what is waiting to be written now (the player closing). */
+    @Synchronized fun flush() {
         val f = file ?: return
+        if (!waiting.getAndSet(false)) return
         runCatching {
             val p = Properties()
             measured.forEach { (k, v) -> p.setProperty("m.$k", "${v.lufs},${v.peakDb ?: ""}") }
             youtube.forEach { (k, v) -> p.setProperty("y.$k", v.toString()) }
-            f.absoluteFile.parentFile?.mkdirs()
-            val tmp = File(f.absoluteFile.parentFile, f.name + ".tmp")
-            tmp.outputStream().use { p.store(it, "Prism: songs' loudness for volume leveling") }
-            if (!tmp.renameTo(f)) { f.delete(); tmp.renameTo(f) }
+            val out = java.io.ByteArrayOutputStream()
+            p.store(out, "Prism: songs' loudness for volume leveling")
+            desktop.data.writeWhole(f.absoluteFile, out.toString(Charsets.ISO_8859_1))
         }
+    }
+
+    private companion object {
+        val writer = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "prism-loudness").apply { isDaemon = true } }
     }
 }
