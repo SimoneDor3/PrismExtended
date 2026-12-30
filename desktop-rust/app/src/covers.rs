@@ -16,6 +16,8 @@ use std::time::{Duration, Instant};
 
 /// The big cover's side in pixels: 360 px at 200 %.
 pub const LARGE: u32 = 720;
+/// A card's: 150 px at 200 %.
+pub const MEDIUM: u32 = 300;
 /// A row's and the mini player's: 50 px, at up to 200 %.
 pub const SMALL: u32 = 100;
 /// The cover its colours are taken from (`decodeSmall`), and the copies Android makes of it.

@@ -72,6 +72,9 @@ fn main() {
                 if let Some(said) = s.player.said.take() {
                     tx.announce(said, rune::LiveRegion::Polite);
                 }
+                if let Some(said) = s.search.said.take() {
+                    tx.announce(said, rune::LiveRegion::Polite);
+                }
                 if std::mem::take(&mut s.player.recoloured) {
                     // One cover's colours fade into the next one's, though no press caused it.
                     tx.animated();
@@ -89,7 +92,7 @@ fn start_player(services: &Services) {
     if let Err(e) = services.start_player() {
         eprintln!("Prism: the player could not start: {e}");
     }
-    // A song to try the player with, until Search can start one: `cargo run -p prism-desktop -- --play <video id>`.
+    // A song to try the player with, where YouTube turns a search away: `cargo run -p prism-desktop -- --play <video id>`.
     #[cfg(debug_assertions)]
     if let [_, flag, id] = &std::env::args().collect::<Vec<_>>()[..]
         && flag == "--play"

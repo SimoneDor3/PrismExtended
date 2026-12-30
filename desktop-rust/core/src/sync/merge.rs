@@ -35,7 +35,7 @@ const MAX_PLAYS: usize = 200_000;
 const MAX_ID: usize = 80;
 const MAX_PLAYLIST_ID: usize = 120;
 
-const UNKNOWN_ARTIST: &str = "Unknown artist";
+pub(crate) const UNKNOWN_ARTIST: &str = "Unknown artist";
 const LOCAL_PREFIX: &str = "local:";
 const PRISM_PREFIX: &str = "prism:";
 const IMAGE_HOSTS: &[&str] = &[".googleusercontent.com", ".ggpht.com", ".ytimg.com"];
@@ -271,11 +271,11 @@ pub fn clean_lib_song(s: &LibSong) -> Option<SongRow> {
 }
 
 #[derive(Deserialize, Serialize)]
-struct Favorite {
-    id: String,
-    name: String,
+pub(crate) struct Favorite {
+    pub id: String,
+    pub name: String,
     #[serde(default)]
-    thumbnail: Option<String>,
+    pub thumbnail: Option<String>,
     #[serde(default)]
     at: i64,
 }
@@ -294,6 +294,21 @@ fn str_list<T: for<'de> Deserialize<'de>>(v: Option<&str>) -> Option<Vec<T>> {
         Typed::Str(t) => serde_json::from_str(&t).ok(),
         _ => None,
     }
+}
+
+/// The starred artists, the one starred last first (`ArtistPrefs.favorites`).
+pub(crate) fn favorites(db: &Db) -> Result<Vec<Favorite>, DbError> {
+    let kept = pref(db, "artist_prefs", "favorites")?;
+    Ok(str_list(kept.as_deref()).unwrap_or_default())
+}
+
+/// A live preference's stored value.
+pub(crate) fn pref(db: &Db, store: &str, key: &str) -> Result<Option<String>, DbError> {
+    Ok(db
+        .conn()
+        .prepare_cached("SELECT value FROM prefs WHERE store = ?1 AND key = ?2 AND deleted = 0")?
+        .query_row([store, key], |r| r.get(0))
+        .optional()?)
 }
 
 /// Kotlin's `equals(ignoreCase = true)`.
@@ -602,8 +617,8 @@ pub fn merge(db: &mut Db, content: &BringContent, now_ms: i64) -> Result<BringMe
     Ok(m)
 }
 
-fn put_pref(
-    tx: &Transaction,
+pub(crate) fn put_pref(
+    tx: &rusqlite::Connection,
     store: &str,
     key: &str,
     value: &str,

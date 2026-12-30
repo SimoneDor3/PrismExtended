@@ -1,0 +1,757 @@
+{
+    "songs": [
+        {
+            "id": "duet",
+            "artist_name": "Queen, David Bowie",
+            "artist_id": "UCqueen",
+            "primary_artist": "Queen",
+            "artists_json": null,
+            "liked_at": 5
+        },
+        {
+            "id": "queen2",
+            "artist_name": "Queen",
+            "artist_id": "UCqueen",
+            "primary_artist": "Queen",
+            "artists_json": null,
+            "liked_at": 0
+        },
+        {
+            "id": "queen3",
+            "artist_name": "Queen",
+            "artist_id": "UCother",
+            "primary_artist": "Queen",
+            "artists_json": null,
+            "liked_at": 0
+        },
+        {
+            "id": "comma",
+            "artist_name": "Tyler, The Creator, Kali Uchis",
+            "artist_id": "UCtyler",
+            "primary_artist": "Tyler, The Creator",
+            "artists_json": "[{\"name\":\"Tyler, The Creator\",\"id\":\"UCtyler\"},{\"name\":\"Kali Uchis\",\"id\":\"UCkali\"}]",
+            "liked_at": 9
+        },
+        {
+            "id": "accent",
+            "artist_name": "Beyoncé",
+            "artist_id": "UCbey",
+            "primary_artist": "Beyoncé",
+            "artists_json": null,
+            "liked_at": 0
+        },
+        {
+            "id": "plain",
+            "artist_name": "Beyonce",
+            "artist_id": null,
+            "primary_artist": "Beyonce",
+            "artists_json": null,
+            "liked_at": 3
+        },
+        {
+            "id": "nameless",
+            "artist_name": "Unknown artist",
+            "artist_id": null,
+            "primary_artist": "",
+            "artists_json": null,
+            "liked_at": 0
+        },
+        {
+            "id": "old",
+            "artist_name": "Gone",
+            "artist_id": "UCgone",
+            "primary_artist": "Gone",
+            "artists_json": null,
+            "liked_at": 0
+        },
+        {
+            "id": "skipped",
+            "artist_name": "Left Out",
+            "artist_id": "UCleft",
+            "primary_artist": "Left Out",
+            "artists_json": null,
+            "liked_at": 0
+        },
+        {
+            "id": "loved",
+            "artist_name": "Often",
+            "artist_id": "UCoften",
+            "primary_artist": "Often",
+            "artists_json": null,
+            "liked_at": 7
+        },
+        {
+            "id": "likedOnly",
+            "artist_name": "Only Liked, Guest",
+            "artist_id": "UConly",
+            "primary_artist": "Only Liked",
+            "artists_json": null,
+            "liked_at": 1
+        }
+    ],
+    "plays": [
+        {
+            "song": "duet",
+            "days": 1,
+            "ms": 60000,
+            "excluded": false
+        },
+        {
+            "song": "duet",
+            "days": 2,
+            "ms": 60000,
+            "excluded": false
+        },
+        {
+            "song": "duet",
+            "days": 3,
+            "ms": 60000,
+            "excluded": false
+        },
+        {
+            "song": "queen2",
+            "days": 4,
+            "ms": 200000,
+            "excluded": false
+        },
+        {
+            "song": "queen2",
+            "days": 5,
+            "ms": 200000,
+            "excluded": false
+        },
+        {
+            "song": "queen3",
+            "days": 7,
+            "ms": 1000,
+            "excluded": false
+        },
+        {
+            "song": "queen3",
+            "days": 8,
+            "ms": 1000,
+            "excluded": false
+        },
+        {
+            "song": "queen3",
+            "days": 9,
+            "ms": 1000,
+            "excluded": false
+        },
+        {
+            "song": "queen3",
+            "days": 10,
+            "ms": 1000,
+            "excluded": false
+        },
+        {
+            "song": "comma",
+            "days": 0,
+            "ms": 150000,
+            "excluded": false
+        },
+        {
+            "song": "comma",
+            "days": 20,
+            "ms": 150000,
+            "excluded": false
+        },
+        {
+            "song": "comma",
+            "days": 40,
+            "ms": 150000,
+            "excluded": false
+        },
+        {
+            "song": "comma",
+            "days": 60,
+            "ms": 150000,
+            "excluded": false
+        },
+        {
+            "song": "comma",
+            "days": 80,
+            "ms": 150000,
+            "excluded": false
+        },
+        {
+            "song": "comma",
+            "days": 100,
+            "ms": 150000,
+            "excluded": false
+        },
+        {
+            "song": "accent",
+            "days": 1,
+            "ms": 90000,
+            "excluded": false
+        },
+        {
+            "song": "accent",
+            "days": 4,
+            "ms": 90000,
+            "excluded": false
+        },
+        {
+            "song": "accent",
+            "days": 7,
+            "ms": 90000,
+            "excluded": false
+        },
+        {
+            "song": "accent",
+            "days": 10,
+            "ms": 90000,
+            "excluded": false
+        },
+        {
+            "song": "accent",
+            "days": 13,
+            "ms": 90000,
+            "excluded": false
+        },
+        {
+            "song": "accent",
+            "days": 16,
+            "ms": 90000,
+            "excluded": false
+        },
+        {
+            "song": "accent",
+            "days": 19,
+            "ms": 90000,
+            "excluded": false
+        },
+        {
+            "song": "accent",
+            "days": 22,
+            "ms": 90000,
+            "excluded": false
+        },
+        {
+            "song": "accent",
+            "days": 25,
+            "ms": 90000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 1,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 2,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 3,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 4,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 5,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 6,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 7,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 8,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 9,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 10,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 11,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 12,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 13,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 14,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 15,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 16,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 17,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 18,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 19,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 20,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 21,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 22,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 23,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 24,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 25,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 26,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 27,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 28,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 29,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 30,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 31,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 32,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 33,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 34,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 35,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 36,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 37,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 38,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 39,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 40,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 41,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 42,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 43,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 44,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 45,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 46,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 47,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 48,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 49,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 50,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 51,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 52,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 53,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 54,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 55,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 56,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 57,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 58,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 59,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 60,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 61,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 62,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 63,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 64,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 65,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 66,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 67,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 68,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 69,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "loved",
+            "days": 70,
+            "ms": 180000,
+            "excluded": false
+        },
+        {
+            "song": "plain",
+            "days": 11,
+            "ms": 5000,
+            "excluded": false
+        },
+        {
+            "song": "nameless",
+            "days": 12,
+            "ms": 5000,
+            "excluded": false
+        },
+        {
+            "song": "old",
+            "days": 366,
+            "ms": 200000,
+            "excluded": false
+        },
+        {
+            "song": "skipped",
+            "days": 13,
+            "ms": 200000,
+            "excluded": true
+        }
+    ],
+    "starred": [
+        {
+            "id": "UCzaz",
+            "name": "Zaz"
+        },
+        {
+            "id": "UCstar",
+            "name": "Queen"
+        }
+    ],
+    "expected": {
+        "artists": {
+            "beyonce": {
+                "name": "Beyoncé",
+                "id": "UCbey",
+                "familiarity": 0.7800602948513347
+            },
+            "david bowie": {
+                "name": "David Bowie",
+                "id": null,
+                "familiarity": 0.6336227192766274
+            },
+            "guest": {
+                "name": "Guest",
+                "id": null,
+                "familiarity": 0.5714916930466707
+            },
+            "kali uchis": {
+                "name": "Kali Uchis",
+                "id": null,
+                "familiarity": 0.674547380034721
+            },
+            "often": {
+                "name": "Often",
+                "id": "UCoften",
+                "familiarity": 1.0
+            },
+            "only liked": {
+                "name": "Only Liked",
+                "id": "UConly",
+                "familiarity": 0.6336227192766274
+            },
+            "queen": {
+                "name": "Queen",
+                "id": "UCstar",
+                "familiarity": 1.0
+            },
+            "tyler the creator": {
+                "name": "Tyler, The Creator",
+                "id": "UCtyler",
+                "familiarity": 0.7672454385532548
+            },
+            "unknown artist": {
+                "name": "Unknown artist",
+                "id": null,
+                "familiarity": 0.5409246607580936
+            },
+            "zaz": {
+                "name": "Zaz",
+                "id": "UCzaz",
+                "familiarity": 1.0
+            }
+        },
+        "songs": {
+            "accent": 0.8352640758222146,
+            "comma": 0.8,
+            "duet": 0.8,
+            "likedOnly": 0.8,
+            "loved": 1.0,
+            "nameless": 0.6009245432910499,
+            "plain": 0.8,
+            "queen2": 0.6599616165187231,
+            "queen3": 0.7343395325311647
+        }
+    }
+}

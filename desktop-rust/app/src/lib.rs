@@ -8,6 +8,7 @@ pub mod fixtures;
 pub mod media;
 pub mod player;
 pub mod run;
+pub mod search;
 pub mod shell;
 pub mod single;
 pub mod text;
@@ -16,6 +17,7 @@ pub mod screens {
     pub mod first_sync;
     pub mod pair;
     pub mod player;
+    pub mod search;
     pub mod welcome;
 }
 
@@ -50,6 +52,8 @@ pub trait Port: Send + Sync {
     fn mark_welcomed(&self);
     /// The ask's number: the engine's states with a smaller `heard` are from before it.
     fn play(&self, ask: player::Ask) -> u64;
+    /// What comes of it is in [Snapshot::search].
+    fn search(&self, ask: prism_core::search::Ask);
     /// A cover, `side` px square, once it is here ([Snapshot::covers] tells).
     fn art(&self, url: &str, side: u32) -> Option<Pixels>;
     /// The colours the player takes from a cover, likewise; `Some(None)` when the cover couldn't be had.
@@ -83,6 +87,7 @@ pub struct Snapshot {
     pub prefs: PlayerPrefs,
     /// Grows whenever a cover came.
     pub covers: u64,
+    pub search: Arc<prism_core::search::State>,
 }
 
 impl Default for Snapshot {
@@ -97,6 +102,7 @@ impl Default for Snapshot {
             player: engine::State::default(),
             prefs: PlayerPrefs::default(),
             covers: 0,
+            search: Arc::default(),
         }
     }
 }
@@ -124,6 +130,7 @@ pub struct State {
     pub now_ms: u64,
     pub choice: Option<Choice>,
     pub player: Player,
+    pub search: search::Search,
     /// The pages' colours: Prism's own, or the cover's when the listener chose that.
     scheme: theme::Scheme,
     port: Arc<dyn Port>,
@@ -139,6 +146,7 @@ impl State {
             now_ms: 0,
             choice: None,
             player: Player::default(),
+            search: search::Search::default(),
             scheme: *SCHEME,
             port,
             last: Snapshot::default(),
@@ -240,8 +248,16 @@ impl State {
         if playing {
             self.scheme = self.colours();
         }
+        let searching = self.screen == Screen::Home(Dest::Search);
+        let found = self
+            .search
+            .observe(&snap.search, searching && !self.player.open);
         self.last = snap.clone();
-        self.screen != before || self.hint() != hint_before || playing || covers
+        self.screen != before
+            || self.hint() != hint_before
+            || playing
+            || covers
+            || found && searching
     }
 
     /// `seedFor`: the cover's accent, where the listener's colour source is the cover.
@@ -316,6 +332,7 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
         Screen::Welcome => screens::welcome::view(scheme),
         Screen::Pair(v) => screens::pair::view(s, v, scheme, cx.window_size().0),
         Screen::FirstSync(v) => screens::first_sync::view(v, scheme),
+        Screen::Home(Dest::Search) => screens::search::view(s, scheme, cx.window_size().0),
         Screen::Home(dest) => shell::home_placeholder(scheme, *dest),
     };
     let window = shell::window(scheme, page);

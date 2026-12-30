@@ -152,6 +152,11 @@ impl Accounts {
         self.locale.clone()
     }
 
+    /// Moves on at every sign-in and sign-out: what was made for the account before is out of date.
+    pub fn epoch(&self) -> u64 {
+        self.state().epoch
+    }
+
     /// A session whose cookie holds `SAPISID` (`Settings.kt:2042`).
     pub fn signed_in(&self) -> bool {
         self.state()

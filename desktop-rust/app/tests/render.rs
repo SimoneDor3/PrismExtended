@@ -248,6 +248,10 @@ fn f009_ac001_every_render_matches_its_approved_copy() {
             press(&mut rt, Key::Tab);
             press(&mut rt, Key::Tab);
         }
+        if name == "search-typing-dark" {
+            rt.click(prism_desktop::search::BOX);
+            rt.frame(1.0 / 60.0);
+        }
         check(name, &mut rt);
     };
     // A few at a time: each has its own runtime and device.

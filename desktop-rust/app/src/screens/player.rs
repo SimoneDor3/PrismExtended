@@ -32,7 +32,7 @@ glyph!(REPEAT, "Repeat");
 /// Behind a cover whose colours are not here (`PlayerFallbackBackdrop`).
 const FALLBACK: u32 = 0x060609;
 /// The light: the progress line and the play button's ring.
-const LIGHT: [u32; 5] = [0xff3b5c, 0xffb627, 0x2ec27e, 0x3a86ff, 0x7c5cff];
+pub(crate) const LIGHT: [u32; 5] = [0xff3b5c, 0xffb627, 0x2ec27e, 0x3a86ff, 0x7c5cff];
 const WARN: u32 = 0xffd3a1;
 /// Quieter text. The background is darkest at its foot, so text up there and in the pane needs more light for 4.5:1.
 pub const INK_LOW: f32 = 0.78;
@@ -45,7 +45,7 @@ const MINI_HEIGHT: f32 = 78.0;
 pub const MINI_SPACE: f32 = MINI_HEIGHT + 2.0 * MINI_EDGE;
 const MINI_EDGE: f32 = 18.0;
 
-fn rgb(c: u32) -> Color {
+pub(crate) fn rgb(c: u32) -> Color {
     let [_, r, g, b] = c.to_be_bytes().map(|v| f32::from(v) / 255.0);
     crate::theme::Srgb { r, g, b, a: 1.0 }.to_rune()
 }
@@ -68,7 +68,7 @@ fn black(a: f32) -> Color {
     }
 }
 
-fn style(size: f32, weight: f32, line: f32) -> TextStyle {
+pub(crate) fn style(size: f32, weight: f32, line: f32) -> TextStyle {
     TextStyle {
         line_height: line,
         ..TextStyle::new(size, weight)
@@ -76,14 +76,14 @@ fn style(size: f32, weight: f32, line: f32) -> TextStyle {
 }
 
 /// Figures that keep their width, for times that run.
-fn figures(size: f32) -> TextStyle {
+pub(crate) fn figures(size: f32) -> TextStyle {
     TextStyle {
         features: "'tnum' 1",
         ..style(size, 400.0, 18.0)
     }
 }
 
-fn button(key: impl Into<String>, label: impl Into<String>) -> El {
+pub(crate) fn button(key: impl Into<String>, label: impl Into<String>) -> El {
     el().key(key)
         .role("button")
         .label(label)

@@ -14,10 +14,12 @@ use prism_core::link::peer::{
 };
 use prism_core::player::engine::{self, Asking, Engine, MpvAudio, Radio};
 use prism_core::player::queue::Queue;
+use prism_core::search::{self, Search};
 use prism_core::secrets::{DpapiFile, KEY_FILE, KeyStore};
 use prism_core::stream::{Resolver, YtDlp};
 use prism_core::ytm::client::Locale;
 use prism_core::ytm::model::Song;
+use prism_core::ytm::music::Music;
 use rune::Pixels;
 use std::ffi::OsStr;
 use std::fmt;
@@ -79,6 +81,7 @@ pub fn mdns_host(pc_name: &str) -> String {
 pub enum StartError {
     Folder(io::Error),
     Db(DbError),
+    Search(io::Error),
 }
 
 impl fmt::Display for StartError {
@@ -86,6 +89,7 @@ impl fmt::Display for StartError {
         match self {
             StartError::Folder(e) => write!(f, "the data folder could not be made: {e}"),
             StartError::Db(e) => write!(f, "the database could not be opened: {e}"),
+            StartError::Search(e) => write!(f, "Search could not start: {e}"),
         }
     }
 }
@@ -125,8 +129,36 @@ pub struct Services {
     player: OnceLock<Engine>,
     /// The player's options as last read.
     prefs: Mutex<PlayerPrefs>,
-    /// Something was asked of the player: the next look at it doesn't wait for [POLL].
-    news: (Mutex<bool>, Condvar),
+    search: Search,
+    /// Something was asked of the player, or came for Search: the next look doesn't wait for [POLL].
+    news: Arc<News>,
+}
+
+#[derive(Default)]
+struct News(Mutex<bool>, Condvar);
+
+impl News {
+    fn tell(&self) {
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = true;
+        self.1.notify_one();
+    }
+}
+
+/// YouTube Music as whoever is signed in now, made anew only when that changes.
+fn music(accounts: Arc<Accounts>) -> search::Source {
+    let made: Mutex<Option<(u64, Arc<Music>)>> = Mutex::default();
+    Arc::new(move || {
+        let epoch = accounts.epoch();
+        let mut made = made.lock().unwrap_or_else(PoisonError::into_inner);
+        match &*made {
+            Some((of, music)) if *of == epoch => music.clone(),
+            _ => {
+                let music = Arc::new(Music::new(accounts.client()));
+                *made = Some((epoch, music.clone()));
+                music
+            }
+        }
+    })
 }
 
 /// The radio asked for as whoever is signed in now.
@@ -176,6 +208,15 @@ impl Services {
         let pc = PcLocal::with(db.clone(), pc_name, clock.clone(), PairingCode::new())?
             .with_accounts(accounts.clone())
             .with_bring(bring::TRANSFER);
+        let news = Arc::<News>::default();
+        let tell = news.clone();
+        let search = Search::start(
+            db.clone(),
+            music(accounts.clone()),
+            clock.clone(),
+            move || tell.tell(),
+        )
+        .map_err(StartError::Search)?;
         Ok(Services {
             db,
             pc: Arc::new(pc),
@@ -188,7 +229,8 @@ impl Services {
             covers: Covers::default(),
             player: OnceLock::new(),
             prefs: Mutex::default(),
-            news: Default::default(),
+            search,
+            news,
         })
     }
 
@@ -231,7 +273,7 @@ impl Services {
 
     /// Waits for the next look at the core: `most`, or less when the player was asked for something.
     pub fn wait_for_news(&self, most: Duration) {
-        let (news, came) = &self.news;
+        let News(news, came) = &*self.news;
         let held = news.lock().unwrap_or_else(PoisonError::into_inner);
         let (mut held, _) = came
             .wait_timeout_while(held, most, |news| !*news)
@@ -370,6 +412,7 @@ impl Services {
             player: self.player_state(),
             prefs: self.player_prefs(),
             covers: self.covers.revision(),
+            search: self.search.state(),
         }
     }
 }
@@ -398,9 +441,12 @@ impl Port for Services {
             edit => engine.edit(|q| edit.edit(q)),
         });
         // Without a player too: the next look puts back what the press showed.
-        *self.news.0.lock().unwrap_or_else(PoisonError::into_inner) = true;
-        self.news.1.notify_one();
+        self.news.tell();
         number
+    }
+
+    fn search(&self, ask: search::Ask) {
+        self.search.ask(ask);
     }
 
     fn art(&self, url: &str, side: u32) -> Option<Pixels> {

@@ -158,6 +158,16 @@ impl BrowseItem {
         }
     }
 
+    pub fn thumbnail(&self) -> Option<&str> {
+        match self {
+            BrowseItem::Song { song, .. } => song.thumbnail.as_deref(),
+            BrowseItem::Album { thumbnail, .. }
+            | BrowseItem::Playlist { thumbnail, .. }
+            | BrowseItem::Artist { thumbnail, .. }
+            | BrowseItem::Podcast { thumbnail, .. } => thumbnail.as_deref(),
+        }
+    }
+
     /// The line under the title; a song's is its artists.
     pub fn subtitle(&self) -> Cow<'_, str> {
         match self {

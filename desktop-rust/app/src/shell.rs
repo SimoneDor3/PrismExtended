@@ -7,7 +7,7 @@ use rune::{Current, El, Icon, Pixels, col, el, icon, row, text};
 use std::sync::LazyLock;
 
 pub const TITLE_BAR: f32 = 32.0;
-const RAIL: f32 = 88.0;
+pub(crate) const RAIL: f32 = 88.0;
 
 /// Prism's mark (docs/screenshots/icon.png, 160 px square), as RGBA.
 pub(crate) fn mark_rgba() -> (u32, Vec<u8>) {
@@ -174,7 +174,7 @@ pub fn rail(scheme: &Scheme, selected: Dest) -> El {
                     .child(icon(glyph, 22.0)),
             )
             .child(text(dest.label()).font(type_style(TypeRole::LabelMedium)))
-            .on_press(move |s: &mut State| s.screen = crate::Screen::Home(dest));
+            .on_press_tx(move |s: &mut State, tx| s.go_to(dest, tx));
         if on {
             item.current(Current::Page)
         } else {

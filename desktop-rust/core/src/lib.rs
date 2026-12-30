@@ -18,10 +18,12 @@ pub mod player {
 }
 pub mod net;
 pub mod palette;
+pub mod search;
 pub mod secrets;
 pub mod stream;
 pub mod sync {
     pub mod bundle;
     pub mod merge;
 }
+pub mod taste;
 pub mod ytm;

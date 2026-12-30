@@ -9,7 +9,10 @@ use crate::{Opened, Port, Screen, Snapshot, State};
 use image::{DynamicImage, RgbaImage};
 use prism_core::player::engine;
 use prism_core::player::queue::{Kind, Queue, Repeat, Source};
-use prism_core::ytm::model::{AlbumRef, ArtistRef, Song};
+use prism_core::search::{Found, Results, Suggested, Trouble};
+use prism_core::ytm::model::{AlbumRef, ArtistRef, BrowseItem, Song};
+use prism_core::ytm::req::SearchFilter;
+use prism_core::ytm::search_rank::TopSearch;
 use rune::Pixels;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -19,6 +22,7 @@ pub struct FakePort {
     pub calls: Mutex<Vec<&'static str>>,
     pub opened: Opened,
     pub asked: Mutex<Vec<Ask>>,
+    pub searched: Mutex<Vec<prism_core::search::Ask>>,
     /// The covers handed out: the same picture each time, as [crate::covers::Covers] does.
     pub art: Mutex<HashMap<(String, u32), Pixels>>,
     /// No cover comes.
@@ -36,6 +40,7 @@ impl Default for FakePort {
                 link: Some(LINK.into()),
             },
             asked: Mutex::default(),
+            searched: Mutex::default(),
             art: Mutex::default(),
             no_covers: false,
             number: Default::default(),
@@ -66,6 +71,10 @@ impl Port for FakePort {
     fn play(&self, ask: Ask) -> u64 {
         self.asked.lock().unwrap().push(ask);
         self.number.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    fn search(&self, ask: prism_core::search::Ask) {
+        self.searched.lock().unwrap().push(ask);
     }
 
     fn art(&self, url: &str, side: u32) -> Option<Pixels> {
@@ -118,6 +127,13 @@ pub const RENDERS: &[&str] = &[
     "player-layout-cover-dark",
     "player-options-blur-dark",
     "player-options-small-dark",
+    "search-landing-dark",
+    "search-typing-dark",
+    "search-results-dark",
+    "search-loading-dark",
+    "search-error-dark",
+    "search-no-results-dark",
+    "search-songs-dark",
 ];
 
 /// The mockups' songs: title, artist and the cover's two colours.
@@ -316,10 +332,161 @@ pub fn state(name: &str) -> Option<State> {
         "first-sync-dropped-dark" => sync(Phase::Dropped),
         "first-sync-phone-is-new-dark" => sync(Phase::PhoneIsNew),
         "shell-home-dark" => Screen::Home(Dest::Home),
+        n if n.starts_with("search-") => Screen::Home(Dest::Search),
         n if RENDERS.contains(&n) => Screen::Home(Dest::Home),
         _ => return None,
     };
     let mut s = State::new(Arc::new(FakePort::default()), PC, screen);
     s.now_ms = NOW;
+    if let Some(name) = name.strip_prefix("search-") {
+        return Some(searching(
+            name,
+            with_player(s, None, PlayerPrefs::default(), |_| {}),
+        ));
+    }
     Some(player(name, s))
+}
+
+pub fn artist(i: usize, title: &str, subtitle: &str) -> BrowseItem {
+    BrowseItem::Artist {
+        id: format!("artist-{i}"),
+        title: title.into(),
+        subtitle: subtitle.into(),
+        thumbnail: Some(format!("https://covers.test/{i}")),
+    }
+}
+
+fn album(i: usize, title: &str) -> BrowseItem {
+    BrowseItem::Album {
+        id: format!("album-{i}"),
+        title: title.into(),
+        subtitle: "Album • Daft Punk".into(),
+        thumbnail: Some(format!("https://covers.test/{i}")),
+        playlist_id: None,
+    }
+}
+
+fn found_song(i: usize, title: &str, artists: &[&str], duration_sec: u32) -> BrowseItem {
+    let artist = |name: &&str| ArtistRef {
+        name: (*name).into(),
+        id: None,
+    };
+    BrowseItem::Song {
+        song: Song {
+            artists: artists.iter().map(artist).collect(),
+            duration_sec,
+            thumbnail: Some(format!("https://covers.test/{i}")),
+            ..Song::new(format!("found-{i}"), title.into())
+        },
+        plays: None,
+    }
+}
+
+/// The mockups' songs for "daft punk", and a fifth, so that there is more to see.
+pub fn found_songs() -> Vec<BrowseItem> {
+    vec![
+        found_song(1, "Get Lucky", &["Daft Punk", "Pharrell Williams"], 369),
+        found_song(
+            2,
+            "Instant Crush",
+            &["Daft Punk", "Julian Casablancas"],
+            337,
+        ),
+        found_song(3, "Lose Yourself to Dance", &["Daft Punk"], 353),
+        found_song(4, "Giorgio by Moroder", &["Daft Punk"], 544),
+        found_song(5, "One More Time", &["Daft Punk"], 320),
+    ]
+}
+
+/// What the mockups' search for "daft punk" finds.
+pub fn found() -> Found {
+    let albums = [
+        "Random Access Memories",
+        "Discovery",
+        "Homework",
+        "Human After All",
+        "Alive 2007",
+        "TRON: Legacy",
+    ];
+    let albums = albums.iter().enumerate().map(|(i, t)| album(i, t));
+    Found::Top(TopSearch {
+        top: Some(artist(1, "Daft Punk", "Artist • 21M monthly listeners")),
+        sections: vec![
+            (SearchFilter::Songs, found_songs()),
+            (SearchFilter::Albums, albums.collect()),
+        ],
+    })
+}
+
+/// [s] on the search for `query` among `filter`'s kind, with `found` come of it or, without one, on its way.
+pub fn searched(mut s: State, query: &str, filter: SearchFilter, found: Option<Found>) -> State {
+    s.search.edit = rune::TextEdit::new(query);
+    s.search.asked = Some(crate::search::Asked {
+        number: 0,
+        query: query.into(),
+        filter,
+    });
+    Arc::make_mut(&mut s.search.now).results = found.map(|found| Results {
+        number: 0,
+        found,
+        next: None,
+        paging: Default::default(),
+    });
+    s
+}
+
+/// The Search page's part of render "search-[name]".
+fn searching(name: &str, mut s: State) -> State {
+    const ARTISTS: [&str; 7] = [
+        "Sabrina Carpenter",
+        "Kendrick Lamar",
+        "Dua Lipa",
+        "Olivia Rodrigo",
+        "The Weeknd",
+        "Taylor Swift",
+        "Daft Punk",
+    ];
+    match name {
+        "landing-dark" => {
+            let all = ARTISTS.iter().enumerate();
+            let now = Arc::make_mut(&mut s.search.now);
+            now.opened = all.map(|(i, a)| artist(i, a, "Artist")).collect();
+            now.searches = ARTISTS[..5].iter().map(|a| a.to_lowercase()).collect();
+            s
+        }
+        "typing-dark" => {
+            s.search.edit = rune::TextEdit::new("daft p");
+            s.search.open = true;
+            let texts = [
+                "daft punk",
+                "daft punk get lucky",
+                "daft punk one more time",
+            ];
+            Arc::make_mut(&mut s.search.now).suggestions = Suggested {
+                query: "daft p".into(),
+                texts: texts.map(String::from).into(),
+                items: vec![
+                    artist(1, "Daft Punk", "Artist"),
+                    album(2, "Random Access Memories"),
+                ],
+            };
+            s.search.picked = s.search.picks().first().map(|p| p.key());
+            s
+        }
+        "results-dark" => searched(s, "daft punk", SearchFilter::Top, Some(found())),
+        "loading-dark" => searched(s, "daft punk", SearchFilter::Top, None),
+        "error-dark" => {
+            let failed = Found::Failed(Trouble::Other);
+            searched(s, "daft punk", SearchFilter::Top, Some(failed))
+        }
+        "no-results-dark" => {
+            let nothing = Found::Top(TopSearch::default());
+            searched(s, "dfat pnuk", SearchFilter::Top, Some(nothing))
+        }
+        "songs-dark" => {
+            let songs = Found::List(found_songs());
+            searched(s, "daft punk", SearchFilter::Songs, Some(songs))
+        }
+        _ => s,
+    }
 }
