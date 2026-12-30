@@ -1,13 +1,20 @@
-//! Port of Android's `YouTubeMusic.kt`, the calls a screen makes: a request, and what it gives. Search so far (S2.7a),
-//! with `SearchAccount.kt`; the pages and the library come with their slices.
+//! Port of Android's `YouTubeMusic.kt`, the calls a screen makes: a request, and what it gives. Search (S2.7a), with
+//! `SearchAccount.kt`, and the album, playlist and artist pages (S2.8a); the library comes with its slice.
+//!
+//! Left out: the pages of uploaded albums and artists (`uploadAlbum`, `uploadArtist`).
 
 use crate::ytm::YtError;
 use crate::ytm::client::InnerTube;
-use crate::ytm::model::{BrowseItem, Page, Suggestions, TopPage};
+use crate::ytm::model::{
+    ArtistPage, BrowseItem, CollectionPage, Page, PlaylistChunk, Suggestions, TopPage,
+};
 use crate::ytm::read;
 use crate::ytm::req::{self, Request, SearchFilter};
-use crate::ytm::search_rank::{Taste, TopSearch, rank};
+use crate::ytm::search_rank::{
+    Taste, TopSearch, main_artist, names_its_album, norm, rank, with_album_on_top,
+};
 use serde_json::Value;
+use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -82,7 +89,165 @@ impl Music {
         }
         // Without YouTube's card the rows are still ranked.
         let (card, songs) = top.map_or((None, Vec::new()), |t| (t.card, t.songs));
-        Ok(rank(query, rows, taste, card, songs, this_year()))
+        let ranked = rank(query, rows, taste, card, songs, this_year());
+        Ok(match self.album_named(query, &ranked).await {
+            Some(album) => with_album_on_top(ranked, album),
+            None => ranked,
+        })
+    }
+
+    /// The album of a title track on top, which YouTube's album search leaves out at times ("after hours" sometimes has
+    /// no After Hours by The Weeknd).
+    async fn album_named(&self, query: &str, ranked: &TopSearch) -> Option<BrowseItem> {
+        let Some(BrowseItem::Song { song, .. }) = &ranked.top else {
+            return None;
+        };
+        if !names_its_album(query, song) {
+            return None;
+        }
+        let id = song.album.as_ref()?.id.as_deref()?;
+        let page = self.album(id).await.ok()?;
+        if page.release_kind() != Some("Album") {
+            return None;
+        }
+        let artist = page.artists.first().map_or(main_artist(song), |a| &a.name);
+        let mut subtitle = format!("Album • {artist}");
+        if let Some(year) = page.year() {
+            subtitle += &format!(" • {year}");
+        }
+        Some(BrowseItem::Album {
+            id: id.to_owned(),
+            subtitle,
+            title: page.title,
+            thumbnail: page.thumbnail,
+            playlist_id: page.playlist_id,
+        })
+    }
+
+    pub async fn album(&self, id: &str) -> Result<CollectionPage, YtError> {
+        let res = self.api.browse(id, None).await?;
+        // Without its playlist the page stays as YouTube lists it, videos in the place of songs.
+        let own = match read::playlist_of_videos(&res) {
+            Some(list) => self.playlist(&list).await.map_or(Vec::new(), |p| p.songs),
+            None => Vec::new(),
+        };
+        Ok(read::album(&res, id, &own, self.api.signed_in()))
+    }
+
+    /// A playlist's page, with its first songs; [Music::playlist_page] gives the rest.
+    pub async fn playlist(&self, id: &str) -> Result<CollectionPage, YtError> {
+        self.open_playlist(id).await.map(|(page, _)| page)
+    }
+
+    /// A playlist's page, and whether it lacks songs that its `next` doesn't lead to (a queue's).
+    async fn open_playlist(&self, id: &str) -> Result<(CollectionPage, bool), YtError> {
+        let id = id.strip_prefix("VL").unwrap_or(id);
+        let read = |res: &Value| read::playlist(res, id, self.api.signed_in());
+        let res = self.api.browse(&format!("VL{id}"), None).await;
+        if !is_queue(id) {
+            return Ok((read(&res?), false));
+        }
+        let page = read(&res.unwrap_or(Value::Null));
+        if !page.songs.is_empty() {
+            return Ok((page, false));
+        }
+        self.queue_as_playlist(page).await
+    }
+
+    /// The songs of a list that [is_queue], and its name; and whether there are more: a radio never ends, and a queue
+    /// can be cut short. Unlike Android, one that doesn't load is an error.
+    async fn queue_as_playlist(
+        &self,
+        page: CollectionPage,
+    ) -> Result<(CollectionPage, bool), YtError> {
+        const MOST: usize = 500;
+        let queue = self.api.next_or_why(None, Some(&page.id), None, None);
+        let (first, failed) = queue.await?;
+        if let Some(e) = failed {
+            return Err(e);
+        }
+        let mut ids = HashSet::new();
+        let mut songs = first.songs;
+        songs.retain(|s| ids.insert(s.id.clone()));
+        let mut token = first.next;
+        let mut seen = HashSet::new();
+        while let Some(t) = &token
+            && !first.endless
+            && songs.len() < MOST
+            && seen.insert(t.clone())
+            && let Ok(more) = self.api.next(None, None, None, Some(t)).await
+        {
+            let before = songs.len();
+            songs.extend(more.songs.into_iter().filter(|s| ids.insert(s.id.clone())));
+            if songs.len() == before {
+                break;
+            }
+            token = more.next;
+        }
+        let page = CollectionPage {
+            title: first.title.unwrap_or(page.title),
+            thumbnail: page
+                .thumbnail
+                .or_else(|| songs.first().and_then(|s| s.thumbnail.clone())),
+            songs,
+            next: None,
+            ..page
+        };
+        Ok((page, first.endless || token.is_some()))
+    }
+
+    /// The page of a playlist that `token` names.
+    pub async fn playlist_page(&self, token: &str) -> Result<PlaylistChunk, YtError> {
+        Ok(read::playlist_page(&self.api.continue_browse(token).await?))
+    }
+
+    /// A playlist with every song, each once, until there are `limit` (a last page may pass it); and whether that is all
+    /// of it: not when a page fails, comes round again or has nothing new.
+    pub async fn playlist_all(
+        &self,
+        id: &str,
+        limit: usize,
+    ) -> Result<(CollectionPage, bool), YtError> {
+        let (mut page, cut) = self.open_playlist(id).await?;
+        let mut ids = HashSet::new();
+        // The limit counts a song that is there twice, as Android's does.
+        let mut count = page.songs.len();
+        page.songs.retain(|s| ids.insert(s.id.clone()));
+        let mut token = page.next.take();
+        let mut seen = HashSet::new();
+        while let Some(t) = &token
+            && count < limit
+            && seen.insert(t.clone())
+            && let Ok(more) = self.playlist_page(t).await
+        {
+            let before = page.songs.len();
+            let fresh = more.songs.into_iter();
+            page.songs
+                .extend(fresh.filter(|s| ids.insert(s.id.clone())));
+            if page.songs.len() == before {
+                break;
+            }
+            count += page.songs.len() - before;
+            token = more.next;
+        }
+        Ok((page, token.is_none() && !cut))
+    }
+
+    pub async fn artist(&self, id: &str) -> Result<ArtistPage, YtError> {
+        Ok(read::artist(&self.api.browse(id, None).await?, id))
+    }
+
+    /// The page of an artist that a song names without a link. Only exactly that name counts.
+    pub async fn artist_id_by_name(&self, name: &str) -> Result<Option<String>, YtError> {
+        let want = norm(name);
+        if want.is_empty() {
+            return Ok(None);
+        }
+        let found = self.search(name, SearchFilter::Artists, None).await?;
+        Ok(found.items.into_iter().find_map(|i| match i {
+            BrowseItem::Artist { id, title, .. } if norm(&title) == want => Some(id),
+            _ => None,
+        }))
     }
 
     /// The card at the top of YouTube Music's unfiltered search, which reads abbreviations and typos well, and the songs
@@ -125,6 +290,12 @@ impl Music {
             _ => Ok(found),
         }
     }
+}
+
+/// Temporary queues ("TLGG…") and radios and mixes ("RD…", but for the featured "RDCLAK…" and "New episodes", "RDPN"):
+/// their page comes empty, and `next` has their songs.
+fn is_queue(id: &str) -> bool {
+    id.starts_with("TL") || id.starts_with("RD") && !id.starts_with("RDCLAK") && id != "RDPN"
 }
 
 /// By the average year, so within a day of the calendar's.

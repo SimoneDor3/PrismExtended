@@ -1,9 +1,9 @@
-//! Port of Android's `Parser.kt:21-127`, `:145-206`, `:242-333`, `:413-416` and `:426-512` (uploads), with
+//! Port of Android's `Parser.kt`, without the uploaded albums and artists, with
 //! `parseDuration` (`Models.kt:401`) and `SearchRank.count` (`SearchRank.kt:169`). Renderer objects in, models out;
 //! nothing panics, and what cannot be read gives `None`.
 
 use crate::ytm::json::{self, find_all, find_first, str_at};
-use crate::ytm::model::{AlbumRef, ArtistRef, BrowseItem, Song, UploadRows};
+use crate::ytm::model::{AlbumRef, ArtistRef, BrowseItem, Episode, Shelf, Song, UploadRows};
 use regex::Regex;
 use serde_json::{Map, Value};
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -341,7 +341,11 @@ fn is_separator(t: &str) -> bool {
 }
 
 fn is_explicit(r: &Obj) -> bool {
-    arr(r, &["badges"]).is_some_and(|b| {
+    has_explicit_badge(arr(r, &["badges"]))
+}
+
+pub fn has_explicit_badge(badges: Option<&Vec<Value>>) -> bool {
+    badges.is_some_and(|b| {
         b.iter().any(|x| {
             str_at(Some(x), &["musicInlineBadgeRenderer", "icon", "iconType"]).as_deref()
                 == Some("MUSIC_EXPLICIT_BADGE")
@@ -548,18 +552,7 @@ pub fn responsive(r: &Obj) -> Option<BrowseItem> {
         .collect();
     let title = cols.first().map(|c| joined(c)).filter(|t| !is_blank(t))?;
     let thumb = json::best_thumbnail(obj_at(r, &["thumbnail"]));
-    let watch = obj_at(
-        r,
-        &[
-            "overlay",
-            "musicItemThumbnailOverlayRenderer",
-            "content",
-            "musicPlayButtonRenderer",
-            "playNavigationEndpoint",
-            "watchEndpoint",
-        ],
-    )
-    .or_else(|| {
+    let watch = obj_at(r, &OVERLAY_WATCH).or_else(|| {
         cols[0]
             .first()
             .and_then(|run| obj_at(run, &["navigationEndpoint", "watchEndpoint"]))
@@ -877,6 +870,199 @@ pub fn two_row(r: &Obj) -> Option<BrowseItem> {
         )),
         _ => None,
     }
+}
+
+/// Any of the things a shelf holds.
+fn item(wrapper: &Value) -> Option<BrowseItem> {
+    let of = |key: &str| json::obj(Some(wrapper), &[key]);
+    let as_song = |song| BrowseItem::Song { song, plays: None };
+    if let Some(r) = of("musicResponsiveListItemRenderer") {
+        responsive(r)
+    } else if let Some(r) = of("musicTwoRowItemRenderer") {
+        two_row(r)
+    } else if let Some(r) = of("musicNavigationButtonRenderer") {
+        mood(r)
+    } else if let Some(r) = of("musicMultiRowListItemRenderer") {
+        episode(r).map(|e| as_song(e.song))
+    } else {
+        panel_video(of("playlistPanelVideoRenderer")?).map(as_song)
+    }
+}
+
+fn mood(r: &Obj) -> Option<BrowseItem> {
+    Some(BrowseItem::Mood {
+        title: json::text(obj_at(r, &["buttonText"]))?,
+        id: s(r, &["clickCommand", "browseEndpoint", "browseId"])?,
+        params: s(r, &["clickCommand", "browseEndpoint", "params"]),
+        color: s(r, &["solid", "leftStripeColor"])
+            .and_then(|c| c.parse().ok())
+            .unwrap_or(0xFF7C5CFF),
+    })
+}
+
+/// What a row's or card's play button plays.
+const OVERLAY_WATCH: [&str; 6] = [
+    "overlay",
+    "musicItemThumbnailOverlayRenderer",
+    "content",
+    "musicPlayButtonRenderer",
+    "playNavigationEndpoint",
+    "watchEndpoint",
+];
+
+/// The id an episode's row plays (`musicMultiRowListItemRenderer`).
+pub fn episode_id(r: &Obj) -> Option<String> {
+    let watch = obj_at(r, &["onTap", "watchEndpoint"]).or_else(|| obj_at(r, &OVERLAY_WATCH));
+    str_at(watch, &["videoId"])
+}
+
+/// A podcast episode's row (`musicMultiRowListItemRenderer`): the title, the show it's from, "663K views • 1d ago", its
+/// length ("2 hr 54 min") and description.
+pub fn episode(r: &Obj) -> Option<Episode> {
+    let title = json::text(obj_at(r, &["title"]))?;
+    let show = json::runs(obj_at(r, &["secondTitle"]))
+        .into_iter()
+        .find(|run| run_page_type(run).as_deref() == Some(PODCAST));
+    let progress = obj_at(r, &["playbackProgress", "musicPlaybackProgressRenderer"]);
+    let part = |key: &str| json::at(progress, &[key]).filter(|v| v.is_object());
+    let length = json::runs(part("durationText"))
+        .last()
+        .and_then(|run| s(run, &["text"]));
+    let percent: f64 = str_at(progress, &["playbackProgressPercentage"])
+        .and_then(|p| p.parse().ok())
+        .unwrap_or(0.0);
+    let subtitle = json::runs(obj_at(r, &["subtitle"]));
+    Some(Episode {
+        song: Song {
+            artists: show
+                .and_then(|run| s(run, &["text"]))
+                .map(|name| ArtistRef { name, id: None })
+                .into_iter()
+                .collect(),
+            duration_sec: parse_duration(length.as_deref()),
+            thumbnail: json::best_thumbnail(obj_at(r, &["thumbnail"])),
+            is_episode: true,
+            podcast_id: show.and_then(browse_id_of),
+            ..Song::new(episode_id(r)?, title)
+        },
+        // The date, without the view count.
+        date: subtitle
+            .iter()
+            .map(|run| s(run, &["text"]).unwrap_or_default())
+            .rfind(|t| !is_separator(t) && !t.to_lowercase().contains("view")),
+        description: Some(joined(&json::runs(obj_at(r, &["description"]))))
+            .filter(|t| !is_blank(t)),
+        progress: percent / 100.0,
+        played: part("playedText").is_some() && percent >= 99.0,
+    })
+}
+
+/// Every carousel, list and grid of a page that has something in it.
+pub fn shelves(root: &Value) -> Vec<Shelf> {
+    let sections: Vec<&Value> = ["sectionListRenderer", "sectionListContinuation"]
+        .iter()
+        .flat_map(|key| find_all(root, key))
+        .filter_map(|list| arr(list, &["contents"]))
+        .flatten()
+        .collect();
+    let nodes = if sections.is_empty() {
+        vec![root]
+    } else {
+        sections
+    };
+    let mut out = Vec::new();
+    for node in nodes {
+        let of = |key: &str| json::obj(Some(node), &[key]);
+        out.extend(of("musicCarouselShelfRenderer").and_then(carousel));
+        out.extend(of("musicShelfRenderer").map(list));
+        out.extend(of("gridRenderer").map(|g| {
+            Shelf {
+                title: json::text(obj_at(g, &["header", "gridHeaderRenderer", "title"]))
+                    .unwrap_or_default(),
+                grid: true,
+                ..shelf_of(arr(g, &["items"]))
+            }
+        }));
+    }
+    out.retain(|s| !s.items.is_empty());
+    out
+}
+
+fn shelf_of(contents: Option<&Vec<Value>>) -> Shelf {
+    Shelf {
+        title: String::new(),
+        strapline: None,
+        items: contents.into_iter().flatten().filter_map(item).collect(),
+        more_browse_id: None,
+        more_params: None,
+        grid: false,
+        rows: false,
+        stacked: false,
+        starts_radios: false,
+    }
+}
+
+/// Where a shelf's title leads.
+fn title_link(title: Option<&Value>) -> Option<String> {
+    json::runs(title).first().and_then(|run| browse_id_of(run))
+}
+
+fn carousel(r: &Obj) -> Option<Shelf> {
+    let header = obj_at(r, &["header", "musicCarouselShelfBasicHeaderRenderer"]);
+    let part = |key: &str| json::at(header, &[key]).filter(|v| v.is_object());
+    let more = json::at(
+        part("moreContentButton"),
+        &["buttonRenderer", "navigationEndpoint", "browseEndpoint"],
+    );
+    let contents = arr(r, &["contents"]);
+    Some(Shelf {
+        title: json::text(part("title"))?,
+        strapline: json::text(part("strapline")),
+        more_browse_id: str_at(more, &["browseId"]).or_else(|| title_link(part("title"))),
+        more_params: str_at(more, &["params"]),
+        rows: json::obj(
+            contents.and_then(|c| c.first()),
+            &["musicResponsiveListItemRenderer"],
+        )
+        .is_some(),
+        stacked: s(r, &["numItemsPerColumn"])
+            .and_then(|n| n.parse::<i32>().ok())
+            .is_some_and(|n| n > 1),
+        starts_radios: starts_radios(contents),
+        ..shelf_of(contents)
+    })
+}
+
+fn list(r: &Obj) -> Shelf {
+    let title = obj_at(r, &["title"]);
+    let more = |key: &str| s(r, &["bottomEndpoint", "browseEndpoint", key]);
+    Shelf {
+        title: json::text(title).unwrap_or_default(),
+        more_browse_id: more("browseId").or_else(|| title_link(title)),
+        more_params: more("params"),
+        ..shelf_of(arr(r, &["contents"]))
+    }
+}
+
+/// Song rows whose play buttons mostly start that song's radio ("RDAMVM" + its id): how YouTube Music's Quick picks
+/// play, whatever the language of their title. Other shelves of song rows play the song alone.
+fn starts_radios(contents: Option<&Vec<Value>>) -> bool {
+    let rows = contents.into_iter().flatten();
+    let rows: Vec<&Obj> = rows
+        .filter_map(|x| json::obj(Some(x), &["musicResponsiveListItemRenderer"]))
+        .collect();
+    let radio = |r: &&&Obj| {
+        let watch = obj_at(r, &OVERLAY_WATCH);
+        let id = str_at(watch, &["videoId"]);
+        id.is_some_and(|id| str_at(watch, &["playlistId"]) == Some(format!("RDAMVM{id}")))
+    };
+    rows.iter().filter(radio).count() * 2 > rows.len()
+}
+
+/// A list row's play count, where it has one (album tracks and top songs).
+pub fn play_count(r: &Obj) -> Option<u64> {
+    let columns = arr(r, &["flexColumns"])?.len();
+    (1..columns).find_map(|i| parse_plays(&joined(&flex_column(r, i))))
 }
 
 /// The next page's token: `nextContinuationData`, else `nextRadioContinuationData`, else `continuationCommand`.

@@ -1,4 +1,4 @@
-//! Port of Android's `Models.kt:9-108`: what the readers give. The serde output is the parity shape (snake_case, every
+//! Port of Android's `Models.kt:9-310`: what the readers give. The serde output is the parity shape (snake_case, every
 //! field written, `None` as `null`).
 
 use serde::{Deserialize, Serialize};
@@ -135,6 +135,14 @@ pub enum BrowseItem {
         subtitle: String,
         thumbnail: Option<String>,
     },
+    /// A tile of "Moods & genres": a page of shelves, opened with `params`.
+    Mood {
+        id: String,
+        title: String,
+        params: Option<String>,
+        /// ARGB.
+        color: u32,
+    },
 }
 
 impl BrowseItem {
@@ -144,7 +152,8 @@ impl BrowseItem {
             BrowseItem::Album { id, .. }
             | BrowseItem::Playlist { id, .. }
             | BrowseItem::Artist { id, .. }
-            | BrowseItem::Podcast { id, .. } => id,
+            | BrowseItem::Podcast { id, .. }
+            | BrowseItem::Mood { id, .. } => id,
         }
     }
 
@@ -154,7 +163,8 @@ impl BrowseItem {
             BrowseItem::Album { title, .. }
             | BrowseItem::Playlist { title, .. }
             | BrowseItem::Artist { title, .. }
-            | BrowseItem::Podcast { title, .. } => title,
+            | BrowseItem::Podcast { title, .. }
+            | BrowseItem::Mood { title, .. } => title,
         }
     }
 
@@ -165,6 +175,7 @@ impl BrowseItem {
             | BrowseItem::Playlist { thumbnail, .. }
             | BrowseItem::Artist { thumbnail, .. }
             | BrowseItem::Podcast { thumbnail, .. } => thumbnail.as_deref(),
+            BrowseItem::Mood { .. } => None,
         }
     }
 
@@ -176,6 +187,7 @@ impl BrowseItem {
             | BrowseItem::Playlist { subtitle, .. }
             | BrowseItem::Artist { subtitle, .. }
             | BrowseItem::Podcast { subtitle, .. } => subtitle.into(),
+            BrowseItem::Mood { .. } => "".into(),
         }
     }
 }
@@ -197,6 +209,10 @@ pub struct NextPage {
     pub related_id: Option<String>,
     /// The song of a music video, and the video of a song, by the id of the one in `songs`.
     pub counterparts: BTreeMap<String, Song>,
+    /// What it plays from ("My Supermix").
+    pub title: Option<String>,
+    /// A radio: its pages never end.
+    pub endless: bool,
 }
 
 impl NextPage {
@@ -232,6 +248,131 @@ pub struct TopPage {
 pub struct Suggestions {
     pub texts: Vec<String>,
     pub items: Vec<BrowseItem>,
+}
+
+/// A row or grid of a page.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Shelf {
+    pub title: String,
+    /// The small line over the title.
+    pub strapline: Option<String>,
+    pub items: Vec<BrowseItem>,
+    /// Where "See all" leads.
+    pub more_browse_id: Option<String>,
+    pub more_params: Option<String>,
+    /// YouTube's own grid, rather than a carousel.
+    pub grid: bool,
+    /// A carousel of song rows (a few per column) rather than cards: how YouTube Music lays out Quick picks.
+    pub rows: bool,
+    /// A few per column: how YouTube Music lays out Speed dial and Listen again, in any language.
+    pub stacked: bool,
+    /// Song rows that each play with their own radio: Quick picks, in any language.
+    pub starts_radios: bool,
+}
+
+/// A podcast episode, with what a list shows beside it.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Episode {
+    pub song: Song,
+    /// "Oct 2", "1d ago".
+    pub date: Option<String>,
+    pub description: Option<String>,
+    /// How much of it the account has heard on YouTube (0 to 1).
+    pub progress: f64,
+    pub played: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CollectionKind {
+    Album,
+    Playlist,
+}
+
+/// An album's or a playlist's page.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct CollectionPage {
+    pub id: String,
+    pub kind: CollectionKind,
+    pub title: String,
+    pub subtitle: String,
+    pub second_subtitle: String,
+    pub description: Option<String>,
+    pub thumbnail: Option<String>,
+    pub songs: Vec<Song>,
+    /// The token of a long playlist's next page.
+    pub next: Option<String>,
+    pub playlist_id: Option<String>,
+    /// An album's artists, so their names can link to their pages.
+    pub artists: Vec<ArtistRef>,
+    /// How often each of an album's tracks was played on YouTube Music, by its id.
+    pub track_plays: BTreeMap<String, u64>,
+    /// The photo of an album's first artist.
+    pub artist_thumbnail: Option<String>,
+    /// A playlist the account made: it can be edited.
+    pub owned: bool,
+    /// An owned playlist's: "PRIVATE", "UNLISTED" or "PUBLIC".
+    pub privacy: Option<String>,
+    /// In the account's library; `None` when that isn't known or doesn't apply.
+    pub saved_to_library: Option<bool>,
+    /// Each song's slot in an owned playlist, needed to take it out or move it, by its id.
+    pub set_video_ids: BTreeMap<String, String>,
+    /// An album's "Other versions" (deluxe, clean, live).
+    pub other_versions: Vec<BrowseItem>,
+    /// The playlist that an album page's own library button saves (can differ from `playlist_id`).
+    pub library_id: Option<String>,
+    pub explicit: bool,
+}
+
+impl CollectionPage {
+    /// An album's second line, "Album • 2026", split up.
+    fn type_parts(&self) -> impl Iterator<Item = &str> {
+        let album = self.kind == CollectionKind::Album;
+        let line = if album { &self.second_subtitle } else { "" };
+        line.split(" • ").map(str::trim)
+    }
+
+    /// "Album", "Single" or "EP".
+    pub fn release_kind(&self) -> Option<&str> {
+        self.type_parts()
+            .find(|p| matches!(*p, "Album" | "Single" | "EP"))
+    }
+
+    pub fn year(&self) -> Option<u32> {
+        self.type_parts()
+            .filter(|p| p.len() == 4)
+            .find_map(|p| p.parse().ok().filter(|y| (1900..=2100).contains(y)))
+    }
+}
+
+/// One more page of a long playlist.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct PlaylistChunk {
+    pub songs: Vec<Song>,
+    pub next: Option<String>,
+    pub set_video_ids: BTreeMap<String, String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ArtistPage {
+    pub id: String,
+    pub name: String,
+    pub thumbnail: Option<String>,
+    pub description: Option<String>,
+    pub subscribers: Option<String>,
+    pub shelves: Vec<Shelf>,
+    pub radio_playlist_id: Option<String>,
+    pub shuffle_playlist_id: Option<String>,
+    pub radio_params: Option<String>,
+    /// The song that the radio starts from, where the page has no radio of its own.
+    pub radio_video_id: Option<String>,
+    pub shuffle_video_id: Option<String>,
+    pub shuffle_params: Option<String>,
+    /// "46,777,176,063 views".
+    pub views: Option<String>,
+    /// The channel to subscribe to (not always `id`, which can be the music "topic" channel).
+    pub channel_id: Option<String>,
+    pub subscribed: bool,
 }
 
 /// One page of uploaded songs. `rows`: how many rows the answer had, readable or not. `entities`: each song's id to

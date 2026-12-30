@@ -547,11 +547,13 @@ impl Shared {
         self.save_searches();
     }
 
-    /// `OpenedItem.of` keeps no mix and no podcast.
+    /// `OpenedItem.of` keeps no mix, podcast or mood.
     fn keep_opened(&self, item: BrowseItem) {
         let passing = matches!(
             item,
-            BrowseItem::Playlist { is_mix: true, .. } | BrowseItem::Podcast { .. }
+            BrowseItem::Playlist { is_mix: true, .. }
+                | BrowseItem::Podcast { .. }
+                | BrowseItem::Mood { .. }
         );
         if passing || self.paused() {
             return;

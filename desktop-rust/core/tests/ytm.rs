@@ -166,6 +166,22 @@ fn s0_4_search_all() {
     matches_expected("search_all", &top);
 }
 
+/// The recorded pages, under the ids that `InnerTubeParityTest.kt` gives them.
+#[test]
+#[ignore = "needs local ytm recordings"]
+fn f004_ac002_recorded_pages() {
+    let album = read::album(&value("album"), "MPREpage", &[], true);
+    songs("album", &album.songs, false);
+    matches_expected("album", &album);
+    let artist = read::artist(&value("artist"), "UCpage");
+    let items = artist.shelves.iter().flat_map(|s| s.items.clone());
+    browse("artist", &items.collect::<Vec<_>>(), false);
+    matches_expected("artist", &artist);
+    let playlist = read::playlist(&value("playlist"), "PLpage", true);
+    songs("playlist", &playlist.songs, false);
+    matches_expected("playlist", &playlist);
+}
+
 fn search_file(name: &str) {
     let page = read::search(&value(name));
     browse(name, &page.items, false);

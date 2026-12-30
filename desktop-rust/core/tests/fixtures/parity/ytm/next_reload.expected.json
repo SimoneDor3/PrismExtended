@@ -87,7 +87,9 @@
         "next": "MORE",
         "lyrics_id": "MPLYt_made-1",
         "related_id": "MPTRt_made-1",
-        "counterparts": {}
+        "counterparts": {},
+        "title": null,
+        "endless": false
     },
     "songs_only": [
         {

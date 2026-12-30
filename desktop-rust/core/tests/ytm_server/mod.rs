@@ -14,7 +14,7 @@ use std::sync::{Arc, Mutex};
 pub struct Asked {
     pub endpoint: String,
     pub params: Option<String>,
-    /// What is searched for or typed, or the token of a further page.
+    /// What is searched for or typed, the page asked for, or the token of a further one.
     pub text: String,
     pub account: bool,
 }
@@ -77,7 +77,7 @@ pub fn serve(answer: impl Fn(&Asked) -> (u16, String) + Send + Sync + 'static) -
                         let asked = Asked {
                             endpoint: endpoint.into(),
                             params: body["params"].as_str().map(String::from),
-                            text: ["query", "input", "continuation"]
+                            text: ["query", "input", "browseId", "continuation", "playlistId"]
                                 .iter()
                                 .find_map(|k| body[*k].as_str())
                                 .unwrap_or_default()

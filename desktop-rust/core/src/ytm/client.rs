@@ -541,14 +541,29 @@ impl InnerTube {
         params: Option<&str>,
         continuation: Option<&str>,
     ) -> Result<NextPage, YtError> {
+        let next = self.next_or_why(video_id, playlist_id, params, continuation);
+        next.await.map(|(page, _)| page)
+    }
+
+    /// [InnerTube::next], and why its songs didn't come when asked for once more.
+    pub(crate) async fn next_or_why(
+        &self,
+        video_id: Option<&str>,
+        playlist_id: Option<&str>,
+        params: Option<&str>,
+        continuation: Option<&str>,
+    ) -> Result<(NextPage, Option<YtError>), YtError> {
         let res = self
             .post(&req::next(video_id, playlist_id, params, continuation))
             .await?;
         let songs = match read::reload_token(&res) {
-            Some(t) => self.post(&req::next(None, None, None, Some(&t))).await.ok(),
-            None => None,
+            Some(t) => self.post(&req::next(None, None, None, Some(&t))).await,
+            None => return Ok((read::next(&res, &res), None)),
         };
-        Ok(read::next(&res, songs.as_ref().unwrap_or(&res)))
+        Ok(match songs {
+            Ok(songs) => (read::next(&res, &songs), None),
+            Err(e) => (read::next(&res, &res), Some(e)),
+        })
     }
 
     pub async fn continue_browse(&self, token: &str) -> Result<Value, YtError> {

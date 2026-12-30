@@ -9,11 +9,15 @@ import com.prism.music.data.innertube.str
 import com.prism.music.data.model.AlbumItem
 import com.prism.music.data.model.AlbumRef
 import com.prism.music.data.model.ArtistItem
+import com.prism.music.data.model.ArtistPage
 import com.prism.music.data.model.ArtistRef
 import com.prism.music.data.model.BrowseItem
+import com.prism.music.data.model.CollectionPage
+import com.prism.music.data.model.MoodItem
 import com.prism.music.data.model.NextResult
 import com.prism.music.data.model.PlaylistItem
 import com.prism.music.data.model.PodcastItem
+import com.prism.music.data.model.Shelf
 import com.prism.music.data.model.Song
 import com.prism.music.data.model.SongItem
 import kotlinx.coroutines.CancellationException
@@ -86,6 +90,7 @@ class InnerTubeParityTest {
         )
         is ArtistItem -> obj("kind" to "artist", "id" to i.id, "title" to i.title, "subtitle" to i.subtitle, "thumbnail" to i.thumbnail)
         is PodcastItem -> obj("kind" to "podcast", "id" to i.id, "title" to i.title, "subtitle" to i.subtitle, "thumbnail" to i.thumbnail)
+        is MoodItem -> obj("kind" to "mood", "id" to i.id, "title" to i.title, "params" to i.params, "color" to i.color)
         else -> error("not a kind the desktop reads: $i")
     }
 
@@ -118,9 +123,29 @@ class InnerTubeParityTest {
     private fun nextPage(r: NextResult) = obj(
         "page" to obj(
             "songs" to songs(r.songs), "next" to r.continuation, "lyrics_id" to r.lyricsBrowseId, "related_id" to r.relatedBrowseId,
-            "counterparts" to r.counterpartSongs.mapValues { song(it.value) },
+            "counterparts" to r.counterpartSongs.mapValues { song(it.value) }, "title" to r.title, "endless" to r.isInfinite,
         ),
         "songs_only" to songs(r.songsOnly().songs),
+    )
+
+    private fun shelf(s: Shelf) = obj(
+        "title" to s.title, "strapline" to s.strapline, "items" to items(s.items), "more_browse_id" to s.moreBrowseId, "more_params" to s.moreParams,
+        "grid" to s.grid, "rows" to s.rows, "stacked" to s.stacked, "starts_radios" to s.startsRadios,
+    )
+
+    private fun page(p: CollectionPage) = obj(
+        "id" to p.id, "kind" to p.kind.name.lowercase(), "title" to p.title, "subtitle" to p.subtitle, "second_subtitle" to p.secondSubtitle,
+        "description" to p.description, "thumbnail" to p.thumbnail, "songs" to songs(p.songs), "next" to p.continuation, "playlist_id" to p.playlistId,
+        "artists" to p.artists.map { obj("name" to it.name, "id" to it.id) }, "track_plays" to p.trackPlays, "artist_thumbnail" to p.artistThumbnail,
+        "owned" to p.owned, "privacy" to p.privacy, "saved_to_library" to p.savedToLibrary, "set_video_ids" to p.setVideoIds,
+        "other_versions" to items(p.otherVersions), "library_id" to p.libraryId, "explicit" to p.explicit,
+    )
+
+    private fun page(p: ArtistPage) = obj(
+        "id" to p.id, "name" to p.name, "thumbnail" to p.thumbnail, "description" to p.description, "subscribers" to p.subscribers,
+        "shelves" to p.shelves.map(::shelf), "radio_playlist_id" to p.radioPlaylistId, "shuffle_playlist_id" to p.shufflePlaylistId,
+        "radio_params" to p.radioParams, "radio_video_id" to p.radioVideoId, "shuffle_video_id" to p.shuffleVideoId, "shuffle_params" to p.shuffleParams,
+        "views" to p.views, "channel_id" to p.channelId, "subscribed" to p.subscribed,
     )
 
     // ---------------------------------------------------------------- the committed set
@@ -200,6 +225,44 @@ class InnerTubeParityTest {
                 "requests" to named.map { (name, endpoint, body) -> obj("name" to name, "endpoint" to endpoint, "body" to body) },
             ),
         )
+    }
+
+    // ---------------------------------------------------------------- the pages (S2.8a)
+
+    /**
+     * The album, playlist and artist pages of `pages.json`, whose answers are named by the browse id, else the token, else
+     * the playlist id asked for; one it doesn't name is a 404.
+     */
+    @Test fun s28aWritesThePages() = runBlocking {
+        val input = InnerTube.json.parseToJsonElement(input("pages")).jsonObject
+        val answers = input.getValue("answers").jsonObject
+        fun ytm(signedIn: Boolean) = FakeYouTube(signedIn) { _, body ->
+            answers[body.str("browseId") ?: body.str("continuation") ?: body.str("playlistId")]?.let { 200 to it.toString() } ?: (404 to "{}")
+        }.ytm
+        val pages = listOf(true, false).associate { signedIn ->
+            val yt = ytm(signedIn)
+            (if (signedIn) "signed_in" else "signed_out") to obj(
+                "album" to listOf("MPREsongs", "MPREvideos", "MPREuneven", "MPREgone", "MPREbare").associateWith { page(yt.album(it)) },
+                "playlist" to listOf("PLowned", "VLPLsaved", "PLcut", "SE", "RDTMAKtest", "TLGGtest").associateWith { page(yt.playlist(it)) },
+                "playlist_all" to listOf("PLowned", "PLsaved", "PLcut", "PLsame").associateWith {
+                    var complete = true
+                    val p = yt.playlistAll(it, notAll = { complete = false })
+                    listOf(page(p), complete)
+                },
+                "playlist_page" to listOf("MORE1", "MORE2", "LAST").associateWith {
+                    val more = yt.playlistPage(it)
+                    obj("songs" to songs(more.songs), "next" to more.next, "set_video_ids" to more.setVideoIds)
+                },
+                "artist" to listOf("UCartist", "UCbare", "UCnothing").associateWith { page(yt.artist(it)) },
+            )
+        }
+        val shelves = (input.getValue("shelves") as JsonArray).map { Parser.shelves(it).map(::shelf) }
+        val episodes = (input.getValue("episodes") as JsonArray).map { row ->
+            Parser.episode(row.jsonObject.getValue("musicMultiRowListItemRenderer").jsonObject)?.let {
+                obj("song" to song(it.song), "date" to it.date, "description" to it.description, "progress" to it.progress, "played" to it.played)
+            }
+        }
+        expected("pages", obj("pages" to pages, "shelves" to shelves, "episodes" to episodes))
     }
 
     // ---------------------------------------------------------------- the search ranking (S2.7a)
@@ -323,6 +386,10 @@ class InnerTubeParityTest {
         if (has("library_artists")) out("library_artists", items(browsing("FEmusic_library_corpus_artists" to body("library_artists")).ytm.libraryArtists()))
         if (has("library_track_artists")) out("library_track_artists", items(browsing("FEmusic_library_corpus_track_artists" to body("library_track_artists")).ytm.libraryArtists()))
         if (has("library_uploads")) out("library_uploads", uploadRows(Parser.uploadSongRows(InnerTube.json.parseToJsonElement(body("library_uploads")))))
+        // Their pages: a music video on the album keeps its place (its own playlist isn't recorded).
+        if (has("album")) out("album", page(browsing("MPREpage" to body("album")).ytm.album("MPREpage")))
+        if (has("artist")) out("artist", page(browsing("UCpage" to body("artist")).ytm.artist("UCpage")))
+        if (has("playlist")) out("playlist", page(browsing("VLPLpage" to body("playlist")).ytm.playlist("PLpage")))
         if (has("search_all")) {
             val (card, top) = searching(body("search_all")).ytm.youtubeTop("q")
             out("search_all", obj("card" to card?.let(::item), "songs" to items(top)))

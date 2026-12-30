@@ -278,6 +278,7 @@ fn under(item: &BrowseItem, kind: bool) -> String {
         BrowseItem::Playlist { .. } => "Playlist",
         BrowseItem::Artist { .. } => "Artist",
         BrowseItem::Podcast { .. } => "Podcast",
+        BrowseItem::Mood { .. } => "Mood",
     };
     // YouTube's own line says the kind already.
     let said = item.subtitle().replace(" • ", " · ");

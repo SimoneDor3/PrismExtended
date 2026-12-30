@@ -152,7 +152,9 @@
                 "is_upload": false,
                 "unavailable": false
             }
-        }
+        },
+        "title": null,
+        "endless": true
     },
     "songs_only": [
         {

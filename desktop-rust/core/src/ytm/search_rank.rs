@@ -2,8 +2,7 @@
 //! on whatever is trending, so Prism asks for songs, albums, artists, playlists and videos separately and judges how well
 //! each matches what was typed, and how well it fits what the listener plays ([Taste]).
 //!
-//! Left out: live streams, which don't play on the PC, and the album looked up for a title track (`namesItsAlbum`,
-//! `withAlbumOnTop`), which needs the album page (S2.8a).
+//! Left out: live streams, which don't play on the PC.
 
 use crate::ytm::model::{ArtistRef, BrowseItem, Song};
 use crate::ytm::parser::count;
@@ -268,7 +267,7 @@ fn weight(item: &BrowseItem) -> f64 {
         BrowseItem::Song { song, .. } if song.is_video => 0.72,
         BrowseItem::Song { .. } => 0.86,
         BrowseItem::Playlist { .. } => 0.62,
-        BrowseItem::Podcast { .. } => 0.5,
+        BrowseItem::Podcast { .. } | BrowseItem::Mood { .. } => 0.5,
     }
 }
 
@@ -354,7 +353,7 @@ fn plays(item: &BrowseItem) -> Option<u64> {
     song_of(item)?.1
 }
 
-fn main_artist(song: &Song) -> &str {
+pub(crate) fn main_artist(song: &Song) -> &str {
     song.artists.first().map_or("", |a| &a.name)
 }
 
@@ -465,7 +464,7 @@ fn kind_of(item: &BrowseItem) -> Option<SearchFilter> {
         BrowseItem::Playlist { .. } => SearchFilter::Playlists,
         BrowseItem::Song { song, .. } if song.is_video => SearchFilter::Videos,
         BrowseItem::Song { .. } => SearchFilter::Songs,
-        BrowseItem::Podcast { .. } => return None,
+        BrowseItem::Podcast { .. } | BrowseItem::Mood { .. } => return None,
     })
 }
 
@@ -488,6 +487,33 @@ fn song_of_video<'a>(video: &Song, songs: &'a [BrowseItem]) -> Option<&'a Browse
     songs
         .iter()
         .find(|i| song_of(i).is_some_and(|(s, _)| its(s)))
+}
+
+/// `song` is its album's title track and the query names exactly that ("after hours").
+pub fn names_its_album(query: &str, song: &Song) -> bool {
+    song.album.as_ref().is_some_and(|album| {
+        let title = core(&album.title);
+        title == core(&song.title) && title == norm(query)
+    })
+}
+
+/// `album` becomes the top result; the song that was there leads the songs instead.
+pub fn with_album_on_top(mut r: TopSearch, album: BrowseItem) -> TopSearch {
+    for (_, items) in &mut r.sections {
+        items.retain(|i| i.id() != album.id());
+    }
+    if let Some(song) = r.top.replace(album).filter(|t| song_of(t).is_some()) {
+        match r
+            .sections
+            .iter_mut()
+            .find(|(f, _)| *f == SearchFilter::Songs)
+        {
+            Some((_, songs)) => songs.insert(0, song),
+            None => r.sections.insert(0, (SearchFilter::Songs, vec![song])),
+        }
+    }
+    r.sections.retain(|(_, items)| !items.is_empty());
+    r
 }
 
 /// Ranks `rows`, one for each kind asked for. `card`: YouTube's own top result, and `page_songs` the songs on its page.

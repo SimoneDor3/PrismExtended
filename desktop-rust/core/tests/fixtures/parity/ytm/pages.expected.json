@@ -1,0 +1,3705 @@
+{
+    "pages": {
+        "signed_in": {
+            "album": {
+                "MPREsongs": {
+                    "id": "MPREsongs",
+                    "kind": "album",
+                    "title": "Paper Moons",
+                    "subtitle": "The Invented & Second Voice",
+                    "second_subtitle": "Album • 2024",
+                    "description": "Made up.",
+                    "thumbnail": "https://example.test/cover.jpg",
+                    "songs": [
+                        {
+                            "id": "song0000001",
+                            "title": "First Light",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": {
+                                "title": "Paper Moons",
+                                "id": "MPREsongs"
+                            },
+                            "duration_sec": 190,
+                            "thumbnail": "https://example.test/cover.jpg",
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        },
+                        {
+                            "id": "song0000002",
+                            "title": "Second Wind",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                },
+                                {
+                                    "name": "Second Voice",
+                                    "id": "UCsecond"
+                                }
+                            ],
+                            "album": {
+                                "title": "Paper Moons",
+                                "id": "MPREsongs"
+                            },
+                            "duration_sec": 245,
+                            "thumbnail": "https://example.test/own.jpg",
+                            "is_video": false,
+                            "explicit": true,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        },
+                        {
+                            "id": "song0000003",
+                            "title": "Not Out Yet",
+                            "artists": [
+                                {
+                                    "name": "Second Voice",
+                                    "id": "UCsecond"
+                                }
+                            ],
+                            "album": {
+                                "title": "Paper Moons",
+                                "id": "MPREsongs"
+                            },
+                            "duration_sec": 0,
+                            "thumbnail": "https://example.test/cover.jpg",
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": true
+                        },
+                        {
+                            "id": "song0000004",
+                            "title": "Elsewhere",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": {
+                                "title": "Another Album",
+                                "id": "MPREother"
+                            },
+                            "duration_sec": 3723,
+                            "thumbnail": "https://example.test/cover.jpg",
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        }
+                    ],
+                    "next": null,
+                    "playlist_id": "OLAKsongs",
+                    "artists": [
+                        {
+                            "name": "The Invented",
+                            "id": "UCinvented"
+                        },
+                        {
+                            "name": "Second Voice",
+                            "id": "UCsecond"
+                        }
+                    ],
+                    "track_plays": {
+                        "song0000001": 54000000,
+                        "song0000002": 1200
+                    },
+                    "artist_thumbnail": "https://example.test/artist.jpg",
+                    "owned": false,
+                    "privacy": null,
+                    "saved_to_library": true,
+                    "set_video_ids": {},
+                    "other_versions": [
+                        {
+                            "kind": "album",
+                            "id": "MPREdeluxe",
+                            "title": "Paper Moons (Deluxe)",
+                            "subtitle": "Album • 2025",
+                            "thumbnail": "https://example.test/deluxe.jpg",
+                            "playlist_id": "OLAKdeluxe"
+                        }
+                    ],
+                    "library_id": "OLAKbutton",
+                    "explicit": true
+                },
+                "MPREvideos": {
+                    "id": "MPREvideos",
+                    "kind": "album",
+                    "title": "As Videos",
+                    "subtitle": "The Invented",
+                    "second_subtitle": "Album • 2023",
+                    "description": "Plain.",
+                    "thumbnail": "https://example.test/cover2.jpg",
+                    "songs": [
+                        {
+                            "id": "song0000011",
+                            "title": "Death & romance",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": {
+                                "title": "As Videos",
+                                "id": "MPREvideos"
+                            },
+                            "duration_sec": 315,
+                            "thumbnail": "https://example.test/cover2.jpg",
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        },
+                        {
+                            "id": "song0000012",
+                            "title": "Stays",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": {
+                                "title": "As Videos",
+                                "id": "MPREvideos"
+                            },
+                            "duration_sec": 180,
+                            "thumbnail": "https://example.test/cover2.jpg",
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        },
+                        {
+                            "id": "video000003",
+                            "title": "Renamed Here",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": {
+                                "title": "As Videos",
+                                "id": "MPREvideos"
+                            },
+                            "duration_sec": 210,
+                            "thumbnail": "https://example.test/cover2.jpg",
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        },
+                        {
+                            "id": "video000004",
+                            "title": "Still a video there",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": {
+                                "title": "As Videos",
+                                "id": "MPREvideos"
+                            },
+                            "duration_sec": 211,
+                            "thumbnail": "https://example.test/cover2.jpg",
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        },
+                        {
+                            "id": "song0000015",
+                            "title": "No artists",
+                            "artists": [
+                                {
+                                    "name": "Second Voice",
+                                    "id": "UCsecond"
+                                }
+                            ],
+                            "album": {
+                                "title": "As Videos",
+                                "id": "MPREvideos"
+                            },
+                            "duration_sec": 121,
+                            "thumbnail": "https://example.test/cover2.jpg",
+                            "is_video": false,
+                            "explicit": true,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        }
+                    ],
+                    "next": null,
+                    "playlist_id": "OLAKvideos",
+                    "artists": [
+                        {
+                            "name": "The Invented",
+                            "id": "UCinvented"
+                        }
+                    ],
+                    "track_plays": {
+                        "song0000011": 9000000,
+                        "song0000012": 3000000,
+                        "video000003": 2000000,
+                        "song0000015": 1
+                    },
+                    "artist_thumbnail": null,
+                    "owned": false,
+                    "privacy": null,
+                    "saved_to_library": false,
+                    "set_video_ids": {},
+                    "other_versions": [],
+                    "library_id": "OLAKvideos",
+                    "explicit": false
+                },
+                "MPREuneven": {
+                    "id": "MPREuneven",
+                    "kind": "album",
+                    "title": "Uneven",
+                    "subtitle": "The Invented",
+                    "second_subtitle": "EP • 2022",
+                    "description": null,
+                    "thumbnail": null,
+                    "songs": [
+                        {
+                            "id": "song0000021",
+                            "title": "Intro",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": {
+                                "title": "Uneven",
+                                "id": "MPREuneven"
+                            },
+                            "duration_sec": 61,
+                            "thumbnail": null,
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        },
+                        {
+                            "id": "song0000022",
+                            "title": "Intro",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": {
+                                "title": "Uneven",
+                                "id": "MPREuneven"
+                            },
+                            "duration_sec": 121,
+                            "thumbnail": null,
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        },
+                        {
+                            "id": "song0000023",
+                            "title": "A Song",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": {
+                                "title": "Uneven",
+                                "id": "MPREuneven"
+                            },
+                            "duration_sec": 180,
+                            "thumbnail": null,
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        },
+                        {
+                            "id": "video000024",
+                            "title": "Only Here",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": {
+                                "title": "Uneven",
+                                "id": "MPREuneven"
+                            },
+                            "duration_sec": 180,
+                            "thumbnail": null,
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        }
+                    ],
+                    "next": null,
+                    "playlist_id": "OLAKuneven",
+                    "artists": [
+                        {
+                            "name": "The Invented",
+                            "id": "UCinvented"
+                        }
+                    ],
+                    "track_plays": {
+                        "song0000021": 5000,
+                        "song0000023": 7000
+                    },
+                    "artist_thumbnail": null,
+                    "owned": false,
+                    "privacy": null,
+                    "saved_to_library": null,
+                    "set_video_ids": {},
+                    "other_versions": [],
+                    "library_id": null,
+                    "explicit": false
+                },
+                "MPREgone": {
+                    "id": "MPREgone",
+                    "kind": "album",
+                    "title": "Its playlist is gone",
+                    "subtitle": "",
+                    "second_subtitle": "Single • 2021",
+                    "description": null,
+                    "thumbnail": null,
+                    "songs": [
+                        {
+                            "id": "video000031",
+                            "title": "Alone",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": {
+                                "title": "Its playlist is gone",
+                                "id": "MPREgone"
+                            },
+                            "duration_sec": 180,
+                            "thumbnail": null,
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        }
+                    ],
+                    "next": null,
+                    "playlist_id": "OLAKgone",
+                    "artists": [],
+                    "track_plays": {
+                        "video000031": 8000000
+                    },
+                    "artist_thumbnail": null,
+                    "owned": false,
+                    "privacy": null,
+                    "saved_to_library": null,
+                    "set_video_ids": {},
+                    "other_versions": [],
+                    "library_id": null,
+                    "explicit": false
+                },
+                "MPREbare": {
+                    "id": "MPREbare",
+                    "kind": "album",
+                    "title": "Album",
+                    "subtitle": "",
+                    "second_subtitle": "",
+                    "description": null,
+                    "thumbnail": null,
+                    "songs": [],
+                    "next": null,
+                    "playlist_id": null,
+                    "artists": [],
+                    "track_plays": {},
+                    "artist_thumbnail": null,
+                    "owned": false,
+                    "privacy": null,
+                    "saved_to_library": null,
+                    "set_video_ids": {},
+                    "other_versions": [],
+                    "library_id": null,
+                    "explicit": false
+                }
+            },
+            "playlist": {
+                "PLowned": {
+                    "id": "PLowned",
+                    "kind": "playlist",
+                    "title": "Mine",
+                    "subtitle": "2026",
+                    "second_subtitle": "4 tracks • 3 days, 57 minutes",
+                    "description": "For later",
+                    "thumbnail": "https://example.test/mine.jpg",
+                    "songs": [
+                        {
+                            "id": "song0000101",
+                            "title": "One",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": {
+                                "title": "Paper Moons",
+                                "id": "MPREsongs"
+                            },
+                            "duration_sec": 180,
+                            "thumbnail": null,
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        },
+                        {
+                            "id": "song0000102",
+                            "title": "Two",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": null,
+                            "duration_sec": 181,
+                            "thumbnail": null,
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        },
+                        {
+                            "id": "song0000101",
+                            "title": "One",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": null,
+                            "duration_sec": 180,
+                            "thumbnail": null,
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        },
+                        {
+                            "id": "song0000103",
+                            "title": "Three",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": null,
+                            "duration_sec": 182,
+                            "thumbnail": null,
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        },
+                        {
+                            "id": "song0000104",
+                            "title": "No slot",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": null,
+                            "duration_sec": 183,
+                            "thumbnail": null,
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        },
+                        {
+                            "id": "episode0001",
+                            "title": "An Episode",
+                            "artists": [
+                                {
+                                    "name": "A Show",
+                                    "id": null
+                                }
+                            ],
+                            "album": null,
+                            "duration_sec": 10440,
+                            "thumbnail": "https://example.test/ep.jpg",
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": true,
+                            "podcast_id": "MPSPshow",
+                            "is_upload": false,
+                            "unavailable": false
+                        }
+                    ],
+                    "next": "MORE1",
+                    "playlist_id": "PLowned",
+                    "artists": [],
+                    "track_plays": {},
+                    "artist_thumbnail": null,
+                    "owned": true,
+                    "privacy": "PRIVATE",
+                    "saved_to_library": null,
+                    "set_video_ids": {
+                        "song0000101": "S1",
+                        "song0000102": "S2",
+                        "song0000103": "S4",
+                        "episode0001": "S5"
+                    },
+                    "other_versions": [],
+                    "library_id": null,
+                    "explicit": false
+                },
+                "VLPLsaved": {
+                    "id": "PLsaved",
+                    "kind": "playlist",
+                    "title": "Someone's Mix",
+                    "subtitle": "Playlist • Public • someone",
+                    "second_subtitle": "2 songs",
+                    "description": null,
+                    "thumbnail": "https://example.test/saved.jpg",
+                    "songs": [
+                        {
+                            "id": "song0000201",
+                            "title": "Uno",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": null,
+                            "duration_sec": 180,
+                            "thumbnail": null,
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        },
+                        {
+                            "id": "song0000201",
+                            "title": "Uno",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": null,
+                            "duration_sec": 180,
+                            "thumbnail": null,
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        },
+                        {
+                            "id": "song0000202",
+                            "title": "Due",
+                            "artists": [
+                                {
+                                    "name": "Second Voice",
+                                    "id": "UCsecond"
+                                }
+                            ],
+                            "album": null,
+                            "duration_sec": 180,
+                            "thumbnail": null,
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": true
+                        }
+                    ],
+                    "next": "LAST",
+                    "playlist_id": "PLsaved",
+                    "artists": [],
+                    "track_plays": {},
+                    "artist_thumbnail": null,
+                    "owned": false,
+                    "privacy": null,
+                    "saved_to_library": false,
+                    "set_video_ids": {},
+                    "other_versions": [],
+                    "library_id": null,
+                    "explicit": false
+                },
+                "PLcut": {
+                    "id": "PLcut",
+                    "kind": "playlist",
+                    "title": "Playlist",
+                    "subtitle": "",
+                    "second_subtitle": "",
+                    "description": null,
+                    "thumbnail": null,
+                    "songs": [
+                        {
+                            "id": "song0000301",
+                            "title": "Before the cut",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": null,
+                            "duration_sec": 180,
+                            "thumbnail": null,
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        }
+                    ],
+                    "next": "GONE",
+                    "playlist_id": "PLcut",
+                    "artists": [],
+                    "track_plays": {},
+                    "artist_thumbnail": null,
+                    "owned": false,
+                    "privacy": null,
+                    "saved_to_library": null,
+                    "set_video_ids": {},
+                    "other_versions": [],
+                    "library_id": null,
+                    "explicit": false
+                },
+                "SE": {
+                    "id": "SE",
+                    "kind": "playlist",
+                    "title": "Episodes for Later",
+                    "subtitle": "Auto playlist",
+                    "second_subtitle": "",
+                    "description": null,
+                    "thumbnail": null,
+                    "songs": [
+                        {
+                            "id": "episode0003",
+                            "title": "Later",
+                            "artists": [
+                                {
+                                    "name": "A Show",
+                                    "id": null
+                                }
+                            ],
+                            "album": null,
+                            "duration_sec": 0,
+                            "thumbnail": "https://example.test/ep.jpg",
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": true,
+                            "podcast_id": "MPSPshow",
+                            "is_upload": false,
+                            "unavailable": false
+                        }
+                    ],
+                    "next": null,
+                    "playlist_id": "SE",
+                    "artists": [],
+                    "track_plays": {},
+                    "artist_thumbnail": null,
+                    "owned": false,
+                    "privacy": null,
+                    "saved_to_library": null,
+                    "set_video_ids": {
+                        "episode0003": "L1"
+                    },
+                    "other_versions": [],
+                    "library_id": null,
+                    "explicit": false
+                },
+                "RDTMAKtest": {
+                    "id": "RDTMAKtest",
+                    "kind": "playlist",
+                    "title": "My Supermix",
+                    "subtitle": "",
+                    "second_subtitle": "",
+                    "description": null,
+                    "thumbnail": "https://example.test/song0000401.jpg",
+                    "songs": [
+                        {
+                            "id": "song0000401",
+                            "title": "Radio One",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": null,
+                            "duration_sec": 180,
+                            "thumbnail": "https://example.test/song0000401.jpg",
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        },
+                        {
+                            "id": "song0000402",
+                            "title": "Radio Two",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": null,
+                            "duration_sec": 190,
+                            "thumbnail": "https://example.test/song0000402.jpg",
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        }
+                    ],
+                    "next": null,
+                    "playlist_id": "RDTMAKtest",
+                    "artists": [],
+                    "track_plays": {},
+                    "artist_thumbnail": null,
+                    "owned": false,
+                    "privacy": null,
+                    "saved_to_library": null,
+                    "set_video_ids": {},
+                    "other_versions": [],
+                    "library_id": null,
+                    "explicit": false
+                },
+                "TLGGtest": {
+                    "id": "TLGGtest",
+                    "kind": "playlist",
+                    "title": "Temporary",
+                    "subtitle": "",
+                    "second_subtitle": "",
+                    "description": null,
+                    "thumbnail": "https://example.test/temp.jpg",
+                    "songs": [
+                        {
+                            "id": "song0000411",
+                            "title": "Queued",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": null,
+                            "duration_sec": 180,
+                            "thumbnail": "https://example.test/song0000411.jpg",
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        },
+                        {
+                            "id": "song0000412",
+                            "title": "Queued Next",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": null,
+                            "duration_sec": 200,
+                            "thumbnail": "https://example.test/song0000412.jpg",
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        }
+                    ],
+                    "next": null,
+                    "playlist_id": "TLGGtest",
+                    "artists": [],
+                    "track_plays": {},
+                    "artist_thumbnail": null,
+                    "owned": false,
+                    "privacy": null,
+                    "saved_to_library": null,
+                    "set_video_ids": {},
+                    "other_versions": [],
+                    "library_id": null,
+                    "explicit": false
+                }
+            },
+            "playlist_all": {
+                "PLowned": [
+                    {
+                        "id": "PLowned",
+                        "kind": "playlist",
+                        "title": "Mine",
+                        "subtitle": "2026",
+                        "second_subtitle": "4 tracks • 3 days, 57 minutes",
+                        "description": "For later",
+                        "thumbnail": "https://example.test/mine.jpg",
+                        "songs": [
+                            {
+                                "id": "song0000101",
+                                "title": "One",
+                                "artists": [
+                                    {
+                                        "name": "The Invented",
+                                        "id": "UCinvented"
+                                    }
+                                ],
+                                "album": {
+                                    "title": "Paper Moons",
+                                    "id": "MPREsongs"
+                                },
+                                "duration_sec": 180,
+                                "thumbnail": null,
+                                "is_video": false,
+                                "explicit": false,
+                                "is_episode": false,
+                                "podcast_id": null,
+                                "is_upload": false,
+                                "unavailable": false
+                            },
+                            {
+                                "id": "song0000102",
+                                "title": "Two",
+                                "artists": [
+                                    {
+                                        "name": "The Invented",
+                                        "id": "UCinvented"
+                                    }
+                                ],
+                                "album": null,
+                                "duration_sec": 181,
+                                "thumbnail": null,
+                                "is_video": false,
+                                "explicit": false,
+                                "is_episode": false,
+                                "podcast_id": null,
+                                "is_upload": false,
+                                "unavailable": false
+                            },
+                            {
+                                "id": "song0000103",
+                                "title": "Three",
+                                "artists": [
+                                    {
+                                        "name": "The Invented",
+                                        "id": "UCinvented"
+                                    }
+                                ],
+                                "album": null,
+                                "duration_sec": 182,
+                                "thumbnail": null,
+                                "is_video": false,
+                                "explicit": false,
+                                "is_episode": false,
+                                "podcast_id": null,
+                                "is_upload": false,
+                                "unavailable": false
+                            },
+                            {
+                                "id": "song0000104",
+                                "title": "No slot",
+                                "artists": [
+                                    {
+                                        "name": "The Invented",
+                                        "id": "UCinvented"
+                                    }
+                                ],
+                                "album": null,
+                                "duration_sec": 183,
+                                "thumbnail": null,
+                                "is_video": false,
+                                "explicit": false,
+                                "is_episode": false,
+                                "podcast_id": null,
+                                "is_upload": false,
+                                "unavailable": false
+                            },
+                            {
+                                "id": "episode0001",
+                                "title": "An Episode",
+                                "artists": [
+                                    {
+                                        "name": "A Show",
+                                        "id": null
+                                    }
+                                ],
+                                "album": null,
+                                "duration_sec": 10440,
+                                "thumbnail": "https://example.test/ep.jpg",
+                                "is_video": false,
+                                "explicit": false,
+                                "is_episode": true,
+                                "podcast_id": "MPSPshow",
+                                "is_upload": false,
+                                "unavailable": false
+                            },
+                            {
+                                "id": "song0000105",
+                                "title": "Five",
+                                "artists": [
+                                    {
+                                        "name": "The Invented",
+                                        "id": "UCinvented"
+                                    }
+                                ],
+                                "album": null,
+                                "duration_sec": 185,
+                                "thumbnail": null,
+                                "is_video": false,
+                                "explicit": false,
+                                "is_episode": false,
+                                "podcast_id": null,
+                                "is_upload": false,
+                                "unavailable": false
+                            },
+                            {
+                                "id": "episode0002",
+                                "title": "Another Episode",
+                                "artists": [],
+                                "album": null,
+                                "duration_sec": 0,
+                                "thumbnail": "https://example.test/ep.jpg",
+                                "is_video": false,
+                                "explicit": false,
+                                "is_episode": true,
+                                "podcast_id": null,
+                                "is_upload": false,
+                                "unavailable": false
+                            },
+                            {
+                                "id": "song0000106",
+                                "title": "Six",
+                                "artists": [
+                                    {
+                                        "name": "The Invented",
+                                        "id": "UCinvented"
+                                    }
+                                ],
+                                "album": null,
+                                "duration_sec": 186,
+                                "thumbnail": null,
+                                "is_video": false,
+                                "explicit": false,
+                                "is_episode": false,
+                                "podcast_id": null,
+                                "is_upload": false,
+                                "unavailable": false
+                            }
+                        ],
+                        "next": null,
+                        "playlist_id": "PLowned",
+                        "artists": [],
+                        "track_plays": {},
+                        "artist_thumbnail": null,
+                        "owned": true,
+                        "privacy": "PRIVATE",
+                        "saved_to_library": null,
+                        "set_video_ids": {
+                            "song0000101": "S1",
+                            "song0000102": "S2",
+                            "song0000103": "S4",
+                            "episode0001": "S5"
+                        },
+                        "other_versions": [],
+                        "library_id": null,
+                        "explicit": false
+                    },
+                    false
+                ],
+                "PLsaved": [
+                    {
+                        "id": "PLsaved",
+                        "kind": "playlist",
+                        "title": "Someone's Mix",
+                        "subtitle": "Playlist • Public • someone",
+                        "second_subtitle": "2 songs",
+                        "description": null,
+                        "thumbnail": "https://example.test/saved.jpg",
+                        "songs": [
+                            {
+                                "id": "song0000201",
+                                "title": "Uno",
+                                "artists": [
+                                    {
+                                        "name": "The Invented",
+                                        "id": "UCinvented"
+                                    }
+                                ],
+                                "album": null,
+                                "duration_sec": 180,
+                                "thumbnail": null,
+                                "is_video": false,
+                                "explicit": false,
+                                "is_episode": false,
+                                "podcast_id": null,
+                                "is_upload": false,
+                                "unavailable": false
+                            },
+                            {
+                                "id": "song0000202",
+                                "title": "Due",
+                                "artists": [
+                                    {
+                                        "name": "Second Voice",
+                                        "id": "UCsecond"
+                                    }
+                                ],
+                                "album": null,
+                                "duration_sec": 180,
+                                "thumbnail": null,
+                                "is_video": false,
+                                "explicit": false,
+                                "is_episode": false,
+                                "podcast_id": null,
+                                "is_upload": false,
+                                "unavailable": true
+                            },
+                            {
+                                "id": "song0000203",
+                                "title": "Tre",
+                                "artists": [
+                                    {
+                                        "name": "The Invented",
+                                        "id": "UCinvented"
+                                    }
+                                ],
+                                "album": null,
+                                "duration_sec": 180,
+                                "thumbnail": null,
+                                "is_video": false,
+                                "explicit": false,
+                                "is_episode": false,
+                                "podcast_id": null,
+                                "is_upload": false,
+                                "unavailable": false
+                            }
+                        ],
+                        "next": null,
+                        "playlist_id": "PLsaved",
+                        "artists": [],
+                        "track_plays": {},
+                        "artist_thumbnail": null,
+                        "owned": false,
+                        "privacy": null,
+                        "saved_to_library": false,
+                        "set_video_ids": {},
+                        "other_versions": [],
+                        "library_id": null,
+                        "explicit": false
+                    },
+                    true
+                ],
+                "PLcut": [
+                    {
+                        "id": "PLcut",
+                        "kind": "playlist",
+                        "title": "Playlist",
+                        "subtitle": "",
+                        "second_subtitle": "",
+                        "description": null,
+                        "thumbnail": null,
+                        "songs": [
+                            {
+                                "id": "song0000301",
+                                "title": "Before the cut",
+                                "artists": [
+                                    {
+                                        "name": "The Invented",
+                                        "id": "UCinvented"
+                                    }
+                                ],
+                                "album": null,
+                                "duration_sec": 180,
+                                "thumbnail": null,
+                                "is_video": false,
+                                "explicit": false,
+                                "is_episode": false,
+                                "podcast_id": null,
+                                "is_upload": false,
+                                "unavailable": false
+                            }
+                        ],
+                        "next": null,
+                        "playlist_id": "PLcut",
+                        "artists": [],
+                        "track_plays": {},
+                        "artist_thumbnail": null,
+                        "owned": false,
+                        "privacy": null,
+                        "saved_to_library": null,
+                        "set_video_ids": {},
+                        "other_versions": [],
+                        "library_id": null,
+                        "explicit": false
+                    },
+                    false
+                ],
+                "PLsame": [
+                    {
+                        "id": "PLsame",
+                        "kind": "playlist",
+                        "title": "Playlist",
+                        "subtitle": "",
+                        "second_subtitle": "",
+                        "description": null,
+                        "thumbnail": null,
+                        "songs": [
+                            {
+                                "id": "song0000301",
+                                "title": "Again",
+                                "artists": [
+                                    {
+                                        "name": "The Invented",
+                                        "id": "UCinvented"
+                                    }
+                                ],
+                                "album": null,
+                                "duration_sec": 180,
+                                "thumbnail": null,
+                                "is_video": false,
+                                "explicit": false,
+                                "is_episode": false,
+                                "podcast_id": null,
+                                "is_upload": false,
+                                "unavailable": false
+                            }
+                        ],
+                        "next": null,
+                        "playlist_id": "PLsame",
+                        "artists": [],
+                        "track_plays": {},
+                        "artist_thumbnail": null,
+                        "owned": false,
+                        "privacy": null,
+                        "saved_to_library": null,
+                        "set_video_ids": {},
+                        "other_versions": [],
+                        "library_id": null,
+                        "explicit": false
+                    },
+                    false
+                ]
+            },
+            "playlist_page": {
+                "MORE1": {
+                    "songs": [
+                        {
+                            "id": "song0000101",
+                            "title": "One",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": null,
+                            "duration_sec": 180,
+                            "thumbnail": null,
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        },
+                        {
+                            "id": "song0000105",
+                            "title": "Five",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": null,
+                            "duration_sec": 185,
+                            "thumbnail": null,
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        },
+                        {
+                            "id": "episode0002",
+                            "title": "Another Episode",
+                            "artists": [],
+                            "album": null,
+                            "duration_sec": 0,
+                            "thumbnail": "https://example.test/ep.jpg",
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": true,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        }
+                    ],
+                    "next": "MORE2",
+                    "set_video_ids": {
+                        "song0000101": "S6",
+                        "song0000105": "S7",
+                        "episode0002": "S8"
+                    }
+                },
+                "MORE2": {
+                    "songs": [
+                        {
+                            "id": "song0000106",
+                            "title": "Six",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": null,
+                            "duration_sec": 186,
+                            "thumbnail": null,
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        }
+                    ],
+                    "next": "MORE1",
+                    "set_video_ids": {}
+                },
+                "LAST": {
+                    "songs": [
+                        {
+                            "id": "song0000203",
+                            "title": "Tre",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": null,
+                            "duration_sec": 180,
+                            "thumbnail": null,
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        }
+                    ],
+                    "next": null,
+                    "set_video_ids": {}
+                }
+            },
+            "artist": {
+                "UCartist": {
+                    "id": "UCartist",
+                    "name": "The Invented",
+                    "thumbnail": "https://example.test/big.jpg",
+                    "description": "The whole story.",
+                    "subscribers": "1.2M monthly audience",
+                    "shelves": [
+                        {
+                            "title": "Top songs",
+                            "strapline": null,
+                            "items": [
+                                {
+                                    "kind": "song",
+                                    "song": {
+                                        "id": "song0000001",
+                                        "title": "First Light",
+                                        "artists": [
+                                            {
+                                                "name": "The Invented",
+                                                "id": "UCinvented"
+                                            }
+                                        ],
+                                        "album": {
+                                            "title": "Paper Moons",
+                                            "id": "MPREsongs"
+                                        },
+                                        "duration_sec": 0,
+                                        "thumbnail": "https://example.test/t1.jpg",
+                                        "is_video": false,
+                                        "explicit": false,
+                                        "is_episode": false,
+                                        "podcast_id": null,
+                                        "is_upload": false,
+                                        "unavailable": false
+                                    },
+                                    "plays": 54000000
+                                }
+                            ],
+                            "more_browse_id": "VLOLAKall",
+                            "more_params": "ALL",
+                            "grid": false,
+                            "rows": false,
+                            "stacked": false,
+                            "starts_radios": false
+                        },
+                        {
+                            "title": "Albums",
+                            "strapline": null,
+                            "items": [
+                                {
+                                    "kind": "album",
+                                    "id": "MPREsongs",
+                                    "title": "Paper Moons",
+                                    "subtitle": "2024",
+                                    "thumbnail": "https://example.test/card.jpg",
+                                    "playlist_id": null
+                                }
+                            ],
+                            "more_browse_id": "MPADinvented",
+                            "more_params": "ALB",
+                            "grid": false,
+                            "rows": false,
+                            "stacked": false,
+                            "starts_radios": false
+                        },
+                        {
+                            "title": "Live performances",
+                            "strapline": null,
+                            "items": [
+                                {
+                                    "kind": "song",
+                                    "song": {
+                                        "id": "video000001",
+                                        "title": "On Stage",
+                                        "artists": [
+                                            {
+                                                "name": "The Invented",
+                                                "id": "UCinvented"
+                                            }
+                                        ],
+                                        "album": null,
+                                        "duration_sec": 0,
+                                        "thumbnail": "https://example.test/card.jpg",
+                                        "is_video": true,
+                                        "explicit": false,
+                                        "is_episode": false,
+                                        "podcast_id": null,
+                                        "is_upload": false,
+                                        "unavailable": false
+                                    },
+                                    "plays": null
+                                }
+                            ],
+                            "more_browse_id": "VLlive",
+                            "more_params": null,
+                            "grid": false,
+                            "rows": false,
+                            "stacked": false,
+                            "starts_radios": false
+                        },
+                        {
+                            "title": "Playlists",
+                            "strapline": null,
+                            "items": [
+                                {
+                                    "kind": "playlist",
+                                    "id": "RDCLAKthis",
+                                    "title": "This Is",
+                                    "subtitle": "Playlist • YouTube Music",
+                                    "thumbnail": "https://example.test/card.jpg",
+                                    "is_mix": false,
+                                    "seed_video_id": null,
+                                    "params": null,
+                                    "owned": false
+                                }
+                            ],
+                            "more_browse_id": null,
+                            "more_params": null,
+                            "grid": false,
+                            "rows": false,
+                            "stacked": false,
+                            "starts_radios": false
+                        },
+                        {
+                            "title": "Fans might also like",
+                            "strapline": null,
+                            "items": [
+                                {
+                                    "kind": "artist",
+                                    "id": "UCsecond",
+                                    "title": "Second Voice",
+                                    "subtitle": "400K monthly audience",
+                                    "thumbnail": "https://example.test/card.jpg"
+                                }
+                            ],
+                            "more_browse_id": null,
+                            "more_params": null,
+                            "grid": false,
+                            "rows": false,
+                            "stacked": false,
+                            "starts_radios": false
+                        }
+                    ],
+                    "radio_playlist_id": "RDEMradio",
+                    "shuffle_playlist_id": "RDAOshuffle",
+                    "radio_params": "RAD",
+                    "radio_video_id": null,
+                    "shuffle_video_id": "song0000001",
+                    "shuffle_params": "SHUF",
+                    "views": "46,777 views",
+                    "channel_id": "UCchannel",
+                    "subscribed": true
+                },
+                "UCbare": {
+                    "id": "UCbare",
+                    "name": "Bare",
+                    "thumbnail": "https://example.test/fore.jpg",
+                    "description": "Only a line.",
+                    "subscribers": "12 subscribers",
+                    "shelves": [
+                        {
+                            "title": "Videos",
+                            "strapline": null,
+                            "items": [
+                                {
+                                    "kind": "song",
+                                    "song": {
+                                        "id": "video000501",
+                                        "title": "Seen",
+                                        "artists": [
+                                            {
+                                                "name": "The Invented",
+                                                "id": "UCinvented"
+                                            }
+                                        ],
+                                        "album": null,
+                                        "duration_sec": 0,
+                                        "thumbnail": "https://example.test/card.jpg",
+                                        "is_video": true,
+                                        "explicit": false,
+                                        "is_episode": false,
+                                        "podcast_id": null,
+                                        "is_upload": false,
+                                        "unavailable": false
+                                    },
+                                    "plays": null
+                                },
+                                {
+                                    "kind": "song",
+                                    "song": {
+                                        "id": "song0000502",
+                                        "title": "Heard",
+                                        "artists": [
+                                            {
+                                                "name": "The Invented",
+                                                "id": "UCinvented"
+                                            }
+                                        ],
+                                        "album": null,
+                                        "duration_sec": 0,
+                                        "thumbnail": "https://example.test/card.jpg",
+                                        "is_video": false,
+                                        "explicit": false,
+                                        "is_episode": false,
+                                        "podcast_id": null,
+                                        "is_upload": false,
+                                        "unavailable": false
+                                    },
+                                    "plays": null
+                                }
+                            ],
+                            "more_browse_id": null,
+                            "more_params": null,
+                            "grid": false,
+                            "rows": false,
+                            "stacked": false,
+                            "starts_radios": false
+                        }
+                    ],
+                    "radio_playlist_id": "RDAMVMsong0000502",
+                    "shuffle_playlist_id": "RDAObare",
+                    "radio_params": null,
+                    "radio_video_id": "song0000502",
+                    "shuffle_video_id": null,
+                    "shuffle_params": "PSH",
+                    "views": null,
+                    "channel_id": "UCbare2",
+                    "subscribed": false
+                },
+                "UCnothing": {
+                    "id": "UCnothing",
+                    "name": "Artist",
+                    "thumbnail": null,
+                    "description": null,
+                    "subscribers": null,
+                    "shelves": [],
+                    "radio_playlist_id": null,
+                    "shuffle_playlist_id": null,
+                    "radio_params": null,
+                    "radio_video_id": null,
+                    "shuffle_video_id": null,
+                    "shuffle_params": null,
+                    "views": null,
+                    "channel_id": null,
+                    "subscribed": false
+                }
+            }
+        },
+        "signed_out": {
+            "album": {
+                "MPREsongs": {
+                    "id": "MPREsongs",
+                    "kind": "album",
+                    "title": "Paper Moons",
+                    "subtitle": "The Invented & Second Voice",
+                    "second_subtitle": "Album • 2024",
+                    "description": "Made up.",
+                    "thumbnail": "https://example.test/cover.jpg",
+                    "songs": [
+                        {
+                            "id": "song0000001",
+                            "title": "First Light",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": {
+                                "title": "Paper Moons",
+                                "id": "MPREsongs"
+                            },
+                            "duration_sec": 190,
+                            "thumbnail": "https://example.test/cover.jpg",
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        },
+                        {
+                            "id": "song0000002",
+                            "title": "Second Wind",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                },
+                                {
+                                    "name": "Second Voice",
+                                    "id": "UCsecond"
+                                }
+                            ],
+                            "album": {
+                                "title": "Paper Moons",
+                                "id": "MPREsongs"
+                            },
+                            "duration_sec": 245,
+                            "thumbnail": "https://example.test/own.jpg",
+                            "is_video": false,
+                            "explicit": true,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        },
+                        {
+                            "id": "song0000003",
+                            "title": "Not Out Yet",
+                            "artists": [
+                                {
+                                    "name": "Second Voice",
+                                    "id": "UCsecond"
+                                }
+                            ],
+                            "album": {
+                                "title": "Paper Moons",
+                                "id": "MPREsongs"
+                            },
+                            "duration_sec": 0,
+                            "thumbnail": "https://example.test/cover.jpg",
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": true
+                        },
+                        {
+                            "id": "song0000004",
+                            "title": "Elsewhere",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": {
+                                "title": "Another Album",
+                                "id": "MPREother"
+                            },
+                            "duration_sec": 3723,
+                            "thumbnail": "https://example.test/cover.jpg",
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        }
+                    ],
+                    "next": null,
+                    "playlist_id": "OLAKsongs",
+                    "artists": [
+                        {
+                            "name": "The Invented",
+                            "id": "UCinvented"
+                        },
+                        {
+                            "name": "Second Voice",
+                            "id": "UCsecond"
+                        }
+                    ],
+                    "track_plays": {
+                        "song0000001": 54000000,
+                        "song0000002": 1200
+                    },
+                    "artist_thumbnail": "https://example.test/artist.jpg",
+                    "owned": false,
+                    "privacy": null,
+                    "saved_to_library": null,
+                    "set_video_ids": {},
+                    "other_versions": [
+                        {
+                            "kind": "album",
+                            "id": "MPREdeluxe",
+                            "title": "Paper Moons (Deluxe)",
+                            "subtitle": "Album • 2025",
+                            "thumbnail": "https://example.test/deluxe.jpg",
+                            "playlist_id": "OLAKdeluxe"
+                        }
+                    ],
+                    "library_id": "OLAKbutton",
+                    "explicit": true
+                },
+                "MPREvideos": {
+                    "id": "MPREvideos",
+                    "kind": "album",
+                    "title": "As Videos",
+                    "subtitle": "The Invented",
+                    "second_subtitle": "Album • 2023",
+                    "description": "Plain.",
+                    "thumbnail": "https://example.test/cover2.jpg",
+                    "songs": [
+                        {
+                            "id": "song0000011",
+                            "title": "Death & romance",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": {
+                                "title": "As Videos",
+                                "id": "MPREvideos"
+                            },
+                            "duration_sec": 315,
+                            "thumbnail": "https://example.test/cover2.jpg",
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        },
+                        {
+                            "id": "song0000012",
+                            "title": "Stays",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": {
+                                "title": "As Videos",
+                                "id": "MPREvideos"
+                            },
+                            "duration_sec": 180,
+                            "thumbnail": "https://example.test/cover2.jpg",
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        },
+                        {
+                            "id": "video000003",
+                            "title": "Renamed Here",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": {
+                                "title": "As Videos",
+                                "id": "MPREvideos"
+                            },
+                            "duration_sec": 210,
+                            "thumbnail": "https://example.test/cover2.jpg",
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        },
+                        {
+                            "id": "video000004",
+                            "title": "Still a video there",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": {
+                                "title": "As Videos",
+                                "id": "MPREvideos"
+                            },
+                            "duration_sec": 211,
+                            "thumbnail": "https://example.test/cover2.jpg",
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        },
+                        {
+                            "id": "song0000015",
+                            "title": "No artists",
+                            "artists": [
+                                {
+                                    "name": "Second Voice",
+                                    "id": "UCsecond"
+                                }
+                            ],
+                            "album": {
+                                "title": "As Videos",
+                                "id": "MPREvideos"
+                            },
+                            "duration_sec": 121,
+                            "thumbnail": "https://example.test/cover2.jpg",
+                            "is_video": false,
+                            "explicit": true,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        }
+                    ],
+                    "next": null,
+                    "playlist_id": "OLAKvideos",
+                    "artists": [
+                        {
+                            "name": "The Invented",
+                            "id": "UCinvented"
+                        }
+                    ],
+                    "track_plays": {
+                        "song0000011": 9000000,
+                        "song0000012": 3000000,
+                        "video000003": 2000000,
+                        "song0000015": 1
+                    },
+                    "artist_thumbnail": null,
+                    "owned": false,
+                    "privacy": null,
+                    "saved_to_library": null,
+                    "set_video_ids": {},
+                    "other_versions": [],
+                    "library_id": "OLAKvideos",
+                    "explicit": false
+                },
+                "MPREuneven": {
+                    "id": "MPREuneven",
+                    "kind": "album",
+                    "title": "Uneven",
+                    "subtitle": "The Invented",
+                    "second_subtitle": "EP • 2022",
+                    "description": null,
+                    "thumbnail": null,
+                    "songs": [
+                        {
+                            "id": "song0000021",
+                            "title": "Intro",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": {
+                                "title": "Uneven",
+                                "id": "MPREuneven"
+                            },
+                            "duration_sec": 61,
+                            "thumbnail": null,
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        },
+                        {
+                            "id": "song0000022",
+                            "title": "Intro",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": {
+                                "title": "Uneven",
+                                "id": "MPREuneven"
+                            },
+                            "duration_sec": 121,
+                            "thumbnail": null,
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        },
+                        {
+                            "id": "song0000023",
+                            "title": "A Song",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": {
+                                "title": "Uneven",
+                                "id": "MPREuneven"
+                            },
+                            "duration_sec": 180,
+                            "thumbnail": null,
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        },
+                        {
+                            "id": "video000024",
+                            "title": "Only Here",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": {
+                                "title": "Uneven",
+                                "id": "MPREuneven"
+                            },
+                            "duration_sec": 180,
+                            "thumbnail": null,
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        }
+                    ],
+                    "next": null,
+                    "playlist_id": "OLAKuneven",
+                    "artists": [
+                        {
+                            "name": "The Invented",
+                            "id": "UCinvented"
+                        }
+                    ],
+                    "track_plays": {
+                        "song0000021": 5000,
+                        "song0000023": 7000
+                    },
+                    "artist_thumbnail": null,
+                    "owned": false,
+                    "privacy": null,
+                    "saved_to_library": null,
+                    "set_video_ids": {},
+                    "other_versions": [],
+                    "library_id": null,
+                    "explicit": false
+                },
+                "MPREgone": {
+                    "id": "MPREgone",
+                    "kind": "album",
+                    "title": "Its playlist is gone",
+                    "subtitle": "",
+                    "second_subtitle": "Single • 2021",
+                    "description": null,
+                    "thumbnail": null,
+                    "songs": [
+                        {
+                            "id": "video000031",
+                            "title": "Alone",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": {
+                                "title": "Its playlist is gone",
+                                "id": "MPREgone"
+                            },
+                            "duration_sec": 180,
+                            "thumbnail": null,
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        }
+                    ],
+                    "next": null,
+                    "playlist_id": "OLAKgone",
+                    "artists": [],
+                    "track_plays": {
+                        "video000031": 8000000
+                    },
+                    "artist_thumbnail": null,
+                    "owned": false,
+                    "privacy": null,
+                    "saved_to_library": null,
+                    "set_video_ids": {},
+                    "other_versions": [],
+                    "library_id": null,
+                    "explicit": false
+                },
+                "MPREbare": {
+                    "id": "MPREbare",
+                    "kind": "album",
+                    "title": "Album",
+                    "subtitle": "",
+                    "second_subtitle": "",
+                    "description": null,
+                    "thumbnail": null,
+                    "songs": [],
+                    "next": null,
+                    "playlist_id": null,
+                    "artists": [],
+                    "track_plays": {},
+                    "artist_thumbnail": null,
+                    "owned": false,
+                    "privacy": null,
+                    "saved_to_library": null,
+                    "set_video_ids": {},
+                    "other_versions": [],
+                    "library_id": null,
+                    "explicit": false
+                }
+            },
+            "playlist": {
+                "PLowned": {
+                    "id": "PLowned",
+                    "kind": "playlist",
+                    "title": "Mine",
+                    "subtitle": "Playlist • Private · 2026",
+                    "second_subtitle": "4 tracks • 3 days, 57 minutes",
+                    "description": "For later",
+                    "thumbnail": "https://example.test/mine.jpg",
+                    "songs": [
+                        {
+                            "id": "song0000101",
+                            "title": "One",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": {
+                                "title": "Paper Moons",
+                                "id": "MPREsongs"
+                            },
+                            "duration_sec": 180,
+                            "thumbnail": null,
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        },
+                        {
+                            "id": "song0000102",
+                            "title": "Two",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": null,
+                            "duration_sec": 181,
+                            "thumbnail": null,
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        },
+                        {
+                            "id": "song0000101",
+                            "title": "One",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": null,
+                            "duration_sec": 180,
+                            "thumbnail": null,
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        },
+                        {
+                            "id": "song0000103",
+                            "title": "Three",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": null,
+                            "duration_sec": 182,
+                            "thumbnail": null,
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        },
+                        {
+                            "id": "song0000104",
+                            "title": "No slot",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": null,
+                            "duration_sec": 183,
+                            "thumbnail": null,
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        },
+                        {
+                            "id": "episode0001",
+                            "title": "An Episode",
+                            "artists": [
+                                {
+                                    "name": "A Show",
+                                    "id": null
+                                }
+                            ],
+                            "album": null,
+                            "duration_sec": 10440,
+                            "thumbnail": "https://example.test/ep.jpg",
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": true,
+                            "podcast_id": "MPSPshow",
+                            "is_upload": false,
+                            "unavailable": false
+                        }
+                    ],
+                    "next": "MORE1",
+                    "playlist_id": "PLowned",
+                    "artists": [],
+                    "track_plays": {},
+                    "artist_thumbnail": null,
+                    "owned": false,
+                    "privacy": null,
+                    "saved_to_library": null,
+                    "set_video_ids": {},
+                    "other_versions": [],
+                    "library_id": null,
+                    "explicit": false
+                },
+                "VLPLsaved": {
+                    "id": "PLsaved",
+                    "kind": "playlist",
+                    "title": "Someone's Mix",
+                    "subtitle": "Playlist • Public • someone",
+                    "second_subtitle": "2 songs",
+                    "description": null,
+                    "thumbnail": "https://example.test/saved.jpg",
+                    "songs": [
+                        {
+                            "id": "song0000201",
+                            "title": "Uno",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": null,
+                            "duration_sec": 180,
+                            "thumbnail": null,
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        },
+                        {
+                            "id": "song0000201",
+                            "title": "Uno",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": null,
+                            "duration_sec": 180,
+                            "thumbnail": null,
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        },
+                        {
+                            "id": "song0000202",
+                            "title": "Due",
+                            "artists": [
+                                {
+                                    "name": "Second Voice",
+                                    "id": "UCsecond"
+                                }
+                            ],
+                            "album": null,
+                            "duration_sec": 180,
+                            "thumbnail": null,
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": true
+                        }
+                    ],
+                    "next": "LAST",
+                    "playlist_id": "PLsaved",
+                    "artists": [],
+                    "track_plays": {},
+                    "artist_thumbnail": null,
+                    "owned": false,
+                    "privacy": null,
+                    "saved_to_library": null,
+                    "set_video_ids": {},
+                    "other_versions": [],
+                    "library_id": null,
+                    "explicit": false
+                },
+                "PLcut": {
+                    "id": "PLcut",
+                    "kind": "playlist",
+                    "title": "Playlist",
+                    "subtitle": "",
+                    "second_subtitle": "",
+                    "description": null,
+                    "thumbnail": null,
+                    "songs": [
+                        {
+                            "id": "song0000301",
+                            "title": "Before the cut",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": null,
+                            "duration_sec": 180,
+                            "thumbnail": null,
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        }
+                    ],
+                    "next": "GONE",
+                    "playlist_id": "PLcut",
+                    "artists": [],
+                    "track_plays": {},
+                    "artist_thumbnail": null,
+                    "owned": false,
+                    "privacy": null,
+                    "saved_to_library": null,
+                    "set_video_ids": {},
+                    "other_versions": [],
+                    "library_id": null,
+                    "explicit": false
+                },
+                "SE": {
+                    "id": "SE",
+                    "kind": "playlist",
+                    "title": "Episodes for Later",
+                    "subtitle": "Auto playlist",
+                    "second_subtitle": "",
+                    "description": null,
+                    "thumbnail": null,
+                    "songs": [
+                        {
+                            "id": "episode0003",
+                            "title": "Later",
+                            "artists": [
+                                {
+                                    "name": "A Show",
+                                    "id": null
+                                }
+                            ],
+                            "album": null,
+                            "duration_sec": 0,
+                            "thumbnail": "https://example.test/ep.jpg",
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": true,
+                            "podcast_id": "MPSPshow",
+                            "is_upload": false,
+                            "unavailable": false
+                        }
+                    ],
+                    "next": null,
+                    "playlist_id": "SE",
+                    "artists": [],
+                    "track_plays": {},
+                    "artist_thumbnail": null,
+                    "owned": false,
+                    "privacy": null,
+                    "saved_to_library": null,
+                    "set_video_ids": {},
+                    "other_versions": [],
+                    "library_id": null,
+                    "explicit": false
+                },
+                "RDTMAKtest": {
+                    "id": "RDTMAKtest",
+                    "kind": "playlist",
+                    "title": "My Supermix",
+                    "subtitle": "",
+                    "second_subtitle": "",
+                    "description": null,
+                    "thumbnail": "https://example.test/song0000401.jpg",
+                    "songs": [
+                        {
+                            "id": "song0000401",
+                            "title": "Radio One",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": null,
+                            "duration_sec": 180,
+                            "thumbnail": "https://example.test/song0000401.jpg",
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        },
+                        {
+                            "id": "song0000402",
+                            "title": "Radio Two",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": null,
+                            "duration_sec": 190,
+                            "thumbnail": "https://example.test/song0000402.jpg",
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        }
+                    ],
+                    "next": null,
+                    "playlist_id": "RDTMAKtest",
+                    "artists": [],
+                    "track_plays": {},
+                    "artist_thumbnail": null,
+                    "owned": false,
+                    "privacy": null,
+                    "saved_to_library": null,
+                    "set_video_ids": {},
+                    "other_versions": [],
+                    "library_id": null,
+                    "explicit": false
+                },
+                "TLGGtest": {
+                    "id": "TLGGtest",
+                    "kind": "playlist",
+                    "title": "Temporary",
+                    "subtitle": "",
+                    "second_subtitle": "",
+                    "description": null,
+                    "thumbnail": "https://example.test/temp.jpg",
+                    "songs": [
+                        {
+                            "id": "song0000411",
+                            "title": "Queued",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": null,
+                            "duration_sec": 180,
+                            "thumbnail": "https://example.test/song0000411.jpg",
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        },
+                        {
+                            "id": "song0000412",
+                            "title": "Queued Next",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": null,
+                            "duration_sec": 200,
+                            "thumbnail": "https://example.test/song0000412.jpg",
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        }
+                    ],
+                    "next": null,
+                    "playlist_id": "TLGGtest",
+                    "artists": [],
+                    "track_plays": {},
+                    "artist_thumbnail": null,
+                    "owned": false,
+                    "privacy": null,
+                    "saved_to_library": null,
+                    "set_video_ids": {},
+                    "other_versions": [],
+                    "library_id": null,
+                    "explicit": false
+                }
+            },
+            "playlist_all": {
+                "PLowned": [
+                    {
+                        "id": "PLowned",
+                        "kind": "playlist",
+                        "title": "Mine",
+                        "subtitle": "Playlist • Private · 2026",
+                        "second_subtitle": "4 tracks • 3 days, 57 minutes",
+                        "description": "For later",
+                        "thumbnail": "https://example.test/mine.jpg",
+                        "songs": [
+                            {
+                                "id": "song0000101",
+                                "title": "One",
+                                "artists": [
+                                    {
+                                        "name": "The Invented",
+                                        "id": "UCinvented"
+                                    }
+                                ],
+                                "album": {
+                                    "title": "Paper Moons",
+                                    "id": "MPREsongs"
+                                },
+                                "duration_sec": 180,
+                                "thumbnail": null,
+                                "is_video": false,
+                                "explicit": false,
+                                "is_episode": false,
+                                "podcast_id": null,
+                                "is_upload": false,
+                                "unavailable": false
+                            },
+                            {
+                                "id": "song0000102",
+                                "title": "Two",
+                                "artists": [
+                                    {
+                                        "name": "The Invented",
+                                        "id": "UCinvented"
+                                    }
+                                ],
+                                "album": null,
+                                "duration_sec": 181,
+                                "thumbnail": null,
+                                "is_video": false,
+                                "explicit": false,
+                                "is_episode": false,
+                                "podcast_id": null,
+                                "is_upload": false,
+                                "unavailable": false
+                            },
+                            {
+                                "id": "song0000103",
+                                "title": "Three",
+                                "artists": [
+                                    {
+                                        "name": "The Invented",
+                                        "id": "UCinvented"
+                                    }
+                                ],
+                                "album": null,
+                                "duration_sec": 182,
+                                "thumbnail": null,
+                                "is_video": false,
+                                "explicit": false,
+                                "is_episode": false,
+                                "podcast_id": null,
+                                "is_upload": false,
+                                "unavailable": false
+                            },
+                            {
+                                "id": "song0000104",
+                                "title": "No slot",
+                                "artists": [
+                                    {
+                                        "name": "The Invented",
+                                        "id": "UCinvented"
+                                    }
+                                ],
+                                "album": null,
+                                "duration_sec": 183,
+                                "thumbnail": null,
+                                "is_video": false,
+                                "explicit": false,
+                                "is_episode": false,
+                                "podcast_id": null,
+                                "is_upload": false,
+                                "unavailable": false
+                            },
+                            {
+                                "id": "episode0001",
+                                "title": "An Episode",
+                                "artists": [
+                                    {
+                                        "name": "A Show",
+                                        "id": null
+                                    }
+                                ],
+                                "album": null,
+                                "duration_sec": 10440,
+                                "thumbnail": "https://example.test/ep.jpg",
+                                "is_video": false,
+                                "explicit": false,
+                                "is_episode": true,
+                                "podcast_id": "MPSPshow",
+                                "is_upload": false,
+                                "unavailable": false
+                            },
+                            {
+                                "id": "song0000105",
+                                "title": "Five",
+                                "artists": [
+                                    {
+                                        "name": "The Invented",
+                                        "id": "UCinvented"
+                                    }
+                                ],
+                                "album": null,
+                                "duration_sec": 185,
+                                "thumbnail": null,
+                                "is_video": false,
+                                "explicit": false,
+                                "is_episode": false,
+                                "podcast_id": null,
+                                "is_upload": false,
+                                "unavailable": false
+                            },
+                            {
+                                "id": "episode0002",
+                                "title": "Another Episode",
+                                "artists": [],
+                                "album": null,
+                                "duration_sec": 0,
+                                "thumbnail": "https://example.test/ep.jpg",
+                                "is_video": false,
+                                "explicit": false,
+                                "is_episode": true,
+                                "podcast_id": null,
+                                "is_upload": false,
+                                "unavailable": false
+                            },
+                            {
+                                "id": "song0000106",
+                                "title": "Six",
+                                "artists": [
+                                    {
+                                        "name": "The Invented",
+                                        "id": "UCinvented"
+                                    }
+                                ],
+                                "album": null,
+                                "duration_sec": 186,
+                                "thumbnail": null,
+                                "is_video": false,
+                                "explicit": false,
+                                "is_episode": false,
+                                "podcast_id": null,
+                                "is_upload": false,
+                                "unavailable": false
+                            }
+                        ],
+                        "next": null,
+                        "playlist_id": "PLowned",
+                        "artists": [],
+                        "track_plays": {},
+                        "artist_thumbnail": null,
+                        "owned": false,
+                        "privacy": null,
+                        "saved_to_library": null,
+                        "set_video_ids": {},
+                        "other_versions": [],
+                        "library_id": null,
+                        "explicit": false
+                    },
+                    false
+                ],
+                "PLsaved": [
+                    {
+                        "id": "PLsaved",
+                        "kind": "playlist",
+                        "title": "Someone's Mix",
+                        "subtitle": "Playlist • Public • someone",
+                        "second_subtitle": "2 songs",
+                        "description": null,
+                        "thumbnail": "https://example.test/saved.jpg",
+                        "songs": [
+                            {
+                                "id": "song0000201",
+                                "title": "Uno",
+                                "artists": [
+                                    {
+                                        "name": "The Invented",
+                                        "id": "UCinvented"
+                                    }
+                                ],
+                                "album": null,
+                                "duration_sec": 180,
+                                "thumbnail": null,
+                                "is_video": false,
+                                "explicit": false,
+                                "is_episode": false,
+                                "podcast_id": null,
+                                "is_upload": false,
+                                "unavailable": false
+                            },
+                            {
+                                "id": "song0000202",
+                                "title": "Due",
+                                "artists": [
+                                    {
+                                        "name": "Second Voice",
+                                        "id": "UCsecond"
+                                    }
+                                ],
+                                "album": null,
+                                "duration_sec": 180,
+                                "thumbnail": null,
+                                "is_video": false,
+                                "explicit": false,
+                                "is_episode": false,
+                                "podcast_id": null,
+                                "is_upload": false,
+                                "unavailable": true
+                            },
+                            {
+                                "id": "song0000203",
+                                "title": "Tre",
+                                "artists": [
+                                    {
+                                        "name": "The Invented",
+                                        "id": "UCinvented"
+                                    }
+                                ],
+                                "album": null,
+                                "duration_sec": 180,
+                                "thumbnail": null,
+                                "is_video": false,
+                                "explicit": false,
+                                "is_episode": false,
+                                "podcast_id": null,
+                                "is_upload": false,
+                                "unavailable": false
+                            }
+                        ],
+                        "next": null,
+                        "playlist_id": "PLsaved",
+                        "artists": [],
+                        "track_plays": {},
+                        "artist_thumbnail": null,
+                        "owned": false,
+                        "privacy": null,
+                        "saved_to_library": null,
+                        "set_video_ids": {},
+                        "other_versions": [],
+                        "library_id": null,
+                        "explicit": false
+                    },
+                    true
+                ],
+                "PLcut": [
+                    {
+                        "id": "PLcut",
+                        "kind": "playlist",
+                        "title": "Playlist",
+                        "subtitle": "",
+                        "second_subtitle": "",
+                        "description": null,
+                        "thumbnail": null,
+                        "songs": [
+                            {
+                                "id": "song0000301",
+                                "title": "Before the cut",
+                                "artists": [
+                                    {
+                                        "name": "The Invented",
+                                        "id": "UCinvented"
+                                    }
+                                ],
+                                "album": null,
+                                "duration_sec": 180,
+                                "thumbnail": null,
+                                "is_video": false,
+                                "explicit": false,
+                                "is_episode": false,
+                                "podcast_id": null,
+                                "is_upload": false,
+                                "unavailable": false
+                            }
+                        ],
+                        "next": null,
+                        "playlist_id": "PLcut",
+                        "artists": [],
+                        "track_plays": {},
+                        "artist_thumbnail": null,
+                        "owned": false,
+                        "privacy": null,
+                        "saved_to_library": null,
+                        "set_video_ids": {},
+                        "other_versions": [],
+                        "library_id": null,
+                        "explicit": false
+                    },
+                    false
+                ],
+                "PLsame": [
+                    {
+                        "id": "PLsame",
+                        "kind": "playlist",
+                        "title": "Playlist",
+                        "subtitle": "",
+                        "second_subtitle": "",
+                        "description": null,
+                        "thumbnail": null,
+                        "songs": [
+                            {
+                                "id": "song0000301",
+                                "title": "Again",
+                                "artists": [
+                                    {
+                                        "name": "The Invented",
+                                        "id": "UCinvented"
+                                    }
+                                ],
+                                "album": null,
+                                "duration_sec": 180,
+                                "thumbnail": null,
+                                "is_video": false,
+                                "explicit": false,
+                                "is_episode": false,
+                                "podcast_id": null,
+                                "is_upload": false,
+                                "unavailable": false
+                            }
+                        ],
+                        "next": null,
+                        "playlist_id": "PLsame",
+                        "artists": [],
+                        "track_plays": {},
+                        "artist_thumbnail": null,
+                        "owned": false,
+                        "privacy": null,
+                        "saved_to_library": null,
+                        "set_video_ids": {},
+                        "other_versions": [],
+                        "library_id": null,
+                        "explicit": false
+                    },
+                    false
+                ]
+            },
+            "playlist_page": {
+                "MORE1": {
+                    "songs": [
+                        {
+                            "id": "song0000101",
+                            "title": "One",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": null,
+                            "duration_sec": 180,
+                            "thumbnail": null,
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        },
+                        {
+                            "id": "song0000105",
+                            "title": "Five",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": null,
+                            "duration_sec": 185,
+                            "thumbnail": null,
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        },
+                        {
+                            "id": "episode0002",
+                            "title": "Another Episode",
+                            "artists": [],
+                            "album": null,
+                            "duration_sec": 0,
+                            "thumbnail": "https://example.test/ep.jpg",
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": true,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        }
+                    ],
+                    "next": "MORE2",
+                    "set_video_ids": {
+                        "song0000101": "S6",
+                        "song0000105": "S7",
+                        "episode0002": "S8"
+                    }
+                },
+                "MORE2": {
+                    "songs": [
+                        {
+                            "id": "song0000106",
+                            "title": "Six",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": null,
+                            "duration_sec": 186,
+                            "thumbnail": null,
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        }
+                    ],
+                    "next": "MORE1",
+                    "set_video_ids": {}
+                },
+                "LAST": {
+                    "songs": [
+                        {
+                            "id": "song0000203",
+                            "title": "Tre",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": null,
+                            "duration_sec": 180,
+                            "thumbnail": null,
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        }
+                    ],
+                    "next": null,
+                    "set_video_ids": {}
+                }
+            },
+            "artist": {
+                "UCartist": {
+                    "id": "UCartist",
+                    "name": "The Invented",
+                    "thumbnail": "https://example.test/big.jpg",
+                    "description": "The whole story.",
+                    "subscribers": "1.2M monthly audience",
+                    "shelves": [
+                        {
+                            "title": "Top songs",
+                            "strapline": null,
+                            "items": [
+                                {
+                                    "kind": "song",
+                                    "song": {
+                                        "id": "song0000001",
+                                        "title": "First Light",
+                                        "artists": [
+                                            {
+                                                "name": "The Invented",
+                                                "id": "UCinvented"
+                                            }
+                                        ],
+                                        "album": {
+                                            "title": "Paper Moons",
+                                            "id": "MPREsongs"
+                                        },
+                                        "duration_sec": 0,
+                                        "thumbnail": "https://example.test/t1.jpg",
+                                        "is_video": false,
+                                        "explicit": false,
+                                        "is_episode": false,
+                                        "podcast_id": null,
+                                        "is_upload": false,
+                                        "unavailable": false
+                                    },
+                                    "plays": 54000000
+                                }
+                            ],
+                            "more_browse_id": "VLOLAKall",
+                            "more_params": "ALL",
+                            "grid": false,
+                            "rows": false,
+                            "stacked": false,
+                            "starts_radios": false
+                        },
+                        {
+                            "title": "Albums",
+                            "strapline": null,
+                            "items": [
+                                {
+                                    "kind": "album",
+                                    "id": "MPREsongs",
+                                    "title": "Paper Moons",
+                                    "subtitle": "2024",
+                                    "thumbnail": "https://example.test/card.jpg",
+                                    "playlist_id": null
+                                }
+                            ],
+                            "more_browse_id": "MPADinvented",
+                            "more_params": "ALB",
+                            "grid": false,
+                            "rows": false,
+                            "stacked": false,
+                            "starts_radios": false
+                        },
+                        {
+                            "title": "Live performances",
+                            "strapline": null,
+                            "items": [
+                                {
+                                    "kind": "song",
+                                    "song": {
+                                        "id": "video000001",
+                                        "title": "On Stage",
+                                        "artists": [
+                                            {
+                                                "name": "The Invented",
+                                                "id": "UCinvented"
+                                            }
+                                        ],
+                                        "album": null,
+                                        "duration_sec": 0,
+                                        "thumbnail": "https://example.test/card.jpg",
+                                        "is_video": true,
+                                        "explicit": false,
+                                        "is_episode": false,
+                                        "podcast_id": null,
+                                        "is_upload": false,
+                                        "unavailable": false
+                                    },
+                                    "plays": null
+                                }
+                            ],
+                            "more_browse_id": "VLlive",
+                            "more_params": null,
+                            "grid": false,
+                            "rows": false,
+                            "stacked": false,
+                            "starts_radios": false
+                        },
+                        {
+                            "title": "Playlists",
+                            "strapline": null,
+                            "items": [
+                                {
+                                    "kind": "playlist",
+                                    "id": "RDCLAKthis",
+                                    "title": "This Is",
+                                    "subtitle": "Playlist • YouTube Music",
+                                    "thumbnail": "https://example.test/card.jpg",
+                                    "is_mix": false,
+                                    "seed_video_id": null,
+                                    "params": null,
+                                    "owned": false
+                                }
+                            ],
+                            "more_browse_id": null,
+                            "more_params": null,
+                            "grid": false,
+                            "rows": false,
+                            "stacked": false,
+                            "starts_radios": false
+                        },
+                        {
+                            "title": "Fans might also like",
+                            "strapline": null,
+                            "items": [
+                                {
+                                    "kind": "artist",
+                                    "id": "UCsecond",
+                                    "title": "Second Voice",
+                                    "subtitle": "400K monthly audience",
+                                    "thumbnail": "https://example.test/card.jpg"
+                                }
+                            ],
+                            "more_browse_id": null,
+                            "more_params": null,
+                            "grid": false,
+                            "rows": false,
+                            "stacked": false,
+                            "starts_radios": false
+                        }
+                    ],
+                    "radio_playlist_id": "RDEMradio",
+                    "shuffle_playlist_id": "RDAOshuffle",
+                    "radio_params": "RAD",
+                    "radio_video_id": null,
+                    "shuffle_video_id": "song0000001",
+                    "shuffle_params": "SHUF",
+                    "views": "46,777 views",
+                    "channel_id": "UCchannel",
+                    "subscribed": true
+                },
+                "UCbare": {
+                    "id": "UCbare",
+                    "name": "Bare",
+                    "thumbnail": "https://example.test/fore.jpg",
+                    "description": "Only a line.",
+                    "subscribers": "12 subscribers",
+                    "shelves": [
+                        {
+                            "title": "Videos",
+                            "strapline": null,
+                            "items": [
+                                {
+                                    "kind": "song",
+                                    "song": {
+                                        "id": "video000501",
+                                        "title": "Seen",
+                                        "artists": [
+                                            {
+                                                "name": "The Invented",
+                                                "id": "UCinvented"
+                                            }
+                                        ],
+                                        "album": null,
+                                        "duration_sec": 0,
+                                        "thumbnail": "https://example.test/card.jpg",
+                                        "is_video": true,
+                                        "explicit": false,
+                                        "is_episode": false,
+                                        "podcast_id": null,
+                                        "is_upload": false,
+                                        "unavailable": false
+                                    },
+                                    "plays": null
+                                },
+                                {
+                                    "kind": "song",
+                                    "song": {
+                                        "id": "song0000502",
+                                        "title": "Heard",
+                                        "artists": [
+                                            {
+                                                "name": "The Invented",
+                                                "id": "UCinvented"
+                                            }
+                                        ],
+                                        "album": null,
+                                        "duration_sec": 0,
+                                        "thumbnail": "https://example.test/card.jpg",
+                                        "is_video": false,
+                                        "explicit": false,
+                                        "is_episode": false,
+                                        "podcast_id": null,
+                                        "is_upload": false,
+                                        "unavailable": false
+                                    },
+                                    "plays": null
+                                }
+                            ],
+                            "more_browse_id": null,
+                            "more_params": null,
+                            "grid": false,
+                            "rows": false,
+                            "stacked": false,
+                            "starts_radios": false
+                        }
+                    ],
+                    "radio_playlist_id": "RDAMVMsong0000502",
+                    "shuffle_playlist_id": "RDAObare",
+                    "radio_params": null,
+                    "radio_video_id": "song0000502",
+                    "shuffle_video_id": null,
+                    "shuffle_params": "PSH",
+                    "views": null,
+                    "channel_id": "UCbare2",
+                    "subscribed": false
+                },
+                "UCnothing": {
+                    "id": "UCnothing",
+                    "name": "Artist",
+                    "thumbnail": null,
+                    "description": null,
+                    "subscribers": null,
+                    "shelves": [],
+                    "radio_playlist_id": null,
+                    "shuffle_playlist_id": null,
+                    "radio_params": null,
+                    "radio_video_id": null,
+                    "shuffle_video_id": null,
+                    "shuffle_params": null,
+                    "views": null,
+                    "channel_id": null,
+                    "subscribed": false
+                }
+            }
+        }
+    },
+    "shelves": [
+        [
+            {
+                "title": "Selección rápida",
+                "strapline": "Start radio from a song",
+                "items": [
+                    {
+                        "kind": "song",
+                        "song": {
+                            "id": "song0000601",
+                            "title": "Pick 1",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": null,
+                            "duration_sec": 0,
+                            "thumbnail": null,
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        },
+                        "plays": null
+                    },
+                    {
+                        "kind": "song",
+                        "song": {
+                            "id": "song0000602",
+                            "title": "Pick 2",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": null,
+                            "duration_sec": 0,
+                            "thumbnail": null,
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        },
+                        "plays": null
+                    },
+                    {
+                        "kind": "song",
+                        "song": {
+                            "id": "song0000603",
+                            "title": "Pick 3",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": null,
+                            "duration_sec": 0,
+                            "thumbnail": null,
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        },
+                        "plays": null
+                    }
+                ],
+                "more_browse_id": null,
+                "more_params": null,
+                "grid": false,
+                "rows": true,
+                "stacked": true,
+                "starts_radios": true
+            },
+            {
+                "title": "Half of them",
+                "strapline": null,
+                "items": [
+                    {
+                        "kind": "song",
+                        "song": {
+                            "id": "song0000601",
+                            "title": "Pick 1",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": null,
+                            "duration_sec": 0,
+                            "thumbnail": null,
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        },
+                        "plays": null
+                    },
+                    {
+                        "kind": "song",
+                        "song": {
+                            "id": "song0000602",
+                            "title": "Pick 2",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": null,
+                            "duration_sec": 0,
+                            "thumbnail": null,
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        },
+                        "plays": null
+                    }
+                ],
+                "more_browse_id": null,
+                "more_params": null,
+                "grid": false,
+                "rows": true,
+                "stacked": true,
+                "starts_radios": false
+            },
+            {
+                "title": "Speed dial",
+                "strapline": "Someone",
+                "items": [
+                    {
+                        "kind": "song",
+                        "song": {
+                            "id": "song0000701",
+                            "title": "One",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": null,
+                            "duration_sec": 0,
+                            "thumbnail": "https://example.test/card.jpg",
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        },
+                        "plays": null
+                    },
+                    {
+                        "kind": "playlist",
+                        "id": "PLowned",
+                        "title": "Mine",
+                        "subtitle": "Playlist",
+                        "thumbnail": "https://example.test/card.jpg",
+                        "is_mix": false,
+                        "seed_video_id": null,
+                        "params": null,
+                        "owned": false
+                    }
+                ],
+                "more_browse_id": null,
+                "more_params": null,
+                "grid": false,
+                "rows": false,
+                "stacked": true,
+                "starts_radios": false
+            },
+            {
+                "title": "Moods & moments",
+                "strapline": null,
+                "items": [
+                    {
+                        "kind": "mood",
+                        "id": "FEmusic_moods",
+                        "title": "Chill",
+                        "params": "CHILL",
+                        "color": 4286595327
+                    },
+                    {
+                        "kind": "mood",
+                        "id": "FEmusic_moods",
+                        "title": "Plain",
+                        "params": null,
+                        "color": 4286340351
+                    }
+                ],
+                "more_browse_id": null,
+                "more_params": null,
+                "grid": true,
+                "rows": false,
+                "stacked": false,
+                "starts_radios": false
+            },
+            {
+                "title": "",
+                "strapline": null,
+                "items": [
+                    {
+                        "kind": "podcast",
+                        "id": "MPSPshow",
+                        "title": "A Show",
+                        "subtitle": "Someone",
+                        "thumbnail": "https://example.test/card.jpg"
+                    }
+                ],
+                "more_browse_id": null,
+                "more_params": null,
+                "grid": true,
+                "rows": false,
+                "stacked": false,
+                "starts_radios": false
+            },
+            {
+                "title": "Popular episodes",
+                "strapline": null,
+                "items": [
+                    {
+                        "kind": "song",
+                        "song": {
+                            "id": "episode0001",
+                            "title": "An Episode",
+                            "artists": [
+                                {
+                                    "name": "A Show",
+                                    "id": null
+                                }
+                            ],
+                            "album": null,
+                            "duration_sec": 3240,
+                            "thumbnail": "https://example.test/ep.jpg",
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": true,
+                            "podcast_id": "MPSPshow",
+                            "is_upload": false,
+                            "unavailable": false
+                        },
+                        "plays": null
+                    },
+                    {
+                        "kind": "song",
+                        "song": {
+                            "id": "song0000801",
+                            "title": "From a panel",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": null,
+                            "duration_sec": 180,
+                            "thumbnail": "https://example.test/song0000801.jpg",
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        },
+                        "plays": null
+                    }
+                ],
+                "more_browse_id": "FEpopular",
+                "more_params": null,
+                "grid": false,
+                "rows": false,
+                "stacked": false,
+                "starts_radios": false
+            },
+            {
+                "title": "",
+                "strapline": null,
+                "items": [
+                    {
+                        "kind": "song",
+                        "song": {
+                            "id": "song0000601",
+                            "title": "Pick 1",
+                            "artists": [
+                                {
+                                    "name": "The Invented",
+                                    "id": "UCinvented"
+                                }
+                            ],
+                            "album": null,
+                            "duration_sec": 0,
+                            "thumbnail": null,
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        },
+                        "plays": null
+                    }
+                ],
+                "more_browse_id": null,
+                "more_params": null,
+                "grid": false,
+                "rows": false,
+                "stacked": false,
+                "starts_radios": false
+            }
+        ],
+        [
+            {
+                "title": "Further down",
+                "strapline": null,
+                "items": [
+                    {
+                        "kind": "album",
+                        "id": "MPREx",
+                        "title": "X",
+                        "subtitle": "Album",
+                        "thumbnail": "https://example.test/card.jpg",
+                        "playlist_id": null
+                    }
+                ],
+                "more_browse_id": null,
+                "more_params": null,
+                "grid": false,
+                "rows": false,
+                "stacked": false,
+                "starts_radios": false
+            }
+        ],
+        [
+            {
+                "title": "",
+                "strapline": null,
+                "items": [
+                    {
+                        "kind": "album",
+                        "id": "MPREy",
+                        "title": "No sections around it",
+                        "subtitle": "Single",
+                        "thumbnail": "https://example.test/card.jpg",
+                        "playlist_id": null
+                    }
+                ],
+                "more_browse_id": null,
+                "more_params": null,
+                "grid": true,
+                "rows": false,
+                "stacked": false,
+                "starts_radios": false
+            }
+        ],
+        []
+    ],
+    "episodes": [
+        {
+            "song": {
+                "id": "episode0001",
+                "title": "An Episode",
+                "artists": [
+                    {
+                        "name": "A Show",
+                        "id": null
+                    }
+                ],
+                "album": null,
+                "duration_sec": 10440,
+                "thumbnail": "https://example.test/ep.jpg",
+                "is_video": false,
+                "explicit": false,
+                "is_episode": true,
+                "podcast_id": "MPSPshow",
+                "is_upload": false,
+                "unavailable": false
+            },
+            "date": "1d ago",
+            "description": "About this.",
+            "progress": 0.42,
+            "played": false
+        },
+        {
+            "song": {
+                "id": "episode0002",
+                "title": "Played",
+                "artists": [
+                    {
+                        "name": "A Show",
+                        "id": null
+                    }
+                ],
+                "album": null,
+                "duration_sec": 3480,
+                "thumbnail": "https://example.test/ep.jpg",
+                "is_video": false,
+                "explicit": false,
+                "is_episode": true,
+                "podcast_id": "MPSPshow",
+                "is_upload": false,
+                "unavailable": false
+            },
+            "date": "Oct 2",
+            "description": null,
+            "progress": 1.0,
+            "played": true
+        },
+        {
+            "song": {
+                "id": "episode0003",
+                "title": "Nearly",
+                "artists": [],
+                "album": null,
+                "duration_sec": 0,
+                "thumbnail": null,
+                "is_video": false,
+                "explicit": false,
+                "is_episode": true,
+                "podcast_id": null,
+                "is_upload": false,
+                "unavailable": false
+            },
+            "date": null,
+            "description": null,
+            "progress": 0.985,
+            "played": false
+        },
+        {
+            "song": {
+                "id": "episode0004",
+                "title": "Full, not said played",
+                "artists": [],
+                "album": null,
+                "duration_sec": 0,
+                "thumbnail": "https://example.test/ep.jpg",
+                "is_video": false,
+                "explicit": false,
+                "is_episode": true,
+                "podcast_id": null,
+                "is_upload": false,
+                "unavailable": false
+            },
+            "date": "9 min left",
+            "description": null,
+            "progress": 1.0,
+            "played": false
+        },
+        null
+    ]
+}
