@@ -1,3 +1,4 @@
+use prism_desktop::Port as _;
 use prism_desktop::run::{POLL, Services, data_dir, init_state, pc_name};
 use prism_desktop::single::{self, Taken};
 use prism_desktop::theme::MIN_WINDOW;
@@ -41,6 +42,8 @@ fn main() {
     }
     let player = services.clone();
     std::thread::spawn(move || start_player(&player));
+    // The account's library is read as the app starts, as on Android.
+    services.pages(prism_core::pages::Ask::Shown);
     let media = prism_desktop::media::start(services.clone());
     let first = services.clone();
 

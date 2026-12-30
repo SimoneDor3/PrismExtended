@@ -1,15 +1,19 @@
 //! What the album, artist and playlist pages do, without drawing them (`design/{album,artist,playlist}.md`): the pages
-//! open over each other, their songs as sorted and searched, their menus, and what a press plays.
+//! open over each other, their songs as sorted and searched, what a press plays, and every page's menus, Library's too.
 
 use crate::covers::LookOptions;
+use crate::library::{COLUMN_CHOICES, COLUMNS, songs_of};
 use crate::player::{self, Start};
 use crate::search::reason;
+use crate::shell::Dest;
 use crate::theme::{Srgb, scheme_from_seed};
-use crate::{Port, State};
+use crate::{Port, Screen, State, library};
 use prism_core::library::{is_mix, is_own, is_saved, plain};
-use prism_core::pages::{Ask, Collection, Page, Place, Radio};
+use prism_core::my_library::{self, Folder, ORDER_STORE, Tab, Yours};
+use prism_core::pages::{Ask, Collection, How, Page, Place, Radio};
 use prism_core::player::queue::{Kind, Source};
 use prism_core::search::Paging;
+use prism_core::sync::merge::Typed;
 use prism_core::ytm::model::{BrowseItem, CollectionKind, CollectionPage, Song};
 use rune::{LiveRegion, TextEdit, Tx};
 use std::cell::Cell;
@@ -89,6 +93,20 @@ pub enum Menu {
     Sort,
     /// The playlists these songs can go to.
     Lists(Vec<Song>),
+    /// A tile's: an album's, an artist's or a playlist's; a folder's.
+    Item(BrowseItem),
+    Folder(Folder),
+    /// Library's options, what it shows, its order, and the playlists it hides.
+    Options,
+    Shown,
+    LibrarySort(Tab),
+    Hidden,
+    /// The folders a playlist can go into, by its id.
+    Folders(String),
+    /// A link typed to open its playlist.
+    Link,
+    /// The name of a playlist to be made.
+    NewList,
 }
 
 pub struct Popup {
@@ -96,8 +114,10 @@ pub struct Popup {
     /// What it stands beside, and what has the focus after it.
     pub anchor: String,
     pub back: String,
-    /// The new playlist's name.
+    /// The new playlist's or folder's name, or the link.
     pub name: TextEdit,
+    /// What was typed can't be used.
+    pub wrong: bool,
 }
 
 /// What a menu's line does.
@@ -110,6 +130,18 @@ pub enum Act {
     Open(Place),
     Pin,
     Sort(Sort),
+    /// With the songs of the tile.
+    Gather(How),
+    /// To the top of its tab in Library, or back.
+    PinHere(String, bool),
+    MoveTo(String),
+    TakeOut(String),
+    Hide(String, bool),
+    TakeApart(String),
+    SortBy(Tab, &'static str),
+    Hidden,
+    /// One of Library's settings: the menu stays, for the next one.
+    Keep(&'static str, Typed),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -203,6 +235,16 @@ impl Pages {
         page.is_some_and(|c| is_saved(&self.now.library, &c.page))
     }
 
+    /// The top page can have its own section on Home.
+    pub fn pins(&self) -> bool {
+        self.top().is_some_and(|o| {
+            matches!(
+                o.place,
+                Place::Album(_) | Place::Playlist(_) | Place::Artist(_)
+            )
+        })
+    }
+
     pub fn pinned(&self) -> bool {
         let pins = &self.now.library.pins;
         self.top().is_some_and(|o| pins.contains(&o.place.pin()))
@@ -243,9 +285,7 @@ impl Pages {
             enabled: true,
             chosen: None,
         };
-        let Some(open) = self.top() else {
-            return Vec::new();
-        };
+        let yours = &self.now.yours;
         let mut out = Vec::new();
         match self.popup.as_ref().map(|p| &p.menu) {
             Some(Menu::Song(song)) => {
@@ -258,7 +298,7 @@ impl Pages {
                 let artist = artist.map(|id| ("Go to artist", Place::Artist(id)));
                 let album = album.map(|id| ("Go to album", Place::Album(id)));
                 for (label, place) in artist.into_iter().chain(album) {
-                    if place != open.place {
+                    if self.top().is_none_or(|open| place != open.place) {
                         out.push(line(label, Act::Open(place)));
                     }
                 }
@@ -282,13 +322,75 @@ impl Pages {
                     true => "Unpin from Home",
                     false => "Pin to Home",
                 };
-                out.push(line(pin, Act::Pin));
+                if self.pins() {
+                    out.push(line(pin, Act::Pin));
+                }
             }
-            Some(Menu::Sort) => out.extend(Sort::ALL.map(|sort| Line {
-                chosen: Some(sort == open.sort),
-                ..line(sort.label(), Act::Sort(sort))
-            })),
-            Some(Menu::Lists(_)) | None => {}
+            Some(Menu::Sort) => {
+                let now = self.top().map(|o| o.sort);
+                out.extend(Sort::ALL.map(|sort| Line {
+                    chosen: Some(Some(sort) == now),
+                    ..line(sort.label(), Act::Sort(sort))
+                }));
+            }
+            Some(Menu::Item(item)) => {
+                if songs_of(item).is_some() {
+                    out.extend(GATHERS.map(|(label, how)| line(label, Act::Gather(how))));
+                }
+                out.extend(
+                    place_lines(yours, item)
+                        .into_iter()
+                        .map(|(l, act)| line(l, act)),
+                );
+            }
+            Some(Menu::Folder(f)) => {
+                let any = !yours.lists_in(f).is_empty();
+                out.extend(GATHERS.map(|(label, how)| Line {
+                    enabled: any,
+                    ..line(label, Act::Gather(how))
+                }));
+                let (label, act) = pin_line(yours, &f.pin());
+                out.push(line(label, act));
+                out.push(line("Take the folder apart", Act::TakeApart(f.id.clone())));
+            }
+            Some(Menu::LibrarySort(tab)) => {
+                let now = yours.sort(*tab);
+                out.extend(tab.sorts().iter().map(|(name, label)| Line {
+                    chosen: Some(*name == now),
+                    ..line(label, Act::SortBy(*tab, name))
+                }));
+            }
+            Some(Menu::Shown) => out.extend(shown_lines(yours)),
+            Some(Menu::Options) => {
+                let now = yours.number(COLUMNS).filter(|n| COLUMN_CHOICES.contains(n));
+                let columns = |label: &str, n: Option<i32>| Line {
+                    chosen: Some(now == n),
+                    ..line(label, Act::Keep(COLUMNS, Typed::Int(n.unwrap_or(0))))
+                };
+                out.push(columns("As many columns as fit", None));
+                out.extend(COLUMN_CHOICES.map(|n| columns(&format!("{n} columns"), Some(n))));
+                for (label, key, usual) in [
+                    ("Details under names", "library_subtitles", true),
+                    ("Folders after playlists", "library_folders_last", false),
+                ] {
+                    let on = yours.flag(key, usual);
+                    out.push(Line {
+                        chosen: Some(on),
+                        ..line(label, Act::Keep(key, Typed::Bool(!on)))
+                    });
+                }
+                if yours.playlists.iter().any(|i| yours.hidden(i.id())) {
+                    out.push(line("Hidden playlists", Act::Hidden));
+                }
+            }
+            Some(Menu::Hidden) => {
+                let hidden = yours.playlists.iter().filter(|i| yours.hidden(i.id()));
+                out.extend(hidden.map(|i| {
+                    let label = format!("Show {}", i.title());
+                    line(&label, Act::Hide(i.id().into(), false))
+                }));
+            }
+            Some(Menu::Lists(_) | Menu::Folders(_) | Menu::Link | Menu::NewList) | None => {}
         }
         out
     }
@@ -334,6 +436,7 @@ impl Pages {
             Page::Coming => return,
             Page::Collection(c) => c.page.title.clone(),
             Page::Artist(a) => a.page.name.clone(),
+            Page::Items(i) => i.title.clone(),
             Page::Failed(why) => {
                 let why = reason(*why).unwrap_or_default();
                 format!("{} {why}", didnt_load(&open.place))
@@ -347,15 +450,23 @@ impl Pages {
         let came = self.now.radio.as_ref();
         let came = came.filter(|r| self.awaited && r.number == self.number)?;
         self.awaited = false;
-        let (songs, source) = (came.songs.clone(), came.source.clone());
+        let (songs, source, how) = (came.songs.clone(), came.source.clone(), came.how);
         match songs {
+            Ok(songs) if !songs.is_empty() && how == How::PlayNext => {
+                self.tell(PLAYING_NEXT.into(), now_ms);
+                Some(player::Ask::PlayNext(songs))
+            }
+            Ok(songs) if !songs.is_empty() && how == How::Queue => {
+                self.tell(QUEUED.into(), now_ms);
+                Some(player::Ask::AddToQueue(songs))
+            }
             Ok(songs) if !songs.is_empty() => {
                 self.toast = None;
                 Some(player::Ask::Start(Box::new(Start {
                     songs,
                     from: 0,
                     source,
-                    shuffle: false,
+                    shuffle: how == How::Shuffle,
                 })))
             }
             Ok(_) => {
@@ -417,6 +528,73 @@ impl Pages {
     }
 }
 
+const PLAYING_NEXT: &str = "Playing next";
+const QUEUED: &str = "Added to queue";
+
+const GATHERS: [(&str, How); 4] = [
+    ("Play", How::Play),
+    ("Shuffle", How::Shuffle),
+    ("Play next", How::PlayNext),
+    ("Add to queue", How::Queue),
+];
+
+fn pin_line(yours: &Yours, id: &str) -> (&'static str, Act) {
+    match yours.pinned(id) {
+        true => ("Unpin", Act::PinHere(id.into(), false)),
+        false => ("Pin to the top", Act::PinHere(id.into(), true)),
+    }
+}
+
+/// Where something of the listener's stands in Library.
+fn place_lines(yours: &Yours, item: &BrowseItem) -> Vec<(&'static str, Act)> {
+    let id = item.id().to_owned();
+    let among = |all: &[BrowseItem]| all.iter().any(|i| i.id() == id);
+    let list = among(&yours.playlists);
+    let mut out = Vec::new();
+    if list || among(&yours.albums) || among(&yours.artists) {
+        out.push(pin_line(yours, &id));
+    }
+    if list {
+        out.push(("Move to a folder", Act::MoveTo(id.clone())));
+        if yours.folder_of(&id).is_some() {
+            out.push(("Take out of its folder", Act::TakeOut(id.clone())));
+        }
+        out.push(("Hide from Library", Act::Hide(id, true)));
+    }
+    out
+}
+
+/// The tabs and tiles that Library can show, each of them on or off.
+fn shown_lines(yours: &Yours) -> Vec<Line> {
+    let line = |label: String, on: bool, act: Act| Line {
+        label,
+        act,
+        enabled: true,
+        chosen: Some(on),
+    };
+    let tabs = Tab::ALL.into_iter().filter(|t| *t != Tab::Playlists);
+    let tabs = tabs.map(|tab| {
+        let on = yours.shows_tab(tab);
+        let hidden = Typed::Str(yours.tabs_with(tab, !on));
+        line(
+            tab.label().into(),
+            on,
+            Act::Keep("library_hidden_tabs", hidden),
+        )
+    });
+    let tiles = [
+        ("New playlist tile", my_library::NEW_PLAYLIST, true),
+        ("Uploads tile", my_library::UPLOADS, yours.uploads),
+    ];
+    let tiles = tiles.into_iter().filter(|(_, _, here)| *here);
+    let tiles = tiles.map(|(label, tile, _)| {
+        let on = yours.shows_tile(tile);
+        let shown = Typed::Str(yours.tiles_with(tile, !on));
+        line(label.into(), on, Act::Keep("library_tiles", shown))
+    });
+    tabs.chain(tiles).collect()
+}
+
 pub fn didnt_load(place: &Place) -> String {
     format!("This {} didn't load.", place.kind())
 }
@@ -426,6 +604,8 @@ pub fn gone(place: &Place) -> &'static str {
         Place::Album(_) => "This album is no longer available.",
         Place::Playlist(_) => "This playlist is no longer available.",
         Place::Artist(_) => "This artist is no longer available.",
+        Place::Folder(_) => "This folder is gone.\nIts playlists are back in Library.",
+        Place::Uploads | Place::Shelf { .. } => "This list is no longer available.",
     }
 }
 
@@ -440,7 +620,10 @@ fn origin(page: &CollectionPage) -> String {
 fn radio_of(page: &CollectionPage) -> Option<String> {
     let list = origin(page);
     let album = page.kind == CollectionKind::Album;
-    let known = !is_own(&page.id) && !is_mix(&list) && !(album && page.playlist_id.is_none());
+    let known = !list.is_empty()
+        && !is_own(&page.id)
+        && !is_mix(&list)
+        && !(album && page.playlist_id.is_none());
     known.then(|| format!("RDAMPL{list}"))
 }
 
@@ -511,6 +694,8 @@ impl State {
                 self.port.pages(Ask::Open(open.place.clone()));
             }
             tx.scroll_to_instant(scroll_key(&open.place), 0.0, open.scrolled.get());
+        } else if self.screen == Screen::Home(Dest::Library) {
+            tx.scroll_to_instant(library::PAGE, 0.0, self.library.scrolled.get());
         }
         p.arrange();
         p.colour(&*self.port);
@@ -658,22 +843,42 @@ impl State {
         }
     }
 
-    fn start_radio(&mut self, from: Radio, title: String) {
-        let p = &mut self.pages;
-        // What plays now goes on until the radio is here, and may never be.
-        p.number += 1;
-        p.awaited = true;
+    pub(crate) fn start_radio(&mut self, from: Radio, title: String) {
         let source = Source {
             kind: Kind::Radio,
             title: title.clone(),
             origin: None,
         };
+        let number = self.wait_for_songs(format!("Starting {title}…"));
         self.port.pages(Ask::Radio {
-            number: p.number,
+            number,
             from,
             source,
         });
-        p.tell(format!("Starting {title}…"), self.now_ms);
+    }
+
+    /// Has the songs of `from` read, and then what `how` says done with them.
+    pub(crate) fn gather(&mut self, from: Vec<Place>, source: Source, how: How) {
+        let title = &source.title;
+        let number = self.wait_for_songs(match how {
+            How::Play | How::Shuffle => format!("Starting {title}…"),
+            How::PlayNext | How::Queue => format!("Adding {title}…"),
+        });
+        self.port.pages(Ask::Gather {
+            number,
+            from,
+            source,
+            how,
+        });
+    }
+
+    /// What plays now goes on until the songs asked for are here, and they may never be. Their number.
+    fn wait_for_songs(&mut self, word: String) -> u64 {
+        let p = &mut self.pages;
+        p.number += 1;
+        p.awaited = true;
+        p.tell(word, self.now_ms);
+        p.number
     }
 
     // ------------------------------------------------------------ the library
@@ -707,6 +912,7 @@ impl State {
             anchor,
             back,
             name: TextEdit::default(),
+            wrong: false,
         });
     }
 
@@ -725,13 +931,33 @@ impl State {
             return;
         };
         match act {
+            Act::Gather(how) => match &popup.menu {
+                Menu::Item(item) => self.gather_item(item, how),
+                Menu::Folder(folder) => self.gather_folder(folder, how),
+                _ => {}
+            },
+            Act::PinHere(id, on) => self.port.pages(Ask::PinHere(id, on)),
+            Act::MoveTo(list) => self.open_menu(Menu::Folders(list), popup.anchor, popup.back),
+            Act::TakeOut(list) => self.port.pages(Ask::MoveTo(list, None)),
+            Act::Hide(id, on) => self.port.pages(Ask::Hide(id, on)),
+            Act::TakeApart(folder) => self.port.pages(Ask::TakeApart(folder)),
+            Act::SortBy(tab, name) => {
+                let name = Typed::Str(name.into());
+                self.port
+                    .pages(Ask::Keep(ORDER_STORE, tab.sort_key(), name));
+            }
+            Act::Hidden => self.open_menu(Menu::Hidden, popup.anchor, popup.back),
+            Act::Keep(key, value) => {
+                self.keep(key, value);
+                self.pages.popup = Some(popup);
+            }
             Act::PlayNext => {
                 self.ask(player::Ask::PlayNext(songs));
-                self.pages.tell("Playing next".into(), self.now_ms);
+                self.pages.tell(PLAYING_NEXT.into(), self.now_ms);
             }
             Act::AddToQueue => {
                 self.ask(player::Ask::AddToQueue(songs));
-                self.pages.tell("Added to queue".into(), self.now_ms);
+                self.pages.tell(QUEUED.into(), self.now_ms);
             }
             Act::Radio => match popup.menu {
                 Menu::Song(song) => self.ask(player::Ask::Radio(song)),

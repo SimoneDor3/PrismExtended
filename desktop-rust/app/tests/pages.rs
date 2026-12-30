@@ -2,7 +2,7 @@
 //! headless, with a fake core.
 
 use prism_core::library::OwnList;
-use prism_core::pages::{self, Ask, Collection, Page, Place, Radio, Started};
+use prism_core::pages::{self, Ask, Collection, How, Page, Place, Radio, Started};
 use prism_core::player::queue::Kind;
 use prism_core::search::{Paging, Trouble};
 use prism_core::ytm::model::{BrowseItem, Song};
@@ -183,6 +183,7 @@ impl Desk {
         self.core(|c| {
             c.radio = Some(Started {
                 number,
+                how: How::Play,
                 songs,
                 source,
             })

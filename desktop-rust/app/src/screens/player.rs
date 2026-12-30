@@ -32,7 +32,7 @@ glyph!(REPEAT, "Repeat");
 /// Behind a cover whose colours are not here (`PlayerFallbackBackdrop`).
 const FALLBACK: u32 = 0x060609;
 /// The light: the progress line and the play button's ring.
-pub(crate) const LIGHT: [u32; 5] = [0xff3b5c, 0xffb627, 0x2ec27e, 0x3a86ff, 0x7c5cff];
+const LIGHT: [u32; 5] = [0xff3b5c, 0xffb627, 0x2ec27e, 0x3a86ff, 0x7c5cff];
 const WARN: u32 = 0xffd3a1;
 /// Quieter text. The background is darkest at its foot, so text up there and in the pane needs more light for 4.5:1.
 pub const INK_LOW: f32 = 0.78;
@@ -83,6 +83,13 @@ pub(crate) fn figures(size: f32) -> TextStyle {
     }
 }
 
+/// Prism's light, from left to right.
+pub(crate) fn spectrum(e: El) -> El {
+    let stops = LIGHT.iter().enumerate();
+    let stops: Vec<_> = stops.map(|(i, c)| (i as f32 / 4.0, rgb(*c))).collect();
+    e.linear_gradient(FRAC_PI_2, stops)
+}
+
 pub(crate) fn button(key: impl Into<String>, label: impl Into<String>) -> El {
     el().key(key)
         .role("button")
@@ -118,12 +125,7 @@ fn cover(s: &State, song: &Song, side: f32, radius: f32) -> El {
 
 /// The part of the progress line that has played.
 fn light(width: f32, height: f32) -> El {
-    let stops = LIGHT.iter().enumerate();
-    let stops: Vec<_> = stops.map(|(i, c)| (i as f32 / 4.0, rgb(*c))).collect();
-    el().w_frac(width)
-        .h(height)
-        .radius(height / 2.0)
-        .linear_gradient(FRAC_PI_2, stops)
+    spectrum(el().w_frac(width).h(height).radius(height / 2.0))
 }
 
 // ---------------------------------------------------------------- the background

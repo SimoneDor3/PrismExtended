@@ -296,6 +296,53 @@ class InnerTubeParityTest {
         ))
     }
 
+    // ---------------------------------------------------------------- the library (S2.9)
+
+    /** The account's lists of `library.json`, all of them there or cut short, and what Library makes of its songs. */
+    @Test fun s29WritesTheLibrary() = runBlocking {
+        val input = InnerTube.json.parseToJsonElement(input("library")).jsonObject
+        val accounts = input.getValue("answers").jsonObject.mapValues { (_, answers) ->
+            val yt = FakeYouTube { _, body ->
+                answers.jsonObject[body.str("browseId") ?: body.str("continuation")]?.let { 200 to it.toString() } ?: (404 to "{}")
+            }.ytm
+            val liked = yt.likedSongs()
+            obj(
+                "playlists" to items(yt.libraryPlaylists()), "albums" to items(yt.libraryAlbums()), "artists" to items(yt.libraryArtists()),
+                "liked" to obj("songs" to songs(liked.songs), "complete" to liked.complete),
+                "history" to yt.historySections().map { (title, l) -> listOf(title, songs(l)) },
+            )
+        }
+        fun ids(v: JsonElement) = (v as JsonArray).map { (it as JsonPrimitive).content }
+        val (all, order) = (input.getValue("order") as JsonArray).map(::ids)
+        val mine = listOf(
+            song("a", "UC1", "MP1"), song("b", "UC2", "MP2"), song("c", "UC2", "MP2"), song("d", null, null), song("e", "UC1", "MP2", video = true),
+        )
+        // A song and its video, both liked (LikedMergeTest).
+        val twice = listOf(
+            Triple("v1", "Feel Good Inc. (Official Video)", "Gorillaz"), Triple("s1", "Feel Good Inc. (feat. De La Soul)", "Gorillaz, De La Soul"),
+            Triple("v2", "Daft Punk - Get Lucky (Official Audio) ft. Pharrell Williams, Nile Rodgers", "DaftPunkVEVO"),
+            Triple("s2", "Get Lucky (feat. Pharrell Williams & Nile Rodgers)", "Daft Punk"), Triple("s3", "Creep", "Radiohead"),
+            Triple("v3", "Creep (Live at Glastonbury)", "Radiohead"), Triple("v4", "Creep (Official Video)", "Stone Temple Pilots"),
+            Triple("s4", "Yesterday - Remastered 2009", "The Beatles"), Triple("v5", "Yesterday [HD]", "The Beatles - Topic"),
+            Triple("s5", "Love Story", "Taylor Swift"), Triple("v6", "Love Story", "Taylor Swift Covers"), Triple("v7", "Love Story", "VEVO"),
+        ).map { (id, title, by) -> Song(id = id, title = title, artists = listOf(ArtistRef(by)), isVideo = id.startsWith("v")) }
+        expected("library", obj(
+            "accounts" to accounts,
+            "names" to ids(input.getValue("names")).map { com.prism.music.ui.screens.artistSortKey(it) },
+            "order" to com.prism.music.data.LibraryRepository.inOrder(all.map { AlbumItem(it, it, "", null, null) }, order).map { it.id },
+            "songs" to songs(mine),
+            "twice" to songs(twice),
+            "merged" to com.prism.music.data.LikedMerge.merge(twice).map { it.id },
+            "albums_of" to items(com.prism.music.data.LibraryRepository.albumsFrom(mine)),
+            "artists_of" to items(com.prism.music.data.LibraryRepository.artistsFrom(mine)),
+        ))
+    }
+
+    private fun song(id: String, artist: String?, album: String?, video: Boolean = false) = Song(
+        id = id, title = "Song $id", artists = listOf(ArtistRef("By $artist", artist)), album = album?.let { AlbumRef("On $it", it) },
+        durationSec = 100, thumbnail = "https://covers.test/$id", isVideo = video,
+    )
+
     // ---------------------------------------------------------------- the search ranking (S2.7a)
 
     /**

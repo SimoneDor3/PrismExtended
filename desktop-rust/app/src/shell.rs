@@ -120,7 +120,7 @@ pub(crate) fn prism_icon(name: &'static str, svg: &'static str) -> Icon {
 /// `glyph!(HOME, "Home")`: the icon `design/icons/Home.svg`.
 macro_rules! glyph {
     ($name:ident, $file:literal) => {
-        static $name: std::sync::LazyLock<rune::Icon> = std::sync::LazyLock::new(|| {
+        pub(crate) static $name: std::sync::LazyLock<rune::Icon> = std::sync::LazyLock::new(|| {
             crate::shell::prism_icon(
                 $file,
                 include_str!(concat!(

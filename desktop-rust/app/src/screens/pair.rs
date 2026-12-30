@@ -1,6 +1,8 @@
 //! Pair (design/pair.md, mockup j01-first-run.html#pair): the TV's "Sign in with your phone" page for the PC. The
 //! steps, the code, a QR code of the pairing link, and what is happening. Esc goes back to Welcome.
 
+use crate::library::LEAVE_PAIR;
+use crate::screens::pages::back_button;
 use crate::shell::spinner;
 use crate::text::format_code;
 use crate::theme::{Scheme, Srgb, ToRune, TypeRole, type_style};
@@ -289,9 +291,19 @@ pub fn view(s: &State, v: &PairView, scheme: &Scheme, width: f32) -> El {
         .grow(1.0)
         .min_h(0.0)
         .scroll(rune::ScrollSpec::default())
-        .on_escape(|s: &mut State, _| {
+        .on_escape(|s: &mut State, tx| {
+            if s.paired_from.is_some() {
+                return s.leave_pair(tx);
+            }
             s.port.close_pairing();
             s.screen = Screen::Welcome;
         })
+        // Welcome is a start; from Library there is a page to go back to.
+        .children(s.paired_from.map(|_| {
+            col()
+                .px(40.0)
+                .pt(16.0)
+                .child(back_button(LEAVE_PAIR).on_press_tx(State::leave_pair))
+        }))
         .child(page.w_full())
 }

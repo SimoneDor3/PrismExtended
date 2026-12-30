@@ -1,0 +1,1486 @@
+{
+ "answers": {
+  "whole": {
+   "FEmusic_liked_playlists": {
+    "contents": {
+     "singleColumnBrowseResultsRenderer": {
+      "tabs": [
+       {
+        "tabRenderer": {
+         "content": {
+          "sectionListRenderer": {
+           "contents": [
+            {
+             "gridRenderer": {
+              "items": [
+               {
+                "musicTwoRowItemRenderer": {
+                 "title": {
+                  "runs": [
+                   {
+                    "text": "Liked Music"
+                   }
+                  ]
+                 },
+                 "subtitle": {
+                  "runs": [
+                   {
+                    "text": "Playlist"
+                   },
+                   {
+                    "text": " • "
+                   },
+                   {
+                    "text": "Auto playlist"
+                   }
+                  ]
+                 },
+                 "navigationEndpoint": {
+                  "browseEndpoint": {
+                   "browseId": "VLLM",
+                   "browseEndpointContextSupportedConfigs": {
+                    "browseEndpointContextMusicConfig": {
+                     "pageType": "MUSIC_PAGE_TYPE_PLAYLIST"
+                    }
+                   }
+                  }
+                 },
+                 "thumbnailRenderer": {
+                  "musicThumbnailRenderer": {
+                   "thumbnail": {
+                    "thumbnails": [
+                     {
+                      "url": "https://covers.test/VLLM",
+                      "width": 226,
+                      "height": 226
+                     }
+                    ]
+                   }
+                  }
+                 }
+                }
+               },
+               {
+                "musicTwoRowItemRenderer": {
+                 "title": {
+                  "runs": [
+                   {
+                    "text": "One"
+                   }
+                  ]
+                 },
+                 "subtitle": {
+                  "runs": [
+                   {
+                    "text": "Playlist"
+                   },
+                   {
+                    "text": " • "
+                   },
+                   {
+                    "text": "12 songs"
+                   }
+                  ]
+                 },
+                 "navigationEndpoint": {
+                  "browseEndpoint": {
+                   "browseId": "VLPLone",
+                   "browseEndpointContextSupportedConfigs": {
+                    "browseEndpointContextMusicConfig": {
+                     "pageType": "MUSIC_PAGE_TYPE_PLAYLIST"
+                    }
+                   }
+                  }
+                 },
+                 "thumbnailRenderer": {
+                  "musicThumbnailRenderer": {
+                   "thumbnail": {
+                    "thumbnails": [
+                     {
+                      "url": "https://covers.test/VLPLone",
+                      "width": 226,
+                      "height": 226
+                     }
+                    ]
+                   }
+                  }
+                 }
+                }
+               }
+              ],
+              "continuations": [
+               {
+                "nextContinuationData": {
+                 "continuation": "LISTS2"
+                }
+               }
+              ]
+             }
+            }
+           ]
+          }
+         }
+        }
+       }
+      ]
+     }
+    }
+   },
+   "LISTS2": {
+    "continuationContents": {
+     "gridContinuation": {
+      "items": [
+       {
+        "musicTwoRowItemRenderer": {
+         "title": {
+          "runs": [
+           {
+            "text": "Two"
+           }
+          ]
+         },
+         "subtitle": {
+          "runs": [
+           {
+            "text": "Playlist"
+           },
+           {
+            "text": " • "
+           },
+           {
+            "text": "3 songs"
+           }
+          ]
+         },
+         "navigationEndpoint": {
+          "browseEndpoint": {
+           "browseId": "VLPLtwo",
+           "browseEndpointContextSupportedConfigs": {
+            "browseEndpointContextMusicConfig": {
+             "pageType": "MUSIC_PAGE_TYPE_PLAYLIST"
+            }
+           }
+          }
+         },
+         "thumbnailRenderer": {
+          "musicThumbnailRenderer": {
+           "thumbnail": {
+            "thumbnails": [
+             {
+              "url": "https://covers.test/VLPLtwo",
+              "width": 226,
+              "height": 226
+             }
+            ]
+           }
+          }
+         }
+        }
+       },
+       {
+        "musicTwoRowItemRenderer": {
+         "title": {
+          "runs": [
+           {
+            "text": "One again"
+           }
+          ]
+         },
+         "subtitle": {
+          "runs": [
+           {
+            "text": "Playlist"
+           },
+           {
+            "text": " • "
+           },
+           {
+            "text": "12 songs"
+           }
+          ]
+         },
+         "navigationEndpoint": {
+          "browseEndpoint": {
+           "browseId": "VLPLone",
+           "browseEndpointContextSupportedConfigs": {
+            "browseEndpointContextMusicConfig": {
+             "pageType": "MUSIC_PAGE_TYPE_PLAYLIST"
+            }
+           }
+          }
+         },
+         "thumbnailRenderer": {
+          "musicThumbnailRenderer": {
+           "thumbnail": {
+            "thumbnails": [
+             {
+              "url": "https://covers.test/VLPLone",
+              "width": 226,
+              "height": 226
+             }
+            ]
+           }
+          }
+         }
+        }
+       }
+      ]
+     }
+    }
+   },
+   "FEmusic_liked_albums": {
+    "contents": {
+     "singleColumnBrowseResultsRenderer": {
+      "tabs": [
+       {
+        "tabRenderer": {
+         "content": {
+          "sectionListRenderer": {
+           "contents": [
+            {
+             "gridRenderer": {
+              "items": [
+               {
+                "musicTwoRowItemRenderer": {
+                 "title": {
+                  "runs": [
+                   {
+                    "text": "First"
+                   }
+                  ]
+                 },
+                 "subtitle": {
+                  "runs": [
+                   {
+                    "text": "Album"
+                   },
+                   {
+                    "text": " • "
+                   },
+                   {
+                    "text": "The Band"
+                   },
+                   {
+                    "text": " • "
+                   },
+                   {
+                    "text": "1999"
+                   }
+                  ]
+                 },
+                 "navigationEndpoint": {
+                  "browseEndpoint": {
+                   "browseId": "MPREfirst",
+                   "browseEndpointContextSupportedConfigs": {
+                    "browseEndpointContextMusicConfig": {
+                     "pageType": "MUSIC_PAGE_TYPE_ALBUM"
+                    }
+                   }
+                  }
+                 },
+                 "thumbnailRenderer": {
+                  "musicThumbnailRenderer": {
+                   "thumbnail": {
+                    "thumbnails": [
+                     {
+                      "url": "https://covers.test/MPREfirst",
+                      "width": 226,
+                      "height": 226
+                     }
+                    ]
+                   }
+                  }
+                 }
+                }
+               },
+               {
+                "musicTwoRowItemRenderer": {
+                 "title": {
+                  "runs": [
+                   {
+                    "text": "Not an album"
+                   }
+                  ]
+                 },
+                 "subtitle": {
+                  "runs": [
+                   {
+                    "text": "Playlist"
+                   },
+                   {
+                    "text": " • "
+                   },
+                   {
+                    "text": "1 song"
+                   }
+                  ]
+                 },
+                 "navigationEndpoint": {
+                  "browseEndpoint": {
+                   "browseId": "VLPLnot",
+                   "browseEndpointContextSupportedConfigs": {
+                    "browseEndpointContextMusicConfig": {
+                     "pageType": "MUSIC_PAGE_TYPE_PLAYLIST"
+                    }
+                   }
+                  }
+                 },
+                 "thumbnailRenderer": {
+                  "musicThumbnailRenderer": {
+                   "thumbnail": {
+                    "thumbnails": [
+                     {
+                      "url": "https://covers.test/VLPLnot",
+                      "width": 226,
+                      "height": 226
+                     }
+                    ]
+                   }
+                  }
+                 }
+                }
+               }
+              ],
+              "continuations": [
+               {
+                "nextContinuationData": {
+                 "continuation": "ALBUMS2"
+                }
+               }
+              ]
+             }
+            }
+           ]
+          }
+         }
+        }
+       }
+      ]
+     }
+    }
+   },
+   "ALBUMS2": {
+    "continuationContents": {
+     "gridContinuation": {
+      "items": [
+       {
+        "musicTwoRowItemRenderer": {
+         "title": {
+          "runs": [
+           {
+            "text": "Second"
+           }
+          ]
+         },
+         "subtitle": {
+          "runs": [
+           {
+            "text": "Album"
+           },
+           {
+            "text": " • "
+           },
+           {
+            "text": "The Band"
+           },
+           {
+            "text": " • "
+           },
+           {
+            "text": "1999"
+           }
+          ]
+         },
+         "navigationEndpoint": {
+          "browseEndpoint": {
+           "browseId": "MPREsecond",
+           "browseEndpointContextSupportedConfigs": {
+            "browseEndpointContextMusicConfig": {
+             "pageType": "MUSIC_PAGE_TYPE_ALBUM"
+            }
+           }
+          }
+         },
+         "thumbnailRenderer": {
+          "musicThumbnailRenderer": {
+           "thumbnail": {
+            "thumbnails": [
+             {
+              "url": "https://covers.test/MPREsecond",
+              "width": 226,
+              "height": 226
+             }
+            ]
+           }
+          }
+         }
+        }
+       }
+      ]
+     }
+    }
+   },
+   "FEmusic_library_corpus_track_artists": {
+    "contents": {
+     "singleColumnBrowseResultsRenderer": {
+      "tabs": [
+       {
+        "tabRenderer": {
+         "content": {
+          "sectionListRenderer": {
+           "contents": [
+            {
+             "musicShelfRenderer": {
+              "contents": [
+               {
+                "musicResponsiveListItemRenderer": {
+                 "flexColumns": [
+                  {
+                   "musicResponsiveListItemFlexColumnRenderer": {
+                    "text": {
+                     "runs": [
+                      {
+                       "text": "The Band"
+                      }
+                     ]
+                    }
+                   }
+                  },
+                  {
+                   "musicResponsiveListItemFlexColumnRenderer": {
+                    "text": {
+                     "runs": [
+                      {
+                       "text": "12 songs"
+                      }
+                     ]
+                    }
+                   }
+                  }
+                 ],
+                 "navigationEndpoint": {
+                  "browseEndpoint": {
+                   "browseId": "UCband",
+                   "browseEndpointContextSupportedConfigs": {
+                    "browseEndpointContextMusicConfig": {
+                     "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+                    }
+                   }
+                  }
+                 }
+                }
+               },
+               {
+                "musicResponsiveListItemRenderer": {
+                 "flexColumns": [
+                  {
+                   "musicResponsiveListItemFlexColumnRenderer": {
+                    "text": {
+                     "runs": [
+                      {
+                       "text": "Other"
+                      }
+                     ]
+                    }
+                   }
+                  },
+                  {
+                   "musicResponsiveListItemFlexColumnRenderer": {
+                    "text": {
+                     "runs": [
+                      {
+                       "text": "1 song"
+                      }
+                     ]
+                    }
+                   }
+                  }
+                 ],
+                 "navigationEndpoint": {
+                  "browseEndpoint": {
+                   "browseId": "UCother",
+                   "browseEndpointContextSupportedConfigs": {
+                    "browseEndpointContextMusicConfig": {
+                     "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              ]
+             }
+            }
+           ]
+          }
+         }
+        }
+       }
+      ]
+     }
+    }
+   },
+   "FEmusic_library_corpus_artists": {
+    "contents": {
+     "singleColumnBrowseResultsRenderer": {
+      "tabs": [
+       {
+        "tabRenderer": {
+         "content": {
+          "sectionListRenderer": {
+           "contents": [
+            {
+             "musicShelfRenderer": {
+              "contents": [
+               {
+                "musicResponsiveListItemRenderer": {
+                 "flexColumns": [
+                  {
+                   "musicResponsiveListItemFlexColumnRenderer": {
+                    "text": {
+                     "runs": [
+                      {
+                       "text": "Other"
+                      }
+                     ]
+                    }
+                   }
+                  },
+                  {
+                   "musicResponsiveListItemFlexColumnRenderer": {
+                    "text": {
+                     "runs": [
+                      {
+                       "text": "5M subscribers"
+                      }
+                     ]
+                    }
+                   }
+                  }
+                 ],
+                 "navigationEndpoint": {
+                  "browseEndpoint": {
+                   "browseId": "UCother",
+                   "browseEndpointContextSupportedConfigs": {
+                    "browseEndpointContextMusicConfig": {
+                     "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+                    }
+                   }
+                  }
+                 }
+                }
+               },
+               {
+                "musicResponsiveListItemRenderer": {
+                 "flexColumns": [
+                  {
+                   "musicResponsiveListItemFlexColumnRenderer": {
+                    "text": {
+                     "runs": [
+                      {
+                       "text": "Subscribed"
+                      }
+                     ]
+                    }
+                   }
+                  },
+                  {
+                   "musicResponsiveListItemFlexColumnRenderer": {
+                    "text": {
+                     "runs": [
+                      {
+                       "text": "9 subscribers"
+                      }
+                     ]
+                    }
+                   }
+                  }
+                 ],
+                 "navigationEndpoint": {
+                  "browseEndpoint": {
+                   "browseId": "UCsub",
+                   "browseEndpointContextSupportedConfigs": {
+                    "browseEndpointContextMusicConfig": {
+                     "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              ]
+             }
+            }
+           ]
+          }
+         }
+        }
+       }
+      ]
+     }
+    }
+   },
+   "VLLM": {
+    "contents": {
+     "twoColumnBrowseResultsRenderer": {
+      "secondaryContents": {
+       "sectionListRenderer": {
+        "contents": [
+         {
+          "musicPlaylistShelfRenderer": {
+           "contents": [
+            {
+             "musicResponsiveListItemRenderer": {
+              "flexColumns": [
+               {
+                "musicResponsiveListItemFlexColumnRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Song 1"
+                   }
+                  ]
+                 }
+                }
+               },
+               {
+                "musicResponsiveListItemFlexColumnRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "The Band",
+                    "navigationEndpoint": {
+                     "browseEndpoint": {
+                      "browseId": "UCband",
+                      "browseEndpointContextSupportedConfigs": {
+                       "browseEndpointContextMusicConfig": {
+                        "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+                       }
+                      }
+                     }
+                    }
+                   }
+                  ]
+                 }
+                }
+               }
+              ],
+              "playlistItemData": {
+               "videoId": "song0000001"
+              }
+             }
+            },
+            {
+             "musicResponsiveListItemRenderer": {
+              "flexColumns": [
+               {
+                "musicResponsiveListItemFlexColumnRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Song 2"
+                   }
+                  ]
+                 }
+                }
+               },
+               {
+                "musicResponsiveListItemFlexColumnRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "The Band",
+                    "navigationEndpoint": {
+                     "browseEndpoint": {
+                      "browseId": "UCband",
+                      "browseEndpointContextSupportedConfigs": {
+                       "browseEndpointContextMusicConfig": {
+                        "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+                       }
+                      }
+                     }
+                    }
+                   }
+                  ]
+                 }
+                }
+               }
+              ],
+              "playlistItemData": {
+               "videoId": "song0000002"
+              }
+             }
+            }
+           ],
+           "continuations": [
+            {
+             "nextContinuationData": {
+              "continuation": "LIKED2"
+             }
+            }
+           ]
+          }
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   "LIKED2": {
+    "continuationContents": {
+     "musicPlaylistShelfContinuation": {
+      "contents": [
+       {
+        "musicResponsiveListItemRenderer": {
+         "flexColumns": [
+          {
+           "musicResponsiveListItemFlexColumnRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Song 3"
+              }
+             ]
+            }
+           }
+          },
+          {
+           "musicResponsiveListItemFlexColumnRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "The Band",
+               "navigationEndpoint": {
+                "browseEndpoint": {
+                 "browseId": "UCband",
+                 "browseEndpointContextSupportedConfigs": {
+                  "browseEndpointContextMusicConfig": {
+                   "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+                  }
+                 }
+                }
+               }
+              }
+             ]
+            }
+           }
+          }
+         ],
+         "playlistItemData": {
+          "videoId": "song0000003"
+         }
+        }
+       },
+       {
+        "musicResponsiveListItemRenderer": {
+         "flexColumns": [
+          {
+           "musicResponsiveListItemFlexColumnRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Song 1"
+              }
+             ]
+            }
+           }
+          },
+          {
+           "musicResponsiveListItemFlexColumnRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "The Band",
+               "navigationEndpoint": {
+                "browseEndpoint": {
+                 "browseId": "UCband",
+                 "browseEndpointContextSupportedConfigs": {
+                  "browseEndpointContextMusicConfig": {
+                   "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+                  }
+                 }
+                }
+               }
+              }
+             ]
+            }
+           }
+          }
+         ],
+         "playlistItemData": {
+          "videoId": "song0000001"
+         }
+        }
+       }
+      ]
+     }
+    }
+   },
+   "FEmusic_history": {
+    "contents": {
+     "singleColumnBrowseResultsRenderer": {
+      "tabs": [
+       {
+        "tabRenderer": {
+         "content": {
+          "sectionListRenderer": {
+           "contents": [
+            {
+             "musicShelfRenderer": {
+              "title": {
+               "runs": [
+                {
+                 "text": "Today"
+                }
+               ]
+              },
+              "contents": [
+               {
+                "musicResponsiveListItemRenderer": {
+                 "flexColumns": [
+                  {
+                   "musicResponsiveListItemFlexColumnRenderer": {
+                    "text": {
+                     "runs": [
+                      {
+                       "text": "Song 1"
+                      }
+                     ]
+                    }
+                   }
+                  },
+                  {
+                   "musicResponsiveListItemFlexColumnRenderer": {
+                    "text": {
+                     "runs": [
+                      {
+                       "text": "The Band",
+                       "navigationEndpoint": {
+                        "browseEndpoint": {
+                         "browseId": "UCband",
+                         "browseEndpointContextSupportedConfigs": {
+                          "browseEndpointContextMusicConfig": {
+                           "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+                          }
+                         }
+                        }
+                       }
+                      }
+                     ]
+                    }
+                   }
+                  }
+                 ],
+                 "playlistItemData": {
+                  "videoId": "song0000001"
+                 }
+                }
+               },
+               {
+                "musicResponsiveListItemRenderer": {
+                 "flexColumns": [
+                  {
+                   "musicResponsiveListItemFlexColumnRenderer": {
+                    "text": {
+                     "runs": [
+                      {
+                       "text": "Song 1"
+                      }
+                     ]
+                    }
+                   }
+                  },
+                  {
+                   "musicResponsiveListItemFlexColumnRenderer": {
+                    "text": {
+                     "runs": [
+                      {
+                       "text": "The Band",
+                       "navigationEndpoint": {
+                        "browseEndpoint": {
+                         "browseId": "UCband",
+                         "browseEndpointContextSupportedConfigs": {
+                          "browseEndpointContextMusicConfig": {
+                           "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+                          }
+                         }
+                        }
+                       }
+                      }
+                     ]
+                    }
+                   }
+                  }
+                 ],
+                 "playlistItemData": {
+                  "videoId": "song0000001"
+                 }
+                }
+               }
+              ]
+             }
+            },
+            {
+             "musicShelfRenderer": {
+              "title": {
+               "runs": [
+                {
+                 "text": "Yesterday"
+                }
+               ]
+              },
+              "contents": []
+             }
+            },
+            {
+             "musicShelfRenderer": {
+              "title": {
+               "runs": [
+                {
+                 "text": "Last week"
+                }
+               ]
+              },
+              "contents": [
+               {
+                "musicResponsiveListItemRenderer": {
+                 "flexColumns": [
+                  {
+                   "musicResponsiveListItemFlexColumnRenderer": {
+                    "text": {
+                     "runs": [
+                      {
+                       "text": "Song 2"
+                      }
+                     ]
+                    }
+                   }
+                  },
+                  {
+                   "musicResponsiveListItemFlexColumnRenderer": {
+                    "text": {
+                     "runs": [
+                      {
+                       "text": "The Band",
+                       "navigationEndpoint": {
+                        "browseEndpoint": {
+                         "browseId": "UCband",
+                         "browseEndpointContextSupportedConfigs": {
+                          "browseEndpointContextMusicConfig": {
+                           "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+                          }
+                         }
+                        }
+                       }
+                      }
+                     ]
+                    }
+                   }
+                  }
+                 ],
+                 "playlistItemData": {
+                  "videoId": "song0000002"
+                 }
+                }
+               }
+              ]
+             }
+            }
+           ]
+          }
+         }
+        }
+       }
+      ]
+     }
+    }
+   }
+  },
+  "cut": {
+   "FEmusic_liked_playlists": {
+    "contents": {
+     "singleColumnBrowseResultsRenderer": {
+      "tabs": [
+       {
+        "tabRenderer": {
+         "content": {
+          "sectionListRenderer": {
+           "contents": [
+            {
+             "gridRenderer": {
+              "items": [
+               {
+                "musicTwoRowItemRenderer": {
+                 "title": {
+                  "runs": [
+                   {
+                    "text": "Liked Music"
+                   }
+                  ]
+                 },
+                 "subtitle": {
+                  "runs": [
+                   {
+                    "text": "Playlist"
+                   },
+                   {
+                    "text": " • "
+                   },
+                   {
+                    "text": "Auto playlist"
+                   }
+                  ]
+                 },
+                 "navigationEndpoint": {
+                  "browseEndpoint": {
+                   "browseId": "VLLM",
+                   "browseEndpointContextSupportedConfigs": {
+                    "browseEndpointContextMusicConfig": {
+                     "pageType": "MUSIC_PAGE_TYPE_PLAYLIST"
+                    }
+                   }
+                  }
+                 },
+                 "thumbnailRenderer": {
+                  "musicThumbnailRenderer": {
+                   "thumbnail": {
+                    "thumbnails": [
+                     {
+                      "url": "https://covers.test/VLLM",
+                      "width": 226,
+                      "height": 226
+                     }
+                    ]
+                   }
+                  }
+                 }
+                }
+               },
+               {
+                "musicTwoRowItemRenderer": {
+                 "title": {
+                  "runs": [
+                   {
+                    "text": "One"
+                   }
+                  ]
+                 },
+                 "subtitle": {
+                  "runs": [
+                   {
+                    "text": "Playlist"
+                   },
+                   {
+                    "text": " • "
+                   },
+                   {
+                    "text": "12 songs"
+                   }
+                  ]
+                 },
+                 "navigationEndpoint": {
+                  "browseEndpoint": {
+                   "browseId": "VLPLone",
+                   "browseEndpointContextSupportedConfigs": {
+                    "browseEndpointContextMusicConfig": {
+                     "pageType": "MUSIC_PAGE_TYPE_PLAYLIST"
+                    }
+                   }
+                  }
+                 },
+                 "thumbnailRenderer": {
+                  "musicThumbnailRenderer": {
+                   "thumbnail": {
+                    "thumbnails": [
+                     {
+                      "url": "https://covers.test/VLPLone",
+                      "width": 226,
+                      "height": 226
+                     }
+                    ]
+                   }
+                  }
+                 }
+                }
+               }
+              ],
+              "continuations": [
+               {
+                "nextContinuationData": {
+                 "continuation": "LISTS2"
+                }
+               }
+              ]
+             }
+            }
+           ]
+          }
+         }
+        }
+       }
+      ]
+     }
+    }
+   },
+   "FEmusic_liked_albums": {
+    "contents": {
+     "singleColumnBrowseResultsRenderer": {
+      "tabs": [
+       {
+        "tabRenderer": {
+         "content": {
+          "sectionListRenderer": {
+           "contents": []
+          }
+         }
+        }
+       }
+      ]
+     }
+    }
+   },
+   "FEmusic_library_corpus_artists": {
+    "contents": {
+     "singleColumnBrowseResultsRenderer": {
+      "tabs": [
+       {
+        "tabRenderer": {
+         "content": {
+          "sectionListRenderer": {
+           "contents": [
+            {
+             "musicShelfRenderer": {
+              "contents": [
+               {
+                "musicResponsiveListItemRenderer": {
+                 "flexColumns": [
+                  {
+                   "musicResponsiveListItemFlexColumnRenderer": {
+                    "text": {
+                     "runs": [
+                      {
+                       "text": "Other"
+                      }
+                     ]
+                    }
+                   }
+                  },
+                  {
+                   "musicResponsiveListItemFlexColumnRenderer": {
+                    "text": {
+                     "runs": [
+                      {
+                       "text": "5M subscribers"
+                      }
+                     ]
+                    }
+                   }
+                  }
+                 ],
+                 "navigationEndpoint": {
+                  "browseEndpoint": {
+                   "browseId": "UCother",
+                   "browseEndpointContextSupportedConfigs": {
+                    "browseEndpointContextMusicConfig": {
+                     "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+                    }
+                   }
+                  }
+                 }
+                }
+               },
+               {
+                "musicResponsiveListItemRenderer": {
+                 "flexColumns": [
+                  {
+                   "musicResponsiveListItemFlexColumnRenderer": {
+                    "text": {
+                     "runs": [
+                      {
+                       "text": "Subscribed"
+                      }
+                     ]
+                    }
+                   }
+                  },
+                  {
+                   "musicResponsiveListItemFlexColumnRenderer": {
+                    "text": {
+                     "runs": [
+                      {
+                       "text": "9 subscribers"
+                      }
+                     ]
+                    }
+                   }
+                  }
+                 ],
+                 "navigationEndpoint": {
+                  "browseEndpoint": {
+                   "browseId": "UCsub",
+                   "browseEndpointContextSupportedConfigs": {
+                    "browseEndpointContextMusicConfig": {
+                     "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              ]
+             }
+            }
+           ]
+          }
+         }
+        }
+       }
+      ]
+     }
+    }
+   },
+   "VLLM": {
+    "contents": {
+     "twoColumnBrowseResultsRenderer": {
+      "secondaryContents": {
+       "sectionListRenderer": {
+        "contents": [
+         {
+          "musicPlaylistShelfRenderer": {
+           "contents": [
+            {
+             "musicResponsiveListItemRenderer": {
+              "flexColumns": [
+               {
+                "musicResponsiveListItemFlexColumnRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Song 1"
+                   }
+                  ]
+                 }
+                }
+               },
+               {
+                "musicResponsiveListItemFlexColumnRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "The Band",
+                    "navigationEndpoint": {
+                     "browseEndpoint": {
+                      "browseId": "UCband",
+                      "browseEndpointContextSupportedConfigs": {
+                       "browseEndpointContextMusicConfig": {
+                        "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+                       }
+                      }
+                     }
+                    }
+                   }
+                  ]
+                 }
+                }
+               }
+              ],
+              "playlistItemData": {
+               "videoId": "song0000001"
+              }
+             }
+            },
+            {
+             "musicResponsiveListItemRenderer": {
+              "flexColumns": [
+               {
+                "musicResponsiveListItemFlexColumnRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Song 2"
+                   }
+                  ]
+                 }
+                }
+               },
+               {
+                "musicResponsiveListItemFlexColumnRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "The Band",
+                    "navigationEndpoint": {
+                     "browseEndpoint": {
+                      "browseId": "UCband",
+                      "browseEndpointContextSupportedConfigs": {
+                       "browseEndpointContextMusicConfig": {
+                        "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+                       }
+                      }
+                     }
+                    }
+                   }
+                  ]
+                 }
+                }
+               }
+              ],
+              "playlistItemData": {
+               "videoId": "song0000002"
+              }
+             }
+            }
+           ],
+           "continuations": [
+            {
+             "nextContinuationData": {
+              "continuation": "LIKED2"
+             }
+            }
+           ]
+          }
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   "FEmusic_history": {
+    "contents": {
+     "singleColumnBrowseResultsRenderer": {
+      "tabs": [
+       {
+        "tabRenderer": {
+         "content": {
+          "sectionListRenderer": {
+           "contents": [
+            {
+             "itemSectionRenderer": {
+              "contents": [
+               {
+                "musicResponsiveListItemRenderer": {
+                 "flexColumns": [
+                  {
+                   "musicResponsiveListItemFlexColumnRenderer": {
+                    "text": {
+                     "runs": [
+                      {
+                       "text": "Song 1"
+                      }
+                     ]
+                    }
+                   }
+                  },
+                  {
+                   "musicResponsiveListItemFlexColumnRenderer": {
+                    "text": {
+                     "runs": [
+                      {
+                       "text": "The Band",
+                       "navigationEndpoint": {
+                        "browseEndpoint": {
+                         "browseId": "UCband",
+                         "browseEndpointContextSupportedConfigs": {
+                          "browseEndpointContextMusicConfig": {
+                           "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+                          }
+                         }
+                        }
+                       }
+                      }
+                     ]
+                    }
+                   }
+                  }
+                 ],
+                 "playlistItemData": {
+                  "videoId": "song0000001"
+                 }
+                }
+               },
+               {
+                "musicResponsiveListItemRenderer": {
+                 "flexColumns": [
+                  {
+                   "musicResponsiveListItemFlexColumnRenderer": {
+                    "text": {
+                     "runs": [
+                      {
+                       "text": "Song 2"
+                      }
+                     ]
+                    }
+                   }
+                  },
+                  {
+                   "musicResponsiveListItemFlexColumnRenderer": {
+                    "text": {
+                     "runs": [
+                      {
+                       "text": "The Band",
+                       "navigationEndpoint": {
+                        "browseEndpoint": {
+                         "browseId": "UCband",
+                         "browseEndpointContextSupportedConfigs": {
+                          "browseEndpointContextMusicConfig": {
+                           "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+                          }
+                         }
+                        }
+                       }
+                      }
+                     ]
+                    }
+                   }
+                  }
+                 ],
+                 "playlistItemData": {
+                  "videoId": "song0000002"
+                 }
+                }
+               }
+              ]
+             }
+            }
+           ]
+          }
+         }
+        }
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ "names": [
+  "*NSYNC",
+  " Mavuthela",
+  "​Mavuthela",
+  "The Beatles",
+  "the The",
+  "The",
+  "!!!",
+  "The !!!",
+  "Björk",
+  "The  *Stars",
+  "",
+  "Theatre",
+  "10cc"
+ ],
+ "order": [
+  [
+   "a",
+   "b",
+   "c",
+   "d"
+  ],
+  [
+   "c",
+   "gone",
+   "a"
+  ]
+ ]
+}

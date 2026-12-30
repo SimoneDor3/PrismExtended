@@ -18,6 +18,8 @@ pub mod player {
     pub mod queue;
     mod retry;
 }
+pub mod liked_merge;
+pub mod my_library;
 pub mod net;
 pub mod pages;
 pub mod palette;

@@ -330,10 +330,7 @@ fn f009_ac001_the_rail_is_88_wide_with_three_destinations() {
     rt.click("rail-library");
     rt.frame(1.0 / 60.0);
     let tree = rt.accessibility_json().to_string();
-    assert!(
-        tree.contains("home-heading"),
-        "the placeholder names its destination"
-    );
+    assert!(tree.contains("home-heading"), "the page has its heading");
     assert!(tree.contains("Library"));
 }
 

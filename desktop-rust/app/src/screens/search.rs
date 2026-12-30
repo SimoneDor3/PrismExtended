@@ -4,7 +4,7 @@ use crate::State;
 use crate::covers::{MEDIUM, SMALL};
 use crate::pages::opens;
 use crate::player::time;
-use crate::screens::player::{LIGHT, MINI_SPACE, button, figures, rgb, style};
+use crate::screens::player::{MINI_SPACE, button, figures, spectrum, style};
 use crate::search::{BOX, FAILED, FILTERS, PAGE, Pick, SEARCHES_SHOWN, nothing, playable, reason};
 use crate::shell::{self, Dest, glyph, spinner};
 use crate::theme::{Scheme, ToRune, TypeRole, type_style, ui};
@@ -16,7 +16,6 @@ use rune::{
     Align, AutoComplete, Color, El, GrowthSpec, HasPopup, InputMode, Key, ScrollSpec, Tx, col, el,
     icon, row, text, text_input,
 };
-use std::f32::consts::FRAC_PI_2;
 
 glyph!(SEARCH, "Search");
 glyph!(CLOSE, "Close");
@@ -578,7 +577,7 @@ fn recent(s: &State, look: &Look) -> El {
 
 // ---------------------------------------------------------------- the chips
 
-fn chip_shape(key: String, label: String) -> El {
+pub(crate) fn chip_shape(key: String, label: String) -> El {
     button(key, label)
         .h(39.0)
         .px(16.0)
@@ -586,38 +585,38 @@ fn chip_shape(key: String, label: String) -> El {
         .items_center()
 }
 
-fn chip_text(t: &str) -> El {
+pub(crate) fn chip_text(t: &str) -> El {
     text(t.to_owned())
         .font(style(15.0, 500.0, 20.0))
         .min_w(0.0)
         .truncate()
 }
 
+/// A tab: the light goes round the chosen one.
+pub(crate) fn chip(look: &Look, key: String, label: &str, on: bool) -> El {
+    let chip = chip_shape(key, label.into()).role("tab").checked(on);
+    if !on {
+        return look
+            .panel(chip)
+            .hover_fill(look.0.surface_container_highest.to_rune())
+            .child(chip_text(label));
+    }
+    spectrum(chip.px(2.0)).child(
+        row()
+            .h(35.0)
+            .px(15.0)
+            .radius(ui::PILL)
+            .items_center()
+            .fill(look.raised())
+            .child(chip_text(label)),
+    )
+}
+
 fn chips(look: &Look, chosen: SearchFilter) -> El {
     let chips = FILTERS.iter().map(|(filter, label)| {
         let (filter, on) = (*filter, *filter == chosen);
-        let chip = chip_shape(format!("filter-{label}"), (*label).into())
-            .role("tab")
-            .checked(on)
-            .on_press_tx(move |s: &mut State, tx| s.filter(filter, tx));
-        if !on {
-            return look
-                .panel(chip)
-                .hover_fill(look.0.surface_container_highest.to_rune())
-                .child(chip_text(label));
-        }
-        // The light goes round the chosen one.
-        let stops = LIGHT.iter().enumerate();
-        let stops: Vec<_> = stops.map(|(i, c)| (i as f32 / 4.0, rgb(*c))).collect();
-        chip.px(2.0).linear_gradient(FRAC_PI_2, stops).child(
-            row()
-                .h(35.0)
-                .px(15.0)
-                .radius(ui::PILL)
-                .items_center()
-                .fill(look.raised())
-                .child(chip_text(label)),
-        )
+        chip(look, format!("filter-{label}"), label, on)
+            .on_press_tx(move |s: &mut State, tx| s.filter(filter, tx))
     });
     inside(row())
         .key("search-filters")

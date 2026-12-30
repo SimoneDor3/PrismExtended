@@ -1,0 +1,749 @@
+{
+    "accounts": {
+        "whole": {
+            "playlists": [
+                {
+                    "kind": "playlist",
+                    "id": "LM",
+                    "title": "Liked Music",
+                    "subtitle": "Playlist • Auto playlist",
+                    "thumbnail": "https://covers.test/VLLM",
+                    "is_mix": false,
+                    "seed_video_id": null,
+                    "params": null,
+                    "owned": false
+                },
+                {
+                    "kind": "playlist",
+                    "id": "PLone",
+                    "title": "One",
+                    "subtitle": "Playlist • 12 songs",
+                    "thumbnail": "https://covers.test/VLPLone",
+                    "is_mix": false,
+                    "seed_video_id": null,
+                    "params": null,
+                    "owned": false
+                },
+                {
+                    "kind": "playlist",
+                    "id": "PLtwo",
+                    "title": "Two",
+                    "subtitle": "Playlist • 3 songs",
+                    "thumbnail": "https://covers.test/VLPLtwo",
+                    "is_mix": false,
+                    "seed_video_id": null,
+                    "params": null,
+                    "owned": false
+                }
+            ],
+            "albums": [
+                {
+                    "kind": "album",
+                    "id": "MPREfirst",
+                    "title": "First",
+                    "subtitle": "Album • The Band • 1999",
+                    "thumbnail": "https://covers.test/MPREfirst",
+                    "playlist_id": null
+                },
+                {
+                    "kind": "album",
+                    "id": "MPREsecond",
+                    "title": "Second",
+                    "subtitle": "Album • The Band • 1999",
+                    "thumbnail": "https://covers.test/MPREsecond",
+                    "playlist_id": null
+                }
+            ],
+            "artists": [
+                {
+                    "kind": "artist",
+                    "id": "UCband",
+                    "title": "The Band",
+                    "subtitle": "12 songs",
+                    "thumbnail": null
+                },
+                {
+                    "kind": "artist",
+                    "id": "UCother",
+                    "title": "Other",
+                    "subtitle": "1 song",
+                    "thumbnail": null
+                },
+                {
+                    "kind": "artist",
+                    "id": "UCsub",
+                    "title": "Subscribed",
+                    "subtitle": "9 subscribers",
+                    "thumbnail": null
+                }
+            ],
+            "liked": {
+                "songs": [
+                    {
+                        "id": "song0000001",
+                        "title": "Song 1",
+                        "artists": [
+                            {
+                                "name": "The Band",
+                                "id": "UCband"
+                            }
+                        ],
+                        "album": null,
+                        "duration_sec": 0,
+                        "thumbnail": null,
+                        "is_video": false,
+                        "explicit": false,
+                        "is_episode": false,
+                        "podcast_id": null,
+                        "is_upload": false,
+                        "unavailable": false
+                    },
+                    {
+                        "id": "song0000002",
+                        "title": "Song 2",
+                        "artists": [
+                            {
+                                "name": "The Band",
+                                "id": "UCband"
+                            }
+                        ],
+                        "album": null,
+                        "duration_sec": 0,
+                        "thumbnail": null,
+                        "is_video": false,
+                        "explicit": false,
+                        "is_episode": false,
+                        "podcast_id": null,
+                        "is_upload": false,
+                        "unavailable": false
+                    },
+                    {
+                        "id": "song0000003",
+                        "title": "Song 3",
+                        "artists": [
+                            {
+                                "name": "The Band",
+                                "id": "UCband"
+                            }
+                        ],
+                        "album": null,
+                        "duration_sec": 0,
+                        "thumbnail": null,
+                        "is_video": false,
+                        "explicit": false,
+                        "is_episode": false,
+                        "podcast_id": null,
+                        "is_upload": false,
+                        "unavailable": false
+                    }
+                ],
+                "complete": true
+            },
+            "history": [
+                [
+                    "Today",
+                    [
+                        {
+                            "id": "song0000001",
+                            "title": "Song 1",
+                            "artists": [
+                                {
+                                    "name": "The Band",
+                                    "id": "UCband"
+                                }
+                            ],
+                            "album": null,
+                            "duration_sec": 0,
+                            "thumbnail": null,
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        },
+                        {
+                            "id": "song0000001",
+                            "title": "Song 1",
+                            "artists": [
+                                {
+                                    "name": "The Band",
+                                    "id": "UCband"
+                                }
+                            ],
+                            "album": null,
+                            "duration_sec": 0,
+                            "thumbnail": null,
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        }
+                    ]
+                ],
+                [
+                    "Last week",
+                    [
+                        {
+                            "id": "song0000002",
+                            "title": "Song 2",
+                            "artists": [
+                                {
+                                    "name": "The Band",
+                                    "id": "UCband"
+                                }
+                            ],
+                            "album": null,
+                            "duration_sec": 0,
+                            "thumbnail": null,
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        }
+                    ]
+                ]
+            ]
+        },
+        "cut": {
+            "playlists": [
+                {
+                    "kind": "playlist",
+                    "id": "LM",
+                    "title": "Liked Music",
+                    "subtitle": "Playlist • Auto playlist",
+                    "thumbnail": "https://covers.test/VLLM",
+                    "is_mix": false,
+                    "seed_video_id": null,
+                    "params": null,
+                    "owned": false
+                },
+                {
+                    "kind": "playlist",
+                    "id": "PLone",
+                    "title": "One",
+                    "subtitle": "Playlist • 12 songs",
+                    "thumbnail": "https://covers.test/VLPLone",
+                    "is_mix": false,
+                    "seed_video_id": null,
+                    "params": null,
+                    "owned": false
+                }
+            ],
+            "albums": [],
+            "artists": [
+                {
+                    "kind": "artist",
+                    "id": "UCother",
+                    "title": "Other",
+                    "subtitle": "5M subscribers",
+                    "thumbnail": null
+                },
+                {
+                    "kind": "artist",
+                    "id": "UCsub",
+                    "title": "Subscribed",
+                    "subtitle": "9 subscribers",
+                    "thumbnail": null
+                }
+            ],
+            "liked": {
+                "songs": [
+                    {
+                        "id": "song0000001",
+                        "title": "Song 1",
+                        "artists": [
+                            {
+                                "name": "The Band",
+                                "id": "UCband"
+                            }
+                        ],
+                        "album": null,
+                        "duration_sec": 0,
+                        "thumbnail": null,
+                        "is_video": false,
+                        "explicit": false,
+                        "is_episode": false,
+                        "podcast_id": null,
+                        "is_upload": false,
+                        "unavailable": false
+                    },
+                    {
+                        "id": "song0000002",
+                        "title": "Song 2",
+                        "artists": [
+                            {
+                                "name": "The Band",
+                                "id": "UCband"
+                            }
+                        ],
+                        "album": null,
+                        "duration_sec": 0,
+                        "thumbnail": null,
+                        "is_video": false,
+                        "explicit": false,
+                        "is_episode": false,
+                        "podcast_id": null,
+                        "is_upload": false,
+                        "unavailable": false
+                    }
+                ],
+                "complete": false
+            },
+            "history": [
+                [
+                    "",
+                    [
+                        {
+                            "id": "song0000001",
+                            "title": "Song 1",
+                            "artists": [
+                                {
+                                    "name": "The Band",
+                                    "id": "UCband"
+                                }
+                            ],
+                            "album": null,
+                            "duration_sec": 0,
+                            "thumbnail": null,
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        },
+                        {
+                            "id": "song0000002",
+                            "title": "Song 2",
+                            "artists": [
+                                {
+                                    "name": "The Band",
+                                    "id": "UCband"
+                                }
+                            ],
+                            "album": null,
+                            "duration_sec": 0,
+                            "thumbnail": null,
+                            "is_video": false,
+                            "explicit": false,
+                            "is_episode": false,
+                            "podcast_id": null,
+                            "is_upload": false,
+                            "unavailable": false
+                        }
+                    ]
+                ]
+            ]
+        }
+    },
+    "names": [
+        "NSYNC",
+        "Mavuthela",
+        "Mavuthela",
+        "Beatles",
+        "The",
+        "The",
+        "!!!",
+        "!!!",
+        "Björk",
+        "Stars",
+        "",
+        "Theatre",
+        "10cc"
+    ],
+    "order": [
+        "b",
+        "d",
+        "c",
+        "a"
+    ],
+    "songs": [
+        {
+            "id": "a",
+            "title": "Song a",
+            "artists": [
+                {
+                    "name": "By UC1",
+                    "id": "UC1"
+                }
+            ],
+            "album": {
+                "title": "On MP1",
+                "id": "MP1"
+            },
+            "duration_sec": 100,
+            "thumbnail": "https://covers.test/a",
+            "is_video": false,
+            "explicit": false,
+            "is_episode": false,
+            "podcast_id": null,
+            "is_upload": false,
+            "unavailable": false
+        },
+        {
+            "id": "b",
+            "title": "Song b",
+            "artists": [
+                {
+                    "name": "By UC2",
+                    "id": "UC2"
+                }
+            ],
+            "album": {
+                "title": "On MP2",
+                "id": "MP2"
+            },
+            "duration_sec": 100,
+            "thumbnail": "https://covers.test/b",
+            "is_video": false,
+            "explicit": false,
+            "is_episode": false,
+            "podcast_id": null,
+            "is_upload": false,
+            "unavailable": false
+        },
+        {
+            "id": "c",
+            "title": "Song c",
+            "artists": [
+                {
+                    "name": "By UC2",
+                    "id": "UC2"
+                }
+            ],
+            "album": {
+                "title": "On MP2",
+                "id": "MP2"
+            },
+            "duration_sec": 100,
+            "thumbnail": "https://covers.test/c",
+            "is_video": false,
+            "explicit": false,
+            "is_episode": false,
+            "podcast_id": null,
+            "is_upload": false,
+            "unavailable": false
+        },
+        {
+            "id": "d",
+            "title": "Song d",
+            "artists": [
+                {
+                    "name": "By null",
+                    "id": null
+                }
+            ],
+            "album": null,
+            "duration_sec": 100,
+            "thumbnail": "https://covers.test/d",
+            "is_video": false,
+            "explicit": false,
+            "is_episode": false,
+            "podcast_id": null,
+            "is_upload": false,
+            "unavailable": false
+        },
+        {
+            "id": "e",
+            "title": "Song e",
+            "artists": [
+                {
+                    "name": "By UC1",
+                    "id": "UC1"
+                }
+            ],
+            "album": {
+                "title": "On MP2",
+                "id": "MP2"
+            },
+            "duration_sec": 100,
+            "thumbnail": "https://covers.test/e",
+            "is_video": true,
+            "explicit": false,
+            "is_episode": false,
+            "podcast_id": null,
+            "is_upload": false,
+            "unavailable": false
+        }
+    ],
+    "twice": [
+        {
+            "id": "v1",
+            "title": "Feel Good Inc. (Official Video)",
+            "artists": [
+                {
+                    "name": "Gorillaz",
+                    "id": null
+                }
+            ],
+            "album": null,
+            "duration_sec": 0,
+            "thumbnail": null,
+            "is_video": true,
+            "explicit": false,
+            "is_episode": false,
+            "podcast_id": null,
+            "is_upload": false,
+            "unavailable": false
+        },
+        {
+            "id": "s1",
+            "title": "Feel Good Inc. (feat. De La Soul)",
+            "artists": [
+                {
+                    "name": "Gorillaz, De La Soul",
+                    "id": null
+                }
+            ],
+            "album": null,
+            "duration_sec": 0,
+            "thumbnail": null,
+            "is_video": false,
+            "explicit": false,
+            "is_episode": false,
+            "podcast_id": null,
+            "is_upload": false,
+            "unavailable": false
+        },
+        {
+            "id": "v2",
+            "title": "Daft Punk - Get Lucky (Official Audio) ft. Pharrell Williams, Nile Rodgers",
+            "artists": [
+                {
+                    "name": "DaftPunkVEVO",
+                    "id": null
+                }
+            ],
+            "album": null,
+            "duration_sec": 0,
+            "thumbnail": null,
+            "is_video": true,
+            "explicit": false,
+            "is_episode": false,
+            "podcast_id": null,
+            "is_upload": false,
+            "unavailable": false
+        },
+        {
+            "id": "s2",
+            "title": "Get Lucky (feat. Pharrell Williams & Nile Rodgers)",
+            "artists": [
+                {
+                    "name": "Daft Punk",
+                    "id": null
+                }
+            ],
+            "album": null,
+            "duration_sec": 0,
+            "thumbnail": null,
+            "is_video": false,
+            "explicit": false,
+            "is_episode": false,
+            "podcast_id": null,
+            "is_upload": false,
+            "unavailable": false
+        },
+        {
+            "id": "s3",
+            "title": "Creep",
+            "artists": [
+                {
+                    "name": "Radiohead",
+                    "id": null
+                }
+            ],
+            "album": null,
+            "duration_sec": 0,
+            "thumbnail": null,
+            "is_video": false,
+            "explicit": false,
+            "is_episode": false,
+            "podcast_id": null,
+            "is_upload": false,
+            "unavailable": false
+        },
+        {
+            "id": "v3",
+            "title": "Creep (Live at Glastonbury)",
+            "artists": [
+                {
+                    "name": "Radiohead",
+                    "id": null
+                }
+            ],
+            "album": null,
+            "duration_sec": 0,
+            "thumbnail": null,
+            "is_video": true,
+            "explicit": false,
+            "is_episode": false,
+            "podcast_id": null,
+            "is_upload": false,
+            "unavailable": false
+        },
+        {
+            "id": "v4",
+            "title": "Creep (Official Video)",
+            "artists": [
+                {
+                    "name": "Stone Temple Pilots",
+                    "id": null
+                }
+            ],
+            "album": null,
+            "duration_sec": 0,
+            "thumbnail": null,
+            "is_video": true,
+            "explicit": false,
+            "is_episode": false,
+            "podcast_id": null,
+            "is_upload": false,
+            "unavailable": false
+        },
+        {
+            "id": "s4",
+            "title": "Yesterday - Remastered 2009",
+            "artists": [
+                {
+                    "name": "The Beatles",
+                    "id": null
+                }
+            ],
+            "album": null,
+            "duration_sec": 0,
+            "thumbnail": null,
+            "is_video": false,
+            "explicit": false,
+            "is_episode": false,
+            "podcast_id": null,
+            "is_upload": false,
+            "unavailable": false
+        },
+        {
+            "id": "v5",
+            "title": "Yesterday [HD]",
+            "artists": [
+                {
+                    "name": "The Beatles - Topic",
+                    "id": null
+                }
+            ],
+            "album": null,
+            "duration_sec": 0,
+            "thumbnail": null,
+            "is_video": true,
+            "explicit": false,
+            "is_episode": false,
+            "podcast_id": null,
+            "is_upload": false,
+            "unavailable": false
+        },
+        {
+            "id": "s5",
+            "title": "Love Story",
+            "artists": [
+                {
+                    "name": "Taylor Swift",
+                    "id": null
+                }
+            ],
+            "album": null,
+            "duration_sec": 0,
+            "thumbnail": null,
+            "is_video": false,
+            "explicit": false,
+            "is_episode": false,
+            "podcast_id": null,
+            "is_upload": false,
+            "unavailable": false
+        },
+        {
+            "id": "v6",
+            "title": "Love Story",
+            "artists": [
+                {
+                    "name": "Taylor Swift Covers",
+                    "id": null
+                }
+            ],
+            "album": null,
+            "duration_sec": 0,
+            "thumbnail": null,
+            "is_video": true,
+            "explicit": false,
+            "is_episode": false,
+            "podcast_id": null,
+            "is_upload": false,
+            "unavailable": false
+        },
+        {
+            "id": "v7",
+            "title": "Love Story",
+            "artists": [
+                {
+                    "name": "VEVO",
+                    "id": null
+                }
+            ],
+            "album": null,
+            "duration_sec": 0,
+            "thumbnail": null,
+            "is_video": true,
+            "explicit": false,
+            "is_episode": false,
+            "podcast_id": null,
+            "is_upload": false,
+            "unavailable": false
+        }
+    ],
+    "merged": [
+        "s1",
+        "s2",
+        "s3",
+        "v3",
+        "v4",
+        "s4",
+        "s5",
+        "v6",
+        "v7"
+    ],
+    "albums_of": [
+        {
+            "kind": "album",
+            "id": "MP2",
+            "title": "On MP2",
+            "subtitle": "By UC2 • 2 songs",
+            "thumbnail": "https://covers.test/b",
+            "playlist_id": null
+        },
+        {
+            "kind": "album",
+            "id": "MP1",
+            "title": "On MP1",
+            "subtitle": "By UC1 • 1 song",
+            "thumbnail": "https://covers.test/a",
+            "playlist_id": null
+        }
+    ],
+    "artists_of": [
+        {
+            "kind": "artist",
+            "id": "UC1",
+            "title": "By UC1",
+            "subtitle": "2 songs",
+            "thumbnail": null
+        },
+        {
+            "kind": "artist",
+            "id": "UC2",
+            "title": "By UC2",
+            "subtitle": "2 songs",
+            "thumbnail": null
+        }
+    ]
+}

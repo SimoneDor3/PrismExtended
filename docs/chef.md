@@ -2,13 +2,13 @@
 For the owner: upstream Prism on Android and Windows with the fork's podcasts, and Prism Desktop, a Windows app in Rust.
 
 ## Now
-- Feature: Prism Desktop, the album, artist and playlist pages (S2.8)
+- Feature: Prism Desktop, the Library page (S2.9)
 - Size: small
 - Step: build
 - Turn: owner
-- Why: The album, artist and playlist pages are done and their pictures approved (S2.8). Next is the Library page, so that your own playlists open on the PC.
-- After: The Library page (S2.9): your own playlists, albums and artists on the PC.
-- Ask: Build the Library page (S2.9)?
-- Options: Yes, build
+- Why: The Library page is built and tried in the real app, signed out. Its new pictures wait for your yes, and with them the small changes to the album, artist and playlist pages.
+- After: Changing your YouTube Music library from the PC (S2.10a, then S2.10): like, make, edit and delete playlists, because Library can only be read now.
+- Ask: Approve the 17 new Library pictures, and the four pages that changed a little?
+- Options: Approve all | Change something first
 
 ## Tickets

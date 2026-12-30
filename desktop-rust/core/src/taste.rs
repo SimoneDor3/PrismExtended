@@ -1,7 +1,9 @@
 //! Port of Android's `TasteRepository.searchTaste` (`Taste.kt`): the artists and songs the listener knows, for leaning
-//! search their way. A year of plays, liked songs and starred artists. The library's artists come with S2.9.
+//! search their way. A year of plays, liked songs and starred artists. And the artists of the
+//! account's library.
 
 use crate::db::{Db, DbError};
+use crate::my_library;
 use crate::sync::bundle::{ArtistRef, BringSong};
 use crate::sync::merge::{UNKNOWN_ARTIST, artists_of, favorites};
 use crate::ytm::model::BrowseItem;
@@ -129,6 +131,25 @@ pub fn known(db: &Db, now_ms: i64) -> Result<(Vec<KnownArtist>, HashMap<String, 
             familiarity: known_by(n, 60.0),
         })
         .collect();
+    let library = my_library::account(db)?;
+    let mine = my_library::artists_from(&library.liked).into_iter();
+    artists.extend(
+        library
+            .artists
+            .iter()
+            .cloned()
+            .chain(mine)
+            .map(|a| KnownArtist {
+                id: Some(a.id().to_owned()),
+                name: a.title().to_owned(),
+                thumbnail: a.thumbnail().map(str::to_owned),
+                familiarity: 0.7,
+            }),
+    );
+    for song in library.liked {
+        let how = songs.entry(song.id).or_insert(0.0);
+        *how = f64::max(*how, 0.8);
+    }
     // Starred artists are known best.
     artists.extend(favorites(db)?.into_iter().map(|f| KnownArtist {
         id: Some(f.id),

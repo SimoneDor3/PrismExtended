@@ -1,12 +1,14 @@
-//! The album, artist and playlist pages (design/{album,artist,playlist}.md, mockups of the same names), their menus, and
-//! the word at the window's foot about what was done.
+//! The album, artist and playlist pages (design/{album,artist,playlist}.md, mockups of the same names), every page's menus,
+//! and the word at the window's foot about what was done.
 
 use crate::State;
 use crate::covers::LARGE;
+use crate::library::{COLUMNS, NO_LINK};
 use crate::pages::{
-    BACK, FILTER, MORE, Menu, Open, SORT, didnt_load, gone, opens, scroll_key, song_key,
+    Act, BACK, FILTER, MORE, Menu, Open, Popup, SORT, didnt_load, gone, opens, scroll_key,
 };
 use crate::player::time;
+use crate::screens::library::items_page;
 use crate::screens::player::{MINI_SPACE, button, figures, rgb, style};
 use crate::screens::search::{
     CARD, CARD_GAP, EDGE, Look, ROW, aside, card, cards_row, didnt_load as trouble, heading,
@@ -17,9 +19,10 @@ use crate::shell::{self, Dest, glyph, spinner};
 use crate::theme::{Scheme, ToRune, ui};
 use prism_core::about::{CreditPart, split_credit};
 use prism_core::library::{LONGEST_NAME, is_mix, is_own};
+use prism_core::my_library::count_of;
 use prism_core::pages::{Artist, Collection, Page, Place};
 use prism_core::search::{Paging, Trouble};
-use prism_core::ytm::model::{BrowseItem, CollectionKind, CollectionPage, Song};
+use prism_core::ytm::model::{BrowseItem, CollectionKind, CollectionPage, Shelf, Song};
 use rune::tok::TextStyle;
 use rune::{
     Align, Color, El, GrowthSpec, HasPopup, Icon, Key, PointerButton, ScrollSpec, Side, SurfaceFit,
@@ -46,7 +49,7 @@ const TRACK: f32 = 49.0;
 const BANNER: f32 = 328.0;
 /// An artist's top songs before "Show all".
 const TOP_SHOWN: usize = 10;
-const WARN: u32 = 0xffd3a1;
+pub(crate) const WARN: u32 = 0xffd3a1;
 
 pub fn view(s: &State, scheme: &Scheme, dest: Dest, window: f32) -> El {
     let look = Look(scheme);
@@ -57,6 +60,10 @@ pub fn view(s: &State, scheme: &Scheme, dest: Dest, window: f32) -> El {
     let body = match s.pages.page() {
         Page::Artist(a) => artist_page(s, &look, open, a, window),
         Page::Collection(c) => collection(s, &look, open, c, window),
+        Page::Items(page) => items_page(s, &look, open, page, window),
+        Page::Coming if matches!(open.place, Place::Folder(_) | Place::Shelf { .. }) => {
+            alone(open, waiting())
+        }
         Page::Coming if artist => artist_loading(&look, open, window),
         Page::Coming => collection_loading(&look, window),
         Page::Failed(why) => failed(&look, open, *why),
@@ -75,6 +82,13 @@ pub fn view(s: &State, scheme: &Scheme, dest: Dest, window: f32) -> El {
         })
         .child(shell::rail(scheme, dest))
         .child(body)
+}
+
+fn waiting() -> El {
+    row()
+        .w_full()
+        .justify_center()
+        .child(spinner("page-waiting", 24.0))
 }
 
 /// A page with nothing but a message, and the way back: that button stays where the page's others have it, so that it
@@ -107,15 +121,20 @@ fn failed(look: &Look, open: &Open, why: Trouble) -> El {
 // ---------------------------------------------------------------- the parts of both
 
 /// A page's title, its letters `tracking` further apart.
-fn title(size: f32, weight: f32, line: f32, tracking: f32) -> TextStyle {
+pub(crate) fn title(size: f32, weight: f32, line: f32, tracking: f32) -> TextStyle {
     TextStyle {
         tracking,
         ..style(size, weight, line)
     }
 }
 
+/// For the screen reader, on what opens it.
+pub(crate) fn is_open(s: &State, menu: &Menu) -> bool {
+    matches!(&s.pages.popup, Some(p) if p.menu == *menu)
+}
+
 /// `on`: a switch that is on, which has its accent's fill.
-fn round(look: &Look, key: &str, label: &str, glyph: &'static Icon, on: bool) -> El {
+pub(crate) fn round(look: &Look, key: &str, label: &str, glyph: &'static Icon, on: bool) -> El {
     let b = look
         .panel(button(key, label))
         .size(48.0, 48.0)
@@ -132,8 +151,21 @@ fn round(look: &Look, key: &str, label: &str, glyph: &'static Icon, on: bool) ->
         .child(glyph)
 }
 
+pub(crate) fn back_button(key: &str) -> El {
+    let line = Color {
+        a: 0.1,
+        ..rgb(0xffffff)
+    };
+    button(key, "Back")
+        .size(48.0, 48.0)
+        .radius(ui::PILL)
+        .fill(rgb(0x212026))
+        .border(1.0, line)
+        .child(icon(&ARROW_BACK, 20.0))
+}
+
 /// Back at the left, `right` at the right.
-fn top_bar(right: Vec<El>) -> El {
+pub(crate) fn top_bar(right: Vec<El>) -> El {
     row()
         .key("page-bar")
         .w_full()
@@ -141,23 +173,7 @@ fn top_bar(right: Vec<El>) -> El {
         .pt(30.0)
         .px(EDGE)
         .gap(10.0)
-        .child(
-            button(BACK, "Back")
-                .size(48.0, 48.0)
-                .radius(ui::PILL)
-                .fill(rgb(0x212026))
-                .border(
-                    1.0,
-                    Color {
-                        r: 1.0,
-                        g: 1.0,
-                        b: 1.0,
-                        a: 0.1,
-                    },
-                )
-                .child(icon(&ARROW_BACK, 20.0))
-                .on_press_tx(State::go_back),
-        )
+        .child(back_button(BACK).on_press_tx(State::go_back))
         .child(el().grow(1.0))
         .children(right)
 }
@@ -171,7 +187,7 @@ fn more_button(s: &State, look: &Look) -> El {
 }
 
 /// Play, Shuffle, Follow, Radio. `main`: the one in white.
-fn action(look: &Look, key: &str, label: &str, glyph: &'static Icon, main: bool) -> El {
+pub(crate) fn action(look: &Look, key: &str, label: &str, glyph: &'static Icon, main: bool) -> El {
     let b = button(key, label)
         .h(52.0)
         .px(if main { 30.0 } else { 31.0 })
@@ -195,19 +211,26 @@ fn action(look: &Look, key: &str, label: &str, glyph: &'static Icon, main: bool)
 }
 
 /// A song: its number or cover, title and artists, and its length; under the pointer, its ⋯. A right-click opens the same.
-struct Track<'a> {
-    song: &'a Song,
-    number: Option<usize>,
-    art: bool,
+pub(crate) struct Track<'a> {
+    /// What its keys start with: "song", unless the same one may stand on the page twice.
+    pub tag: &'a str,
+    pub song: &'a Song,
+    pub number: Option<usize>,
+    pub art: bool,
     /// One of the album's most played.
-    popular: bool,
-    height: f32,
+    pub popular: bool,
+    pub height: f32,
 }
 
-fn track(s: &State, look: &Look, t: Track, press: impl Fn(&mut State, &mut Tx) + 'static) -> El {
+pub(crate) fn track(
+    s: &State,
+    look: &Look,
+    t: Track,
+    press: impl Fn(&mut State, &mut Tx) + 'static,
+) -> El {
     let song = t.song;
-    let key = song_key(&song.id);
-    let more = format!("song-more-{}", song.id);
+    let key = format!("{}-{}", t.tag, song.id);
+    let more = format!("{}-more-{}", t.tag, song.id);
     let on = s.player.song().is_some_and(|now| now.id == song.id);
     let names: Vec<&str> = song.artists.iter().map(|a| a.name.as_str()).collect();
     let names = match names.is_empty() {
@@ -294,7 +317,7 @@ fn track(s: &State, look: &Look, t: Track, press: impl Fn(&mut State, &mut Tx) +
     let menu = Menu::Song(Box::new(song.clone()));
     let (by_press, anchor, back) = (menu.clone(), more.clone(), key.clone());
     row()
-        .key(format!("song-row-{}", song.id))
+        .key(format!("{}-row-{}", t.tag, song.id))
         .hover_group()
         .w_full()
         .h(t.height)
@@ -310,6 +333,7 @@ fn track(s: &State, look: &Look, t: Track, press: impl Fn(&mut State, &mut Tx) +
             button(more, format!("More for {}", song.title))
                 .focusable(false)
                 .has_popup(HasPopup::Menu)
+                .expanded(is_open(s, &by_press))
                 .size(36.0, 36.0)
                 .pin(None, Some((t.height - 36.0) / 2.0), Some(54.0), None)
                 .radius(ui::PILL)
@@ -341,19 +365,19 @@ fn shelf(s: &State, look: &Look, name: &str, label: &str, items: &[BrowseItem], 
     cards_row(format!("{name}-row"), label, edge).children(cards)
 }
 
-fn block(look: &Look, w: f32, h: f32, radius: f32) -> El {
+pub(crate) fn block(look: &Look, w: f32, h: f32, radius: f32) -> El {
     el().size(w, h).radius(radius).fill(look.soft(0.08))
 }
 
 /// What the page keeps free at its foot.
-fn foot(s: &State) -> El {
+pub(crate) fn foot(s: &State) -> El {
     let mini = s.player.song().is_some();
     el().key("page-foot")
         .h(if mini { MINI_SPACE } else { 30.0 })
 }
 
 /// Scrolls, and remembers how far for coming back.
-fn scrolling(open: &Open) -> El {
+pub(crate) fn scrolling(open: &Open) -> El {
     let scrolled = open.scrolled.clone();
     col()
         .key(scroll_key(&open.place))
@@ -401,7 +425,13 @@ fn collection(s: &State, look: &Look, open: &Open, c: &Collection, window: f32) 
         .role("switch")
         .checked(pinned)
         .on_press(State::pin_page);
-    let bar = vec![pin, more_button(s, look)];
+    let add = is_own(&c.page.id) && !c.page.songs.is_empty();
+    let add = add.then(|| {
+        round(look, "page-add", "Add songs", &ADD, false).on_press_tx(State::type_a_search)
+    });
+    let pin = s.pages.pins().then_some(pin);
+    let bar = add.into_iter().chain(pin);
+    let bar = bar.chain([more_button(s, look)]).collect();
     let about = col()
         .key("page-about")
         .scroll(ScrollSpec::default())
@@ -485,7 +515,7 @@ fn front(s: &State, look: &Look, c: &Collection, width: f32) -> El {
                         .on_press(|s: &mut State| s.play_rows(0, true)),
                 ))
                 // A mix is made anew each time, and Prism's own playlists are in the library.
-                .children((!is_own(&page.id) && !is_mix(&page.id)).then(save)),
+                .children((s.pages.pins() && !is_own(&page.id) && !is_mix(&page.id)).then(save)),
         )
 }
 
@@ -767,6 +797,7 @@ fn song_list(s: &State, look: &Look, open: &Open, c: &Collection) -> El {
                     .collection()
                     .is_some_and(|c| c.popular.contains(&song.id));
                 let t = Track {
+                    tag: "song",
                     song,
                     number: album.then_some(at + 1),
                     art: !album,
@@ -997,7 +1028,17 @@ fn artist_page(s: &State, look: &Look, open: &Open, a: &Artist, window: f32) -> 
         col()
             .key(format!("page-shelf-{i}"))
             .w_full()
-            .child(inside(heading(&shelf_.title)).mt(26.0).mb(12.0))
+            .child(match whole_shelf(look, &page.name, i, shelf_) {
+                None => inside(heading(&shelf_.title)).mt(26.0).mb(12.0),
+                Some(all) => inside(row())
+                    .mt(26.0)
+                    .mb(12.0)
+                    .h(28.0)
+                    .gap(8.0)
+                    .items_center()
+                    .child(heading(&shelf_.title))
+                    .child(all),
+            })
             .child(shelf(
                 s,
                 look,
@@ -1023,6 +1064,23 @@ fn artist_page(s: &State, look: &Look, open: &Open, a: &Artist, window: f32) -> 
         .child(foot(s))
 }
 
+/// The way to all of a row, where YouTube has more of it.
+fn whole_shelf(look: &Look, artist: &str, i: usize, shelf: &Shelf) -> Option<El> {
+    let place = Place::Shelf {
+        id: shelf.more_browse_id.clone()?,
+        params: shelf.more_params.clone(),
+        title: format!("{artist} · {}", shelf.title),
+    };
+    let key = format!("page-shelf-all-{i}");
+    let said = format!("See all of {}", shelf.title);
+    let from = key.clone();
+    Some(
+        aside(look, key, "See all", said).on_press_tx(move |s: &mut State, tx| {
+            s.open_page(place.clone(), Some(from.clone()), tx);
+        }),
+    )
+}
+
 /// YouTube says "monthly audience" where Prism says listeners.
 fn listeners(n: &str) -> String {
     n.replace("monthly audience", "monthly listeners")
@@ -1036,6 +1094,7 @@ fn top_songs(s: &State, look: &Look, a: &Artist, all: bool, window: f32) -> El {
     let columns = if window < 1000.0 { 1 } else { 2 };
     let line = |i: usize| {
         let t = Track {
+            tag: "song",
             song: &a.top[i],
             number: Some(i + 1),
             art: true,
@@ -1159,18 +1218,26 @@ pub fn popup(s: &State, scheme: &Scheme) -> Option<El> {
             .modal_secondary_repost(true)
             .focus_return(p.back.clone())
     };
-    if let Menu::Lists(songs) = &p.menu {
-        return Some(
-            panel(picker(s, &look, songs.len()))
-                .role("dialog")
-                .label("Add to playlist"),
-        );
+    let dialog = match &p.menu {
+        Menu::Lists(songs) => Some((picker(s, &look, songs.len()), "Add to playlist")),
+        Menu::Folders(_) => Some((folders(s, &look), "Move to a folder")),
+        Menu::NewList => Some((typed(&look, p, &NEW_LIST), NEW_LIST.title)),
+        Menu::Link => Some((typed(&look, p, &OPEN_LINK), OPEN_LINK.title)),
+        _ => None,
+    };
+    if let Some((body, label)) = dialog {
+        return Some(panel(body).role("dialog").label(label));
     }
-    let sort = p.menu == Menu::Sort;
+    let one_of = matches!(p.menu, Menu::Sort | Menu::LibrarySort(_));
     let lines = s.pages.lines().into_iter().enumerate().map(|(i, l)| {
         let act = l.act.clone();
         let line = menu_line(&look, format!("menu-{i}"), &l.label)
-            .role(if sort { "menuitemradio" } else { "menuitem" })
+            .role(match (&l.act, l.chosen) {
+                (_, None) => "menuitem",
+                (Act::Keep(COLUMNS, _), _) => "menuitemradio",
+                _ if one_of => "menuitemradio",
+                _ => "menuitemcheckbox",
+            })
             .disabled(!l.enabled)
             .opacity(if l.enabled { 1.0 } else { 0.5 })
             .child(
@@ -1189,7 +1256,12 @@ pub fn popup(s: &State, scheme: &Scheme) -> Option<El> {
     });
     let label = match &p.menu {
         Menu::Song(song) => song.title.as_str(),
-        Menu::Sort => "Sort by",
+        Menu::Sort | Menu::LibrarySort(_) => "Sort by",
+        Menu::Item(item) => item.title(),
+        Menu::Folder(folder) => &folder.name,
+        Menu::Options => "Options",
+        Menu::Shown => "What shows",
+        Menu::Hidden => "Hidden playlists",
         _ => "More",
     };
     Some(
@@ -1226,21 +1298,139 @@ fn picker(s: &State, look: &Look, count: usize) -> El {
         1 => "Add to playlist".to_owned(),
         n => format!("Add {n} songs to playlist"),
     };
-    let name = text_input(&p.name, style(15.0, 400.0, 20.0))
+    let new = name_box(look, p, &NAME_AND_ADD);
+    let lists = s.pages.now.library.lists.iter().map(|l| {
+        let id = l.id.clone();
+        let songs = count_of(l.songs, "song");
+        menu_line(look, format!("list-{id}"), &format!("{}, {songs}", l.title))
+            .role("button")
+            .h(50.0)
+            .on_press(move |s: &mut State| s.add_to(Some(id.clone())))
+            .child(two_lines(look, &l.title, 15.0, 18.0, songs))
+    });
+    dialog(title).child(new).child(choices(lists))
+}
+
+/// The folders, and a new one.
+fn folders(s: &State, look: &Look) -> El {
+    let Some(p) = &s.pages.popup else {
+        return el();
+    };
+    let yours = &s.pages.now.yours;
+    let all = yours.folders.iter().map(|f| {
+        let id = f.id.clone();
+        let lists = count_of(yours.lists_in(f).len(), "playlist");
+        menu_line(look, format!("into-{id}"), &format!("{}, {lists}", f.name))
+            .role("button")
+            .h(50.0)
+            .on_press(move |s: &mut State| s.put_in_folder(id.clone()))
+            .child(two_lines(look, &f.name, 15.0, 18.0, lists))
+    });
+    dialog("Move to a folder".into())
+        .child(name_box(look, p, &NEW_FOLDER))
+        .child(choices(all))
+}
+
+/// A box for a name or a link, and nothing else.
+fn typed(look: &Look, p: &Popup, what: &Typing) -> El {
+    let wrong = p.wrong.then(|| {
+        text(NO_LINK)
+            .key("popup-wrong")
+            .font(style(13.0, 400.0, 18.0))
+            .color(rgb(WARN))
+            .px(12.0)
+            .pb(8.0)
+    });
+    dialog(what.title.into())
+        .child(name_box(look, p, what))
+        .children(wrong)
+}
+
+fn dialog(title: String) -> El {
+    col().w(320.0).child(
+        text(title)
+            .role("heading")
+            .level(2)
+            .font(style(16.0, 500.0, 20.0))
+            .px(12.0)
+            .pt(8.0)
+            .pb(10.0),
+    )
+}
+
+fn choices(lines: impl Iterator<Item = El>) -> El {
+    col()
+        .key("picker-lists")
+        .scroll(ScrollSpec::default())
+        .w_full()
+        .max_h(300.0)
+        .shrink()
+        .min_h(0.0)
+        .children(lines)
+}
+
+/// What is typed into a popup's box, and what becomes of it.
+struct Typing {
+    title: &'static str,
+    label: &'static str,
+    placeholder: &'static str,
+    button: &'static str,
+    /// For the screen reader.
+    said: &'static str,
+    longest: usize,
+    done: fn(&mut State, &mut Tx),
+}
+
+const NAME_AND_ADD: Typing = Typing {
+    title: "Add to playlist",
+    label: "Name of a new playlist",
+    placeholder: "New playlist",
+    button: "Create",
+    said: "Create the playlist and add",
+    longest: LONGEST_NAME,
+    done: |s, _| s.add_to(None),
+};
+const NEW_LIST: Typing = Typing {
+    title: "New playlist",
+    placeholder: "Name",
+    said: "Create the playlist",
+    done: State::make,
+    ..NAME_AND_ADD
+};
+const NEW_FOLDER: Typing = Typing {
+    title: "Move to a folder",
+    label: "Name of a new folder",
+    placeholder: "New folder",
+    said: "Create the folder and move",
+    ..NEW_LIST
+};
+const OPEN_LINK: Typing = Typing {
+    title: "Open a link",
+    label: "Link to a playlist on YouTube",
+    placeholder: "Link to a playlist",
+    button: "Open",
+    said: "Open the playlist",
+    longest: 2_000,
+    done: State::open_link,
+};
+
+fn name_box(look: &Look, p: &Popup, what: &Typing) -> El {
+    let done = what.done;
+    let input = text_input(&p.name, style(15.0, 400.0, 20.0))
         .key("new-list-name")
         .single_line()
-        .label("Name of a new playlist")
-        .placeholder("New playlist", look.quiet())
-        .max_len(LONGEST_NAME)
+        .label(what.label)
+        .placeholder(what.placeholder, look.quiet())
+        .max_len(what.longest)
         .grow(1.0)
         .min_w(0.0)
         .on_edit(|s: &mut State| match &mut s.pages.popup {
             Some(p) => &mut p.name,
-            // Never drawn without the picker: the edit goes nowhere that is shown.
+            // Never drawn without the popup: the edit goes nowhere that is shown.
             None => &mut s.search.edit,
         })
-        .on_submit(|s: &mut State, _| s.add_to(None));
-    let new = row()
+        .on_submit(move |s: &mut State, tx| done(s, tx));
+    row()
         .w_full()
         .h(44.0)
         .mb(6.0)
@@ -1251,49 +1441,10 @@ fn picker(s: &State, look: &Look, count: usize) -> El {
         .radius(ui::PILL)
         .fill(look.soft(0.06))
         .focus_within_ring(2.0, 0.0, look.0.primary.to_rune())
-        .child(name)
+        .child(input)
         .child(
-            aside(
-                look,
-                "new-list".into(),
-                "Create",
-                "Create the playlist and add".into(),
-            )
-            .on_press(|s: &mut State| s.add_to(None)),
-        );
-    let lists = s.pages.now.library.lists.iter().map(|l| {
-        let id = l.id.clone();
-        let songs = match l.songs {
-            1 => "1 song".to_owned(),
-            n => format!("{n} songs"),
-        };
-        menu_line(look, format!("list-{id}"), &format!("{}, {songs}", l.title))
-            .role("button")
-            .h(50.0)
-            .on_press(move |s: &mut State| s.add_to(Some(id.clone())))
-            .child(two_lines(look, &l.title, 15.0, 18.0, songs))
-    });
-    col()
-        .w(320.0)
-        .child(
-            text(title)
-                .role("heading")
-                .level(2)
-                .font(style(16.0, 500.0, 20.0))
-                .px(12.0)
-                .pt(8.0)
-                .pb(10.0),
-        )
-        .child(new)
-        .child(
-            col()
-                .key("picker-lists")
-                .scroll(ScrollSpec::default())
-                .w_full()
-                .max_h(300.0)
-                .shrink()
-                .min_h(0.0)
-                .children(lists),
+            aside(look, "new-list".into(), what.button, what.said.into())
+                .on_press_tx(move |s: &mut State, tx| done(s, tx)),
         )
 }
 

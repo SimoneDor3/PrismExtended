@@ -1,17 +1,21 @@
 //! The render and state tests' hook: each render name's state, built with a [FakePort] and fixed values.
 
 use crate::covers::{Look, LookOptions, look_of};
-use crate::pages::Open;
+use crate::pages::{Menu, Open};
 use crate::player::{Ask, Background, Layout, Pane, PlayerPrefs, Times, TitleAlign};
 use crate::screens::first_sync::{Phase, SyncView};
 use crate::screens::pair::{PairStatus, PairView};
 use crate::shell::Dest;
 use crate::{Opened, Port, Screen, Snapshot, State};
 use image::{DynamicImage, RgbaImage};
-use prism_core::pages::{Artist, Collection, Page, Place};
+use prism_core::db::Db;
+use prism_core::library;
+use prism_core::my_library::{self, Account, SETTINGS_STORE, Tab, Yours};
+use prism_core::pages::{Artist, Collection, Items, Page, Place};
 use prism_core::player::engine;
 use prism_core::player::queue::{Kind, Queue, Repeat, Source};
 use prism_core::search::{Found, Paging, Results, Suggested, Trouble};
+use prism_core::sync::merge::Typed;
 use prism_core::ytm::model::{
     AlbumRef, ArtistPage, ArtistRef, BrowseItem, CollectionKind, CollectionPage, Shelf, Song,
 };
@@ -151,6 +155,23 @@ pub const RENDERS: &[&str] = &[
     "artist-loading-dark",
     "artist-offline-dark",
     "artist-error-dark",
+    "library-default-dark",
+    "library-loading-dark",
+    "library-nothing-yet-dark",
+    "library-error-dark",
+    "library-list-dark",
+    "library-4-columns-dark",
+    "library-options-dark",
+    "library-no-details-dark",
+    "library-folders-last-dark",
+    "library-hidden-tab-dark",
+    "library-pinned-dark",
+    "library-rearrange-dark",
+    "library-folder-dark",
+    "library-songs-dark",
+    "library-albums-dark",
+    "library-artists-dark",
+    "library-history-dark",
     "playlist-default-dark",
     "playlist-loading-dark",
     "playlist-new-playlist-dark",
@@ -352,7 +373,7 @@ pub fn state(name: &str) -> Option<State> {
         "first-sync-dropped-dark" => sync(Phase::Dropped),
         "first-sync-phone-is-new-dark" => sync(Phase::PhoneIsNew),
         "shell-home-dark" => Screen::Home(Dest::Home),
-        n if n.starts_with("playlist-") => Screen::Home(Dest::Library),
+        n if n.starts_with("playlist-") || n.starts_with("library-") => Screen::Home(Dest::Library),
         n if ["search-", "album-", "artist-"]
             .iter()
             .any(|p| n.starts_with(p)) =>
@@ -369,6 +390,10 @@ pub fn state(name: &str) -> Option<State> {
             name,
             with_player(s, None, PlayerPrefs::default(), |_| {}),
         ));
+    }
+    if let Some(name) = name.strip_prefix("library-") {
+        let s = with_player(s, None, PlayerPrefs::default(), |_| {});
+        return Some(in_library(name, s));
     }
     let page = name.split_once('-').and_then(|(kind, state)| {
         let place = place(kind)?;
@@ -404,6 +429,7 @@ fn page(place: &Place, state: &str) -> Option<Page> {
             Place::Album(_) => Page::Collection(Arc::new(album_page())),
             Place::Playlist(_) => Page::Collection(Arc::new(own_list(page_songs()))),
             Place::Artist(_) => Page::Artist(Arc::new(artist_page())),
+            Place::Folder(_) | Place::Uploads | Place::Shelf { .. } => return None,
         },
         "new-playlist-dark" => Page::Collection(Arc::new(own_list(Vec::new()))),
         _ => return None,
@@ -420,6 +446,175 @@ pub fn opened(mut s: State, place: Place, page: Page) -> State {
     });
     s.observe(&snap, NOW);
     s.pages.said = None;
+    s
+}
+
+/// A library as `change` leaves it: the mockups' playlists, a folder, and an account with its likes.
+pub fn library(change: impl FnOnce(&mut Db)) -> Yours {
+    let mut db = Db::open_in_memory().unwrap();
+    let many = |n: usize| -> Vec<Song> {
+        let song = |i: usize| Song {
+            thumbnail: Some(format!("https://covers.test/{}", n + i)),
+            ..Song::new(format!("{n:05}{i:06}"), format!("Song {i}"))
+        };
+        (0..n).map(song).collect()
+    };
+    for (title, songs) in [("Late night drive", 42), ("Everything I like", 1_100)] {
+        let list = library::new_list(&db, title, songs as i64).unwrap();
+        library::add_songs(&mut db, &list, &many(songs), 1).unwrap();
+        // Ids as Prism makes them, but the same each time.
+        let id = format!("prism:{}", title.replace(' ', "-").to_lowercase());
+        db.conn()
+            .execute_batch(&format!(
+                "PRAGMA foreign_keys = OFF; UPDATE playlists SET id = '{id}', updated_at = {songs} WHERE id = '{list}'; \
+                 UPDATE playlist_songs SET playlist_id = '{id}' WHERE playlist_id = '{list}';"
+            ))
+            .unwrap();
+    }
+    my_library::new_folder(&mut db, "Weekend", "PL-5", 1).unwrap();
+    let sql = "UPDATE folders SET id = 'folder:weekend'; UPDATE folder_playlists SET folder_id = 'folder:weekend';";
+    db.conn().execute_batch(sql).unwrap();
+    change(&mut db);
+    my_library::read(&db, Some(&account()), false, NOW as i64).unwrap()
+}
+
+fn account() -> Account {
+    let lists = [
+        ("Hip Hop Hits", "YouTube Music"),
+        ("Classic Rock", "1,503 songs"),
+        ("Pop Certified", "YouTube Music"),
+        ("Chill Bangers", "YouTube Music"),
+        ("Workout", "YouTube Music"),
+        ("Saturday", "YouTube Music"),
+    ];
+    let lists = lists.iter().enumerate();
+    Account {
+        playlists: lists.map(|(i, (title, by))| list(i, title, by)).collect(),
+        albums: ["Random Access Memories", "Discovery", "Homework"]
+            .iter()
+            .enumerate()
+            .map(|(i, t)| album(i, t))
+            .collect(),
+        artists: vec![
+            artist(1, "Dua Lipa", "12 songs"),
+            artist(2, "Sabrina Carpenter", "4 songs"),
+            artist(3, "The Weeknd", "31 songs"),
+        ],
+        liked: page_songs(),
+        uploads: false,
+    }
+}
+
+fn list(i: usize, title: &str, by: &str) -> BrowseItem {
+    BrowseItem::Playlist {
+        id: format!("PL-{i}"),
+        title: title.into(),
+        subtitle: format!("Playlist • {by}"),
+        thumbnail: Some(format!("https://covers.test/{i}")),
+        is_mix: false,
+        seed_video_id: None,
+        params: None,
+        owned: false,
+    }
+}
+
+/// [s] with Library as `now` has it.
+pub fn with_library(mut s: State, now: prism_core::pages::State) -> State {
+    let mut snap = s.last.clone();
+    snap.pages = Arc::new(now);
+    s.observe(&snap, NOW);
+    s.pages.said = None;
+    s
+}
+
+/// Library's part of render "library-[name]".
+fn in_library(name: &str, s: State) -> State {
+    let set = |key: &'static str, value: Typed| {
+        move |db: &mut Db| my_library::keep(db, SETTINGS_STORE, key, &value, 1).unwrap()
+    };
+    let yours = match name {
+        "nothing-yet-dark" => {
+            my_library::read(&Db::open_in_memory().unwrap(), None, false, 0).unwrap()
+        }
+        "loading-dark" => {
+            let db = Db::open_in_memory().unwrap();
+            my_library::read(&db, Some(&Account::default()), false, 0).unwrap()
+        }
+        "list-dark" => library(set("library_view", Typed::Str("LIST".into()))),
+        "4-columns-dark" => library(set(crate::library::COLUMNS, Typed::Int(4))),
+        "no-details-dark" => library(set("library_subtitles", Typed::Bool(false))),
+        "folders-last-dark" => library(set("library_folders_last", Typed::Bool(true))),
+        "hidden-tab-dark" => library(set("library_hidden_tabs", Typed::Str("ALBUMS".into()))),
+        "pinned-dark" => library(|db| {
+            my_library::pin(db, "PL-4", true, 1).unwrap();
+            my_library::pin(db, "folder:folder:weekend", true, 1).unwrap();
+        }),
+        "artists-dark" => library(|db| {
+            let sabrina = ArtistPage {
+                id: "artist-2".into(),
+                name: "Sabrina Carpenter".into(),
+                thumbnail: Some("https://covers.test/2".into()),
+                ..ArtistPage::default()
+            };
+            library::star(db, &sabrina, true, 1).unwrap();
+        }),
+        "history-dark" => {
+            let mut yours = library(|_| {});
+            let days = [
+                "Today",
+                "Today",
+                "Today",
+                "Yesterday",
+                "Yesterday",
+                "Monday",
+            ];
+            let days = days.iter().map(|d| (*d).to_owned());
+            yours.plays = days.zip(page_songs()).collect();
+            yours
+        }
+        _ => library(|_| {}),
+    };
+    let mut now = prism_core::pages::State {
+        yours: Arc::new(yours),
+        ..Default::default()
+    };
+    match name {
+        "loading-dark" => now.reading = vec![Tab::Playlists],
+        "error-dark" => now.unread = vec![(Tab::Playlists, Trouble::Other)],
+        _ => {}
+    }
+    let mut s = with_library(s, now);
+    s.library.tab = match name {
+        "songs-dark" => Tab::Songs,
+        "albums-dark" => Tab::Albums,
+        "artists-dark" => Tab::Artists,
+        "history-dark" => Tab::History,
+        _ => Tab::Playlists,
+    };
+    s.library.arrange(&s.pages.now);
+    match name {
+        "rearrange-dark" => {
+            s.rearrange();
+            s.library.grab = Some(crate::library::Grab { from: 2, dy: 90.0 });
+        }
+        "options-dark" => {
+            let key = "library-options";
+            s.open_menu(Menu::Options, key.into(), key.into());
+        }
+        "folder-dark" => {
+            let place = Place::Folder("folder:weekend".into());
+            let folder = &s.pages.now.yours.folders[0];
+            let items = Items {
+                title: folder.name.clone(),
+                items: s.pages.now.yours.lists_in(folder),
+            };
+            s.pages.open.push(Open::new(place.clone(), None));
+            let mut now = (*s.pages.now).clone();
+            now.pages = vec![(place, Page::Items(Arc::new(items)))];
+            return with_library(s, now);
+        }
+        _ => {}
+    }
     s
 }
 

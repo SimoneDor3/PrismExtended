@@ -1,5 +1,5 @@
 //! Port of Android's `YouTubeMusic.kt`, the calls a screen makes: a request, and what it gives. Search (S2.7a), with
-//! `SearchAccount.kt`, and the album, playlist and artist pages (S2.8a); the library comes with its slice.
+//! `SearchAccount.kt`, and the album, playlist and artist pages (S2.8a), and the account's library (S2.9).
 //!
 //! Left out: the pages of uploaded albums and artists (`uploadAlbum`, `uploadArtist`).
 
@@ -7,16 +7,28 @@ use crate::ytm::YtError;
 use crate::ytm::client::InnerTube;
 use crate::ytm::model::{
     ArtistPage, BrowseItem, CollectionPage, Page, PlaylistChunk, Song, Suggestions, TopPage,
+    UploadRows,
 };
 use crate::ytm::read;
 use crate::ytm::req::{self, Request, SearchFilter};
 use crate::ytm::search_rank::{
     Taste, TopSearch, main_artist, names_its_album, norm, rank, with_album_on_top,
 };
+use serde::Serialize;
 use serde_json::Value;
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
+
+/// `libraryItems`: they come 25 at a time.
+const LIBRARY_PAGES: usize = 20;
+
+/// The account's liked songs. Not `complete`: only the start of them, not to be taken for everything that is liked.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct LikedRead {
+    pub songs: Vec<Song>,
+    pub complete: bool,
+}
 
 pub struct Music {
     api: InnerTube,
@@ -231,6 +243,95 @@ impl Music {
             token = more.next;
         }
         Ok((page, token.is_none() && !cut))
+    }
+
+    pub fn signed_in(&self) -> bool {
+        self.api.signed_in()
+    }
+
+    /// A list of the account's library, or a grid behind "See all", with its further pages (`libraryItems`): up to
+    /// [LIBRARY_PAGES], or to one that fails.
+    pub async fn grid(&self, id: &str, params: Option<&str>) -> Result<Vec<BrowseItem>, YtError> {
+        let first = match id.starts_with("FEmusic_") {
+            true => self.of_account(id).await?,
+            false => self.api.browse(id, params).await?,
+        };
+        let mut page = read::library_page(&first);
+        let mut items = std::mem::take(&mut page.items);
+        for _ in 1..LIBRARY_PAGES {
+            let Some(token) = &page.next else { break };
+            let Ok(more) = self.api.continue_browse(token).await else {
+                break;
+            };
+            page = read::library_page(&more);
+            items.append(&mut page.items);
+        }
+        let mut seen = HashSet::new();
+        items.retain(|i| seen.insert(i.id().to_owned()));
+        Ok(items)
+    }
+
+    /// A page of the account's own. Android asks for one that is a 404 again without the account; what comes then is
+    /// nobody's library, and would pass for an empty one.
+    async fn of_account(&self, id: &str) -> Result<Value, YtError> {
+        self.api.post(&req::browse(id, None)).await
+    }
+
+    pub async fn library_playlists(&self) -> Result<Vec<BrowseItem>, YtError> {
+        self.grid("FEmusic_liked_playlists", None).await
+    }
+
+    pub async fn library_albums(&self) -> Result<Vec<BrowseItem>, YtError> {
+        let mut all = self.grid("FEmusic_liked_albums", None).await?;
+        all.retain(|i| matches!(i, BrowseItem::Album { .. }));
+        Ok(all)
+    }
+
+    /// The artists of songs in the library, then those the account subscribes to. Android takes a list that fails for an
+    /// empty one; here both failing is an error, so that the artists seen last stay.
+    pub async fn library_artists(&self) -> Result<Vec<BrowseItem>, YtError> {
+        let tracks = self
+            .grid("FEmusic_library_corpus_track_artists", None)
+            .await;
+        let mut all = match (
+            tracks,
+            self.grid("FEmusic_library_corpus_artists", None).await,
+        ) {
+            (Err(e), Err(_)) => return Err(e),
+            (tracks, subscribed) => {
+                let mut all = tracks.unwrap_or_default();
+                all.extend(subscribed.unwrap_or_default());
+                all
+            }
+        };
+        let mut seen = HashSet::new();
+        all.retain(|i| matches!(i, BrowseItem::Artist { .. }) && seen.insert(i.id().to_owned()));
+        Ok(all)
+    }
+
+    pub async fn liked_songs(&self, limit: usize) -> Result<LikedRead, YtError> {
+        let (page, complete) = self.playlist_all("LM", limit).await?;
+        Ok(LikedRead {
+            songs: page.songs,
+            complete,
+        })
+    }
+
+    /// The account's history, as YouTube groups it (`historySections`).
+    pub async fn history(&self) -> Result<Vec<(String, Vec<Song>)>, YtError> {
+        Ok(read::history(&self.of_account("FEmusic_history").await?))
+    }
+
+    /// A page of the songs the listener uploaded; `token` from the page before.
+    pub async fn uploaded_songs_page(&self, token: Option<&str>) -> Result<UploadRows, YtError> {
+        let page = match token {
+            Some(token) => self.api.continue_browse(token).await?,
+            None => {
+                let id = "FEmusic_library_privately_owned_tracks";
+                self.of_account(id).await?
+            }
+        };
+        Ok(read::uploads(&page))
     }
 
     /// The songs of a radio, a mix or an artist's shuffle, music videos as their songs (`AppContainer.radio`).

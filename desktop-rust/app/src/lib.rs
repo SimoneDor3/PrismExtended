@@ -5,6 +5,7 @@ pub mod avatar;
 pub mod covers;
 #[doc(hidden)]
 pub mod fixtures;
+pub mod library;
 pub mod media;
 pub mod pages;
 pub mod player;
@@ -16,6 +17,7 @@ pub mod text;
 pub mod theme;
 pub mod screens {
     pub mod first_sync;
+    pub mod library;
     pub mod pages;
     pub mod pair;
     pub mod player;
@@ -137,8 +139,11 @@ pub struct State {
     pub choice: Option<Choice>,
     pub player: Player,
     pub search: search::Search,
+    pub library: library::Library,
     /// The album, artist and playlist pages open over the rail's.
     pub pages: pages::Pages,
+    /// Where pairing was asked for, when that wasn't Welcome.
+    pub paired_from: Option<Dest>,
     /// The pages' colours: Prism's own, or the cover's when the listener chose that.
     scheme: theme::Scheme,
     port: Arc<dyn Port>,
@@ -155,7 +160,9 @@ impl State {
             choice: None,
             player: Player::default(),
             search: search::Search::default(),
+            library: library::Library::default(),
             pages: pages::Pages::default(),
+            paired_from: None,
             scheme: *SCHEME,
             port,
             last: Snapshot::default(),
@@ -165,6 +172,7 @@ impl State {
     /// Welcome's buttons.
     fn choose(&mut self, choice: Choice) {
         self.choice = Some(choice);
+        self.paired_from = None;
         match choice {
             Choice::SignIn => {
                 let opened = self.port.open_pairing();
@@ -190,6 +198,11 @@ impl State {
         self.now_ms = now_ms;
         let pair_changed = snap.pair != self.last.pair;
         let bring_changed = snap.bring != self.last.bring;
+        let signed_in = matches!(snap.pair, PairState::SignedIn { .. });
+        let brought = snap.bring.as_ref().is_some_and(|b| b.done);
+        if pair_changed && signed_in || bring_changed && brought {
+            self.library_shown();
+        }
 
         if let PairState::SignedIn { from, .. } = &snap.pair
             && pair_changed
@@ -262,7 +275,9 @@ impl State {
         let found = self
             .search
             .observe(&snap.search, searching && !self.player.open);
+        let before_pages = self.pages.now.clone();
         let (asks, paged) = self.pages.observe(&snap.pages, &*self.port, now_ms);
+        self.library_came(&before_pages);
         for ask in asks {
             self.ask(ask);
         }
@@ -351,6 +366,7 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
             screens::pages::view(s, scheme, *dest, cx.window_size().0)
         }
         Screen::Home(Dest::Search) => screens::search::view(s, scheme, cx.window_size().0),
+        Screen::Home(Dest::Library) => screens::library::view(s, scheme, cx.window_size().0),
         Screen::Home(dest) => shell::home_placeholder(scheme, *dest),
     };
     let window = shell::window(scheme, page);

@@ -452,6 +452,24 @@ pub fn songs(res: &Value) -> Vec<Song> {
     responsive_items(res).filter_map(song_of).collect()
 }
 
+/// The account's history as YouTube groups it, "Today", "Yesterday", "This week" (`historySections`); under "" when it
+/// doesn't.
+pub fn history(res: &Value) -> Vec<(String, Vec<Song>)> {
+    let shelves = find_all(res, "musicShelfRenderer");
+    let mut parts: Vec<_> = shelves
+        .iter()
+        .map(|s| {
+            let title = json::text(s.get("title")).unwrap_or_default();
+            (title, s.get("contents").map(songs).unwrap_or_default())
+        })
+        .collect();
+    if shelves.is_empty() {
+        parts.push((String::new(), songs(res)));
+    }
+    parts.retain(|(_, songs)| !songs.is_empty());
+    parts
+}
+
 /// A filtered search's results and the token of its next page.
 pub fn search(res: &Value) -> Page<BrowseItem> {
     let holder = json::at(Some(res), &["contents"])

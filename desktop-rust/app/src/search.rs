@@ -180,8 +180,10 @@ impl State {
         }
         self.screen = Screen::Home(dest);
         self.search.open = false;
-        if dest == Dest::Search {
-            self.port.search(Ask::Shown);
+        match dest {
+            Dest::Search => self.port.search(Ask::Shown),
+            Dest::Library => self.library_shown(),
+            Dest::Home => {}
         }
     }
 

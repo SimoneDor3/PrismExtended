@@ -302,20 +302,32 @@ pub fn own_page(db: &Db, id: &str) -> Result<Option<CollectionPage>, DbError> {
     let Some((title, description)) = head else {
         return Ok(None);
     };
-    let mut q = db.conn().prepare_cached(
-        "SELECT s.id, s.artist_name, s.artist_id, s.artists_json, s.title, s.album_title, s.album_id, \
-         s.duration_sec, s.thumbnail, s.is_video FROM playlist_songs p JOIN songs s ON s.id = p.song_id \
-         WHERE p.playlist_id = ?1 ORDER BY p.position",
-    )?;
+    let mut q = db.conn().prepare_cached(&format!(
+        "SELECT {SONG} FROM playlist_songs p JOIN songs s ON s.id = p.song_id \
+         WHERE p.playlist_id = ?1 ORDER BY p.position"
+    ))?;
     let songs = q.query_map([id], song)?;
     let songs: Vec<Song> = songs.collect::<Result<_, _>>()?;
     Ok(Some(CollectionPage {
+        description: Some(description).filter(|d| !d.trim().is_empty()),
+        ..songs_page(id, title, "Prism playlist", songs)
+    }))
+}
+
+/// A playlist's page with these songs and nothing else known.
+pub(crate) fn songs_page(
+    id: &str,
+    title: String,
+    subtitle: &str,
+    songs: Vec<Song>,
+) -> CollectionPage {
+    CollectionPage {
         id: id.into(),
         kind: CollectionKind::Playlist,
         title,
-        subtitle: "Prism playlist".into(),
+        subtitle: subtitle.into(),
         second_subtitle: String::new(),
-        description: Some(description).filter(|d| !d.trim().is_empty()),
+        description: None,
         thumbnail: songs.iter().find_map(|s| s.thumbnail.clone()),
         songs,
         next: None,
@@ -330,11 +342,14 @@ pub fn own_page(db: &Db, id: &str) -> Result<Option<CollectionPage>, DbError> {
         other_versions: Vec::new(),
         library_id: None,
         explicit: false,
-    }))
+    }
 }
 
-/// A song of the `songs` table.
-fn song(r: &Row) -> rusqlite::Result<Song> {
+/// The columns [song] reads, of `songs s`.
+pub(crate) const SONG: &str = "s.id, s.artist_name, s.artist_id, s.artists_json, s.title, s.album_title, \
+    s.album_id, s.duration_sec, s.thumbnail, s.is_video";
+
+pub(crate) fn song(r: &Row) -> rusqlite::Result<Song> {
     let artists = artists_of(&BringSong {
         id: r.get(0)?,
         artist_name: r.get(1)?,
