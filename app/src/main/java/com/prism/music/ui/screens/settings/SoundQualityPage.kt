@@ -1,5 +1,8 @@
 package com.prism.music.ui.screens.settings
 
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
@@ -13,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -20,8 +24,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.app.ActivityCompat
 import com.prism.music.R
 import com.prism.music.data.local.LocalLossless
 import com.prism.music.data.prefs.AppSettings
@@ -36,6 +42,7 @@ import com.prism.music.ui.screens.Needs
 import com.prism.music.ui.screens.SettingEntry
 import com.prism.music.ui.screens.SettingNeeds
 import com.prism.music.ui.screens.SoundChoices
+import com.prism.music.ui.components.rememberResumeCount
 import com.prism.music.ui.screens.TrimSilence
 import com.prism.music.ui.theme.LocalAppSettings
 import com.prism.music.ui.theme.LocalContainer
@@ -66,15 +73,17 @@ fun SoundQualityPage(bottomPadding: Dp, find: String? = null, showBack: Boolean 
     val found by c.localLossless.found.collectAsState()
     val synced by c.losslessSync.songs.collectAsState()
     val syncing by c.losslessSync.working.collectAsState()
-    val askFiles = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+    val files = rememberFileAccess(s.losslessLocal) { granted ->
         // Lossless still works without file access; it just can't use files on the phone.
         prefs.setLossless(true)
-        if (granted) prefs.setLosslessLocal(true) // lossless sync scans when this turns on
+        if (granted) {
+            // Lossless sync scans when this turns on; already on (access given back), it is asked to here.
+            if (s.losslessLocal) c.scope.launch { c.losslessSync.sync() } else prefs.setLosslessLocal(true)
+        }
     }
-    LaunchedEffect(s.losslessLocal) { if (s.losslessLocal && found < 0) c.losslessSync.sync() }
+    LaunchedEffect(s.losslessLocal, files.allowed) { if (s.losslessLocal && files.allowed && found < 0) c.losslessSync.sync() }
 
     val onOff: (Boolean) -> String = { ListeningResets.onOff(it) }
-    val percent: (Float) -> String = { "${(it * 100).toInt()}%" }
     val height: (Int) -> String = { "${it}p" }
     val streaming = StreamingQuality.toMerged(s.audioQuality, s.cellularQuality)
     val loudness = Loudness.toMerged(s.normalize, s.sound.normalizeTarget)
@@ -99,7 +108,7 @@ fun SoundQualityPage(bottomPadding: Dp, find: String? = null, showBack: Boolean 
     }
     val albumsChanged = reset.add(tr(R.string.albums_as_they_are), s.sound.normalizeAlbums, d.sound.normalizeAlbums, onOff) { prefs.setNormalizeAlbums(it) }
     val spatialChanged = reset.add(tr(R.string.prism_spatial), s.spatial, d.spatial, onOff) { prefs.setSpatial(it) }
-    val intensityChanged = reset.add(tr(R.string.prism_spatial_intensity), s.spatialAmount, d.spatialAmount, percent) { prefs.setSpatialAmount(it) }
+    val intensityChanged = reset.add(tr(R.string.prism_spatial_intensity), s.spatialAmount, d.spatialAmount, ::percent) { prefs.setSpatialAmount(it) }
     val silenceChanged = reset.add(tr(R.string.skip_silence), silence, SoundChoices.trimSilence(d), { it.label }) { SoundChoices.setTrimSilence(prefs, it) }
 
     SettingsPageScaffold(page.title, bottomPadding, showBack = showBack, onSearch = onSearch, find = find, reset = reset.pageReset()) {
@@ -109,7 +118,7 @@ fun SoundQualityPage(bottomPadding: Dp, find: String? = null, showBack: Boolean 
                 // Its state in words, while it has one to tell.
                 value = when {
                     // Without the files, the row under it says what to allow.
-                    !s.lossless || !s.losslessLocal -> null
+                    !s.lossless || !s.losslessLocal || !files.allowed -> null
                     found < 0 -> tr(R.string.looking_for_lossless_files)
                     found == 0 -> tr(R.string.no_lossless_files_found_yet)
                     syncing -> tr(R.string.lossless_files_found_adding_them, found)
@@ -119,11 +128,11 @@ fun SoundQualityPage(bottomPadding: Dp, find: String? = null, showBack: Boolean 
             ) { on ->
                 if (!on) { prefs.setLossless(false); prefs.setLosslessLocal(false) }
                 else if (c.localLossless.hasPermission()) { prefs.setLossless(true); prefs.setLosslessLocal(true) }
-                else askFiles.launch(LocalLossless.permission)
+                else files.ask()
             }
             if (s.lossless) {
-                if (s.losslessLocal) LinkRow(tr(R.string.scan_for_lossless_files_again), value = tr(R.string.also_checked_every_few_hours), action = true) { scope.launch { c.losslessSync.sync() } }
-                else LinkRow(tr(R.string.allow_access_to_lossless_files), value = tr(R.string.allow_access_to_lossless_files_value), action = true) { askFiles.launch(LocalLossless.permission) }
+                if (s.losslessLocal && files.allowed) LinkRow(tr(R.string.scan_for_lossless_files_again), value = tr(R.string.also_checked_every_few_hours), action = true) { scope.launch { c.losslessSync.sync() } }
+                else LinkRow(tr(R.string.allow_access_to_lossless_files), value = tr(R.string.allow_access_to_lossless_files_value), action = true) { files.askFromRow() }
                 // Data saver plays songs at this quality on mobile data, lossless or not (#40).
                 if (s.dataSaver) ChoiceRow(
                     tr(R.string.streaming_quality_on_mobile_data), AudioQuality.entries.filter { it != AudioQuality.HIGH }, saverQuality, { it.label },
@@ -167,7 +176,7 @@ fun SoundQualityPage(bottomPadding: Dp, find: String? = null, showBack: Boolean 
             if (s.normalize) SwitchRow(tr(R.string.albums_as_they_are), s.sound.normalizeAlbums, info = tr(R.string.while_an_album_plays_through_every), changed = albumsChanged) { prefs.setNormalizeAlbums(it) }
             // A software spatializer, so it works without Dolby Atmos or spatial-audio hardware.
             SwitchRow(tr(R.string.prism_spatial), s.spatial, info = tr(R.string.software_spatial_audio_a_wider_stage), changed = spatialChanged) { prefs.setSpatial(it) }
-            if (s.spatial) SliderRow(tr(R.string.intensity), s.spatialAmount, 0.1f..1f, percent, changed = intensityChanged) { prefs.setSpatialAmount(it) }
+            if (s.spatial) SliderRow(tr(R.string.intensity), s.spatialAmount, 0.1f..1f, ::percent, changed = intensityChanged) { prefs.setSpatialAmount(it) }
             LinkRow(
                 tr(R.string.equalizer),
                 value = if (s.eq.enabled) tr(R.string.on, EqPresets.label(s.eq.preset)) else tr(R.string.off),
@@ -181,6 +190,41 @@ fun SoundQualityPage(bottomPadding: Dp, find: String? = null, showBack: Boolean 
             ) { SoundChoices.setTrimSilence(prefs, it) }
         }
     }
+}
+
+/**
+ * File access for the rows that need it: [allowed] is read again on every return to Prism (it can be taken back in the
+ * phone's settings), [ask] asks, and [askFromRow] (the "Allow access" row) opens Prism's page in the phone's settings
+ * when Android no longer shows its dialog.
+ */
+internal class FileAccess(val allowed: Boolean, val ask: () -> Unit, val askFromRow: () -> Unit)
+
+@Composable
+internal fun rememberFileAccess(using: Boolean, onResult: (granted: Boolean) -> Unit): FileAccess {
+    val c = LocalContainer.current
+    val context = LocalContext.current
+    val activity = LocalActivity.current
+    val resumed = rememberResumeCount()
+    var answers by remember { mutableIntStateOf(0) }
+    // Also when the switch that uses it changes: access given at the ask turns that on.
+    val allowed = remember(resumed, answers, using) { c.localLossless.hasPermission() }
+    var rowFoundNoDialog by rememberSaveable { mutableStateOf(false) }
+    fun rationale() = activity != null && ActivityCompat.shouldShowRequestPermissionRationale(activity, LocalLossless.permission)
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        answers++
+        // No reason to give before the ask and none after the refusal: Android answered by itself.
+        val toSettings = rowFoundNoDialog && !granted && !rationale()
+        rowFoundNoDialog = false
+        onResult(granted)
+        if (toSettings) runCatching {
+            context.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
+        }
+    }
+    return FileAccess(
+        allowed,
+        ask = { rowFoundNoDialog = false; launcher.launch(LocalLossless.permission) },
+        askFromRow = { rowFoundNoDialog = !rationale(); launcher.launch(LocalLossless.permission) },
+    )
 }
 
 /** Music videos are asked for at up to this many lines. */

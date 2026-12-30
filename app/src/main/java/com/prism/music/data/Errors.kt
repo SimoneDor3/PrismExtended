@@ -39,6 +39,7 @@ fun Throwable.friendlyMessage(fallback: String = tr(R.string.something_went_wron
         chain.any { it is kotlinx.coroutines.CancellationException } -> fallback
         stuck?.stuckType == androidx.media3.common.util.StuckPlayerException.STUCK_PLAYING_NO_PROGRESS -> tr(R.string.sound_output_not_responding)
         stuck != null -> fallback
+        chain.any { it is OfflineModeException } -> tr(R.string.offline_mode_on_hint)
         chain.any { it is UnknownHostException || it is ConnectException || it is NoRouteToHostException } ->
             tr(R.string.you_re_offline_check_your_connection)
         chain.any { it is SocketTimeoutException } -> tr(R.string.prism_music_took_too_long_to)

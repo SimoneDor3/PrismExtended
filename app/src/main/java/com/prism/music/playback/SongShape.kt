@@ -8,7 +8,7 @@ import kotlin.math.sqrt
  * in the bass (below about [BASS_HZ]), both as loudness (RMS) against the song's loudest second. Made by the song scan
  * from the samples it already decodes ([of]), kept beside the waveform outline ([com.prism.music.data.SongWaves], two
  * bytes a second, about half a kilobyte a song), so [Tempo] and its version stay as they are. From it Automix reads where
- * the song's outro begins ([outroStartMs]) and whether its intro has bass ([introHasBass]).
+ * the song's outro begins ([outroStartMs]).
  */
 class SongShape(val energy: FloatArray, val bass: FloatArray) {
     val seconds: Int get() = energy.size
@@ -37,18 +37,6 @@ class SongShape(val energy: FloatArray, val bass: FloatArray) {
         o++
         if (last - o + 1 < MIN_OUTRO_S || o - first < MIN_BODY_S) return -1
         return o * 1000L
-    }
-
-    /**
-     * Whether the first [INTRO_S] seconds of music carry bass: their median bass at least [INTRO_BASS] of the body's. A song
-     * with no bass to speak of anywhere hasn't any in its intro either. Null when the song is too short to tell.
-     */
-    fun introHasBass(firstSoundMs: Long = -1): Boolean? {
-        val (first, last) = music(firstSoundMs, -1) ?: return null
-        if (last - first + 1 < MIN_SONG_S) return null
-        val body = median(bass, first, last)
-        if (body < NO_BASS) return false
-        return median(bass, first, minOf(last, first + INTRO_S - 1)) >= INTRO_BASS * body
     }
 
     /** The music's first and last seconds. */
@@ -125,12 +113,6 @@ class SongShape(val energy: FloatArray, val bass: FloatArray) {
         private const val MIN_BODY_S = 30
         /** Shorter music than this has no outro or intro worth telling. */
         private const val MIN_SONG_S = 20
-        /** The intro whose bass [introHasBass] looks at. */
-        const val INTRO_S = 8
-        /** An intro with at least this share of the body's bass has bass. */
-        const val INTRO_BASS = 0.5f
-        /** Body bass below this (against the loudest second) is no bass at all. */
-        private const val NO_BASS = 0.005f
         /** Below this (40 dB under the loudest second) a second is silence. */
         private const val SILENT = 0.01f
 

@@ -26,7 +26,7 @@ class DesktopServices(
     /** Follows [player] and the settings ([settings], live in [flow]): Last.fm's plays, the Discord status; starts the jobs. */
     fun start(player: PlayerController, settings: () -> AppSettings, flow: Flow<AppSettings>, scope: CoroutineScope) {
         lastFm?.watch(player) { com.prism.music.data.HistoryPause.paused(settings().behavior) }
-        discord.watch(player, flow.map { it.discordPresence })
+        discord.watch(player, flow.map { it.discordPresence && !it.behavior.offlineMode })
         jobs.start(scope)
     }
 

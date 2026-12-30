@@ -152,6 +152,9 @@ object RssGuard {
 
         private fun checked(request: Request): Request {
             val url = request.url
+            if (com.prism.music.data.OfflineMode.active && !com.prism.music.data.OfflineMode.isHomeHost(url.host)) {
+                throw com.prism.music.data.OfflineModeException()
+            }
             if (url.username.isNotEmpty() || url.password.isNotEmpty()) throw RssException(RssProblem.LINK_REFUSED)
             if (isPrivateHost(url.host)) throw RssException(RssProblem.OWN_NETWORK)
             return if (url.isHttps) request else request.newBuilder().url(secure(url)).build()
@@ -165,6 +168,7 @@ object RssGuard {
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .dns(GuardedDns)
+        .addInterceptor(com.prism.music.data.OfflineMode.Interceptor())
         .addInterceptor(Hops())
         .apply { hook?.let(::addInterceptor) }
 

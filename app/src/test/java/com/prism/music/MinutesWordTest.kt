@@ -18,6 +18,8 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = android.app.Application::class)
 class MinutesWordTest {
+    companion object { @org.junit.BeforeClass @JvmStatic fun englishLabels() = EnglishLabels.read() }
+
     @Before fun freshLanguage() { Strings.resources = null }
     @After fun forgetLanguage() { Strings.resources = null }
 

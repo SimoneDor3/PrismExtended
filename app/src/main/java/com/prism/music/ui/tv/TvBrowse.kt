@@ -55,6 +55,7 @@ import androidx.tv.material3.Tab
 import androidx.tv.material3.TabRow
 import androidx.tv.material3.Text
 import com.prism.music.R
+import com.prism.music.data.SyncState
 import com.prism.music.tr
 import com.prism.music.ui.components.Artwork
 import com.prism.music.ui.theme.PrismIcons
@@ -100,6 +101,10 @@ fun TvSearchScreen(
     onStopTyping: () -> Unit = {},
     /** Counts searches sent: after each, focus goes to the first result once there is one (not left on the box). */
     submitted: Int = 0,
+    /** The results shown are for what's in the box (not still the search before). */
+    current: Boolean = true,
+    /** Why there's nothing to show: the search failed, or found nothing. */
+    message: String? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val firstResult = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
@@ -108,8 +113,8 @@ fun TvSearchScreen(
     // The search line takes focus back as the keyboard goes (its entry, asked again for a moment until it has it): the
     // first result only takes it from there, so the two never pull it back and forth (on a slow TV they did).
     var lineFocused by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    androidx.compose.runtime.LaunchedEffect(submitted, hasResults, typing) {
-        if (submitted == 0 || submitted == focusedFor || !hasResults || typing) return@LaunchedEffect
+    androidx.compose.runtime.LaunchedEffect(submitted, hasResults, typing, current) {
+        if (submitted == 0 || submitted == focusedFor || !hasResults || typing || !current) return@LaunchedEffect
         kotlinx.coroutines.withTimeoutOrNull(2_500) { androidx.compose.runtime.snapshotFlow { lineFocused }.first { it } }
         kotlinx.coroutines.delay(100)
         repeat(20) {
@@ -168,7 +173,8 @@ fun TvSearchScreen(
                         Text(tr(R.string.top_result), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = scheme.primary, modifier = Modifier.padding(bottom = 12.dp))
                         TvCard(top.art, top.title, top.subtitle, { onItem(top) }, Modifier.focusRequester(firstResult).tvItem("$TAG_SEARCH/top"), round = top.kind == TvItem.Kind.ARTIST, width = 200.dp)
                     }
-                    Column(Modifier.weight(1f)) {
+                    if (message != null) Text(message, style = MaterialTheme.typography.titleLarge, color = scheme.onSurfaceVariant)
+                    else if (songs.isNotEmpty()) Column(Modifier.weight(1f)) {
                         TvRowTitle(tr(R.string.songs))
                         Column(Modifier.rememberedFocus(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             songs.take(5).forEachIndexed { i, s ->
@@ -296,9 +302,12 @@ fun TvCollectionScreen(
     onSong: (Int) -> Unit,
     modifier: Modifier = Modifier,
     playing: Int = -1,
-    accent: Color? = null,
+    /** Why it didn't load: said where the songs would be, with Try again. */
+    failed: String? = null,
+    onRetry: () -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
+    val retry = rememberTvRetry(failed)
     // Into the songs (Right, or Down from the buttons): the song last picked here, else the one playing, else the first,
     // never whichever row happens to be level with the buttons.
     var last by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(-1) }
@@ -330,12 +339,13 @@ fun TvCollectionScreen(
             Text(details, style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(20.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                TvButton(tr(R.string.widget_play), onPlay, down.tvItem("$TAG_COLLECTION/play", entry = true), icon = PrismIcons.Play, primary = true)
-                TvButton(tr(R.string.shuffle), onShuffle, down.tvItem("$TAG_COLLECTION/shuffle"), icon = PrismIcons.Shuffle)
+                TvButton(tr(R.string.widget_play), onPlay, down.then(retry.play).tvItem("$TAG_COLLECTION/play", entry = true), icon = PrismIcons.Play, primary = true)
+                TvButton(tr(R.string.shuffle), onShuffle, down.then(retry.other).tvItem("$TAG_COLLECTION/shuffle"), icon = PrismIcons.Shuffle)
             }
         }
         Spacer(Modifier.width(48.dp))
-        LazyColumn(
+        if (failed != null) TvLoadFailed(failed, onRetry, "$TAG_COLLECTION/retry", retry.button, Modifier.weight(1f))
+        else LazyColumn(
             Modifier.weight(1f).focusProperties {
                 onEnter = { if (byDpad() && songs.isNotEmpty() && !runCatching { into.requestFocus() }.getOrDefault(false)) { cancelFocusChange(); goIn() } }
             }.focusGroup().testTag("$TAG_COLLECTION/songs"),
@@ -377,9 +387,11 @@ fun TvArtistScreen(
     onRadio: () -> Unit,
     onItem: (row: Int, index: Int) -> Unit,
     modifier: Modifier = Modifier,
-    accent: Color? = null,
+    failed: String? = null,
+    onRetry: () -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
+    val retry = rememberTvRetry(failed)
     Box(modifier.fillMaxSize()) {
     TvPictureBackdrop(art)
     LazyColumn(
@@ -396,28 +408,58 @@ fun TvArtistScreen(
                     if (details != null) Text(details, style = MaterialTheme.typography.titleMedium, color = scheme.onSurfaceVariant)
                     Spacer(Modifier.height(18.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        TvButton(tr(R.string.widget_play), onPlay, Modifier.tvItem("$TAG_ARTIST/play", entry = true), icon = PrismIcons.Play, primary = true)
-                        TvButton(tr(R.string.shuffle), onShuffle, Modifier.tvItem("$TAG_ARTIST/shuffle"), icon = PrismIcons.Shuffle)
-                        TvButton(tr(R.string.tv_radio), onRadio, Modifier.tvItem("$TAG_ARTIST/radio"), icon = PrismIcons.Radio)
+                        TvButton(tr(R.string.widget_play), onPlay, retry.play.tvItem("$TAG_ARTIST/play", entry = true), icon = PrismIcons.Play, primary = true)
+                        TvButton(tr(R.string.shuffle), onShuffle, retry.other.tvItem("$TAG_ARTIST/shuffle"), icon = PrismIcons.Shuffle)
+                        TvButton(tr(R.string.tv_radio), onRadio, retry.other.tvItem("$TAG_ARTIST/radio"), icon = PrismIcons.Radio)
                     }
                 }
             }
         }
+        if (failed != null) item { TvLoadFailed(failed, onRetry, "$TAG_ARTIST/retry", retry.button, Modifier.padding(horizontal = 48.dp)) }
         itemsIndexed(shelves) { r, shelf -> TvShelfRow(shelf, { i -> onItem(r, i) }, "$TAG_ARTIST/row$r") }
     }
     }
 }
 
+/** A page that didn't load: why, and Try again. */
+@Composable
+private fun TvLoadFailed(message: String, onRetry: () -> Unit, tag: String, focus: Modifier, modifier: Modifier = Modifier) {
+    Column(modifier.padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text(message, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        TvButton(tr(R.string.try_again), onRetry, focus.tvItem(tag), icon = PrismIcons.Refresh)
+    }
+}
+
+/** Focus for Try again and the buttons beside it ([rememberTvRetry]). */
+private class TvRetry(val play: Modifier, val other: Modifier, val button: Modifier)
+
+/** Try again goes away as the page loads once more: with focus on it, Play takes it, so focus is never nowhere. */
+@Composable
+private fun rememberTvRetry(failed: String?): TvRetry {
+    val play = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+    val onButton = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(failed == null) {
+        if (failed == null && onButton.value) { runCatching { play.requestFocus() }; onButton.value = false }
+    }
+    val other = Modifier.onFocusChanged { if (it.isFocused) onButton.value = false }
+    return TvRetry(Modifier.focusRequester(play).then(other), other, Modifier.onFocusChanged { if (it.isFocused) onButton.value = true })
+}
+
 /**
- * An empty Library tab: signed out, why it's empty and "Sign in with your phone" ([onSignIn]); signed in, that there's
- * nothing here yet.
+ * An empty Library tab: signed out, why it's empty and "Sign in with your phone" ([onSignIn]); signed in, that it's
+ * still loading, why it couldn't load ([error]), or that there's nothing here yet.
  */
 @Composable
-fun TvLibraryEmpty(signedIn: Boolean, onSignIn: () -> Unit) {
+fun TvLibraryEmpty(signedIn: Boolean, sync: SyncState = SyncState.IDLE, error: String? = null, onSignIn: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Column(Modifier.padding(top = 24.dp).width(640.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(
-            tr(if (signedIn) R.string.nothing_here_yet else R.string.tv_library_signed_out),
+            when {
+                !signedIn -> tr(R.string.tv_library_signed_out)
+                sync == SyncState.SYNCING -> tr(R.string.loading_2)
+                sync == SyncState.ERROR && error != null -> error
+                else -> tr(R.string.nothing_here_yet)
+            },
             style = MaterialTheme.typography.titleLarge, color = scheme.onSurfaceVariant,
         )
         if (!signedIn) TvButton(tr(R.string.tv_sign_in_with_phone), onSignIn, Modifier.tvItem("$TAG_LIBRARY/signin"), icon = PrismIcons.Phone, primary = true)

@@ -62,6 +62,19 @@ class NetworkWaitTest {
     private fun files(vararg ids: String, seconds: Double = 3.0) =
         PlayerTest.FileOpener(TestMedia.sine("netwait_$seconds", 48000, 0.0, seconds, "opus").let { f -> ids.associateWith { f } })
 
+    /** 1.9.1, hands on: with YouTube refusing everything, a long queue was skipped through song by song (Autoplay adding to it). */
+    @Test fun songAfterSongRefusedStopsAfterTen() {
+        val opener = object : TrackOpener {
+            override fun open(song: Song, startMs: Long, key: Long): Track { throw StreamRefusedException(403, "not a bot") }
+        }
+        val p = player(opener, Net())
+        p.playQueue((1..30).map { song("r$it") })
+        await("the stop") { !p.state.value.playing && p.state.value.index > 0 }
+        Thread.sleep(500)
+        assertEquals("the tenth song", 9, p.state.value.index)
+        assertEquals(com.prism.music.tr(com.prism.music.R.string.stopped_after_many_refusals), p.state.value.error)
+    }
+
     /** The soak of 16 Dec: the Wi-Fi went for a minute, 14 songs failed in a row, and the music stayed stopped. */
     @Test fun aDropIsWaitedOutAndTheSongPlaysOn() {
         val net = Net().apply { up = false }

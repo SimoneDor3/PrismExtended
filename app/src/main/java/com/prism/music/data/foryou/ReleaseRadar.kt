@@ -1,5 +1,6 @@
 package com.prism.music.data.foryou
 
+import com.prism.family.FamilyDoor
 import com.prism.music.R
 import com.prism.music.tr
 import android.content.Context
@@ -21,6 +22,7 @@ import com.prism.music.data.innertube.arr
 import com.prism.music.data.innertube.str
 import com.prism.music.data.model.AlbumItem
 import com.prism.music.data.model.ArtistPage
+import com.prism.music.data.model.CollectionPage
 import com.prism.music.data.model.Song
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -62,6 +64,14 @@ class ReleaseRadar(private val c: AppContainer) {
     /** It's been three days or more since the last look round (or there's never been one). */
     fun due() = System.currentTimeMillis() - prefs.getLong(LAST_RUN, 0) > 3 * 86_400_000L
 
+    /** When the New releases page was last open: what was found since is news to the family door. */
+    val pageSeenAt: Long get() = prefs.getLong(PAGE_SEEN, 0)
+
+    fun pageSeen() {
+        prefs.edit().putLong(PAGE_SEEN, System.currentTimeMillis()).apply()
+        FamilyDoor.changed(c.app, FamilyDoor.NEWS)
+    }
+
     /** The releases worth showing as new: from the last [days] days, newest first. */
     suspend fun fresh(days: Int = 90): List<ReleaseEntity> {
         val today = LocalDate.now()
@@ -79,9 +89,11 @@ class ReleaseRadar(private val c: AppContainer) {
             val checked = prefs.getStringSet(CHECKED, emptySet())!!.toMutableSet()
             val today = LocalDate.now()
             var found = 0
+            var answered = 0
             for ((i, a) in artists.withIndex()) {
                 if (i > 0) delay(PAGE_GAP_MS)
                 val page = runCatching { withContext(Dispatchers.IO) { c.ytm.artist(a.id) } }.getOrNull() ?: continue
+                answered++
                 val known = c.db.releases().idsFor(a.id).toSet()
                 val first = a.id !in checked
                 val seen = discography(page).filter { it.id !in known }
@@ -106,8 +118,11 @@ class ReleaseRadar(private val c: AppContainer) {
                 // Kept as it goes: a look cut short (Prism closed, the phone busy) doesn't take a first look again.
                 if (i % 10 == 9) prefs.edit().putStringSet(CHECKED, HashSet(checked)).apply()
             }
+            // Not one page answered (offline, YouTube down): that was no look, so it stays due.
+            if (answered == 0) return@withLock -1
             prefs.edit().putStringSet(CHECKED, checked).putLong(LAST_RUN, now).apply()
             notify()
+            if (found > 0) FamilyDoor.changed(c.app, FamilyDoor.NEWS)
             rebuildPlaylist(force = found > 0 && !prefs.contains(PLAYLIST_WEEK))
             Log.i(TAG, "looked at ${artists.size} artists: $found new releases")
             found
@@ -158,20 +173,17 @@ class ReleaseRadar(private val c: AppContainer) {
 
     /**
      * The Release Radar playlist, made once a week (the week starts on Friday, when most music comes out) or when
-     * [force]d: new singles and EPs whole, new albums' three most played songs, from the last 14 days, up to 40.
+     * [force]d: new singles and EPs whole, new albums' three most played songs, from the last 14 days, up to 40 (or
+     * 100 by choice, [radarSongs]).
      */
     suspend fun rebuildPlaylist(force: Boolean = false) {
         val today = LocalDate.now()
         val week = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.FRIDAY)).toString()
         if (!force && prefs.getString(PLAYLIST_WEEK, null) == week && c.db.mixes().get(MadeForYou.RADAR) != null) return
         val releases = c.db.releases().fresh(today.year - 1).filter { isRecent(it, today, 14) }
-        val songs = ArrayList<Song>()
-        for (r in releases) {
-            if (songs.size >= MAX_SONGS) break
-            val page = runCatching { withContext(Dispatchers.IO) { c.ytm.album(r.id) } }.getOrNull() ?: continue
-            val tracks = page.songs.filter { !c.library.isDisliked(it.id) }
-            val picked = if (r.kind == "Album") tracks.sortedByDescending { page.trackPlays[it.id] ?: 0L }.take(3) else tracks
-            picked.forEach { if (songs.size < MAX_SONGS && songs.none { s -> s.id == it.id }) songs += it }
+        val size = if (c.settings.current.behavior.longMixes) MadeForYou.LONG_MIX else MAX_SONGS
+        val songs = radarSongs(releases, size, c.library::isDisliked) { r ->
+            runCatching { withContext(Dispatchers.IO) { c.ytm.album(r.id) } }.getOrNull()
         }
         val artists = releases.map { it.artistName }.distinct()
         c.forYou.saveMix(
@@ -185,9 +197,12 @@ class ReleaseRadar(private val c: AppContainer) {
     // ------------------------------------------------------------------ Deezer dates
 
     /** The artist's releases on Deezer, normalized title -> release date ("2026-10-16"); the artist's Deezer id is kept. */
-    private suspend fun deezerDates(artist: String): Map<String, String> {
-        val key = "dz:${norm(artist)}"
-        val id = prefs.getString(key, null) ?: (Deezer.artistId(c.http, artist) ?: "").also { prefs.edit().putString(key, it).apply() }
+    internal suspend fun deezerDates(artist: String): Map<String, String> {
+        val name = norm(artist)
+        val key = "dz:$name"
+        // "Not on Deezer" ("") is asked again after a while: artists join.
+        val known = prefs.getString(key, null)?.takeUnless { it.isEmpty() && System.currentTimeMillis() - prefs.getLong("dz_at:$name", 0) > NOT_ON_DEEZER_MS }
+        val id = known ?: (Deezer.artistId(c.http, artist) ?: "").also { prefs.edit().putString(key, it).putLong("dz_at:$name", System.currentTimeMillis()).apply() }
         return if (id.isEmpty()) emptyMap() else Deezer.releaseDates(c.http, id)
     }
 
@@ -236,17 +251,49 @@ class ReleaseRadar(private val c: AppContainer) {
 
     companion object {
         private const val TAG = "ReleaseRadar"
+        private val BRACKETED = Regex("""\s*[(\[][^)\]]*[)\]]""")
+        private val DASH_TAG = Regex("""\s+-\s+(single|ep)$""")
+        private val END_TAG = Regex("""\s+(ep|single)$""")
         private const val LAST_RUN = "last_run"
         private const val CHECKED = "checked"
         private const val PLAYLIST_WEEK = "playlist_week"
         private const val TURN = "turn"
+        private const val PAGE_SEEN = "page_seen"
         /** Artists looked at in one go (about a second each): 200 since 1.8.1 (was 150). */
         const val MAX_ARTISTS = 200
         /** Followed and library artists looked at each time however many are starred and played. */
         private const val MIN_ROTATING = 50
         private const val MAX_SONGS = 40
+
+        /**
+         * Release Radar's songs from [releases] (newest first): [MAX_SONGS] as ever. A longer [size] carries on down the
+         * same releases, no song twice (nor another upload of it), opening at most as many again as the first
+         * [MAX_SONGS] took.
+         */
+        internal suspend fun radarSongs(
+            releases: List<ReleaseEntity>, size: Int, disliked: (String) -> Boolean, album: suspend (ReleaseEntity) -> CollectionPage?,
+        ): List<Song> {
+            val songs = ArrayList<Song>()
+            var asked = 0
+            var limit = Int.MAX_VALUE
+            for (r in releases) {
+                if (songs.size >= size || asked >= limit) break
+                asked++
+                val page = album(r) ?: continue
+                val tracks = page.songs.filter { !disliked(it.id) }
+                val picked = if (r.kind == "Album") tracks.sortedByDescending { page.trackPlays[it.id] ?: 0L }.take(3) else tracks
+                for (song in picked) {
+                    if (songs.size >= size) break
+                    val extra = songs.size >= MAX_SONGS
+                    if (songs.none { it.id == song.id } && (!extra || songs.none { LocalRadio.sameSong(it) == LocalRadio.sameSong(song) })) songs += song
+                    if (songs.size == MAX_SONGS && limit == Int.MAX_VALUE) limit = asked * 2
+                }
+            }
+            return songs
+        }
         private const val PAGE_GAP_MS = 1_000L
         private const val DEEZER_GAP_MS = 250L
+        private const val NOT_ON_DEEZER_MS = 30L * 86_400_000
         private const val NOTIFICATION_ID = 4101
         private const val RADAR_COLOR = 0xFF2E7D6B.toInt()
 
@@ -289,9 +336,9 @@ class ReleaseRadar(private val c: AppContainer) {
 
         /** A title (or name) to match by: lower case, without bracketed parts, an "EP"/"Single" tag, or punctuation. */
         fun norm(s: String): String = s.lowercase()
-            .replace(Regex("""\s*[(\[][^)\]]*[)\]]"""), "")
-            .replace(Regex("""\s+-\s+(single|ep)$"""), "")
-            .replace(Regex("""\s+(ep|single)$"""), "")
+            .replace(BRACKETED, "")
+            .replace(DASH_TAG, "")
+            .replace(END_TAG, "")
             .filter { it.isLetterOrDigit() }
 
         /**
@@ -347,6 +394,7 @@ class ReleaseRadar(private val c: AppContainer) {
 class ReleaseRadarWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val c = applicationContext.container
-        return runCatching { c.releaseRadar.refresh(minHours = 12) }.fold({ Result.success() }, { Result.retry() })
+        if (c.network.isOfflineMode()) return Result.success()
+        return runCatching { c.releaseRadar.refresh(minHours = 12) }.fold({ if (it < 0) Result.retry() else Result.success() }, { Result.retry() })
     }
 }

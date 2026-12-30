@@ -16,6 +16,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -135,7 +136,8 @@ internal fun TimelineChart(t: ReplayTimeline, modifier: Modifier) {
             val w = ((size.width - gap * (n - 1)) / n).coerceAtLeast(1f)
             val radius = CornerRadius(minOf(6.dp.toPx(), w / 2))
             t.values.forEachIndexed { i, ms ->
-                val x = i * (w + gap)
+                // Right to left, the first bar is the rightmost, over its label.
+                val x = (i * (w + gap)).let { if (layoutDirection == LayoutDirection.Rtl) size.width - it - w else it }
                 if (t.buckets[i].start > t.now) {
                     drawRoundRect(faint, Offset(x, size.height - w.coerceAtMost(6.dp.toPx())), Size(w, w.coerceAtMost(6.dp.toPx())), radius)
                     return@forEachIndexed

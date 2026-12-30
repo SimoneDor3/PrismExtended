@@ -12,20 +12,24 @@ object EpisodeSearch {
     const val AT_ONCE = 20
 
     private val marks = Regex("\\p{M}+")
+    private val spaces = Regex("\\s+")
 
     private fun fold(s: String) = marks.replace(Normalizer.normalize(s, Normalizer.Form.NFD), "").lowercase()
 
-    private fun words(query: String) = fold(query).split(Regex("\\s+")).filter { it.isNotEmpty() }
+    private fun words(query: String) = fold(query).split(spaces).filter { it.isNotEmpty() }
 
-    fun matches(e: Episode, query: String): Boolean {
-        val words = words(query)
+    fun matches(e: Episode, query: String): Boolean = matches(e, words(query))
+
+    private fun matches(e: Episode, words: List<String>): Boolean {
         if (words.isEmpty()) return true
         val text = fold(e.song.title + "\n" + e.description.orEmpty())
         return words.all { it in text }
     }
 
-    fun filter(episodes: List<Episode>, query: String): List<Episode> =
-        if (words(query).isEmpty()) episodes else episodes.filter { matches(it, query) }
+    fun filter(episodes: List<Episode>, query: String): List<Episode> {
+        val words = words(query)
+        return if (words.isEmpty()) episodes else episodes.filter { matches(it, words) }
+    }
 
     /**
      * Loads the show's next pages (from [next], through [page]) until [want] episodes match [query] or there are none
@@ -39,14 +43,15 @@ object EpisodeSearch {
         page: suspend (String) -> Pair<List<Episode>, String?>,
         onPage: (List<Episode>, String?) -> Unit,
     ) {
-        if (words(query).isEmpty()) return
-        var found = have.count { matches(it, query) }
+        val words = words(query)
+        if (words.isEmpty()) return
+        var found = have.count { matches(it, words) }
         var token = next
         while (token != null && found < want) {
             val (eps, after) = page(token)
             // A page with nothing on it is the end, whatever token it gave.
             token = after?.takeIf { eps.isNotEmpty() }
-            found += eps.count { matches(it, query) }
+            found += eps.count { matches(it, words) }
             onPage(eps, token)
         }
     }

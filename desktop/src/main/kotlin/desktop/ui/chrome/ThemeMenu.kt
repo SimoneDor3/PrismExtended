@@ -53,7 +53,7 @@ class ThemeMenuActions(
 )
 
 object ThemeMenuStrings {
-    val LIGHT get() = tr(R.string.light)
+    val LIGHT get() = tr(R.string.theme_light)
     val DARK get() = tr(R.string.dark)
     val SAME_AS_WINDOWS get() = tr(R.string.d_same_as_windows)
     val PASTE_LOOK get() = tr(R.string.paste_a_look_code)

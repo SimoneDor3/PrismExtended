@@ -43,6 +43,42 @@ class ImportedLikesTest {
         assertEquals(listOf("unliked1234"), LibraryRepository.likesToDrop(liked, setOf(songs[0].id), kept))
     }
 
+    @Test fun theNextRunSendsTheRestToTheAccount() = runBlocking {
+        val songs = listOf("oneSong0001", "twoSong0002", "threeSong03", "mineAlready").map { Song(it, it, listOf(ArtistRef("A"))) }
+        val here = mutableSetOf("mineAlready")
+        val kept = linkedSetOf<String>()
+        val account = mutableListOf<String>()
+        val asking = CompletableDeferred<Unit>()
+        var stop = true
+        suspend fun bring() = HistoryImports.likeAll(
+            songs, likeHere = { _, s -> here.add(s.id) }, onAccount = true,
+            likeThere = { id -> if (stop && id == songs[1].id) { asking.complete(Unit); awaitCancellation() } else account.add(id) },
+            keep = { kept += it }, unkeep = { kept -= it }, kept = kept.toSet(), pause = {},
+        )
+        val run = launch { bring() }
+        asking.await()
+        run.cancelAndJoin()
+        stop = false
+        bring()
+        assertEquals("each once; one liked in Prism before isn't sent", listOf("oneSong0001", "twoSong0002", "threeSong03"), account)
+        assertEquals(emptySet<String>(), kept)
+    }
+
+    @Test fun stoppedWhileLikingHereTheLikedOnesAreKept() = runBlocking {
+        val songs = listOf("oneSong0001", "twoSong0002").map { Song(it, it, listOf(ArtistRef("A"))) }
+        val kept = linkedSetOf<String>()
+        val liking = CompletableDeferred<Unit>()
+        val run = launch {
+            HistoryImports.likeAll(
+                songs, likeHere = { i, _ -> if (i == 1) { liking.complete(Unit); awaitCancellation() } else true }, onAccount = true,
+                likeThere = { true }, keep = { kept += it }, unkeep = { kept -= it }, pause = {},
+            )
+        }
+        liking.await()
+        run.cancelAndJoin()
+        assertEquals("else the next sync unlikes it", setOf(songs[0].id), kept)
+    }
+
     @Test fun withoutKeptLikesSyncIsAsBefore() {
         val before = setOf("a1", "b2", "local:7")
         assertEquals(listOf("a1"), LibraryRepository.likesToDrop(before, setOf("b2"), kept = emptySet()))

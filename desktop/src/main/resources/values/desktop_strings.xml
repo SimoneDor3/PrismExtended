@@ -127,6 +127,8 @@
     <string name="d_prism_mini_player">Prism Mini Player</string>
     <string name="d_close_mini_player">Close mini player</string>
     <string name="d_close_player">Close player</string>
+    <string name="d_hide_side_panel">Hide the side panel</string>
+    <string name="d_show_side_panel">Show the side panel</string>
 
     <!-- Update banner (UpdateStrings) -->
     <string name="d_update_is_out">Prism %1$s is out</string>
@@ -244,7 +246,6 @@
     <string name="d_related">Related</string>
     <string name="d_loading">Loading…</string>
     <string name="d_loading_named">Loading %1$s…</string>
-    <string name="d_replay_subtitle">Listening stats across your devices</string>
     <string name="d_home_shortcuts_hint">Space play/pause · Ctrl → next · Ctrl L lyrics</string>
     <string name="d_home_loading">Loading Home…</string>
     <string name="d_home_error">Couldn\'t load Home</string>
@@ -327,7 +328,6 @@
     <!-- After bringing: %1$s plays, %2$s songs. -->
     <string name="d_imp_brought">Brought %1$s plays of %2$s songs. Prism is matching them now.</string>
     <!-- Under "What's in it" when a Spotify download also has Liked Songs or playlists. -->
-    <string name="d_imp_library_on_phone">Its Liked Songs, playlists, albums and artists aren\'t brought on the computer yet. Bring this download on your phone for those.</string>
     <string name="d_imp_remove_text">Its plays leave Replay, Rewind and your mixes.</string>
     <!-- While matching runs: %1$s songs done of %2$s. -->
     <string name="d_imp_matching_now">Matching now: %1$s of %2$s</string>
@@ -389,9 +389,7 @@
     <string name="d_smart_days">Days</string>
     <string name="d_tag_delete_confirm">Remove the tag \"%1$s\" from every song?</string>
     <!-- desktop/finish-m9 -->
-    <string name="d_open_files_not_ready">Can\'t open local music files yet.</string>
     <string name="d_link_opening">Opening link…</string>
-    <string name="d_link_invalid">Couldn\'t open that link.</string>
     <string name="d_blend_subtitle">A playlist of two tastes. Let a friend scan your QR code on their phone, or paste their code here.</string>
     <string name="d_blend_copy_code">Copy my code</string>
     <string name="d_blend_paste_hint">Paste a PRISMBLEND1: code</string>
@@ -399,7 +397,7 @@
     <string name="d_tour_step_player">Click the player bar to open full lyrics and your queue.</string>
     <string name="d_tour_step_library">Open Library for your likes, playlists, podcasts, and Blends.</string>
     <string name="d_tour_step_settings">Open Settings to pick a Look, tune sound, or read the Guide.</string>
-    <string name="d_guide_playing_body">Press Space to play or pause, Ctrl+Left/Right to skip, Ctrl+Up/Down for volume, and Ctrl+M for the mini player.</string>
+    <string name="d_guide_playing_body">Press Space to play or pause, Ctrl+Left/Right to skip, Ctrl+Up/Down for volume, and Ctrl+M for the mini player. Shift+Left/Right jumps 10 seconds, and M mutes.</string>
     <string name="d_guide_lyrics_body">Press Ctrl+L for full-window lyrics and your queue, or Ctrl+Shift+A for the calm Ambient desk screen (Esc closes it).</string>
     <string name="d_guide_library_body">Your likes and playlists stay in sync with YouTube Music. Use Blend in Library to mix tastes with a friend via QR code or pasted code.</string>
     <string name="d_guide_looks_body">Customize colors, glass, backgrounds, and fonts in Settings → Looks, or paste a Look code from your phone.</string>
@@ -479,9 +477,19 @@
     <string name="d_whats_new_sync_2">Scan the QR code here with your phone\'s camera: Prism brings your playlists, Looks and Replay, and on the same Wi-Fi they stay in sync. Find it in %1$s.</string>
     <string name="d_sync_too_long">It took too long. Check that your phone is on the same Wi-Fi with Prism open.</string>
     <string name="d_sync_not_pairing">%1$s isn\'t pairing for sync now. Open %2$s on it, then try again.</string>
-    <string name="d_sync_sign_in_first">%1$s isn\'t signed in. Scan its QR code instead: that signs it in and pairs it.</string>
     <string name="d_sync_scan_signed_out_2">Signed out here: scan the QR code with your phone\'s camera. It pairs this computer for sync, and signs it in if your phone is signed in.</string>
     <string name="d_sync_waiting">Waiting for the phone. If it doesn\'t sync soon, scan the QR code again.</string>
     <string name="d_sync_mark_failed">Signed in on %1$s, but it couldn\'t save the sync pairing. Scan its QR code again.</string>
     <string name="d_sync_firewall">Windows may ask whether Prism can use your network. Choose Allow. Your home Wi-Fi should be set to Private network in Windows settings.</string>
+    <string name="d_once_lastfm">Last.fm is connected here as %1$s, from %2$s</string>
+    <string name="d_once_settings">Settings copied from %1$s: %2$d</string>
+    <string name="d_once_spotify">%1$s uses Spotify. Sign in to Spotify here too?</string>
+    <string name="d_override_offline_mode_info">Stops all internet requests so Prism only uses music, lyrics, and covers already on this computer. Casting, sync, and Listen Together on your home network still work.</string>
+    <string name="d_live_view_info">While music plays on a device you paired for sync, the player bar here shows that song. You can control it from here, or click Play here to go on listening on this computer. It works while both devices are on the same Wi-Fi with Prism open, and this has to be on in both. Nothing is sent while it\'s off.</string>
+    <string name="d_pause_canvas_hidden">Pause Canvas while hidden</string>
+    <string name="d_pause_canvas_hidden_info">While Prism is minimized or in the tray, no Canvas is looked up or downloaded. It can take a few seconds to show when you open Prism again.</string>
+    <!-- A party by link (#423) -->
+    <string name="d_party_paste">Paste a party link</string>
+    <string name="d_party_copied">Link copied. Paste it in a message to your friends.</string>
+    <string name="d_party_waits">It starts by itself if Prism is running then.</string>
 </resources>

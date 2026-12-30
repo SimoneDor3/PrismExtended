@@ -47,6 +47,12 @@ class QueueEndRadio(
     private var job: Job? = null
     /** The queue a look was made for (in progress, or found nothing). */
     private var triedFor: List<String>? = null
+    /** When [triedFor] may be asked about again: a while after a look that got no answer at all, else never. */
+    private var retryAt = Long.MAX_VALUE
+    /** The queue last seen with its ids, and the radio it was found to be: the player's list stays the same one until a song changes. */
+    private var seen: List<Song>? = null
+    private var seenIds: List<String> = emptyList()
+    private var seenRun: Run? = null
 
     /** Follows the player in [scope] until the scope ends. */
     fun watch(scope: CoroutineScope): Job = scope.launch(Dispatchers.Default) { player.state.collect { onState(it, this) } }
@@ -65,8 +71,15 @@ class QueueEndRadio(
     /** One state of the player; a look for more starts in [scope] when it's due. */
     @Synchronized
     fun onState(s: PlayerState, scope: CoroutineScope) {
+        // (In a session, or at a party by link, what comes next isn't this computer's to add to.)
+        if (player.followsOthers) return
         val queue = s.queue
-        val ids = queue.map { it.id }
+        if (queue !== seen) {
+            seen = queue
+            seenIds = queue.map { it.id }
+            seenRun = null
+        }
+        val ids = seenIds
         val r = run
         if (r?.pendingSince != null) {
             if (isRadios(ids, r.songs)) r.pendingSince = null
@@ -75,15 +88,17 @@ class QueueEndRadio(
         }
         if (queue.isEmpty() || s.index < 0) return
         // A queue that isn't the radio's any more (another played instead) starts afresh.
-        val current = run?.takeIf { it.pendingSince == null && isRadios(ids, it.songs) }
+        val current = run?.takeIf { it.pendingSince == null && (it === seenRun || isRadios(ids, it.songs)) }
+        seenRun = current
         if (current == null) run = null
         val songRadio = current?.songRadio == true
         if (!autoplay() && !songRadio) return
         if (s.current?.isEpisode == true) return
         if (!songRadio && s.repeat != RepeatMode.OFF) return
         if (s.songsLeft > LEFT) return
-        if (job?.isActive == true || triedFor == ids) return
+        if (job?.isActive == true || triedFor == ids && clock() < retryAt) return
         triedFor = ids
+        retryAt = Long.MAX_VALUE
         val seed = current?.seed ?: queue.last().id.takeIf { it.isNotBlank() } ?: return
         val asked = ids.toSet()
         job = scope.launch(Dispatchers.Default) {
@@ -99,9 +114,11 @@ class QueueEndRadio(
             synchronized(this@QueueEndRadio) {
                 // A newer look (or a song's radio started) took over, or this one was stopped.
                 if (job !== me || !isActive) return@launch
+                // No answer (the internet away for a moment): the same queue is asked about again in a while.
+                if (answer == null) retryAt = clock() + RETRY_MS
                 // Replaced, or Autoplay switched off, while it looked.
                 if (!isRadios(player.state.value.queue.map { it.id }, asked)) return@launch
-                if (!autoplay() && !songRadio) return@launch
+                if (!autoplay() && !songRadio || player.followsOthers) return@launch
                 if (answer == null || answer.add.isEmpty()) return@launch
                 run = Run((current?.songs ?: asked) + answer.add.map { it.id }, answer.seed, answer.continuation, songRadio)
                 player.addAutoplay(answer.add)
@@ -121,5 +138,7 @@ class QueueEndRadio(
         const val LEFT = 3
         /** How long a song's radio waits for the player to show its queue before it's let go. */
         const val PENDING_MS = 10_000L
+        /** How long after a look without an answer the same queue is asked about again. */
+        const val RETRY_MS = 30_000L
     }
 }

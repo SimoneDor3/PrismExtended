@@ -9,8 +9,7 @@ import java.io.IOException
  * McQuillan's Java port of David Hammerton's, BSD-3, vendored in `com.beatofthedrum.alacdecoder` and shared as it is)
  * decodes them, 16- and 24-bit, mono or stereo, as the phone's AlacFallback does. Lossless: no priming, no padding.
  */
-class AlacFileDecoder(private val src: ByteSource) : Decoder, HiResInfo {
-    private val dmx = Mp4Demuxer(src)
+class AlacFileDecoder(private val src: ByteSource, private val dmx: Mp4Demuxer = Mp4Demuxer(src)) : Decoder, HiResInfo {
     private val config = dmx.asc
 
     init {

@@ -37,6 +37,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
+import com.prism.music.family.DoorNow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -73,9 +74,12 @@ class DiscWidget : NowPlayingWidget()
 class StripWidget : NowPlayingWidget()
 
 /** The widgets' buttons that go to the player (a like doesn't need it). */
-private val PLAYER_ACTIONS = setOf(Widgets.ACTION_PLAY, Widgets.ACTION_NEXT, Widgets.ACTION_PREVIOUS, RecognizeWidgets.ACTION_PLAY)
+private val PLAYER_ACTIONS = setOf(
+    Widgets.ACTION_PLAY, Widgets.ACTION_NEXT, Widgets.ACTION_PREVIOUS, RecognizeWidgets.ACTION_PLAY,
+    Widgets.ACTION_SHUFFLE, Widgets.ACTION_REPEAT, Widgets.ACTION_RADIO,
+)
 
-/** The widgets' buttons. Tapping one counts as using Prism, so playback may start from here. */
+/** The widgets' buttons, and the family door's. Tapping one counts as using Prism, so playback may start from here. */
 class WidgetActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val c = context.container
@@ -84,10 +88,25 @@ class WidgetActionReceiver : BroadcastReceiver() {
             Widgets.ACTION_NEXT -> c.player.next()
             Widgets.ACTION_PREVIOUS -> c.player.previous()
             RecognizeWidgets.ACTION_PLAY -> RecognizeWidgets.songFrom(intent)?.let(c.player::playSingle)
-            Widgets.ACTION_LIKE -> (c.player.currentSong.value ?: Widgets.lastSong(context))?.let { song ->
-                c.library.toggleLike(song)
-                // The heart shows the change at once; the service confirms it when the like lands.
-                Widgets.update(context, song, c.player.isPlaying.value, song.id !in c.library.likedIds.value, null, null)
+            Widgets.ACTION_SHUFFLE -> c.player.toggleShuffle()
+            Widgets.ACTION_REPEAT -> c.player.cycleRepeat()
+            Widgets.ACTION_RADIO -> (c.player.currentSong.value ?: DoorNow.lastSong(context))?.let { c.player.playRadio(it) }
+            // Not an episode from a feed: it can't be liked, so its heart stays as it is.
+            Widgets.ACTION_LIKE -> (c.player.currentSong.value
+                ?: if (intent.getBooleanExtra(DoorNow.FROM_DOOR, false)) DoorNow.lastSong(context) else Widgets.lastSong(context))?.takeIf { !it.isRss }?.let { song ->
+                val pending: PendingResult? = goAsync()
+                c.scope.launch(Dispatchers.Main) {
+                    try {
+                        // Read from the database: with Prism just started, the liked set isn't in yet (the tap unliked).
+                        val like = !Widgets.liked(context, song.id)
+                        DoorNow.liked(context, song.id, like)
+                        c.library.setLiked(song, like)
+                        // The heart shows the change at once; the service confirms it when the like lands.
+                        Widgets.update(context, song, c.player.isPlaying.value, like, null, null)
+                    } finally {
+                        pending?.finish()
+                    }
+                }
             }
         }
         // With Prism not running, the player is reached a moment later (Reddit R4: widgets couldn't pause or skip): the
@@ -112,6 +131,10 @@ object Widgets {
     const val ACTION_NEXT = "com.prism.music.widget.NEXT"
     const val ACTION_PREVIOUS = "com.prism.music.widget.PREVIOUS"
     const val ACTION_LIKE = "com.prism.music.widget.LIKE"
+    // Only the family door has these.
+    const val ACTION_SHUFFLE = "com.prism.music.widget.SHUFFLE"
+    const val ACTION_REPEAT = "com.prism.music.widget.REPEAT"
+    const val ACTION_RADIO = "com.prism.music.widget.RADIO"
 
     private class State(val song: Song?, val playing: Boolean, val liked: Boolean, val positionMs: Long, val durationMs: Long)
 
@@ -179,7 +202,7 @@ object Widgets {
         job?.cancel()
         job = scope.launch {
             lock.withLock {
-                val s = state ?: State(lastSong(app), playing = false, liked = false, 0L, 0L)
+                val s = state ?: lastState(app)
                 val url = s.song?.let { com.prism.music.data.PlaylistCovers.artOf(it) }
                 val manager = AppWidgetManager.getInstance(app) ?: return@withLock
                 fun draw(a: Art?) = placed(app).forEach { (style, ids) ->
@@ -201,13 +224,24 @@ object Widgets {
                     // Offline with a cover Coil hasn't kept: the widget keeps Prism's mark.
                     art = url?.let { u ->
                         val load = artLoad?.takeIf { it.first == u }?.second ?: scope.async { loadArt(app, u) }.also { artLoad = u to it }
-                        load.await()
+                        // A load that failed (no network just then, say) isn't kept: the next refresh tries again.
+                        load.await().also { if (it == null) artLoad = null }
                     }
+                    if (art == null) return@withLock // that's what was just drawn
                 }
                 draw(art)
             }
         }
     }
+
+    /** What the widgets show before anything has played since Prism started: the last song, liked as the database has it. */
+    private suspend fun lastState(app: Context): State {
+        val song = lastSong(app)
+        return State(song, playing = false, liked = song != null && liked(app, song.id), 0L, 0L)
+    }
+
+    internal suspend fun liked(context: Context, id: String): Boolean =
+        runCatching { context.container.db.songs().get(id)?.liked == true }.getOrDefault(false)
 
     /**
      * [style]'s widget showing what's playing now, with one widget's own settings ([o]); for the settings screen's
@@ -215,7 +249,7 @@ object Widgets {
      */
     suspend fun preview(context: Context, style: WidgetStyle, o: WidgetOptions): RemoteViews {
         val app = context.applicationContext
-        val s = state ?: State(lastSong(app), playing = false, liked = false, 0L, 0L)
+        val s = state ?: lastState(app)
         // The cover picked for the song or its album (#305), else its own.
         val shownArt = s.song?.let { com.prism.music.data.PlaylistCovers.artOf(it) }
         val a = art?.takeIf { it.url == shownArt } ?: shownArt?.let { loadArt(app, it) }

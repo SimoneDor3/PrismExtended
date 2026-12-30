@@ -19,6 +19,7 @@ class RecentCollections(context: Context) {
 
     private val prefs = context.getSharedPreferences("recent_collections", Context.MODE_PRIVATE)
     private val json = Json { ignoreUnknownKeys = true }
+    private val entriesSerializer = kotlinx.serialization.builtins.ListSerializer(Entry.serializer())
     private val _items = MutableStateFlow(load())
     val items: StateFlow<List<BrowseItem>> = _items
 
@@ -30,12 +31,12 @@ class RecentCollections(context: Context) {
             else -> return
         }
         val next = (listOf(entry) + entries().filterNot { it.id == entry.id }).take(KEEP)
-        prefs.edit().putString(KEY, json.encodeToString(kotlinx.serialization.builtins.ListSerializer(Entry.serializer()), next)).apply()
+        prefs.edit().putString(KEY, json.encodeToString(entriesSerializer, next)).apply()
         _items.value = next.map { it.toItem() }
     }
 
     private fun entries(): List<Entry> = runCatching {
-        json.decodeFromString(kotlinx.serialization.builtins.ListSerializer(Entry.serializer()), prefs.getString(KEY, null) ?: "[]")
+        json.decodeFromString(entriesSerializer, prefs.getString(KEY, null) ?: "[]")
     }.getOrDefault(emptyList())
 
     private fun load(): List<BrowseItem> = entries().map { it.toItem() }

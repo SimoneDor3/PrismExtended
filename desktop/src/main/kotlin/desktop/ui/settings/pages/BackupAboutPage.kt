@@ -53,6 +53,7 @@ private fun openInBrowser(url: String) = DesktopSupport.openInBrowser(url)
 /** Tags for tests. */
 object BackupAboutTags {
     const val SUPPORTERS = "about_supporters"
+    const val CHECK_UPDATES = "about_check_updates"
     const val SUPPORTERS_PAGE = "supporters_page"
     const val SUPPORTERS_BACK = "supporters_back"
     const val SUPPORTER_NAME = "supporters:name"
@@ -113,6 +114,7 @@ object BackupAboutPage : PageSpec {
                 ctx.actions.openWhatsNew?.let { open ->
                     LinkRow(tr(R.string.whats_new), Modifier.testTag("about_whats_new"), onClick = open)
                 }
+                ctx.actions.checkUpdates?.let { UpdateCheckRow(it) }
                 LinkRow(tr(R.string.support_prism), value = "Ko-fi", info = tr(R.string.d_override_support_prism_info), external = true) { openInBrowser(SupportAsks.KOFI_URL) }
                 SwitchRow(
                     tr(R.string.i_ve_supported_prism), s.behavior.supported, info = tr(R.string.i_ve_supported_prism_info),
@@ -123,6 +125,27 @@ object BackupAboutPage : PageSpec {
                 LinkRow(tr(R.string.open_source_licenses), value = tr(R.string.gpl_3_0_or_later)) { ctx.actions.openAbout() }
             }
             Group(tr(R.string.diagnostics)) { DiagnosticsRows(s, d, ctx, diagnostics) { selfTest = true } }
+        }
+    }
+}
+
+/** The phone's "Check for updates" row: a version put off is offered again (the banner across the top). */
+@Composable
+private fun UpdateCheckRow(checkNow: suspend () -> String?) {
+    val scope = rememberCoroutineScope()
+    var asking by remember { mutableStateOf(false) }
+    var answer by remember { mutableStateOf<String?>(null) }
+    LinkRow(
+        tr(R.string.check_for_updates), Modifier.testTag(BackupAboutTags.CHECK_UPDATES),
+        value = if (asking) tr(R.string.asking_github) else answer, enabled = !asking, action = true,
+    ) {
+        asking = true
+        scope.launch {
+            answer = runCatching { checkNow() }.fold(
+                { v -> if (v != null) tr(R.string.prism_is_available, v) else tr(R.string.you_re_up_to_date) },
+                { tr(R.string.couldn_t_reach_github_try_again) },
+            )
+            asking = false
         }
     }
 }

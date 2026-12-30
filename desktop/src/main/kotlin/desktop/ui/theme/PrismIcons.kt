@@ -417,6 +417,21 @@ object PrismIcons {
         }
     }
 
+    /** A window with a panel down its right side. */
+    val SidePanel: ImageVector by lazy {
+        icon("SidePanel") {
+            path(stroke = stroke, strokeLineWidth = 1.7f, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(4f, 5f)
+                horizontalLineTo(20f)
+                verticalLineTo(19f)
+                horizontalLineTo(4f)
+                close()
+                moveTo(14.5f, 5f)
+                verticalLineTo(19f)
+            }
+        }
+    }
+
     val MoreVert: ImageVector by lazy {
         icon("MoreVert") {
             path(fill = stroke) {

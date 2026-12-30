@@ -133,13 +133,15 @@ internal fun cardColor(c: Color): Color {
     return out
 }
 
+/** Color fills needs a color to fill with: white fills with your light. */
+private fun fillOrLight(sung: Brush?, motion: LyricsMotion): Brush? = sung ?: if (motion == LyricsMotion.FILL) PrismTokens.spectrum(true) else null
+
 /** The lyrics' look from [s], for a song with the cover [cover]. */
 @Composable
 fun rememberLyricsLook(s: AppSettings, cover: String?): LyricsLook {
     val p = s.lyricsLook
     // Resolve Color fills' spectrum fallback outside remember so a new song's cover spectrum updates the look (I60).
-    val sung = lyricsFill(p.sungColor, p.sungCustom, cover)
-        ?: if (p.motionNow == LyricsMotion.FILL) PrismTokens.spectrum(true) else null
+    val sung = fillOrLight(lyricsFill(p.sungColor, p.sungCustom, cover), p.motionNow)
     val sungSolid = sung.solid()
     val others = lyricsFill(p.otherColor, p.otherCustom, cover).solid()
     val extra = lyricsFill(p.extraColor, p.otherCustom, cover).solid()
@@ -155,8 +157,7 @@ fun rememberLyricsLook(s: AppSettings, cover: String?): LyricsLook {
  */
 fun lyricsLookOf(p: com.prism.music.data.prefs.LyricsLookPrefs, sung: Brush?, others: Color, extra: Color, card: Color?): LyricsLook {
     val motion = p.motionNow
-    // Color fills needs a color to fill with: white fills with your light.
-    val fill = sung ?: if (motion == LyricsMotion.FILL) PrismTokens.spectrum(true) else null
+    val fill = fillOrLight(sung, motion)
     val weight = p.weightNow.weight
     return LyricsLook(
         motion = motion,
@@ -191,7 +192,11 @@ fun AppSettings.lyricsPageBackground(): LyricsBackground = lyricsLook.pageBackgr
 /** The line in capitals, its words too (a word whose capitals are a different length, like ß, stays as it was). */
 internal fun LyricLine.upper(): LyricLine {
     fun up(s: String) = s.uppercase().takeIf { it.length == s.length } ?: s
-    return copy(text = up(text), words = words.map { it.copy(text = up(it.text)) }, background = background.map { it.copy(text = up(it.text)) })
+    val upWords = words.map { it.copy(text = up(it.text)) }
+    // The line as its words are, so only the word that would grow keeps its small letters, not the whole line.
+    val upText = if (words.isNotEmpty() && words.joinToString("") { it.text }.trim() == text) upWords.joinToString("") { it.text }.trim()
+    else text.split(" ").joinToString(" ", transform = ::up)
+    return copy(text = upText, words = upWords, background = background.map { it.copy(text = up(it.text)) })
 }
 
 /**
@@ -339,7 +344,8 @@ private fun TypewriterLine(line: LyricLine, clock: State<Long>, style: TextStyle
             pop()
         }
     }
-    Box(modifier) { Text(text, style = style, maxLines = maxLines, overflow = TextOverflow.Ellipsis) }
+    // The text gets the line's width where the line has one, so Center and Right have room to work in.
+    Box(modifier, propagateMinConstraints = true) { Text(text, style = style, maxLines = maxLines, overflow = TextOverflow.Ellipsis) }
 }
 
 private const val TYPE_IN_MS = 140f

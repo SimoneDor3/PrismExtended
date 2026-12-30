@@ -1,5 +1,6 @@
 package com.prism.music
 
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -59,7 +60,8 @@ class SelectManyAppTest {
         compose.waitUntil(5_000) { bar().isNotEmpty() }
         compose.waitForText("1 song picked")
         val started = System.nanoTime()
-        compose.clickWhenFound(hasText("All") and hasClickAction())
+        // The bar's own All: once the songs have a genre, the page's filter row has a chip with that name too.
+        compose.clickWhenFound(hasText("All") and hasClickAction() and hasAnyAncestor(hasTestTag("selectionBar")))
         compose.waitForText("500 songs picked", 5_000)
         val ms = (System.nanoTime() - started) / 1_000_000
         Fixture.screenshot("select-many-all")

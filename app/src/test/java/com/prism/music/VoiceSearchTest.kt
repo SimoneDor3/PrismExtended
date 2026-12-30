@@ -28,6 +28,8 @@ class VoiceSearchTest {
         assertEquals(VoiceRequest.Resume, parse("  ", VoiceSearch.FOCUS_ANY))
         // "Play music on Prism" sends no words with the "any kind" focus.
         assertEquals(VoiceRequest.Resume, parse("on Prism", VoiceSearch.FOCUS_ANY))
+        // Not a search for a song called "play".
+        assertEquals(VoiceRequest.Resume, parse("play on Prism"))
     }
 
     @Test fun anArtistPlaysTheArtist() {

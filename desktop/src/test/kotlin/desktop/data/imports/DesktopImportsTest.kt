@@ -130,6 +130,19 @@ class DesktopImportsTest {
         assertEquals(listOf(key("Lantern Song", "Lumen Fields")), plays("takeout").map { it.songKey })
     }
 
+    /** 1.9.1: a play is noted when it ends, Takeout's when it starts: a long mix is still the same play. */
+    @Test fun aLongMixPlayedInPrismIsLeftOutToo() = runBlocking {
+        db.write {
+            it.songs().upsert(ImportFixtures.song("madeUpId004", "Slow River", "Lumen Fields", 3_600).toEntity())
+            it.plays().insert(PlayEventEntity(songId = "madeUpId004", timestamp = at("2025-04-02T13:00:00Z"), playedMs = 3_600_000))
+        }
+        val i = imports()
+        val files = listOf(ImportFixtures.takeout(tmp.root))
+        val stats = i.bring(ImportSource.TAKEOUT, files, i.preview(ImportSource.TAKEOUT, files))!!
+        assertEquals(1, stats.prismsOwn)
+        assertEquals(1, stats.stored)
+    }
+
     @Test fun matchingFindsSureSongsAndLeavesTheRestForALook() = runBlocking {
         val i = imports()
         val files = listOf(ImportFixtures.spotifyExtended(tmp.root))

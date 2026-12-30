@@ -15,6 +15,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -165,6 +166,59 @@ class MeshBakeTest {
         big = true
         settle()
         assertEquals("the last few are kept", start + 3, meshBakeCount.get())
+    }
+
+    /**
+     * 1.9.1: the next song's colors wait for their picture, the last song's kept till then. The whole screen was drawn under
+     * the system's blur meanwhile, whose pictures (some 37 MB on a 1080 × 2340 phone) Android kept for about 10 s.
+     */
+    @Test fun theNextSongsColorsNeverBlurTheWholeScreen() {
+        var m by mutableStateOf(mesh(41))
+        val first = meshBakeCount.get()
+        compose.setContent { ArtworkMeshBackdrop(m, Modifier.fillMaxSize()) }
+        settle { meshBakeCount.get() > first }
+        settle()
+        for (seed in 42..45) {
+            val live = meshLiveBlurs.get(); val made = meshBakeCount.get()
+            // The threads that make the picture are kept busy, so the fade is drawn before it's there.
+            val busy = java.util.concurrent.CountDownLatch(1)
+            repeat(64) { kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch { busy.await() } }
+            try {
+                m = mesh(seed)
+                repeat(6) { compose.mainClock.advanceTimeByFrame(); compose.onRoot().captureToImage() }
+                assertEquals("the picture isn't made yet", made, meshBakeCount.get())
+            } finally { busy.countDown() }
+            settle { meshBakeCount.get() > made }
+            settle()
+            assertEquals("frames drawn under the system's blur", live, meshLiveBlurs.get())
+        }
+    }
+
+    /** A picture that can't be made isn't waited for: the new song's own colors, under the system's blur, not the last song's. */
+    @Test fun aPictureThatCantBeMadeLeavesTheNewSongsColors() {
+        var m by mutableStateOf(mesh(51)); var how by mutableStateOf(true)
+        val first = meshBakeCount.get()
+        compose.setContent { ArtworkMeshBackdrop(m, Modifier.fillMaxSize(), baked = how) }
+        settle { meshBakeCount.get() > first }
+        settle()
+        val last = shot("fail-last")
+        val real = meshBaker; val again = java.util.concurrent.CountDownLatch(1); val asked = java.util.concurrent.atomic.AtomicInteger()
+        try {
+            // It fails as the song fades in, and is still being tried again once it's there.
+            meshBaker = { if (asked.incrementAndGet() > 1) again.await(); throw OutOfMemoryError("test") }
+            m = mesh(52)
+            settle { asked.get() > 1 }
+            settle()
+            val trying = shot("fail-trying")
+            again.countDown()
+            settle()
+            val ended = shot("fail-ended")
+            how = false; settle()
+            val want = shot("fail-want")
+            assertTrue("the two songs differ", diff(want, last).first > 5)
+            assertEquals("while it's tried again", 0, diff(want, trying).second)
+            assertEquals("after", 0, diff(want, ended).second)
+        } finally { again.countDown(); meshBaker = real }
     }
 
     /** A 1080 × 2340 phone at 2.625 (the A16): 135 × 293 pixels, about 160 KB, rather than a full-screen layer. */

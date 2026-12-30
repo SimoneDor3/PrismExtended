@@ -158,7 +158,7 @@ fun PlayerOptionsSheet(
     if (canvasUse) { CanvasUseSheet(song, canvasUseNow(c.settings.current, clipRow, spotifys = c.canvas.spotifyAsked() && song.id !in hiddenSpotify && c.canvas.cached(song, spotifyOk = true, prismOk = false) != null)) { canvasUse = false; onDismiss() }; return }
 
     val isLiked = song.id in liked
-    val dl = downloads[song.id]
+    val dl = downloads[song.id]?.takeIf { it.state != androidx.media3.exoplayer.offline.Download.STATE_FAILED }
     val downloaded = dl?.state == androidx.media3.exoplayer.offline.Download.STATE_COMPLETED
     fun toast(text: String) = android.widget.Toast.makeText(context, text, android.widget.Toast.LENGTH_SHORT).show()
     val sleepMin = if (sleepAt > 0) ((sleepAt - System.currentTimeMillis()) / 60_000).coerceAtLeast(0) + 1 else 0
@@ -312,7 +312,10 @@ fun PlayerOptionsSheet(
     val storedSettings by c.settings.stored.collectAsState()
     val strain by rememberPhoneStrain()
     val perfPausedCanvas = storedSettings.performancePauses(com.prism.music.data.prefs.PerformancePart.CANVAS)
-    val canvasHeld = canvasHeldReason(perfPausedCanvas, strain.powerSave, strain.hot, storedSettings.behavior.canvas.movesInSaver)
+    val canvasHeld = canvasHeldReason(
+        perfPausedCanvas, strain.powerSave, strain.hot, storedSettings.behavior.canvas.movesInSaver,
+        critical = strain.critical, movesWarm = storedSettings.behavior.canvas.movesWarm,
+    )
     val canvasPrefs = if (perfPausedCanvas) storedSettings.behavior.canvas else settings.behavior.canvas
     val isSong = com.prism.music.data.canvas.ClipGate.isSong(song)
     val coverOff = song.id in hidden
@@ -384,9 +387,7 @@ fun PlayerOptionsSheet(
     // Playback diagnostics are on (Settings → About): the listener marks the moment they heard a stutter.
     if (settings.audioDiagnostics) put(MenuAction.MARK_STUTTER, ActionItem(PrismIcons.Info, tr(R.string.mark_a_stutter)) {
         val at = c.player.position
-        com.prism.music.playback.AudioDiagnostics.log(
-            "mark", tr(R.string.the_listener_heard_a_stutter_in, song.title, song.artistText, song.id).format(at / 60_000, at / 1000 % 60),
-        )
+        com.prism.music.playback.AudioDiagnostics.log("mark", stutterNote(song.title, song.artistText, song.id, at))
         toast(tr(R.string.marked_at_d_02d).format(at / 60_000, at / 1000 % 60))
     })
 
@@ -677,4 +678,10 @@ private fun MenuEditRow(
         )
         com.prism.music.ui.components.PrismSwitch(shown, null)
     }
+}
+
+/** The diagnostics line for a stutter heard [at] ms in. The text is formatted twice, so a "%" in a name is doubled. */
+internal fun stutterNote(title: String, artist: String, id: String, at: Long): String {
+    fun safe(s: String) = s.replace("%", "%%")
+    return tr(R.string.the_listener_heard_a_stutter_in, safe(title), safe(artist), safe(id)).format(at / 60_000, at / 1000 % 60)
 }

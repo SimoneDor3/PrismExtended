@@ -8,8 +8,8 @@ import java.io.StringReader
 import java.net.URI
 import javax.xml.parsers.DocumentBuilderFactory
 
-/** One of a renderer's UPnP services: its type and the URLs its actions go to. */
-data class UpnpService(val type: String, val controlUrl: String, val eventUrl: String? = null, val scpdUrl: String? = null)
+/** One of a renderer's UPnP services: its type and the URL its actions go to. */
+data class UpnpService(val type: String, val controlUrl: String)
 
 /**
  * How a device is spoken to: UPnP / DLNA, Google Cast (Chromecast, Google TV, speakers with Cast built in), or a TV
@@ -206,8 +206,6 @@ object Description {
                 UpnpService(
                     type = s.text("serviceType")!!,
                     controlUrl = onDevice(control) ?: return@let null,
-                    eventUrl = s.text("eventSubURL")?.takeIf { it.isNotBlank() }?.let { onDevice(it) },
-                    scpdUrl = s.text("SCPDURL")?.takeIf { it.isNotBlank() }?.let { onDevice(it) },
                 )
             }
             val av = service("AVTransport") ?: return null

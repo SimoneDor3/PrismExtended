@@ -80,4 +80,26 @@ class HistorySearchTest {
         assertEquals(300, searcher.find("cafe", 300, version).size)
         assertTrue("a keystroke's search took ${times.maxOf { it.first }} ms", times.maxOf { it.first } < 1_500)
     }
+
+    /** I437 (#678): allSongs reads the entire history or entire search result with no 300-row cap. */
+    @Test fun allSongsReturnsWholeHistoryAndWholeSearchBeyond300() = runBlocking {
+        val rockSongs = (0 until 320).map { i -> Song("r$i", "Rock Song $i", listOf(ArtistRef("Rock Band")), durationSec = 200) }
+        val jazzSongs = (0 until 30).map { i -> Song("j$i", "Jazz Song $i", listOf(ArtistRef("Jazz Band")), durationSec = 200) }
+        db.songs().upsertAll((rockSongs + jazzSongs).map { it.toEntity() })
+        db.runInTransaction {
+            runBlocking {
+                rockSongs.forEachIndexed { i, s -> dao.insert(PlayEventEntity(songId = s.id, timestamp = 1_000L + i, playedMs = 60_000)) }
+                jazzSongs.forEachIndexed { i, s -> dao.insert(PlayEventEntity(songId = s.id, timestamp = 5_000L + i, playedMs = 60_000)) }
+            }
+        }
+        val all = HistorySearch.allSongs(dao, "")
+        assertEquals("all 350 distinct songs returned, newest first", 350, all.size)
+        assertEquals("j29", all.first().id)
+        assertEquals("r0", all.last().id)
+
+        val rockOnly = HistorySearch.allSongs(dao, "rock")
+        assertEquals("all 320 matching songs returned, not capped at 300", 320, rockOnly.size)
+        assertEquals("r319", rockOnly.first().id)
+        assertEquals("r0", rockOnly.last().id)
+    }
 }

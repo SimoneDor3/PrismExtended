@@ -116,6 +116,8 @@ class SettingsActions(
     // desktop/finish-m9 (B46): Guide and What's new entry points in Backup & about.
     val openGuide: (() -> Unit)? = null,
     val openWhatsNew: (() -> Unit)? = null,
+    /** About's "Check for updates" (desktop.app.DesktopUpdates.checkNow): the newer version, null when current, or it throws. */
+    val checkUpdates: (suspend () -> String?)? = null,
 )
 
 /** The group a search result opened its page at: it scrolls into view and is ringed for a moment. */
@@ -231,15 +233,38 @@ suspend fun resetKeys(prefs: SettingsRepository, keys: List<String>) {
 }
 
 /**
+ * The color picker's color and its sliders. The sliders' places are kept beside the color: black, white and gray say
+ * no hue, and 360 reads back as 0, so working them out from the color would move the slider just let go.
+ */
+internal class HslPick(initial: Int) {
+    var argb by mutableStateOf(initial or 0xFF000000.toInt())
+        private set
+    var hsl by mutableStateOf(of(argb))
+        private set
+
+    /** A color from outside the sliders (a swatch, the hex box). */
+    fun set(c: Int) { argb = c or 0xFF000000.toInt(); hsl = of(argb) }
+
+    fun slide(h: Float, s: Float, l: Float) {
+        hsl = floatArrayOf(h, s, l)
+        argb = androidx.core.graphics.ColorUtils.HSLToColor(floatArrayOf(h, s, l)) or 0xFF000000.toInt()
+    }
+
+    private fun of(c: Int) = FloatArray(3).also { androidx.core.graphics.ColorUtils.colorToHSL(c, it) }
+}
+
+/**
  * A color, picked in a window's dialog: Prism's swatches, a hue and lightness to slide, and the color as #RRGGBB to
  * type or paste. [reset]: a way back to no color of one's own ("Use the same"), with its label.
  */
 @Composable
 fun ColorPickDialog(title: String, initial: Int, onDismiss: () -> Unit, reset: Pair<String, () -> Unit>? = null, onPick: (Int) -> Unit) {
-    var argb by remember { mutableStateOf(initial or 0xFF000000.toInt()) }
+    val pick = remember { HslPick(initial) }
+    val argb = pick.argb
+    val hsl = pick.hsl
     var hex by remember { mutableStateOf(ColorMath.toHex(argb)) }
-    val hsl = remember(argb) { FloatArray(3).also { androidx.core.graphics.ColorUtils.colorToHSL(argb, it) } }
-    fun set(c: Int) { argb = c or 0xFF000000.toInt(); hex = ColorMath.toHex(argb) }
+    fun set(c: Int) { pick.set(c); hex = ColorMath.toHex(pick.argb) }
+    fun slide(h: Float, l: Float, s: Float) { pick.slide(h, s, l); hex = ColorMath.toHex(pick.argb) }
     PrismSheet(onDismiss) { close ->
         Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 16.dp).testTag("settings_color_dialog"), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(title, style = MaterialTheme.typography.titleLarge)
@@ -247,10 +272,10 @@ fun ColorPickDialog(title: String, initial: Int, onDismiss: () -> Unit, reset: P
                 Box(Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)).background(Color(argb)).border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp)))
                 Spacer(Modifier.width(14.dp))
                 OutlinedTextField(
-                    hex, { t -> hex = t; ColorMath.parseHex(t)?.let { argb = it or 0xFF000000.toInt() } },
+                    hex, { t -> hex = t; ColorMath.parseHex(t)?.let(pick::set) },
                     singleLine = true, label = { Text("#RRGGBB") },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { onPick(argb); close {} }),
+                    keyboardActions = KeyboardActions(onDone = { onPick(pick.argb); close {} }),
                     modifier = Modifier.weight(1f).testTag("settings_color_hex"),
                 )
             }
@@ -265,14 +290,14 @@ fun ColorPickDialog(title: String, initial: Int, onDismiss: () -> Unit, reset: P
                 }
             }
             Text(DesktopWords.HUE, style = MaterialTheme.typography.labelLarge)
-            PrismSlider(hsl[0] / 360f, { h -> set(androidx.core.graphics.ColorUtils.HSLToColor(floatArrayOf(h * 360f, hsl[1].coerceAtLeast(0.35f), hsl[2]))) })
+            PrismSlider(hsl[0] / 360f, { h -> slide(h * 360f, pick.hsl[2], pick.hsl[1].coerceAtLeast(0.35f)) })
             Text(DesktopWords.LIGHTNESS, style = MaterialTheme.typography.labelLarge)
-            PrismSlider(hsl[2], { l -> set(androidx.core.graphics.ColorUtils.HSLToColor(floatArrayOf(hsl[0], hsl[1], l.coerceIn(0.04f, 0.96f)))) })
+            PrismSlider(hsl[2], { l -> slide(pick.hsl[0], l.coerceIn(0.04f, 0.96f), pick.hsl[1]) })
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 if (reset != null) TextButton(onClick = { reset.second(); close {} }) { Text(reset.first) }
                 Spacer(Modifier.weight(1f))
                 TextButton(onClick = { close {} }) { Text(tr(R.string.cancel)) }
-                TextButton(onClick = { onPick(argb); close {} }, modifier = Modifier.testTag("settings_color_done")) { Text(tr(R.string.done)) }
+                TextButton(onClick = { onPick(pick.argb); close {} }, modifier = Modifier.testTag("settings_color_done")) { Text(tr(R.string.done)) }
             }
         }
     }
@@ -308,7 +333,7 @@ fun <T> OrderRow(
     if (open) RowsSheet(title, { open = false }, info) {
         // The shown ones in their order, then the hidden ones.
         val order = shown + all.filter { it !in shown }
-        order.forEachIndexed { i, item ->
+        order.forEach { item ->
             val on = item in shown
             Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) {
@@ -318,17 +343,18 @@ fun <T> OrderRow(
                 }
                 if (!fixedOrder && on) {
                     val at = shown.indexOf(item)
-                    IconButton(onClick = { onChange(shown.toMutableList().apply { add(at - 1, removeAt(at)) }) }, enabled = at > 0) {
-                        Icon(PrismIcons.named("ChevronUp"), tr(R.string.move_up), Modifier.size(18.dp))
-                    }
-                    IconButton(onClick = { onChange(shown.toMutableList().apply { add(at + 1, removeAt(at)) }) }, enabled = at < shown.lastIndex) {
-                        Icon(PrismIcons.named("ChevronDown"), tr(R.string.move_down), Modifier.size(18.dp))
-                    }
+                    MoveButtons(up = at > 0, down = at < shown.lastIndex) { by -> onChange(shown.toMutableList().apply { add(at + by, removeAt(at)) }) }
                 }
             }
-            if (i < order.lastIndex) Spacer(Modifier.height(0.dp))
         }
     }
+}
+
+/** A row's Move up and Move down; [move] gets -1 or 1. */
+@Composable
+internal fun MoveButtons(up: Boolean, down: Boolean, move: (Int) -> Unit) {
+    IconButton(onClick = { move(-1) }, enabled = up) { Icon(PrismIcons.named("ChevronUp"), tr(R.string.move_up), Modifier.size(18.dp)) }
+    IconButton(onClick = { move(1) }, enabled = down) { Icon(PrismIcons.named("ChevronDown"), tr(R.string.move_down), Modifier.size(18.dp)) }
 }
 
 /** A row whose value is text the listener types (a greeting, a tab's name): the text, and a dialog to change it. */

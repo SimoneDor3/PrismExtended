@@ -29,6 +29,7 @@ internal class AppShutdown(
      * for it ([stopScope]), so nothing writes to the database after it closes and no installer opens after quitting.
      */
     val background = AtomicReference<AutoCloseable?>()
+    val queue = AtomicReference<AutoCloseable?>()
     val player = AtomicReference<AutoCloseable?>()
     val history = AtomicReference<AutoCloseable?>()
     private var done = false
@@ -41,6 +42,7 @@ internal class AppShutdown(
         step("stop the background work") { background.getAndSet(null)?.close() }
         // A sign-in's browser may still be closing (its own goodbye takes seconds): ended now, its profile deleted.
         step("close the sign-in browsers") { browsers.close() }
+        step("save the queue") { queue.getAndSet(null)?.close() }
         step("stop the player") { player.getAndSet(null)?.close() }
         step("save the play history") { history.getAndSet(null)?.close() }
         step("close the database") { database?.close() }

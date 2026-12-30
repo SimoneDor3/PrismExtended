@@ -144,6 +144,8 @@ class FloatingLyrics internal constructor(
     private val screen: (() -> Pair<Int, Int>)? = null,
     /** Where the lyrics are looked up (tests: right where they're asked for). */
     private val loadOn: kotlin.coroutines.CoroutineContext = Dispatchers.IO,
+    /** Told as the bubble comes up and goes. */
+    private val shows: (Boolean) -> Unit = {},
 ) : Player.Listener {
     companion object {
         const val TAG = "PrismFloat"
@@ -163,6 +165,7 @@ class FloatingLyrics internal constructor(
                 savePlace = { c.settings.setFloatingLyricsPlace(it) },
                 openPrism = { openPrism(service) },
                 isTv = c.isTv,
+                shows = { c.lyricsSeen(FloatingLyrics::class, it) },
             ).also { it.start() }
 
         private fun openPrism(context: Context) {
@@ -233,6 +236,8 @@ class FloatingLyrics internal constructor(
         }
         frontJob = scope.launch(Dispatchers.Main) {
             prismInFront.collect { front ->
+                // Back from Prism, where another lyrics version may have been picked or the net may be back: looked up again.
+                if (inFront && !front) lyricsFor = null
                 inFront = front
                 update()
             }
@@ -367,6 +372,7 @@ class FloatingLyrics internal constructor(
         bubble = view
         params = lp
         registerCallbacks()
+        shows(true)
         // A place saved on a bigger screen, or before the phone turned, is brought back on once it's measured; a longer
         // line that widens the bubble near an edge is brought back on too.
         view.post { keepOnScreen() }
@@ -378,6 +384,7 @@ class FloatingLyrics internal constructor(
         val view = bubble ?: return
         bubble = null
         params = null
+        shows(false)
         unregisterCallbacks()
         runCatching { windows.removeView(view) }
     }

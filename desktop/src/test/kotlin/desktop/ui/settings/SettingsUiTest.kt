@@ -100,7 +100,7 @@ class SettingsUiTest {
         assertEquals(ThemeMode.DARK, repo.readsBack { it.themeMode == ThemeMode.DARK }.themeMode)
         rule.waitUntil(5_000) { colors!!.material.background.luminance() < 0.05f }
 
-        rule.onAllNodes(hasText(tr(R.string.light)) and hasClickAction())[0].performClick()
+        rule.onAllNodes(hasText(tr(R.string.theme_light)) and hasClickAction())[0].performClick()
         repo.readsBack { it.themeMode == ThemeMode.LIGHT }
         rule.waitUntil(5_000) { colors!!.material.background.luminance() > 0.8f }
     }

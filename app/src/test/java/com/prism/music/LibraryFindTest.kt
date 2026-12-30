@@ -63,6 +63,20 @@ class LibraryFindTest {
         assertFalse(libraryMatches("!!!", "Road trip"))
     }
 
+    /** #835: a title that writes letters as digits is found by the word it spells; real numbers match as before. */
+    @Test fun aNameWithDigitsForLettersIsFoundByItsWord() {
+        assertTrue(libraryMatches("songformydeath", "SON6FORMYD3ATH"))
+        assertTrue("with spaces", libraryMatches("song for my death", "SON6FORMYD3ATH", "An artist"))
+        assertTrue("a word from another name", libraryMatches("songformydeath artist", "SON6FORMYD3ATH", "An artist"))
+        assertTrue("as written", libraryMatches("son6formyd3ath", "SON6FORMYD3ATH"))
+        assertFalse(libraryMatches("songformylife", "SON6FORMYD3ATH"))
+        for (title in listOf("1999", "7 rings", "24K Magic")) assertTrue(title, libraryMatches(title, title))
+        assertFalse(libraryMatches("iggg", "1999"))
+        assertFalse(libraryMatches("trings", "7 rings"))
+        assertFalse("no letter before the number", libraryMatches("aak", "24K Magic"))
+        assertFalse(libraryMatches("24kmagic", "24K Magic"))
+    }
+
     @Test fun anAlbumsKindIsntPartOfItsNames() {
         assertEquals(listOf("An artist", "2024"), albumNames("Album • An artist • 2024", "Sencillo"))
         assertEquals(listOf("An artist"), albumNames("Sencillo • An artist", "Sencillo"))

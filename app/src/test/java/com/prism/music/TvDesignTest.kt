@@ -58,7 +58,6 @@ import com.prism.music.ui.tv.TvSetting
 import com.prism.music.ui.tv.TvSettingGroup
 import com.prism.music.ui.tv.TvSettingsScreen
 import com.prism.music.ui.tv.TvShelf
-import com.prism.music.ui.tv.TvSingScreen
 import com.prism.music.ui.tv.TvSong
 import com.prism.music.ui.tv.TvTheme
 import com.prism.music.ui.tv.TvUpdateBanner
@@ -165,7 +164,7 @@ class TvDesignTest {
                 line(94_000, "I can see the morning from here"), line(100_000, "And it's brighter than we said"),
                 line(106_000, "So we wait for the tide to turn"),
             ),
-            current = 2, positionMs = 83_800, source = "LRCLIB",
+            current = 2, source = "LRCLIB",
         )
     }
 
@@ -213,7 +212,7 @@ class TvDesignTest {
 
     @Test fun design() {
         fakeCovers()
-        val clock = mutableLongStateOf(lyrics.positionMs)
+        val clock = mutableLongStateOf(83_800L)
         val noop = {}
 
         shoot(
@@ -226,7 +225,7 @@ class TvDesignTest {
                 Step("tv_home/row1/0", "↓", "Speed dial"),
                 Step("tv_nav/HOME", "← (from a row's start)", "the side navigation opens"),
             ),
-        ) { inShell(TvSection.HOME) { TvHomeScreen("Good evening", now, shelves, noop, noop, noop, { _, _ -> }, accent = Color(0xFF7C5CFF)) } }
+        ) { inShell(TvSection.HOME) { TvHomeScreen("Good evening", true, { now }, shelves, noop, noop, noop, { _, _ -> }) } }
 
         shoot(
             "home-idle", "Home, nothing playing, an update ready",
@@ -235,7 +234,7 @@ class TvDesignTest {
                 Step("tv_home/row0/0", "opens here", "OK plays it"),
                 Step("tv_home/update", "↑", "Update downloads and installs Prism (Android asks once)"),
             ),
-        ) { inShell(TvSection.HOME) { TvHomeScreen("Good evening", null, shelves, noop, noop, noop, { _, _ -> }, banner = { TvUpdateBanner("1.8.1", noop) }) } }
+        ) { inShell(TvSection.HOME) { TvHomeScreen("Good evening", false, { null }, shelves, noop, noop, noop, { _, _ -> }, banner = { TvUpdateBanner("1.8.1", noop) }) } }
 
         shoot(
             "nav", "The side navigation, open",
@@ -244,7 +243,7 @@ class TvDesignTest {
                 Step("tv_nav/HOME", "←", "from the page"),
                 Step("tv_nav/SEARCH", "↓", ""), Step("tv_nav/LIBRARY", "↓", ""), Step("tv_nav/SETTINGS", "↓", ""),
             ),
-        ) { TvNavFrame(TvSection.HOME, {}, focusNav = true) { TvHomeScreen("Good evening", null, emptyList(), noop, noop, noop, { _, _ -> }) } }
+        ) { TvNavFrame(TvSection.HOME, {}, focusNav = true) { TvHomeScreen("Good evening", false, { null }, emptyList(), noop, noop, noop, { _, _ -> }) } }
 
         shoot(
             "player", "Now playing",
@@ -258,13 +257,13 @@ class TvDesignTest {
                 Step("tv_player/video", "→", "the music video, full screen"),
                 Step("tv_player/more", "→ →", "Sing, sleep timer, song info, go to album / artist"),
             ),
-        ) { TvNowPlayingScreen(now, noop, noop, noop, noop, noop, noop, noop, noop, noop, noop, accent = Color(0xFFFF4D5E)) }
+        ) { TvNowPlayingScreen(now, noop, noop, noop, noop, noop, noop, noop, noop, noop, noop) }
 
         shoot(
             "lyrics", "Lyrics",
             "Big, in the listener's lyrics style (here Prism's own, word by word). Up/Down pick a line, OK plays from it; Back to the player.",
             listOf(Step("tv_lyrics/lines", "opens here", "the lyrics are one focus: ↑ ↓ pick a line, OK plays from there")),
-        ) { TvLyricsScreen(now, lyrics, clock, accent = Color(0xFFFF4D5E)) }
+        ) { TvLyricsScreen(now, lyrics, clock) }
 
         shoot(
             "queue", "The queue, over the player",
@@ -272,7 +271,7 @@ class TvDesignTest {
             listOf(Step("tv_queue/1", "opens here", "the next song"), Step("tv_queue/2", "↓", "")),
         ) {
             Box(Modifier.fillMaxSize()) {
-                TvNowPlayingScreen(now, noop, noop, noop, noop, noop, noop, noop, noop, noop, noop, accent = Color(0xFFFF4D5E))
+                TvNowPlayingScreen(now, noop, noop, noop, noop, noop, noop, noop, noop, noop, noop)
                 TvQueuePanel("Mix 1", songs, 0, {})
             }
         }
@@ -289,12 +288,6 @@ class TvDesignTest {
                 TvVideoControls(now, noop, noop, noop, noop, Modifier.align(Alignment.BottomCenter), onSeek = {}, onLyrics = noop, onQueue = noop, onMore = noop)
             }
         }
-
-        shoot(
-            "sing", "Sing (karaoke night)",
-            "Vocals out, lyrics as large as they go, the key beside them. Only on TVs that pass Sing's speed check; on slower ones Sing says the TV isn't fast enough.",
-            listOf(Step("tv_lyrics/lines", "opens here", "as on the lyrics screen")),
-        ) { TvSingScreen(now, lyrics, clock, "+2", accent = Color(0xFF7C5CFF)) }
 
         shoot(
             "search", "Search, with results",
@@ -343,7 +336,7 @@ class TvDesignTest {
             "album", "An album or playlist",
             "Big cover, Play and Shuffle; the songs on the right. View and play only (editing stays on the phone).",
             listOf(Step("tv_collection/play", "opens here", ""), Step("tv_collection/shuffle", "→", ""), Step("tv_collection/song/0", "→", "the songs; ↑ ↓ through them")),
-        ) { TvCollectionScreen("Tidewater", "Mira Vale · Album · 2025 · 10 songs, 37 min", art(1), songs, noop, noop, {}, playing = 0, accent = Color(0xFFFF4D5E)) }
+        ) { TvCollectionScreen("Tidewater", "Mira Vale · Album · 2025 · 10 songs, 37 min", art(1), songs, noop, noop, {}, playing = 0) }
 
         shoot(
             "artist", "An artist",
@@ -356,7 +349,7 @@ class TvDesignTest {
                     TvShelf("Popular", items(80, TvItem.Kind.SONG, "Glass Horizon" to "312M plays", "Velvet Hours" to "98M plays", "Low Tide" to "54M plays", "Paper Moons" to "40M plays", "Coastline" to "22M plays")),
                     TvShelf("Albums", items(50, TvItem.Kind.ALBUM, "Tidewater" to "2025", "Glass" to "2023", "Live at the Pier" to "2024")),
                 ),
-                noop, noop, noop, { _, _ -> }, accent = Color(0xFF7C5CFF),
+                noop, noop, noop, { _, _ -> },
             )
         }
 
@@ -442,7 +435,7 @@ class TvDesignTest {
             "home-white", "Home in White light",
             "Settings → Colors → White light: the focus ring, progress line and marks in white; covers keep their color.",
             listOf(Step("tv_home/player", "opens here", "")),
-        ) { inShell(TvSection.HOME) { TvHomeScreen("Good evening", now, shelves, noop, noop, noop, { _, _ -> }, accent = Color(0xFF7C5CFF)) } }
+        ) { inShell(TvSection.HOME) { TvHomeScreen("Good evening", true, { now }, shelves, noop, noop, noop, { _, _ -> }) } }
         look = AppSettings()
 
         File(out, "design.json").writeText(Json { prettyPrint = true }.encodeToString(JsonArray.serializer(), JsonArray(shots)))

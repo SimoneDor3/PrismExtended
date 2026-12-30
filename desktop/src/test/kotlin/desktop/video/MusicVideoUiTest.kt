@@ -1,5 +1,14 @@
 package desktop.video
 
+import com.prism.music.data.lyrics.LyricLine
+import com.prism.music.data.lyrics.Lyrics
+import com.prism.music.data.prefs.LyricsSource
+import com.prism.music.data.model.ArtistRef
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import java.util.concurrent.atomic.AtomicInteger
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
@@ -127,5 +136,62 @@ class MusicVideoUiTest {
     fun noVideoSaysSo() {
         rule.setContent { NoMusicVideo(Color.White) }
         assertEquals(1, rule.onAllNodesWithTag(MusicVideoTags.NONE).fetchSemanticsNodes().size)
+    }
+
+    private val words = Lyrics(LyricsSource.entries.first(), synced = true, lines = listOf(LyricLine(0, "A made-up first line"), LyricLine(5_000, "A made-up second line")))
+
+    private fun there(text: String) = runCatching { rule.onNodeWithText(text, useUnmergedTree = true).assertExists() }.isSuccess
+
+    @Test
+    fun theSwitchStaysForASongFoundToHaveNoVideoWhileOn() {
+        val song = Song("s1", "Made-up song")
+        videos.follow(song)
+        videos.setMode(true)
+        val end = System.currentTimeMillis() + 5_000
+        while (videos.missing.value != song.id && System.currentTimeMillis() < end) Thread.sleep(10)
+        rule.setContent { VideoSwitch(videos, song, Color.White) }
+        rule.onNodeWithTag(MusicVideoTags.SWITCH_SONG).performClick()
+        rule.waitForIdle()
+        assertFalse(videos.mode.value)
+    }
+
+    @Test
+    fun theLineOverTheVideoFollowsTheLyricsTiming() {
+        rule.mainClock.autoAdvance = false
+        val found = MusicVideos.Found("s", "v", lagMs = 0, measured = true)
+        rule.setContent { MusicVideoPicture(videos, found, { 1_000L }, playing = false, Modifier.size(320.dp, 180.dp), lyrics = words, lyricShiftMs = 5_000) }
+        waitFor { there("A made-up second line") }
+        assertTrue(there("A made-up second line"))
+    }
+
+    @Test
+    fun theSmallWindowsLyricsLoadOnlyWhileItShows() {
+        var got: Lyrics? = null
+        var on by mutableStateOf(false)
+        val song = Song("s1", "Made-up song", listOf(ArtistRef("Made-up Artist", null)))
+        videos.show(MusicVideos.Where.SMALL_WINDOW)
+        rule.setContent { got = rememberVideoLyrics(videos, song, on) { words } }
+        rule.waitForIdle()
+        assertTrue(got == null)
+        on = true
+        rule.waitForIdle()
+        assertEquals(words, got)
+    }
+
+    @Test
+    fun aStreamThatGaveUpIsMadeAnew() {
+        val opens = AtomicInteger()
+        videos.opener = { id ->
+            VideoSource.Reader("video $id") {
+                if (opens.getAndIncrement() == 0) throw java.io.IOException("made-up gap")
+                FileSource(TestMedia.mp4)
+            }
+        }
+        val shown = CopyOnWriteArrayList<Long>()
+        rule.mainClock.autoAdvance = false
+        val found = MusicVideos.Found("s", "v", lagMs = 0, measured = true)
+        rule.setContent { MusicVideoPicture(videos, found, { 0L }, playing = false, Modifier.size(320.dp, 180.dp), onFrame = { shown += it.timeMs }) }
+        waitFor { shown.isNotEmpty() }
+        assertTrue("opened ${opens.get()}, frames $shown", shown.isNotEmpty())
     }
 }

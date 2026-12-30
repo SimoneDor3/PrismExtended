@@ -93,9 +93,6 @@ class VocalStemProcessor(
     private var periodFrames = -1L
     /** The song frame the next input sample is (in the song's own frames). */
     private var position = 0L
-    private var inEnergy = 0.0
-    private var outEnergy = 0.0
-    private var energyFrames = 0L
 
     private var fade = 0f
     private var gain = 0f
@@ -119,6 +116,9 @@ class VocalStemProcessor(
 
     @Volatile private var alignerParked = false
     private val aligner = Thread({ alignLoop() }, "PrismSingAlign").apply { isDaemon = true; start() }
+
+    /** The player is gone for good: the alignment thread ends (it would keep this processor and wake for it as long as Prism lives). */
+    fun close() = aligner.interrupt()
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         val enc = inputAudioFormat.encoding
@@ -267,6 +267,16 @@ class VocalStemProcessor(
         if (t0 != 0L) com.prism.music.playback.AudioDiagnostics.processed("Sing", t0, total, rate)
     }
 
+    /** [frames] of the music as they are. */
+    private fun passThrough(input: ByteBuffer, out: ByteBuffer, frames: Int) {
+        val bytes = frames * (if (float) 4 else 2) * channels
+        val limit = input.limit()
+        input.limit(input.position() + bytes)
+        out.put(input)
+        input.limit(limit)
+        position += frames
+    }
+
     private fun processRun(input: ByteBuffer, out: ByteBuffer, frames: Int) {
         val id = songId
         // Sing is off (or disabled for this song after OOM) and nothing is being taken out (or gliding out):
@@ -276,12 +286,7 @@ class VocalStemProcessor(
             gain = 0f; fade = 0f
             if (!sing.onNow) oomForSong = null
             releaseSingBuffers()
-            val bytes = frames * (if (float) 4 else 2) * channels
-            val limit = input.limit()
-            input.limit(input.position() + bytes)
-            out.put(input)
-            input.limit(limit)
-            position += frames
+            passThrough(input, out, frames)
             return
         }
         if (!sing.onNow) releaseRing()
@@ -292,12 +297,7 @@ class VocalStemProcessor(
             releaseSingBuffers()
             if (gain < 1e-5f && fade < 1e-4f) {
                 gain = 0f; fade = 0f
-                val bytes = frames * (if (float) 4 else 2) * channels
-                val limit = input.limit()
-                input.limit(input.position() + bytes)
-                out.put(input)
-                input.limit(limit)
-                position += frames
+                passThrough(input, out, frames)
                 return
             }
         }
@@ -352,14 +352,8 @@ class VocalStemProcessor(
                 }
                 val y = x - gain * v
                 if (float) out.putFloat(y) else out.putShort((y * 32767f).roundToInt().coerceIn(-32768, 32767).toShort())
-                inEnergy += x * x; outEnergy += y * y
             }
             if (mono != null) mono[f] = sum / channels
-        }
-        energyFrames += frames
-        if (energyFrames >= rate * 10L) {
-            if (matched) Log.d(TAG, "last 10 s: ${"%.1f".format(10 * kotlin.math.log10(outEnergy / inEnergy.coerceAtLeast(1e-12)))} dB with the vocals taken out (gain ${"%.2f".format(gain)})")
-            inEnergy = 0.0; outEnergy = 0.0; energyFrames = 0
         }
         if (mono != null) remember(id!!, mono, frames, position)
         position += frames

@@ -110,13 +110,7 @@ class PcmDecoder(context: Context, uri: Uri, /** Which of the file's audio track
                 val outIdx = codec.dequeueOutputBuffer(info, 0)
                 if (outIdx == MediaCodec.INFO_TRY_AGAIN_LATER) break
                 progressed = true
-                if (outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
-                    val f = codec.outputFormat
-                    sampleRate = f.getInteger(MediaFormat.KEY_SAMPLE_RATE)
-                    channels = f.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
-                    floatPcm = f.containsKey(MediaFormat.KEY_PCM_ENCODING) && f.getInteger(MediaFormat.KEY_PCM_ENCODING) == AudioFormat.ENCODING_PCM_FLOAT
-                    continue
-                }
+                if (outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) { formatChanged(); continue }
                 if (outIdx < 0) continue
                 take(outIdx)
                 if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) { outputDone = true; break }
@@ -129,18 +123,20 @@ class PcmDecoder(context: Context, uri: Uri, /** Which of the file's audio track
                     lastProgress = System.nanoTime()
                     take(outIdx)
                     if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) outputDone = true
-                } else if (outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
-                    val f = codec.outputFormat
-                    sampleRate = f.getInteger(MediaFormat.KEY_SAMPLE_RATE)
-                    channels = f.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
-                    floatPcm = f.containsKey(MediaFormat.KEY_PCM_ENCODING) && f.getInteger(MediaFormat.KEY_PCM_ENCODING) == AudioFormat.ENCODING_PCM_FLOAT
-                }
+                } else if (outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) formatChanged()
             }
         }
         if (pendingFrames == 0) return null
         val out = pending.copyOf(pendingFrames * 2)
         pendingFrames = 0
         return out
+    }
+
+    private fun formatChanged() {
+        val f = codec.outputFormat
+        sampleRate = f.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+        channels = f.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+        floatPcm = f.containsKey(MediaFormat.KEY_PCM_ENCODING) && f.getInteger(MediaFormat.KEY_PCM_ENCODING) == AudioFormat.ENCODING_PCM_FLOAT
     }
 
     /** Converts one output buffer to stereo floats on the end of [pending]. */

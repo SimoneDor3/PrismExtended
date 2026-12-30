@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import com.prism.music.data.db.SongTraitsEntity
 import com.prism.music.data.db.toEntity
 import com.prism.music.data.model.ArtistRef
@@ -182,5 +183,21 @@ class SmartAndTagsUiTest {
         rule.onNodeWithTag("library_new_smart").performClick()
         rule.waitForIdle()
         rule.onNodeWithTag("dialog_smart_editor").assertIsDisplayed()
+    }
+
+    @Test
+    fun renamingATagTellsThePageItsNewName() {
+        var renamed: String? = null
+        rule.setContent {
+            PrismDesktopTheme {
+                TagScreen("late night", own, songActions = SongActions.None, onPlaySongs = { _, _ -> }, onNavigate = {}, onBack = {}, onRenamed = { renamed = it })
+            }
+        }
+        runBlocking { own.tag("late night", listOf(fastSong)) }
+        rule.onNodeWithTag("tag_rename").performClick()
+        rule.onNodeWithTag("dialog_playlist_name_input").performTextReplacement("early morning")
+        rule.onNodeWithTag("dialog_playlist_name_confirm").performClick()
+        rule.waitUntil(5_000) { renamed != null }
+        assertEquals("early morning", renamed)
     }
 }

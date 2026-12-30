@@ -17,8 +17,10 @@ object ImportKeys {
      * Creator; Simon & Garfunkel).
      */
     fun artists(credit: String): List<String> =
-        credit.split(Regex("\\s+(?:feat\\.?|ft\\.?|featuring)\\s+|\\s*;\\s*", RegexOption.IGNORE_CASE))
+        credit.split(CREDITS)
             .map { it.trim() }.filter { it.isNotEmpty() }
+
+    private val CREDITS = Regex("\\s+(?:feat\\.?|ft\\.?|featuring)\\s+|\\s*;\\s*", RegexOption.IGNORE_CASE)
 
     /** The main artist of a credit. A YouTube channel "Artist - Topic" is the artist. */
     fun mainArtist(credit: String): String = artists(credit.removeSuffix(" - Topic")).firstOrNull() ?: credit.trim()

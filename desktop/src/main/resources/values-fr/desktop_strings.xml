@@ -127,6 +127,8 @@
     <string name="d_prism_mini_player">Mini-lecteur Prism</string>
     <string name="d_close_mini_player">Fermer le mini-lecteur</string>
     <string name="d_close_player">Fermer le lecteur</string>
+    <string name="d_hide_side_panel">Masquer le panneau latéral</string>
+    <string name="d_show_side_panel">Afficher le panneau latéral</string>
 
     <!-- Update banner (UpdateStrings) -->
     <string name="d_update_is_out">Prism %1$s est disponible</string>
@@ -245,7 +247,6 @@
     <string name="d_related">Similaires</string>
     <string name="d_loading">Chargement…</string>
     <string name="d_loading_named">Chargement de %1$s…</string>
-    <string name="d_replay_subtitle">Statistiques d’écoute sur tous vos appareils</string>
     <string name="d_home_shortcuts_hint">Espace lecture/pause · Ctrl → suivant · Ctrl L paroles</string>
     <string name="d_home_loading">Chargement de l’accueil…</string>
     <string name="d_home_error">Impossible de charger l’accueil</string>
@@ -324,7 +325,6 @@
     <string name="d_imp_bring_from_info">Spotify : sur spotify.com, Compte → Confidentialité → Télécharger vos données. Les données du compte arrivent en quelques jours (un an d’écoutes) ; l’historique de streaming étendu arrive en 30 jours au plus (toutes les écoutes depuis votre inscription). Choisissez le zip reçu, ou les fichiers qu’il contient.\n\nYouTube Music : sur takeout.google.com, choisissez YouTube et YouTube Music, historique seulement, au format JSON. Choisissez le zip ou watch-history.json.\n\nRien n’est envoyé nulle part. Pour trouver chaque titre, Prism le cherche comme le fait sa recherche.</string>
     <string name="d_imp_spotify_detail">Son téléchargement de données : vos écoutes</string>
     <string name="d_imp_brought">%1$s écoutes de %2$s titres apportées. Prism les associe maintenant.</string>
-    <string name="d_imp_library_on_phone">Ses titres likés, playlists, albums et artistes ne sont pas encore apportés sur l’ordinateur. Apportez ce téléchargement sur votre téléphone pour les avoir.</string>
     <string name="d_imp_remove_text">Ses écoutes quittent Replay, Rewind et vos mix.</string>
     <string name="d_imp_matching_now">Association en cours : %1$s sur %2$s</string>
     <!-- desktop/lyric-tools -->
@@ -377,9 +377,7 @@
     <string name="d_smart_days">Jours</string>
     <string name="d_tag_delete_confirm">Retirer le tag « %1$s » de tous les titres ?</string>
     <!-- desktop/finish-m9 -->
-    <string name="d_open_files_not_ready">Impossible d\'ouvrir les fichiers musicaux locaux pour le moment.</string>
     <string name="d_link_opening">Ouverture du lien…</string>
-    <string name="d_link_invalid">Impossible d\'ouvrir ce lien.</string>
     <string name="d_blend_subtitle">Une playlist pour deux goûts. Demandez à un ami de scanner votre QR code avec son téléphone, ou collez son code ici.</string>
     <string name="d_blend_copy_code">Copier mon code</string>
     <string name="d_blend_paste_hint">Collez un code PRISMBLEND1:</string>
@@ -387,7 +385,7 @@
     <string name="d_tour_step_player">Cliquez sur la barre du lecteur pour ouvrir les paroles complètes et votre file d\'attente.</string>
     <string name="d_tour_step_library">Ouvrez la Bibliothèque pour vos titres likés, playlists, podcasts et Blends.</string>
     <string name="d_tour_step_settings">Ouvrez les Paramètres pour choisir un Look, régler le son ou lire le Guide.</string>
-    <string name="d_guide_playing_body">Appuyez sur Espace pour lire ou mettre en pause, sur Ctrl+Gauche/Droite pour changer de titre, sur Ctrl+Haut/Bas pour le volume et sur Ctrl+M pour le mini-lecteur.</string>
+    <string name="d_guide_playing_body">Appuyez sur Espace pour lire ou mettre en pause, sur Ctrl+Gauche/Droite pour changer de titre, sur Ctrl+Haut/Bas pour le volume et sur Ctrl+M pour le mini-lecteur. Maj+Gauche/Droite avance ou recule de 10 secondes, et M coupe le son.</string>
     <string name="d_guide_lyrics_body">Appuyez sur Ctrl+L pour les paroles en plein écran et votre file d\'attente, ou sur Ctrl+Maj+A pour l\'écran de bureau Ambiance, calme (Échap le ferme).</string>
     <string name="d_guide_library_body">Vos titres likés et vos playlists restent synchronisés avec YouTube Music. Utilisez Blend dans la Bibliothèque pour mélanger vos goûts avec ceux d\'un ami via un QR code ou un code collé.</string>
     <string name="d_guide_looks_body">Personnalisez les couleurs, le verre, les arrière-plans et les polices dans Paramètres → Looks, ou collez un code Look depuis votre téléphone.</string>
@@ -467,9 +465,18 @@
     <string name="d_whats_new_sync_2">Scannez le code QR ici avec l\'appareil photo de votre téléphone : Prism apporte vos playlists, Looks et Replay, et sur le même Wi-Fi, ils restent synchronisés. C\'est dans %1$s.</string>
     <string name="d_sync_too_long">Cela a pris trop de temps. Vérifiez que votre téléphone est sur le même Wi-Fi avec Prism ouvert.</string>
     <string name="d_sync_not_pairing">%1$s n\'associe pas pour la synchronisation en ce moment. Ouvrez %2$s dessus, puis réessayez.</string>
-    <string name="d_sync_sign_in_first">%1$s n\'est pas connecté. Scannez plutôt son code QR : cela le connecte et l\'associe.</string>
     <string name="d_sync_scan_signed_out_2">Déconnecté ici : scannez le code QR avec l\'appareil photo de votre téléphone. Cela associe cet ordinateur pour la synchronisation et le connecte si votre téléphone est connecté.</string>
     <string name="d_sync_waiting">En attente du téléphone. S\'il ne se synchronise pas bientôt, scannez de nouveau le code QR.</string>
     <string name="d_sync_mark_failed">Connecté sur %1$s, mais l\'association pour la synchronisation n\'a pas pu être enregistrée. Scannez de nouveau son code QR.</string>
     <string name="d_sync_firewall">Windows peut vous demander si Prism peut utiliser votre réseau. Choisissez Autoriser. Votre Wi-Fi à la maison doit être réglé sur Réseau privé dans les paramètres de Windows.</string>
+    <string name="d_once_lastfm">Last.fm est connecté ici en tant que %1$s, depuis %2$s</string>
+    <string name="d_once_settings">Réglages copiés depuis %1$s : %2$d</string>
+    <string name="d_once_spotify">%1$s utilise Spotify. Se connecter à Spotify ici aussi ?</string>
+    <string name="d_override_offline_mode_info">Bloque toute requête internet pour que Prism n’utilise que la musique, les paroles et les pochettes déjà sur cet ordinateur. La diffusion, la synchronisation et Écouter ensemble sur votre réseau local continuent de fonctionner.</string>
+    <string name="d_live_view_info">Quand de la musique joue sur un appareil associé pour la synchronisation, la barre de lecture affiche ici ce titre. Vous pouvez le contrôler d’ici, ou cliquer sur « Lire ici » pour continuer l’écoute sur cet ordinateur. Cela fonctionne tant que les deux appareils sont sur le même Wi-Fi avec Prism ouvert, et l’option doit être activée sur les deux. Rien n’est envoyé tant qu’elle est désactivée.</string>
+    <string name="d_pause_canvas_hidden">Suspendre Canvas quand Prism est masqué</string>
+    <string name="d_pause_canvas_hidden_info">Tant que Prism est réduit ou dans la zone de notification, aucun Canvas n\'est recherché ni téléchargé. Il peut mettre quelques secondes à apparaître quand vous rouvrez Prism.</string>
+    <string name="d_party_paste">Coller un lien de soirée</string>
+    <string name="d_party_copied">Lien copié. Collez-le dans un message à vos amis.</string>
+    <string name="d_party_waits">Elle commence toute seule si Prism est lancé à ce moment-là.</string>
 </resources>

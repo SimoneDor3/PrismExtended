@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import com.prism.music.data.model.ArtistPage
 import com.prism.music.data.model.Song
 import com.prism.music.data.model.SongItem
+import desktop.ui.components.loadResult
 import desktop.data.ArtistEssentials
 import desktop.data.ArtistYou
 import desktop.data.ListeningData
@@ -85,10 +86,10 @@ fun ArtistScreen(
 
     LaunchedEffect(artistId, musicSource, retryTick) {
         uiState = ArtistUiState.Loading
-        uiState = runCatching { musicSource.artist(artistId) }
+        uiState = loadResult { musicSource.artist(artistId) }
             .fold(
                 onSuccess = { ArtistUiState.Ready(it) },
-                onFailure = { ArtistUiState.Error(it.message ?: com.prism.music.tr(com.prism.music.R.string.d_artist_error)) },
+                onFailure = { ArtistUiState.Error(desktop.offline.offlineErrorMessage(it, com.prism.music.tr(com.prism.music.R.string.d_artist_error))) },
             )
     }
 

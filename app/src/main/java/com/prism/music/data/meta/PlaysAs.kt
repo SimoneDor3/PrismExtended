@@ -86,14 +86,6 @@ object PlaysAsRules {
     fun replaces(old: PlaysAsEntry?, new: PlaysAsEntry): Boolean =
         old == null || new.source.strength > old.source.strength || (new.source.strength == old.source.strength && new.at >= old.at)
 
-    /** The one of [a] and [b] that stands ([replaces]). */
-    fun stronger(a: PlaysAsEntry?, b: PlaysAsEntry?): PlaysAsEntry? = when {
-        a == null -> b
-        b == null -> a
-        replaces(a, b) -> b
-        else -> a
-    }
-
     /** A row that may play as another recording: a music video from YouTube (not live, an episode, an upload or a file). */
     fun canSwap(row: Song): Boolean = row.isVideo && !row.isLive && !row.isEpisode && !row.isUpload && !row.isLocal
 

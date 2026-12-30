@@ -65,6 +65,7 @@ import com.prism.music.ui.player.outputLabel
 import com.prism.music.ui.player.rememberLyricClock
 import com.prism.music.ui.player.rememberLyricsLook
 import com.prism.music.ui.player.rememberLyricsState
+import com.prism.music.ui.player.FollowVolume
 import com.prism.music.ui.player.rememberPlayerVolume
 import com.prism.music.ui.player.rememberPositionState
 import com.prism.music.ui.screens.LookTheme
@@ -175,7 +176,10 @@ class LockScreenActivity : ComponentActivity() {
     private fun mayShow(): Boolean {
         val b = c.settings.current.behavior
         if (!b.lockScreen && !pretendLocked) return false
-        if (!LockScreenRules.stays(b.lockScreenPaused, LockScreenGate.pausedSince, SystemClock.elapsedRealtime())) return false
+        val since = LockScreenGate.pausedSince
+        // In-app tests open it by hand, at times before the service has the song.
+        if (pretendLocked && since == LockScreenRules.NOTHING) return true
+        if (!LockScreenRules.stays(b.lockScreenPaused, since, SystemClock.elapsedRealtime())) return false
         return pretendLocked || !power.isInteractive || keyguard.isKeyguardLocked
     }
 
@@ -260,6 +264,7 @@ private fun LockScreenHost(settings: AppSettings, close: () -> Unit, unlock: (((
     val position = rememberPositionState(fast = false)
     val duration by remember { derivedStateOf { position.value.let { pc.duration } } }
     val volume = rememberPlayerVolume()
+    if (settings.behavior.lockScreenVolume) FollowVolume(volume)
     val art = remember(current.id) { PlaylistCovers.artOf(current) }
     // 1.8.4 (D53): the player's look, when that's on. The waveform is read only for the Waveform style.
     val wantsWave = settings.view.lockScreenPlayerLook && settings.scrubberStyle == com.prism.music.data.prefs.ScrubberStyle.WAVE && !hide
@@ -447,6 +452,13 @@ private fun rememberLockLyrics(song: Song, art: String?): (@Composable (Modifier
         val watch = androidx.lifecycle.LifecycleEventObserver { _, _ -> started = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) }
         lifecycle.addObserver(watch)
         onDispose { lifecycle.removeObserver(watch) }
+    }
+    // #845: these lyrics want to know how far a music video runs behind its song.
+    val container = com.prism.music.ui.theme.LocalContainer.current
+    androidx.lifecycle.compose.LifecycleStartEffect(Unit) {
+        val owner = Any()
+        container.lyricsSeen(owner, true)
+        onStopOrDispose { container.lyricsSeen(owner, false) }
     }
     val clock = rememberLyricClock(active = started && playing)
     return { modifier -> LockLyricLines(lines, clock, look, axis, modifier) }

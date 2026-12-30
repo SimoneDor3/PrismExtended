@@ -18,6 +18,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.prism.music.data.model.ArtistRef
 import com.prism.music.data.model.Song
 import com.prism.music.data.prefs.AppSettings
+import com.prism.music.data.prefs.shows
 import com.prism.music.playback.QueueKind
 import com.prism.music.playback.QueueSource
 import com.prism.music.ui.LocalNavigator
@@ -123,7 +124,9 @@ class CompactPlayerTest {
         assertTrue("a Flip's cover screen on its side, 374 x 360", WindowLayout(374, 360, true).compact)
         assertFalse("a phone", WindowLayout.PHONE.compact)
         assertFalse("a phone on its side keeps its wide player", WindowLayout(860, 400, true).compact)
-        assertFalse("a tall narrow window", WindowLayout(400, 420, false).compact)
+        assertTrue("a Razr's whole cover screen (1.9.1)", WindowLayout(422, 426, false).compact)
+        assertTrue("the same at the smallest density its small mode allows", WindowLayout(478, 483, false).compact)
+        assertFalse("a tall narrow window", WindowLayout(400, 490, false).compact)
         assertFalse("a wide one", WindowLayout(480, 400, false).compact)
         assertTrue("very short", WindowLayout(400, 291, false).compactTight)
         assertFalse("not that short", WindowLayout(400, 406, false).compactTight)
@@ -140,6 +143,20 @@ class CompactPlayerTest {
 
     @Config(qualifiers = "w400dp-h291dp-xhdpi")
     @Test fun theSmallerAppModeFits() = assertFits(WindowLayout(400, 291, false))
+
+    /** #809 (1.9.1): the whole cover screen with the buttons row on, less what its navigation bar takes (54 dp). */
+    @Config(qualifiers = "w422dp-h372dp-xhdpi")
+    @Test fun theWholeCoverScreenFitsWithItsButtonsRow() {
+        settled { it.shows(com.prism.music.data.prefs.PlayerPart.BUTTONS) }
+        assertFits(WindowLayout(422, 426, false))
+        assertTrue("the buttons row is there", bounds("playerActionRow") != null)
+    }
+
+    @Config(qualifiers = "w478dp-h429dp-xhdpi")
+    @Test fun theWholeCoverScreenFitsAtASmallerDensity() = assertFits(WindowLayout(478, 483, false))
+
+    @Config(qualifiers = "w422dp-h372dp-xhdpi")
+    @Test fun rendersTheWholeCoverScreen() = render("razr-full-422x426", 426, 422)
 
     @Config(qualifiers = "w400dp-h860dp-xhdpi")
     @Test fun aPhoneKeepsItsPlayer() {
@@ -182,8 +199,8 @@ class CompactPlayerTest {
     @Config(qualifiers = "w400dp-h291dp-xhdpi")
     @Test fun rendersTheSmallerAppMode() = render("razr-small-400x291", 291)
 
-    private fun render(name: String, height: Int) {
-        show(WindowLayout(400, height, false))
+    private fun render(name: String, height: Int, width: Int = 400) {
+        show(WindowLayout(width, height, false))
         val bmp: Bitmap = compose.onNodeWithTag("playerScreenRoot").captureToImage().asAndroidBitmap()
         val dir = File("build/compact-player").apply { mkdirs() }
         File(dir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }

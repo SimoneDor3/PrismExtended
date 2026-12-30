@@ -205,7 +205,10 @@ fun LocalMusicScreen(bottomPadding: Dp) {
     val tracks by c.localMusic.tracks.collectAsState()
     val scanned by c.localMusic.scanned.collectAsState()
     var allowed by remember { mutableStateOf(c.localMusic.hasPermission()) }
+    val activity = androidx.activity.compose.LocalActivity.current
+    val refusal = remember { PermissionAsk(LocalLossless.permission) }
     val allow = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        refusal.answered(granted)
         allowed = granted
         if (granted) {
             c.localMusic.start()
@@ -355,7 +358,7 @@ fun LocalMusicScreen(bottomPadding: Dp) {
         when {
             !allowed -> Column(Modifier.fillMaxWidth().padding(top = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 EmptyState(PrismIcons.Phone, tr(R.string.your_music_files), tr(R.string.play_the_songs_on_your_phone))
-                PrismButton(onClick = { allow.launch(LocalLossless.permission) }) { Text(tr(R.string.allow_access_to_music_files)) }
+                PrismButton(onClick = { refusal.asking(activity); allow.launch(LocalLossless.permission) }) { Text(tr(R.string.allow_access_to_music_files)) }
             }
             tracks.isEmpty() -> Column(Modifier.fillMaxWidth().padding(top = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (scanned) EmptyState(PrismIcons.Phone, tr(R.string.no_music_files_found), tr(R.string.songs_you_copy_onto_your_phone))
@@ -385,8 +388,8 @@ fun LocalMusicScreen(bottomPadding: Dp) {
                             LocalSection.SONGS -> SongsPage(songsSorted, sort, { saveOrders(orders.copy(songs = it)) }, tr(R.string.local_files), bottomPadding, locate)
                             LocalSection.FAVOURITES -> if (favourites.isEmpty()) EmptyState(PrismIcons.Heart, tr(R.string.no_favorites_yet), tr(R.string.like_songs_from_your_phone_on))
                                 else SongsPage(favourites, sort, { saveOrders(orders.copy(songs = it)) }, tr(R.string.favorites), bottomPadding, locate)
-                            LocalSection.ARTISTS -> ArtistsPage(sortedArtists(artists, orders.artists), bottomPadding, orders.artists, { saveOrders(orders.copy(artists = it)) }) { openArtist = it.key }
-                            LocalSection.ALBUMS -> AlbumsPage(sortedAlbums(albums, orders.albums), bottomPadding, orders.albums, { saveOrders(orders.copy(albums = it)) }) { openAlbum = it.id }
+                            LocalSection.ARTISTS -> ArtistsPage(remember(artists, orders.artists) { sortedArtists(artists, orders.artists) }, bottomPadding, orders.artists, { saveOrders(orders.copy(artists = it)) }) { openArtist = it.key }
+                            LocalSection.ALBUMS -> AlbumsPage(remember(albums, orders.albums) { sortedAlbums(albums, orders.albums) }, bottomPadding, orders.albums, { saveOrders(orders.copy(albums = it)) }) { openAlbum = it.id }
                             LocalSection.ADDED_SONGS -> TrackList(addedSongs, tr(R.string.recently_added), bottomPadding, locate)
                             LocalSection.ADDED_ALBUMS -> AlbumsPage(addedAlbums, bottomPadding) { openAlbum = it.id }
                             LocalSection.DOWNLOADS -> if (downloads.isEmpty()) EmptyState(PrismIcons.DownloadDone, tr(R.string.no_downloads_yet), tr(R.string.songs_you_download_in_prism_show))
@@ -495,46 +498,35 @@ internal fun SectionsEditor(sections: List<LocalSection>, onFolders: () -> Unit,
 
 private fun source(title: String) = QueueSource(QueueKind.LIBRARY, title)
 
-/** Songs that play as a list from the one tapped; swipe one to queue it. Play and Shuffle are at the top of the page. */
+/**
+ * Songs that play as a list from the one tapped; swipe one to queue it. Play and Shuffle are at the top of the page.
+ * [header]: a row above the songs (the sort), whose list then keeps each song's row by the song, through a new order.
+ */
 @Composable
-private fun TrackList(songs: List<Song>, title: String, bottomPadding: Dp, locate: LocateState, numbered: Boolean = false) {
+private fun TrackList(songs: List<Song>, title: String, bottomPadding: Dp, locate: LocateState, numbered: Boolean = false, header: (@Composable () -> Unit)? = null) {
     val c = LocalContainer.current
     val current by c.player.currentSong.collectAsState()
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
     val playingAt = remember(songs, current?.id) { LocatePlaying.indexIn(songs, current?.id) }
     androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(top = 4.dp, bottom = bottomPadding + 16.dp)) {
-            itemsIndexed(songs, key = { i, s -> "t" + s.id + ":" + i }) { i, s ->
+        LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(top = if (header == null) 4.dp else 0.dp, bottom = bottomPadding + 16.dp)) {
+            if (header != null) item { header() }
+            itemsIndexed(songs, key = { i, s -> if (header == null) "t" + s.id + ":" + i else "l" + s.id }) { i, s ->
                 SwipeToQueue(s, Modifier.locatePulse(locate, s.id)) {
                     SongRow(s, index = if (numbered) i + 1 else null, playing = current?.id == s.id) { c.player.playTapped(songs, i, source(title)) }
                 }
             }
         }
-        // D54: the rows are all the list holds, so the playing song's row is its place among the songs.
-        LocatePlayingRow(locate, list, inList = playingAt >= 0, songId = current?.id, bottomPadding = bottomPadding) { playingAt }
+        // D54: the playing song's row is its place among the songs, after the header's.
+        LocatePlayingRow(locate, list, inList = playingAt >= 0, songId = current?.id, bottomPadding = bottomPadding) { playingAt + if (header == null) 0 else 1 }
     }
 }
 
 /** Songs (or Favourites) in the chosen order; the sort is kept (Title unless changed). */
 @Composable
 private fun SongsPage(songs: List<Song>, sort: Order<SongKey>, onSort: (Order<SongKey>) -> Unit, title: String, bottomPadding: Dp, locate: LocateState) {
-    val c = LocalContainer.current
-    val current by c.player.currentSong.collectAsState()
-    val list = androidx.compose.foundation.lazy.rememberLazyListState()
-    val playingAt = remember(songs, current?.id) { LocatePlaying.indexIn(songs, current?.id) }
-    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(top = 0.dp, bottom = bottomPadding + 16.dp)) {
-            item {
-                SortRow(songCount(songs.size), tr(R.string.sort_songs), SongKey.entries, sort, { it.label }, { it.dirs }, onSort)
-            }
-            itemsIndexed(songs, key = { _, s -> "l" + s.id }) { i, s ->
-                SwipeToQueue(s, Modifier.locatePulse(locate, s.id)) {
-                    SongRow(s, playing = current?.id == s.id) { c.player.playTapped(songs, i, source(title)) }
-                }
-            }
-        }
-        // D54: one row (the sort) is above the songs.
-        LocatePlayingRow(locate, list, inList = playingAt >= 0, songId = current?.id, bottomPadding = bottomPadding) { playingAt + 1 }
+    TrackList(songs, title, bottomPadding, locate) {
+        SortRow(songCount(songs.size), tr(R.string.sort_songs), SongKey.entries, sort, { it.label }, { it.dirs }, onSort)
     }
 }
 

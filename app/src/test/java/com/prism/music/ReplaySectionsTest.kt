@@ -30,7 +30,9 @@ import com.prism.music.ui.screens.ReplayContent
 import com.prism.music.ui.screens.ReplayTags
 import com.prism.music.ui.theme.LocalContainer
 import com.prism.music.ui.theme.PrismTheme
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -286,6 +288,35 @@ class ReplaySectionsTest {
         until("marked seen") { runBlocking { container.milestones.all() }.none { it.fresh } }
     }
 
+    /** I446: "Show on Replay" leaves Milestones out; nothing is marked seen while it's hidden. */
+    @Test fun hiddenMilestonesAreLeftOut() {
+        seedOctober()
+        milestonesNew()
+        container.settings.setReplayHidesMilestones(true)
+        runBlocking { withTimeout(5_000) { container.settings.flow.first { it.behavior.replayHidesMilestones } } }
+        show()
+        loaded()
+        until("the clock") { count(ReplayTags.CLOCK) == 1 }
+        compose.mainClock.advanceTimeBy(2_000)
+        Thread.sleep(500)
+        compose.waitForIdle()
+        assertEquals(0, count(ReplayTags.MILESTONES))
+    }
+
+    /** I446: the top artists go to twenty. */
+    @Test fun topArtistsGoToTwenty() {
+        runBlocking {
+            val songs = (1..22).map { song("s$it", "Name$it") }
+            container.db.songs().upsertAll(songs)
+            songs.forEachIndexed { i, s -> container.db.plays().insert(PlayEventEntity(songId = s.id, timestamp = at(2026, 10, 14, 12, i), playedMs = 100_000L + i * 1_000)) }
+        }
+        show()
+        loaded()
+        until("the artists") { count(ReplayTags.ARTISTS) == 1 }
+        node(ReplayTags.ARTISTS).performScrollToIndex(19)
+        assertTrue(runCatching { node(ReplayTags.ARTISTS).performScrollToIndex(20) }.isFailure)
+    }
+
     @Test fun aRecapRequestPicksTheMonthOpensItsStoryAndIsCleared() {
         seedOctober()
         var opened: String? = null
@@ -296,6 +327,21 @@ class ReplaySectionsTest {
         loaded()
         val label = node(ReplayTags.HERO_LABEL).text()
         assertTrue(label, label.contains("OCTOBER 2026"))
+    }
+
+    /** 1.9.1's check: German's "82 Std. 37 Min." lost its "Min." (one line, no smaller size). Large text does the same here. */
+    @Test fun theHeadlineTimeIsWholeHoweverWide() {
+        seedOctober()
+        show(fontScale = 2.4f)
+        loaded()
+        fun time() = compose.onAllNodes(hasTestTag(ReplayTags.HERO_TIME), useUnmergedTree = true).fetchSemanticsNodes().single().let { n -> if (n.children.isEmpty()) n else n.children.single() }
+        until("the whole time") { time().config[SemanticsProperties.Text].single().text == "1h 18m" }
+        val drawn = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        compose.runOnIdle { time().config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!(drawn) }
+        val line = drawn.single()
+        assertEquals("on one line", 1, line.lineCount)
+        assertEquals("every letter of it", "1h 18m".length, line.getLineEnd(0, visibleEnd = true))
+        assertTrue("nothing cut", !line.hasVisualOverflow)
     }
 
     @Test fun aLightHistoryHasNoClockCalendarOrMilestones() {

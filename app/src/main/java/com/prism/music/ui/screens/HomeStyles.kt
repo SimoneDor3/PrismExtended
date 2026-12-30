@@ -61,11 +61,17 @@ class HomeEntry(
     val onClick: () -> Unit,
 )
 
-/** How tall a section's two-row Grid is, and a List's rows. */
+/** How tall a section's two-row Grid is, and a List's rows (at normal font scale, 64 dp). */
 private val GRID_CARD = 140.dp
 private val GRID_ROW = 212.dp
 private val LIST_ROW = 64.dp
 private val LIST_WIDTH = 330.dp
+
+/** Row height for Home's List shelves: 64 dp at normal font scale (<= 1.0), growing with [fontScale] so two lines never clip. */
+internal fun homeListRowHeight(fontScale: Float): Dp = maxOf(LIST_ROW, (40f * fontScale + 24f).dp)
+
+@Composable
+internal fun homeListRowHeight(): Dp = homeListRowHeight(androidx.compose.ui.platform.LocalDensity.current.fontScale)
 
 /**
  * [entries] in a Home section's [style], the same way for every section that can be added to Home:
@@ -91,7 +97,7 @@ fun StyledEntries(style: SectionStyle, entries: List<HomeEntry>) {
         }
         SectionStyle.LIST -> {
             val rows = entries.size.coerceIn(1, 4)
-            LazyHorizontalGrid(GridCells.Fixed(rows), Modifier.height(LIST_ROW * rows), contentPadding = PaddingValues(horizontal = 4.dp)) {
+            LazyHorizontalGrid(GridCells.Fixed(rows), Modifier.height(homeListRowHeight() * rows), contentPadding = PaddingValues(horizontal = 4.dp)) {
                 items(entries.size, key = { keys[it] }) { i -> EntryRow(entries[i], Modifier.width(LIST_WIDTH)) }
             }
         }
@@ -123,7 +129,7 @@ fun StyledItems(style: SectionStyle, listed: List<BrowseItem>, open: (BrowseItem
         }
         SectionStyle.LIST -> {
             val rows = items.size.coerceIn(1, 4)
-            LazyHorizontalGrid(GridCells.Fixed(rows), Modifier.height(LIST_ROW * rows), contentPadding = PaddingValues(horizontal = 4.dp)) {
+            LazyHorizontalGrid(GridCells.Fixed(rows), Modifier.height(homeListRowHeight() * rows), contentPadding = PaddingValues(horizontal = 4.dp)) {
                 items(items.size) { i -> Box(Modifier.width(LIST_WIDTH)) { ResultRow(items[i]) { open(items[i]) } } }
             }
         }
@@ -161,7 +167,7 @@ private fun EntryCard(e: HomeEntry, width: Dp) {
 private fun EntryRow(e: HomeEntry, modifier: Modifier) {
     val ui = LocalUi.current
     Row(
-        modifier.height(LIST_ROW).combinedClickable(onClick = e.onClick, onLongClick = e.onLongClick).padding(horizontal = 12.dp, vertical = 6.dp),
+        modifier.height(homeListRowHeight()).combinedClickable(onClick = e.onClick, onLongClick = e.onLongClick).padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         EntryArt(e, Modifier.size(50.dp), ui.smallArt, 22.dp)

@@ -60,11 +60,14 @@ class CanvasAheadTest {
         var videos = mapOf<String, String>()
         var choices = mapOf<String, CanvasSource>()
         @Volatile var gate: CompletableDeferred<Unit>? = null
+        /** Someone can see the player (#845). */
+        @Volatile var sight = true
         val running = AtomicInteger()
         @Volatile var most = 0
 
         override fun settings() = s
         override fun metered() = onData
+        override fun inSight() = sight
         override fun hidden(songId: String) = songId in hiddenIds
         override fun saved(song: Song) = song.id in savedIds
         override fun savedById(songId: String) = songId in savedIds
@@ -119,6 +122,37 @@ class CanvasAheadTest {
         join(ahead(f).ahead(listOf(a, b)))
         assertEquals(emptyList<String>(), f.started)
         assertEquals(emptyList<String>(), f.coverAsked)
+    }
+
+    /** #845 (A16): with the player closed or the screen off, no loop is looked for or fetched. */
+    @Test fun nothingWhileNobodyCanSeeThePlayer() {
+        val f = Fake(settings()).apply { sight = false }
+        join(ahead(f).ahead(listOf(a, b)))
+        assertEquals(emptyList<String>(), f.started)
+        assertEquals(emptyList<String>(), f.coverAsked)
+    }
+
+    @Test fun thePlayerComingUpPreparesTheSameSongsThen() {
+        val f = Fake(settings()).apply { sight = false }
+        val prep = ahead(f)
+        join(prep.ahead(listOf(a, b)))
+        f.sight = true
+        join(prep.ahead(listOf(a, b)))
+        assertEquals(listOf("a", "b"), f.prepared)
+        // Done once, the same songs again leave it be.
+        join(prep.ahead(listOf(a, b)))
+        assertEquals(listOf("a", "b"), f.prepared)
+    }
+
+    @Test fun thePlayerLeavingStopsWhatsUnderWay() {
+        val f = Fake(settings()).apply { gate = CompletableDeferred() }
+        val job = ahead(f).ahead(listOf(a, b))
+        until { f.started.size == 1 }
+        f.sight = false
+        f.gate!!.complete(Unit)
+        join(job)
+        assertEquals("nothing more fetched for it", emptyList<String>(), f.prepared)
+        assertEquals("and the next isn't started", listOf("a"), f.started)
     }
 
     @Test fun neverWithDataSaver() {

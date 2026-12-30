@@ -98,6 +98,22 @@ class SavedWhilePlayingTest {
         assertEquals(setOf("song"), ids)
     }
 
+    /** I402: Remove lets the song's bytes go, the version's that plays for it when one is picked, and nothing else's. */
+    @Test fun aRemovedSongIsGoneFromThePhone() = kotlinx.coroutines.runBlocking {
+        save("a"); save("bVersion"); save("c")
+        val picks = mapOf("b" to "bVersion")
+        SavedWhilePlaying.remove(cache, picks, "a")
+        assertEquals(setOf("bVersion", "c"), SavedWhilePlaying.wholeKeys(cache))
+        assertEquals("its room is free again", 0, cache.getCachedSpans("a").size)
+        SavedWhilePlaying.remove(cache, picks, "b")
+        assertEquals(setOf("c"), SavedWhilePlaying.songIds(SavedWhilePlaying.wholeKeys(cache), picks))
+    }
+
+    /** I402: songs marked Not for me aren't offered, nor what Downloads has. */
+    @Test fun songsNotForMeAndDownloadsAreLeftOut() {
+        assertEquals(listOf("c"), SavedWhilePlaying.shown(linkedSetOf("a", "b", "c"), { it == "a" }, setOf("b")))
+    }
+
     /** #579 (I127): a cache with 2 full songs and 1 partial lists exactly the 2 full ones. */
     @Test fun twoFullAndOnePartialListsExactlyTheTwo() {
         save("full-1")

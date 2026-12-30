@@ -194,4 +194,33 @@ class SongScannerTest {
         assertEquals("not fetched again", 1, opened.size)
         assertNull(SongScanner.scan(ArrayDecoder(drums(120.0, 30, 0.5, 0.5), sampleRate = 0)))
     }
+
+    /** A scan the network broke off is tried again later (not at once, over and over), not left out until a restart. */
+    @Test fun aScanTheNetworkBrokeOffIsTriedAgainLater() {
+        val prefs = HashMap<String, MemoryPrefs>()
+        val opened = CopyOnWriteArrayList<String>()
+        val logs = CopyOnWriteArrayList<String>()
+        val clock = java.util.concurrent.atomic.AtomicLong(1_000_000L)
+        val scanner = SongScanner(
+            open = { s -> opened += s.id; if (opened.size == 1) throw java.io.IOException("made-up drop"); Track(1, ArrayDecoder(drums(120.0, 15, 0.5, 0.5))) },
+            prefs = { name -> prefs.getOrPut(name) { MemoryPrefs() } },
+            log = { logs += it },
+            now = { clock.get() },
+        ).also { scanners += it }
+        fun await(what: String, cond: () -> Boolean) {
+            val until = System.currentTimeMillis() + 10_000
+            while (!cond()) { assertTrue("timed out waiting for: $what", System.currentTimeMillis() < until); Thread.sleep(10) }
+        }
+        val a = listOf(Song("a", "Made-up a"))
+        scanner.want(a)
+        await("the failure") { logs.any { "failed" in it } }
+        clock.addAndGet(60_000)
+        scanner.want(a)
+        Thread.sleep(300)
+        assertEquals("not again a minute later", 1, opened.size)
+        clock.addAndGet(10 * 60_000)
+        scanner.want(a)
+        await("scanned") { scanner.scanned("a") }
+        assertEquals(2, opened.size)
+    }
 }

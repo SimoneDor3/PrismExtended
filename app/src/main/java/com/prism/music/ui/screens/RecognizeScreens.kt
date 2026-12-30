@@ -9,6 +9,7 @@ import com.prism.music.ui.components.PrismSwitch
 import com.prism.music.ui.components.PrismTextButton
 import android.Manifest
 import android.content.pm.PackageManager
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.RepeatMode
@@ -44,6 +45,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -92,16 +94,25 @@ fun RecognizeScreen(autoStart: Boolean, bottomPadding: Dp) {
     var pausePrism by remember { mutableStateOf(true) }
     var granted by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) }
     var startWhenGranted by remember { mutableStateOf(false) }
+    val activity = LocalActivity.current
+    val refusal = remember { PermissionAsk(Manifest.permission.RECORD_AUDIO) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         granted = ok
         if (ok && startWhenGranted) c.recognizer.start(pausePrism)
+        refusal.answered(ok)
     }
-    fun listen() {
-        if (granted) c.recognizer.start(pausePrism) else { startWhenGranted = true; ask.launch(Manifest.permission.RECORD_AUDIO) }
+    fun listen(tapped: Boolean) {
+        // Read again: it may have been allowed in Android's settings since.
+        granted = granted || ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        if (granted) c.recognizer.start(pausePrism) else { startWhenGranted = true; refusal.asking(activity.takeIf { tapped }); ask.launch(Manifest.permission.RECORD_AUDIO) }
     }
+    // Only on arriving: coming back from the album or the list keeps what was found, and doesn't listen unasked.
+    var begun by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
+        if (begun) return@LaunchedEffect
+        begun = true
         c.recognizer.reset()
-        if (autoStart) listen()
+        if (autoStart) listen(tapped = false)
     }
     // Leaving the page stops listening (it never listens unseen).
     DisposableEffect(Unit) { onDispose { if (c.recognizer.state.value is Recognizer.State.Listening) c.recognizer.cancel() } }
@@ -121,7 +132,7 @@ fun RecognizeScreen(autoStart: Boolean, bottomPadding: Dp) {
                 is Recognizer.State.Found -> FoundCard(s)
                 else -> {
                     val listening = s as? Recognizer.State.Listening
-                    ListenButton(listening != null, listening?.level ?: 0f) { if (listening != null) c.recognizer.cancel() else listen() }
+                    ListenButton(listening != null, listening?.level ?: 0f) { if (listening != null) c.recognizer.cancel() else listen(tapped = true) }
                     Spacer(Modifier.height(28.dp))
                     Text(
                         when (s) {

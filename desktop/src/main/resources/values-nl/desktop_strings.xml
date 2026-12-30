@@ -127,6 +127,8 @@
     <string name="d_prism_mini_player">Prism-minispeler</string>
     <string name="d_close_mini_player">Minispeler sluiten</string>
     <string name="d_close_player">Speler sluiten</string>
+    <string name="d_hide_side_panel">Zijpaneel verbergen</string>
+    <string name="d_show_side_panel">Zijpaneel tonen</string>
 
     <!-- Update banner (UpdateStrings) -->
     <string name="d_update_is_out">Prism %1$s is uit</string>
@@ -244,7 +246,6 @@
     <string name="d_related">Verwant</string>
     <string name="d_loading">Laden…</string>
     <string name="d_loading_named">%1$s laden…</string>
-    <string name="d_replay_subtitle">Luisterstatistieken van al je apparaten</string>
     <string name="d_home_shortcuts_hint">Spatie afspelen/pauzeren · Ctrl → volgende · Ctrl L songtekst</string>
     <string name="d_home_loading">Home laden…</string>
     <string name="d_home_error">Kan Home niet laden</string>
@@ -323,7 +324,6 @@
     <string name="d_imp_bring_from_info">Spotify: op spotify.com, Account → Privacy → Download je gegevens. Accountgegevens komen na een paar dagen (een jaar aan afspeelbeurten); de uitgebreide streaminggeschiedenis komt binnen maximaal 30 dagen (elke afspeelbeurt sinds je je aanmeldde). Kies de zip die je krijgt, of de bestanden erin.\n\nYouTube Music: kies op takeout.google.com YouTube en YouTube Music, alleen de geschiedenis, als JSON. Kies de zip of watch-history.json.\n\nEr wordt niets ergens naartoe gestuurd. Om elk nummer te vinden, zoekt Prism ernaar, net als zijn zoekfunctie.</string>
     <string name="d_imp_spotify_detail">De gegevensdownload ervan: je afspeelbeurten</string>
     <string name="d_imp_brought">%1$s afspeelbeurten van %2$s nummers opgehaald. Prism koppelt ze nu.</string>
-    <string name="d_imp_library_on_phone">De gelikete nummers, playlists, albums en artiesten ervan worden nog niet op de computer opgehaald. Haal deze download daarvoor op je telefoon op.</string>
     <string name="d_imp_remove_text">De afspeelbeurten ervan verdwijnen uit Replay, Rewind en je mixes.</string>
     <string name="d_imp_matching_now">Nu koppelen: %1$s van %2$s</string>
     <!-- desktop/lyric-tools -->
@@ -376,9 +376,7 @@
     <string name="d_smart_days">Dagen</string>
     <string name="d_tag_delete_confirm">De tag \"%1$s\" van elk nummer verwijderen?</string>
     <!-- desktop/finish-m9 -->
-    <string name="d_open_files_not_ready">Lokale muziekbestanden kunnen nog niet worden geopend.</string>
     <string name="d_link_opening">Link openen…</string>
-    <string name="d_link_invalid">Die link kon niet worden geopend.</string>
     <string name="d_blend_subtitle">Een playlist van twee smaken. Laat een vriend jouw QR-code scannen met zijn telefoon, of plak hier zijn code.</string>
     <string name="d_blend_copy_code">Mijn code kopiëren</string>
     <string name="d_blend_paste_hint">Plak een PRISMBLEND1:-code</string>
@@ -386,7 +384,7 @@
     <string name="d_tour_step_player">Klik op de spelerbalk voor de volledige songtekst en je wachtrij.</string>
     <string name="d_tour_step_library">Open Bibliotheek voor je gelikete nummers, playlists, podcasts en Blends.</string>
     <string name="d_tour_step_settings">Open Instellingen om een Look te kiezen, het geluid af te stemmen of de Gids te lezen.</string>
-    <string name="d_guide_playing_body">Druk op Spatie om af te spelen of te pauzeren, Ctrl+Links/Rechts om te springen, Ctrl+Omhoog/Omlaag voor het volume en Ctrl+M voor de minispeler.</string>
+    <string name="d_guide_playing_body">Druk op Spatie om af te spelen of te pauzeren, Ctrl+Links/Rechts om te springen, Ctrl+Omhoog/Omlaag voor het volume en Ctrl+M voor de minispeler. Shift+Links/Rechts springt 10 seconden en M dempt het geluid.</string>
     <string name="d_guide_lyrics_body">Druk op Ctrl+L voor de songtekst op het hele scherm en je wachtrij, of op Ctrl+Shift+A voor het rustige Sfeer-bureauscherm (Esc sluit het).</string>
     <string name="d_guide_library_body">Je gelikete nummers en playlists blijven gesynchroniseerd met YouTube Music. Gebruik Blend in Bibliotheek om smaken te mixen met een vriend via een QR-code of geplakte code.</string>
     <string name="d_guide_looks_body">Pas kleuren, glas, achtergronden en lettertypen aan in Instellingen → Looks, of plak een Look-code van je telefoon.</string>
@@ -466,9 +464,18 @@
     <string name="d_whats_new_sync_2">Scan de QR-code hier met de camera van je telefoon: Prism brengt je playlists, Looks en Replay, en op hetzelfde wifi blijven ze gesynchroniseerd. Te vinden in %1$s.</string>
     <string name="d_sync_too_long">Dat duurde te lang. Controleer of je telefoon op hetzelfde wifi zit met Prism open.</string>
     <string name="d_sync_not_pairing">%1$s koppelt nu niet voor synchronisatie. Open daar %2$s en probeer het opnieuw.</string>
-    <string name="d_sync_sign_in_first">%1$s is niet ingelogd. Scan in plaats daarvan de QR-code: dan logt hij in en koppelt hij.</string>
     <string name="d_sync_scan_signed_out_2">Hier uitgelogd: scan de QR-code met de camera van je telefoon. Dat koppelt deze computer om te synchroniseren en logt hem in als je telefoon is ingelogd.</string>
     <string name="d_sync_waiting">Wachten op de telefoon. Synchroniseert hij niet snel, scan de QR-code dan opnieuw.</string>
     <string name="d_sync_mark_failed">Ingelogd op %1$s, maar de koppeling voor synchronisatie kon niet worden opgeslagen. Scan de QR-code opnieuw.</string>
     <string name="d_sync_firewall">Windows kan vragen of Prism je netwerk mag gebruiken. Kies Toestaan. Je wifi thuis moet in de Windows-instellingen op Privénetwerk staan.</string>
+    <string name="d_once_lastfm">Last.fm is hier verbonden als %1$s, vanaf %2$s</string>
+    <string name="d_once_settings">Instellingen gekopieerd van %1$s: %2$d</string>
+    <string name="d_once_spotify">%1$s gebruikt Spotify. Hier ook inloggen bij Spotify?</string>
+    <string name="d_override_offline_mode_info">Stopt alle internetverzoeken zodat Prism alleen muziek, songteksten en hoezen gebruikt die al op deze computer staan. Casten, synchroniseren en Samen luisteren op je thuisnetwerk blijven werken.</string>
+    <string name="d_live_view_info">Als er muziek speelt op een apparaat dat je hebt gekoppeld om te synchroniseren, toont de spelerbalk hier dat nummer. Je kunt het van hieruit bedienen, of klik op Hier afspelen om op deze computer verder te luisteren. Dit werkt als beide apparaten op dezelfde wifi zitten met Prism open, en het moet op allebei aanstaan. Zolang het uitstaat, wordt er niets verstuurd.</string>
+    <string name="d_pause_canvas_hidden">Canvas pauzeren als Prism verborgen is</string>
+    <string name="d_pause_canvas_hidden_info">Zolang Prism geminimaliseerd is of in het systeemvak zit, wordt er geen Canvas opgezocht of gedownload. Als je Prism weer opent, kan het een paar seconden duren voordat het verschijnt.</string>
+    <string name="d_party_paste">Feestlink plakken</string>
+    <string name="d_party_copied">Link gekopieerd. Plak hem in een bericht aan je vrienden.</string>
+    <string name="d_party_waits">Het begint vanzelf als Prism dan draait.</string>
 </resources>

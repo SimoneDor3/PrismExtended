@@ -83,8 +83,10 @@ data class PodcastsHome(val yourShows: List<PodcastItem>, val saved: List<Song>,
 class DesktopPodcasts(
     dataDir: File,
     val source: PodcastSource,
-    feedClient: OkHttpClient = RssGuard.feedClient(),
-    private val audioClient: OkHttpClient = RssGuard.audioClient(),
+    private val feedClient: OkHttpClient = desktop.net.WindowsProxy.lookingUpTheProxy(RssGuard.feedClient())
+        .newBuilder().addNetworkInterceptor(com.prism.music.data.OfflineMode.Interceptor()).build(),
+    private val audioClient: OkHttpClient = desktop.net.WindowsProxy.lookingUpTheProxy(RssGuard.audioClient())
+        .newBuilder().addNetworkInterceptor(com.prism.music.data.OfflineMode.Interceptor()).build(),
 ) {
     val rss = RssPodcasts(File(dataDir, RssPodcasts.DIR), feedClient)
     val progress = EpisodeProgress(FilePrefsContext(File(dataDir, "prefs")))
@@ -112,6 +114,9 @@ class DesktopPodcasts(
 
     /** Asks the feeds and, for an [account] (null when signed out), YouTube for new episodes, when it's time to. */
     fun refreshNewEpisodes(account: String?): Job = scope.launch { fresh.refresh(account) }
+
+    /** Stops any in-flight internet podcast feed or audio requests (used when Offline mode turns on). */
+    fun cancelInternetCalls() = desktop.net.StreamHttp.cancelInternetCalls(feedClient, audioClient)
 
     private val _speed = MutableStateFlow(1f)
     /** Episodes' speed: 1× unless picked with the speed button. */

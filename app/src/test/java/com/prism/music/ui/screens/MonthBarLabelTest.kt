@@ -42,4 +42,21 @@ class MonthBarLabelTest {
         // Never wider than the hours' own widest ("1,204h"): the bars are about four letters wide.
         listOf(1L, 999, 1_000, 99_999, 100_000, 999_999).forEach { assert(monthBarLabel(it * min, false).length <= 6) }
     }
+
+    @Test fun pastTwoYearsTheBarsAreYears() {
+        fun month(i: Int) = com.prism.music.data.db.MonthTotal("%d-%02d".format(2020 + i / 12, i % 12 + 1), hour)
+        val two = (0 until 24).map(::month)
+        assertEquals(two, monthBars(two))
+        // 41 months and more left a bar no width at all.
+        val years = monthBars((0 until 50).map(::month))
+        assertEquals(listOf("2020", "2021", "2022", "2023", "2024"), years.map { it.month })
+        assertEquals(listOf(12L, 12, 12, 12, 2).map { it * hour }, years.map { it.ms })
+    }
+
+    @Test fun theCalendarsTodayIsThePhonesOwn() {
+        val today = java.time.LocalDate.of(2026, 12, 22)
+        val utcMidnight = today.toEpochDay() * 86_400_000
+        assertEquals(true, replayDaySelectable(utcMidnight, today))
+        assertEquals(false, replayDaySelectable(utcMidnight + 86_400_000, today))
+    }
 }

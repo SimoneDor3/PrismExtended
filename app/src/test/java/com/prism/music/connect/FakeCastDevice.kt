@@ -3,6 +3,7 @@ package com.prism.music.connect
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.doubleOrNull
@@ -50,6 +51,10 @@ class FakeCastDevice(
 
     @Volatile var appRunning = false
     @Volatile var volume = 0.5
+    /** Muted on the TV itself; kept apart from the level, as real devices do. */
+    @Volatile var muted = false
+    /** Another app is open on the TV. */
+    @Volatile var otherApp = false
     @Volatile var state = "IDLE"
     @Volatile var idleReason: String? = null
     @Volatile var contentId: String? = null
@@ -60,6 +65,7 @@ class FakeCastDevice(
     @Volatile private var mediaSession = 0
     @Volatile private var closed = false
     private var out: OutputStream? = null
+    @Volatile private var client: Socket? = null
     private val sessionId = "fake-session-1"
     private val transportId = "fake-transport-1"
 
@@ -89,6 +95,9 @@ class FakeCastDevice(
         runCatching { send(CastNs.RECEIVER, "*", receiverStatus(0, otherApp = true)) }
     }
 
+    /** The connection drops (the Wi-Fi blinks); the device itself carries on. */
+    fun dropClient() { runCatching { client?.close() } }
+
     override fun close() {
         closed = true
         stopSound()
@@ -97,6 +106,7 @@ class FakeCastDevice(
 
     private fun serve(s: Socket) {
         s.use {
+            client = s
             out = s.getOutputStream()
             val input = DataInputStream(s.getInputStream().buffered())
             while (!closed) {
@@ -119,6 +129,7 @@ class FakeCastDevice(
                 "LAUNCH" -> { appRunning = true; send(CastNs.RECEIVER, m.source, receiverStatus(id)) }
                 "SET_VOLUME" -> {
                     json["volume"]?.jsonObject?.get("level")?.jsonPrimitive?.doubleOrNull?.let { volume = it }
+                    json["volume"]?.jsonObject?.get("muted")?.jsonPrimitive?.booleanOrNull?.let { muted = it }
                     send(CastNs.RECEIVER, m.source, receiverStatus(id))
                 }
                 "STOP" -> { appRunning = false; state = "IDLE"; mediaSession = 0; stopSound(); send(CastNs.RECEIVER, m.source, receiverStatus(id)) }
@@ -153,11 +164,11 @@ class FakeCastDevice(
         }
     }
 
-    private fun receiverStatus(id: Int, otherApp: Boolean = false) = buildJsonObject {
+    private fun receiverStatus(id: Int, otherApp: Boolean = this.otherApp) = buildJsonObject {
         put("type", "RECEIVER_STATUS")
         put("requestId", id)
         putJsonObject("status") {
-            putJsonObject("volume") { put("level", volume); put("muted", false) }
+            putJsonObject("volume") { put("level", volume); put("muted", muted) }
             putJsonArray("applications") {
                 if (appRunning) add(buildJsonObject {
                     put("appId", CastNs.DEFAULT_RECEIVER); put("sessionId", sessionId); put("transportId", transportId); put("displayName", "Default Media Receiver")

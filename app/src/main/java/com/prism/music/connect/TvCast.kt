@@ -157,6 +157,10 @@ internal class TvCast(
         return w.positionMs + if (TvSync.moves(w)) SystemClock.elapsedRealtime() - lastWhereAt else 0
     }
 
+    /** Whether the TV has said, since [since], that it plays [songId] on: its own word, not what's expected of it ([clock]). */
+    fun saidToPlay(songId: String?, since: Long): Boolean =
+        !closed && !local && lastWhereAt >= since && lastWhere?.let { it.songId == songId && TvSync.moves(it) } == true
+
     // ------------------------------------------------------------ The phone's player changing
 
     fun onMediaItemTransition(reason: Int) {

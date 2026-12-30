@@ -297,7 +297,6 @@ class MixPlanTest {
     }
 
     @Test fun sinceB5TheEffectMovesPlayAsMade() {
-        assertTrue("effects are wired in (B5)", TransitionSound.EFFECTS_PLAY)
         val listener = CrossfadeCurve.S_CURVE
         // Automatic is the listener's own curve, with no effects.
         for (p in listOf(0f, 0.25f, 0.5f, 0.75f, 1f)) assertEquals(listener.gains(p), TransitionSound.gains(TransitionStyle.AUTOMATIC, p, 0.5f, listener))
@@ -307,7 +306,6 @@ class MixPlanTest {
         // The three effect moves: their own volume law (as the players get it, within full scale together: #610) and their
         // own effects, Automix's (as judged by ear).
         for (s in listOf(TransitionStyle.BASS_SWAP, TransitionStyle.FILTER_OUT, TransitionStyle.ECHO_OUT)) {
-            assertTrue(s.name, TransitionSound.playsAsMade(s))
             for (p in listOf(0f, 0.25f, 0.5f, 0.75f, 1f)) assertEquals(s.name, MixMoves.fullScale(s.move!!, p, 0.5f, listener), TransitionSound.gains(s, p, 0.5f, listener))
             val place = TransitionSound.place(s, Transitions.fit(Transition(170_000, 0, 8_000, s), 200_000, 200_000), 500.0)
             val (a, b) = TransitionSound.scripts(s, place)

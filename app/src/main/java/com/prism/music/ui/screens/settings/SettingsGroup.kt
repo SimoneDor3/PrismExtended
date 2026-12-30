@@ -39,6 +39,11 @@ import com.prism.music.ui.theme.LocalAppSettings
 import com.prism.music.ui.theme.LocalUi
 import com.prism.music.ui.theme.PrismTokens
 import com.prism.music.ui.theme.hairline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 
 /** Whether a settings card is drawn as glass (true) or as a plain, solid surface (false: Performance mode, plain pages). */
 val SettingsCardGlass = SemanticsPropertyKey<Boolean>("settings_card_glass")
@@ -92,7 +97,16 @@ fun SettingsGroup(
         }
         Column(
             Modifier.fillMaxWidth().settingsCard(shape)
-                .then(if (glow.value > 0.02f) Modifier.border((2.5f * glow.value).dp, PrismTokens.spectrum, shape) else Modifier),
+                // The ring is read only while drawing: its fades don't recompose the group on every frame.
+                .drawWithContent {
+                    drawContent()
+                    val ring = glow.value
+                    if (ring > 0.02f) {
+                        val outline = shape.createOutline(size, layoutDirection, this)
+                        // Twice as wide and clipped to the card: a border of 2.5 dp inside its edge.
+                        clipPath(Path().apply { addOutline(outline) }) { drawOutline(outline, PrismTokens.spectrum, style = Stroke((5f * ring).dp.toPx())) }
+                    }
+                },
         ) {
             InfoText(open && info != null, info, Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
             HairlineColumn(content)

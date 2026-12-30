@@ -1,6 +1,7 @@
 package com.prism.music.connect
 
 import android.net.Uri
+import android.os.Handler
 import android.os.Looper
 import androidx.annotation.OptIn
 import androidx.media3.common.C
@@ -34,6 +35,7 @@ import org.robolectric.Shadows.shadowOf
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 /**
@@ -50,46 +52,75 @@ class CastNoRunAheadTest {
     private val opened = ConcurrentHashMap.newKeySet<String>()
     private var player: ExoPlayer? = null
     private lateinit var fake: FakeRenderer
+    private val signal = Object()
+
+    private fun wake() = synchronized(signal) { signal.notifyAll() }
 
     /** I41: what Cast told the service about the phone's own sound (who holds audio focus is decided there). */
     private val soundHere = mutableListOf<Boolean>()
 
     private val hooks = object : Cast.Hooks {
-        override fun beforeCasting() = Unit
-        override fun afterCasting() = Unit
-        override fun remoteChanged() = Unit
-        override fun phoneSoundChanged(here: Boolean) { soundHere += here }
+        override fun beforeCasting() = wake()
+        override fun afterCasting() = wake()
+        override fun remoteChanged() = wake()
+        override fun phoneSoundChanged(here: Boolean) { soundHere += here; wake() }
     }
 
     private fun audioOff(p: Player) = C.TRACK_TYPE_AUDIO in p.trackSelectionParameters.disabledTrackTypes
 
-    /**
-     * Lets the app run for one step with the test's clock moving too. Robolectric's clock stands still otherwise, and the
-     * player's next bit of work, set for 10 ms later, never comes: a song that finished loading at the wrong moment then
-     * left the player waiting for good (3 of 60 starts on a busy PC, 1.9.0 check, T1).
-     */
-    private fun step() {
-        shadowOf(Looper.getMainLooper()).idleFor(STEP_MS, TimeUnit.MILLISECONDS)
-        Thread.sleep(STEP_MS)
-    }
-
-    private fun waitFor(what: String, timeoutMs: Long = 15_000, ok: () -> Boolean) {
-        val until = System.currentTimeMillis() + timeoutMs
-        while (!ok()) {
-            assertTrue("timed out waiting for $what (opened=$opened)", System.currentTimeMillis() < until)
-            step()
+    /** Waits until ExoPlayer's internal playback thread has processed every message posted so far. */
+    private fun syncPlayback() {
+        val p = player ?: return
+        val looper = p.playbackLooper
+        if (looper == Looper.getMainLooper() || !looper.thread.isAlive) return
+        val latch = CountDownLatch(1)
+        if (Handler(looper).post { latch.countDown() }) {
+            latch.await(5, TimeUnit.SECONDS)
         }
     }
 
+    /**
+     * Advances Robolectric's clock by one step and synchronizes with ExoPlayer's playback thread instead of counting
+     * wall-clock time or sleeping blindly. When [waitForEvent] is true, briefly waits on [signal] so async IO or loader
+     * threads wake the test immediately as soon as state changes.
+     */
+    private fun step(waitForEvent: Boolean = false) {
+        shadowOf(Looper.getMainLooper()).idleFor(STEP_MS, TimeUnit.MILLISECONDS)
+        syncPlayback()
+        shadowOf(Looper.getMainLooper()).idle()
+        if (waitForEvent) {
+            synchronized(signal) { signal.wait(EVENT_WAIT_MS) }
+            shadowOf(Looper.getMainLooper()).idle()
+        }
+    }
+
+    private fun waitFor(what: String, maxSteps: Int = MAX_WAIT_STEPS, ok: () -> Boolean) {
+        var steps = 0
+        while (!ok()) {
+            assertTrue("timed out waiting for $what after $steps steps (opened=$opened)", steps < maxSteps)
+            step(waitForEvent = true)
+            steps++
+        }
+    }
+
+    /**
+     * Advances [ms] of virtual clock in deterministic steps, syncing ExoPlayer's playback thread on every step. Songs are
+     * opened on loader threads of their own, though: it then goes on until no song has been opened for [QUIET_MS] of real
+     * time, so one opened too many is still seen however fast the clock ran.
+     */
     private fun idleFor(ms: Long) {
-        val until = System.currentTimeMillis() + ms
-        while (System.currentTimeMillis() < until) {
-            step()
+        val steps = ((ms + STEP_MS - 1) / STEP_MS).toInt().coerceAtLeast(1)
+        repeat(steps) { step(waitForEvent = false) }
+        var seen = opened.size
+        var since = System.nanoTime()
+        while (System.nanoTime() - since < TimeUnit.MILLISECONDS.toNanos(QUIET_MS)) {
+            step(waitForEvent = true)
+            if (opened.size != seen) { seen = opened.size; since = System.nanoTime() }
         }
     }
 
     private fun buildPlayer(gate: PrepareGate?): ExoPlayer {
-        val dsf = DataSource.Factory { RecordingWavDataSource(SILENT_WAV_60S, opened) }
+        val dsf = DataSource.Factory { RecordingWavDataSource(SILENT_WAV_60S, opened, ::wake) }
         val renderers = RenderersFactory { _, _, _, _, _ -> arrayOf(SilentAudioRenderer()) }
         val loadControl = DefaultLoadControl.Builder()
             .setBufferDurationsMs(15_000, 30_000, 500, 1_000)
@@ -97,7 +128,13 @@ class CastNoRunAheadTest {
         return ExoPlayer.Builder(app, renderers)
             .setLoadControl(loadControl)
             .setMediaSourceFactory(PrismMediaSourceFactory(dsf, dsf, prepareGate = gate))
-            .build()
+            .build().apply {
+                addListener(object : Player.Listener {
+                    override fun onPlaybackStateChanged(playbackState: Int) = wake()
+                    override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = wake()
+                    override fun onIsPlayingChanged(isPlaying: Boolean) = wake()
+                })
+            }
     }
 
     private fun queue(count: Int = 20): List<MediaItem> =
@@ -230,9 +267,10 @@ class CastNoRunAheadTest {
         assertTrue(p.trackSelectionParameters.disabledTrackTypes.isEmpty())
     }
 
-    private class RecordingWavDataSource(
+    internal class RecordingWavDataSource(
         private val wav: ByteArray,
         private val opened: MutableSet<String>,
+        private val onOpen: () -> Unit,
     ) : BaseDataSource(/* isNetwork= */ false) {
         private var uri: Uri? = null
         private var pos = 0
@@ -240,7 +278,7 @@ class CastNoRunAheadTest {
 
         override fun open(dataSpec: DataSpec): Long {
             uri = dataSpec.uri
-            dataSpec.uri.lastPathSegment?.let { opened += it }
+            dataSpec.uri.lastPathSegment?.let { opened += it; onOpen() }
             transferInitializing(dataSpec)
             val start = dataSpec.position.toInt().coerceIn(0, wav.size)
             pos = start
@@ -275,7 +313,7 @@ class CastNoRunAheadTest {
     }
 
     /** Minimal audio renderer for Robolectric: accepts PCM audio and paces reads to the clock. */
-    private class SilentAudioRenderer : BaseRenderer(C.TRACK_TYPE_AUDIO) {
+    internal class SilentAudioRenderer : BaseRenderer(C.TRACK_TYPE_AUDIO) {
         private val buf = DecoderInputBuffer(DecoderInputBuffer.BUFFER_REPLACEMENT_MODE_NORMAL)
         private var ended = false
 
@@ -309,13 +347,18 @@ class CastNoRunAheadTest {
 
     companion object {
         private const val STEP_MS = 20L
+        private const val EVENT_WAIT_MS = 10L
+        private const val QUIET_MS = 400L
+        private const val MAX_WAIT_STEPS = 2_000
 
         /** Shared 60 s silent 8 kHz 16-bit mono WAV (~960 KB). */
-        private val SILENT_WAV_60S: ByteArray by lazy {
+        internal val SILENT_WAV_60S: ByteArray by lazy { silentWav(60) }
+
+        internal fun silentWav(seconds: Int): ByteArray {
             val sampleRate = 8_000
             val channels = 1
             val bitsPerSample = 16
-            val dataBytes = sampleRate * channels * (bitsPerSample / 8) * 60
+            val dataBytes = sampleRate * channels * (bitsPerSample / 8) * seconds
             val out = ByteArray(44 + dataBytes)
             val bb = ByteBuffer.wrap(out, 0, 44).order(ByteOrder.LITTLE_ENDIAN)
             bb.put("RIFF".toByteArray(Charsets.US_ASCII))
@@ -331,7 +374,7 @@ class CastNoRunAheadTest {
             bb.putShort(bitsPerSample.toShort())
             bb.put("data".toByteArray(Charsets.US_ASCII))
             bb.putInt(dataBytes)
-            out
+            return out
         }
     }
 }

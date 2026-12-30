@@ -81,18 +81,37 @@ object FfmpegInputs {
     private const val WEB = "https,http,tls,tcp,crypto"
     private val drivePath = Regex("""^[A-Za-z]:[\\/].*""")
 
-    /** True for a web link, false for a plain file path; throws for anything else. */
+    /** True when [url] is an http(s) link whose host is not on the home network. */
+    fun isInternetUrl(url: String): Boolean {
+        val lower = url.trimStart().lowercase()
+        if (!lower.startsWith("https://") && !lower.startsWith("http://")) return false
+        val host = runCatching { java.net.URI(url.trim()).host }.getOrNull().orEmpty()
+        return !com.prism.music.data.OfflineMode.isHomeHost(host)
+    }
+
+    /** True for a web link, false for a plain file path; throws for anything else or an internet URL while Offline mode is on. */
     fun check(url: String): Boolean {
         val lower = url.trimStart().lowercase()
-        if (lower.startsWith("https://") || lower.startsWith("http://")) return true
+        if (lower.startsWith("https://") || lower.startsWith("http://")) {
+            if (com.prism.music.data.OfflineMode.active && isInternetUrl(url)) {
+                throw com.prism.music.data.OfflineModeException()
+            }
+            return true
+        }
         val plainPath = drivePath.matches(url) || (!url.contains(':') && !url.startsWith("\\\\") && !url.startsWith("//"))
         if (!plainPath) throw java.io.IOException("not a link Prism opens: ${url.substringBefore(':')}:")
         return false
     }
 
-    /** Keeps FFmpeg to the web's protocols for a link ([remote]), or to plain files for a path. */
-    fun limit(opts: org.bytedeco.ffmpeg.avutil.AVDictionary, remote: Boolean) {
-        avutil.av_dict_set(opts, "protocol_whitelist", if (remote) WEB else "file", 0)
+    /**
+     * Keeps FFmpeg to the web's protocols for a link ([remote]), or to plain files for a path. A link ([url]) also goes
+     * through Windows' proxy, which FFmpeg doesn't read itself (HTTP proxies only: it has no SOCKS).
+     */
+    fun limit(opts: org.bytedeco.ffmpeg.avutil.AVDictionary, remote: Boolean, url: String? = null) {
+        val proxy = if (remote && url != null) desktop.net.WindowsProxy.httpProxyFor(url) else null
+        proxy?.let { avutil.av_dict_set(opts, "http_proxy", it, 0) }
+        val web = if (proxy == null) WEB else "$WEB,httpproxy"
+        avutil.av_dict_set(opts, "protocol_whitelist", if (remote) web else "file", 0)
     }
 }
 

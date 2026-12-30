@@ -91,6 +91,8 @@ class SyncEndToEndTest {
         port: Int = 0,
         peerPort: Int = SyncIds.PORT,
         val addresses: com.prism.music.sync.link.SyncAddressBook = com.prism.music.sync.link.SyncAddressBook.Memory(),
+        /** What it takes once from a phone (I378); null, as a Prism from before that (1.9.0). */
+        taker: ((Device) -> com.prism.music.sync.once.OnceTaker)? = null,
     ) {
         val dir: File = Files.createTempDirectory(DesktopPaths.dataDir.toPath(), "e2e-$name-").toFile()
         val library = PrismLibrary(File(dir, "library"))
@@ -119,7 +121,9 @@ class SyncEndToEndTest {
         val gate = SyncAccountGate({ account }, pairings)
         /** Every line the transport logged. */
         val logged = CopyOnWriteArrayList<String>()
-        val transport: SyncLinkTransport = SyncLinkTransport.plug(runner, node, gate, pairings, scope, findMs = 4_000) { logged += it }
+        val transport: SyncLinkTransport = SyncLinkTransport.plug(runner, node, gate, pairings, scope, findMs = 4_000,
+            once = taker?.let { com.prism.music.sync.once.OnceAnswerer(pairings, it(this)) }?.let { a -> { p, b -> a.answer(p, b) } } ?: { _, _ -> null },
+        ) { logged += it }
 
         /** Data frames this device answered (requests other devices' runners sent it, past the account check). */
         val served = AtomicInteger()
@@ -567,6 +571,104 @@ class SyncEndToEndTest {
         assertTrue("${asked.exceptionOrNull()}", (asked.exceptionOrNull() as? com.prism.music.sync.link.SyncException)?.reason == com.prism.music.sync.link.SyncException.Reason.REMOTE)
         assertEquals(0, phone.served.get())
         assertEquals(listOf("data"), phone.requests.toList())
+    }
+
+    // (q) What a phone hands over once (I378) ------------------------------------------------------------------------
+
+    private val madeUpKey = "made-up-session-key-e2e-0001"
+    private object FakeProtector : desktop.signin.Protector {
+        override fun protect(plain: ByteArray): ByteArray = plain.map { (it.toInt() xor 0x5a).toByte() }.toByteArray()
+        override fun unprotect(sealed: ByteArray): ByteArray = sealed.map { (it.toInt() xor 0x5a).toByte() }.toByteArray()
+    }
+
+    private fun lastFm(dir: File): desktop.services.DesktopLastFm {
+        val http = okhttp3.OkHttpClient.Builder().addInterceptor { throw java.io.IOException("offline (test)") }.build()
+        val ctx = desktop.services.SealedPrefsContext(File(dir, "accounts")) { FakeProtector }
+        return desktop.services.DesktopLastFm(com.prism.music.data.lastfm.LastFm(ctx, http, scope, "KEY", "SECRET"), http, scope, "KEY", "SECRET", { true })
+    }
+
+    private fun holds(dir: File, text: String): List<String> =
+        dir.walkTopDown().filter { it.isFile && text in it.readBytes().toString(Charsets.ISO_8859_1) }.map { it.name }.toList()
+
+    /** Over the real link: Last.fm's connection and the settings arrive; the key is sealed on disk, in no log, and in no sync. */
+    @Test
+    fun q_whatThePhoneHandsOverOnceArrivesAndTheKeyIsOnlySealed() = runBlocking {
+        val err = java.io.ByteArrayOutputStream()
+        val realErr = System.err
+        System.setErr(java.io.PrintStream(err, true))
+        try {
+            lateinit var here: OnceHere
+            val phone = Device("phone", phonePeer, pcPeer, phone = true)
+            val pc = Device("pc", pcPeer, phonePeer, phone = false, taker = { d -> OnceHere(lastFm(d.dir), null, d.settings).also { here = it } })
+            assertTrue(until(8_000) { pc.sees() })
+            phone.settings.editNow { it[androidx.datastore.preferences.core.floatPreferencesKey("offline_gb")] = 8f }
+            val sender = com.prism.music.sync.once.OnceSender(phone.pairings, { phone.transport })
+            val about = (sender.can(pcPeer, now = true) as com.prism.music.sync.once.OnceSender.Can.Yes).about
+            assertNull(about.lastFmUser)
+            assertFalse(about.spotifyApp)
+            val tag = about.lastFmApp!!
+            assertNull(here.note.value)
+            val sent = sender.send(
+                pcPeer, com.prism.music.sync.once.OnceLastFm("mina", madeUpKey, tag), null,
+                com.prism.music.sync.OnceSettings.of(phone.settings) + ("web_remote" to "b:true"),
+            )
+            assertEquals(com.prism.music.sync.once.OnceSender.Sent(lastFm = com.prism.music.sync.once.OnceResult.DONE, settings = 1), sent)
+            pc.settled()
+            assertEquals(8f, pc.setting("offline_gb"))
+            assertNull(pc.setting("web_remote"))
+            assertEquals(OnceHere.Note(phonePeer.name, lastFm = "mina", settings = 1), here.note.value)
+            // A new run of the computer's Prism reads it back, sealed.
+            assertEquals("mina", lastFm(pc.dir).client.user.value)
+            assertEquals(madeUpKey, lastFm(pc.dir).client.sessionKey())
+            // Sync goes on as before, over the same link, and never carries any of it.
+            phone.library.create("Made-up mix", listOf(song(A)))
+            assertEquals(1, phone.runner.syncAll())
+            assertEquals(1, pc.runner.syncAll())
+            pc.settled()
+            assertConverged(phone, pc)
+            for (d in listOf(phone, pc)) {
+                assertEquals(emptyList<String>(), holds(d.dir, madeUpKey))
+                assertTrue(d.logged.none { madeUpKey in it })
+            }
+            assertTrue(holds(pc.dir, madeUpKey.map { (it.code xor 0x5a).toChar() }.joinToString("")) == listOf("lastfm.bin"))
+            assertFalse(madeUpKey in err.toString())
+        } finally { System.setErr(realErr) }
+    }
+
+    /** A Prism 1.9.0 on the computer: it answers as it does any message it doesn't know, gets nothing, and syncs as before. */
+    @Test
+    fun q_aComputerOn190IsGivenNothingAndSyncsAsBefore() = runBlocking {
+        val (phone, pc) = pair()
+        val sender = com.prism.music.sync.once.OnceSender(phone.pairings, { phone.transport })
+        assertEquals(com.prism.music.sync.once.OnceSender.Can.Old, sender.can(pcPeer, now = true))
+        val sent = sender.send(pcPeer, com.prism.music.sync.once.OnceLastFm("mina", madeUpKey, "x"), null, mapOf("offline_gb" to "f:8.0"))
+        assertEquals(com.prism.music.sync.once.OnceSender.Can.Old, sent.problem)
+        assertNull(pc.setting("offline_gb"))
+        val mix = phone.library.create("Made-up mix", listOf(song(A)))
+        assertEquals(1, phone.runner.syncAll())
+        assertEquals(listOf(A), pc.library.list(mix)!!.songs.map { it.id })
+        assertEquals(emptyList<String>(), holds(pc.dir, madeUpKey))
+    }
+
+    /** The computer forgot the phone, or is signed in to another account: nothing is taken. */
+    @Test
+    fun q_aPhoneNoLongerPairedOrOfAnotherAccountHandsOverNothing() = runBlocking {
+        lateinit var here: OnceHere
+        val phone = Device("phone", phonePeer, pcPeer, phone = true)
+        val pc = Device("pc", pcPeer, phonePeer, phone = false, taker = { d -> OnceHere(lastFm(d.dir), null, d.settings).also { here = it } })
+        assertTrue(until(8_000) { pc.sees() })
+        val sender = com.prism.music.sync.once.OnceSender(phone.pairings, { phone.transport })
+        assertTrue(sender.can(pcPeer, now = true) is com.prism.music.sync.once.OnceSender.Can.Yes)
+        pc.pairings.forget(phonePeer.id)
+        val after = sender.send(pcPeer, com.prism.music.sync.once.OnceLastFm("mina", madeUpKey, here.about().lastFmApp!!), null, mapOf("offline_gb" to "f:8.0"))
+        assertEquals(com.prism.music.sync.once.OnceSender.Can.Unreached, after.problem)
+        pc.pairings.pair(phonePeer.id, key); pc.pairings.mark(phonePeer)
+        pc.account = SyncAccount.identity(true, "made-up-account-2")
+        val other = sender.send(pcPeer, com.prism.music.sync.once.OnceLastFm("mina", madeUpKey, here.about().lastFmApp!!), null, mapOf("offline_gb" to "f:8.0"))
+        assertEquals(com.prism.music.sync.once.OnceSender.Can.Unreached, other.problem)
+        assertNull(here.note.value)
+        assertNull(here.about().lastFmUser)
+        assertNull(pc.setting("offline_gb"))
     }
 
     companion object {

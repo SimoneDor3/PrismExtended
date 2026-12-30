@@ -57,6 +57,15 @@ class DesktopBackupTest {
         rel.startsWith("prism.db") || rel.startsWith("datastore/") || rel.startsWith("kept/") || rel.startsWith("work/")
     }
 
+    /** 1.9.1: the start archive (90 MB, right for this computer only) is Prism's, not the listener's. */
+    @Test fun theStartArchiveStaysOutOfABackup() {
+        val a = desktop("a-start")
+        File(a.dir, "${desktop.app.StartArchive.FOLDER}/${desktop.app.StartArchive.NAME}").apply { parentFile.mkdirs(); writeText("archive") }
+        java.util.zip.ZipFile(a.backup()).use { zip ->
+            assertTrue(zip.entries().asSequence().none { it.name.contains(".jsa") || it.name.split('/').contains(desktop.app.StartArchive.FOLDER) })
+        }
+    }
+
     @Test fun desktopToZipToDesktopIsIdentical() {
         val a = desktop("a")
         val zip = a.backup()
@@ -280,6 +289,100 @@ class DesktopBackupTest {
         assertEquals(dbBefore, BackupKit.contents(File(b.dir, "prism.db")))
         assertFalse(File(b.dir, PendingRestore.PREVIOUS).exists())
         assertFalse(File(b.dir, BackupRestore.PENDING).exists())
+    }
+
+    /** 1.9.1 audit: a file another program holds stopped the undo there, and then the old files were deleted. */
+    @Test fun aFileHeldWhileARestoreIsUndoneLosesNothing() {
+        // Only Windows refuses to delete a file that is open.
+        org.junit.Assume.assumeTrue(System.getProperty("os.name").startsWith("Windows"))
+        val a = desktop("a")
+        val zip = a.backup()
+        a.db.close()
+        val b = desktop("b", tag = "Mine")
+        b.db.close()
+        File(b.dir, "loudness.properties").delete() // the backup has one
+        val before = liveFiles(b.dir)
+        val dbBefore = BackupKit.contents(File(b.dir, "prism.db"))
+        val settingsBefore = settingsOf(b.dir)
+
+        for (held in listOf("prefs/exclusions.json", "prism.db")) {
+            BackupRestore.stage(zip, b.dir)
+            var hold: java.io.RandomAccessFile? = null
+            PendingRestore.onStep = {
+                if (it == "open") {
+                    hold = java.io.RandomAccessFile(File(b.dir, held), "r")
+                    throw java.io.IOException("made-up failure")
+                }
+            }
+            assertTrue(held, PendingRestore.apply(b.dir) is PendingRestore.Result.Failed)
+            PendingRestore.onStep = {}
+            assertTrue("$held: the old files wait", File(b.dir, PendingRestore.PREVIOUS).exists())
+            assertEquals("$held: the rest is back", before - held, liveFiles(b.dir).filterKeys { it != held && !it.startsWith(PendingRestore.PREVIOUS) })
+            // Made since: not the restore's to take away.
+            File(b.dir, "loudness.properties").writeText("made since")
+
+            hold!!.close()
+            assertTrue(held, PendingRestore.apply(b.dir) is PendingRestore.Result.Failed)
+            assertEquals("made since", File(b.dir, "loudness.properties").readText())
+            File(b.dir, "loudness.properties").delete()
+            assertEquals(held, before, liveFiles(b.dir))
+            assertEquals(held, dbBefore, BackupKit.contents(File(b.dir, "prism.db")))
+            assertEquals(held, settingsBefore, settingsOf(b.dir))
+            assertFalse(File(b.dir, PendingRestore.PREVIOUS).exists())
+        }
+    }
+
+    /** 1.9.1 audit: the undo itself cut short, then made again from the whole journal. */
+    @Test fun anUndoCutShortIsFinishedWithoutTakingBackWhatIsBack() {
+        val a = desktop("a")
+        val zip = a.backup()
+        a.db.close()
+        val b = desktop("b", tag = "Mine")
+        b.db.close()
+        val before = liveFiles(b.dir)
+        val dbBefore = BackupKit.contents(File(b.dir, "prism.db"))
+        BackupRestore.stage(zip, b.dir)
+        PendingRestore.cutOff = true
+        PendingRestore.onStep = { if (it == "open") throw IllegalStateException("power cut") }
+        try { PendingRestore.apply(b.dir); fail() } catch (_: IllegalStateException) {}
+        PendingRestore.cutOff = false
+        PendingRestore.onStep = {}
+        // The first undo got as far as these two before the computer stopped again.
+        for (rel in listOf("prefs/exclusions.json", "prism.db")) {
+            val kept = File(b.dir, "${PendingRestore.PREVIOUS}/files/$rel")
+            assertTrue(rel, kept.isFile)
+            java.nio.file.Files.move(kept.toPath(), File(b.dir, rel).toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        }
+        assertTrue(PendingRestore.apply(b.dir) is PendingRestore.Result.Failed)
+        assertEquals(before, liveFiles(b.dir))
+        assertEquals(dbBefore, BackupKit.contents(File(b.dir, "prism.db")))
+        assertFalse(File(b.dir, PendingRestore.PREVIOUS).exists())
+    }
+
+    @Test fun aWaitingRestoreWhoseSettingsDontReadChangesNothing() {
+        val a = desktop("a")
+        val zip = a.backup()
+        a.db.close()
+        val b = desktop("b", tag = "Mine")
+        b.db.close()
+        val before = liveFiles(b.dir)
+        BackupRestore.stage(zip, b.dir)
+        File(b.dir, "${BackupRestore.PENDING}/${PhoneBackup.SETTINGS_ENTRY}").writeText("{ cut sh")
+        assertTrue(PendingRestore.apply(b.dir) is PendingRestore.Result.Failed)
+        assertEquals(before, liveFiles(b.dir))
+        assertFalse(File(b.dir, BackupRestore.PENDING).exists())
+    }
+
+    /** 1.9.1 audit: a phone's backup has no music folders or download folder, so this computer's stay. */
+    @Test fun aPhoneBackupLeavesTheMusicAndDownloadFolders() {
+        val work = BackupKit.newDataDir("phone-work")
+        val zip = BackupKit.phoneBackup(File(work, "phone.zip"), work)
+        val b = BackupKit.newDataDir("b")
+        val mine = listOf("prefs/local_folders.json", "prefs/download_place.json")
+        File(b, "prefs").mkdirs()
+        mine.forEach { File(b, it).writeText("""{"folder":"D:\\Made-up"}""") }
+        assertTrue(BackupKit.restore(zip, b) is PendingRestore.Result.Done)
+        mine.forEach { assertEquals(it, """{"folder":"D:\\Made-up"}""", File(b, it).takeIf(File::isFile)?.readText()) }
     }
 
     @Test fun aRestoreCutOffAfterTheSettingsWereWrittenIsUndoneAtTheNextStart() {

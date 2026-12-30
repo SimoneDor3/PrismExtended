@@ -90,6 +90,12 @@ class PlayerOptionsTest {
     @Test fun theBandBehindTheNavigationButtonsCanGo() {
         openPlayer()
         if (android.os.Build.VERSION.SDK_INT < 35) {
+            // Gesture navigation never has the band, so there's nothing to turn off.
+            if (!threeButtonNavigation()) {
+                compose.waitForIdle()
+                assertEquals("gesture navigation: no band", android.graphics.Color.TRANSPARENT, navBarColor())
+                return
+            }
             compose.waitUntil(5_000) { navBarColor() != android.graphics.Color.TRANSPARENT }
             runBlocking { Fixture.container.settings.setPlayerNavBand(false) }
             compose.waitUntil(10_000) { navBarColor() == android.graphics.Color.TRANSPARENT }

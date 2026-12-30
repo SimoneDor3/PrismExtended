@@ -3,6 +3,7 @@ package desktop.player
 import com.prism.music.data.model.Song
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.random.Random
 
@@ -126,6 +127,33 @@ class QueueModelTest {
         q.moveTo(1)
         assertEquals(QueueModel.Removed.PLAYING_WAS_LAST, q.removeAt(1))
         assertEquals("c", q.currentId())
+    }
+
+    /** Published 5 times a second: the same lists until something changes, then right at once. */
+    @Test fun theListsAreKeptUntilTheQueueChanges() {
+        val q = QueueModel(Random(3)).apply { set(songs("a", "b", "c", "d"), 0); setShuffle(true) }
+        fun check(change: String, songsToo: Boolean = true, act: QueueModel.() -> Unit) {
+            val songs = q.songs(); val order = q.playOrder()
+            assertTrue(change, songs === q.songs() && order === q.playOrder())
+            q.act()
+            assertEquals(change, q.entries.map { it.song }, q.songs())
+            assertEquals(change, q.entries.indices.toList(), q.playOrder().sorted())
+            if (songsToo) assertTrue(change, songs !== q.songs())
+        }
+        check("add") { add(songs("e")) }
+        check("next") { insertNext(songs("f")) }
+        check("in order") { addInOrder(songs("g")) }
+        check("autoplay") { addAutoplay(songs("h")) }
+        check("smart") { insertSmart(1, songs("i").single()) }
+        check("no smart") { dropSmart() }
+        check("move") { move(0, 3) }
+        check("remove") { removeAt(2) }
+        check("a version in its place") { replaceSong(entries[1].uid, songs("z").single()) }
+        val before = q.playOrder()
+        check("as shown", songsToo = false) { moveShown(playOrder()[1], playOrder()[3]) }
+        assertTrue(before != q.playOrder())
+        check("in order", songsToo = false) { setShuffle(false) }
+        check("DJ") { reorder(index + 1, (0 until size - index - 1).reversed().toList()) }
     }
 
     @Test fun restoreKeepsTheSavedOrder() {

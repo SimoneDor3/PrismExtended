@@ -12,7 +12,6 @@ import com.prism.music.data.model.quickPicks
 import com.prism.music.data.model.speedDial
 import com.prism.music.data.prefs.AppSettings
 import com.prism.music.data.prefs.HomeSections
-import com.prism.music.data.prefs.HomeShortcut
 import com.prism.music.tr
 import desktop.data.Played
 import desktop.data.playCounts
@@ -199,9 +198,6 @@ fun prismQuickPicks(youtube: List<Song>, plays: List<Played>, liked: List<Song>,
     }
     return out
 }
-
-/** The shortcut tiles the desktop has a page for (Downloads, the equalizer and Listen together wait for those features). */
-val desktopShortcuts = setOf(HomeShortcut.LIKED, HomeShortcut.REPLAY, HomeShortcut.LIBRARY, HomeShortcut.MOODS, HomeShortcut.SEARCH)
 
 /** One tile per album, newest first (the phone's recently played tiles): [count] of them, 0 for none. */
 fun recentTiles(recent: List<Song>, count: Int): List<Song> =

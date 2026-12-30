@@ -42,7 +42,7 @@ private const val ARTIST_PHOTO_PX = 1440
  * phone. Throws what asking threw when there's nothing at all to show.
  */
 suspend fun AppContainer.openArtist(id: String): ArtistOpened {
-    if (!network.isOnline()) return artistOffline(id) ?: throw java.io.IOException(tr(R.string.you_re_offline_check_your_connection))
+    if (!network.isOnline()) return artistOffline(id) ?: throw java.io.IOException(network.offlineMessage())
     return try {
         ArtistOpened(ytm.artist(id))
     } catch (e: Exception) {

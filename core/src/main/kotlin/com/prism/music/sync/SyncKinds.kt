@@ -21,8 +21,6 @@ object SyncKinds {
     const val ALBUM = "album"
     /** A YouTube playlist saved (bookmarked) without an account: id as opened; value the bookmark. */
     const val SAVED_PLAYLIST = "saved_playlist"
-    /** A playlist hidden from Library: id the playlist's key; value "1". */
-    const val HIDDEN_PLAYLIST = "hidden_playlist"
     /** A song with a tag: id `<tag>/<songId>`; value when it was tagged. */
     const val TAG = "tag"
     /** The listener's own best part of a song: id the song's; value its start in ms. */

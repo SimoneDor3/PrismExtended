@@ -55,6 +55,7 @@ class BackgroundJobs(
 
     /** Runs the jobs that are due now, in order; returns the names of those that ran and finished. */
     suspend fun runDue(): List<String> {
+        if (com.prism.music.data.OfflineMode.active) return emptyList()
         val due = synchronized(this) {
             val t = now()
             jobs.filter { e ->

@@ -118,8 +118,11 @@ object LocalRadio {
         val seedSongs = seeds.map { sameSong(it) }.toSet()
         val seedGenres = weights.associate { (seed, _) -> seed.id to pool.genreOf(seed.id) }
         val seedBpm = HashMap<String, Double?>()
+        // Each library song's key is asked for twice below.
+        val keys = HashMap<String, String>()
+        fun key(s: Song) = keys.getOrPut(s.id) { sameSong(s) }
         val scored = pool.songs.asSequence()
-            .filter { it.id !in exclude && it.id !in seedIds && sameSong(it) !in seedSongs }
+            .filter { it.id !in exclude && it.id !in seedIds && key(it) !in seedSongs }
             .distinctBy { it.id }
             .map { x ->
                 var rel = 0.0
@@ -150,7 +153,7 @@ object LocalRadio {
                 Pick(x, score, related, if (close) Fit.CLOSE else if (apart) Fit.APART else Fit.UNKNOWN)
             }
             .sortedByDescending { it.score }
-            .distinctBy { sameSong(it.song) }
+            .distinctBy { key(it.song) }
             .toList()
         // Greedy, for variety: not the artist just picked (nor the last seed's, first), and a few songs each at most.
         val out = ArrayList<Pick>(count)

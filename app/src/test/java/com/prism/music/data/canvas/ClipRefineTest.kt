@@ -323,4 +323,29 @@ class ClipRefineTest {
         val thrown = repo(MemoryDao().apply { rows[song.id] = row() }) { _, _ -> error("decoder") }.artworkFor(song, 1080, false, { false })
         assertNotNull(thrown)
     }
+
+    @Test fun aCloseUpComesBackWhenThePartTriedInsteadFlashes() = runBlocking {
+        keep(60_000, 72_000); keep(120_000, 132_000)
+        val dao = MemoryDao().apply { rows[song.id] = row() }
+        val art = repo(dao) { _, loop ->
+            val first = loop.startMs < 100_000
+            ClipRefine.Refined(loop.startMs + 8_000, null, flashing = !first, emptyList(), 9, closeUp = first)
+        }.artworkFor(song, 1080, false, { true })
+        assertEquals("the close-up, not the cover", 60_000L, art!!.clip!!.startMs)
+        val kept = dao.rows.getValue(song.id)
+        assertEquals("v1", kept.videoId)
+        assertEquals("the flashing part is off the list", emptyList<Long>(), kept.otherParts())
+    }
+
+    @Test fun aChoiceMadeWhileTheLoopIsJudgedIsKept() = runBlocking {
+        keep(60_000, 72_000)
+        val dao = MemoryDao().apply { rows[song.id] = row() }
+        lateinit var r: ClipRepository
+        r = repo(dao) { _, loop ->
+            r.setChoice(song.id, CanvasSource.VIDEO)
+            ClipRefine.Refined(loop.startMs + 6_400, 0.8f, false, emptyList(), 4)
+        }
+        r.artworkFor(song, 1080, false, { false })
+        assertEquals(CanvasSource.VIDEO.stored, dao.rows.getValue(song.id).prefer)
+    }
 }

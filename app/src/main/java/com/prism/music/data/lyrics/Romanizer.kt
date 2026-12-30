@@ -14,10 +14,12 @@ import com.prism.music.data.lyrics.roman.JapaneseKanji
 import com.prism.music.data.lyrics.roman.Kana
 import com.prism.music.data.lyrics.roman.Script
 import com.prism.music.data.lyrics.roman.plainLatin
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -178,6 +180,8 @@ class Romanizer(
                         t = localMain?.first ?: line.text, w = localMain?.second,
                         b = localBack?.first ?: bg?.text, bw = localBack?.second,
                     )
+                    // Shown with the kanji the phone couldn't read, but not kept that way: Google may spell them later.
+                    if (japaneseSong && !network && (unread(localMain?.first) || unread(localBack?.first))) complete = false
                 } else {
                     online += i
                     if (japaneseSong && (Script.HAN in main || Script.HAN in back)) usedGoogleForJapanese = true
@@ -187,9 +191,11 @@ class Romanizer(
 
             if (online.isNotEmpty()) {
                 val texts = online.flatMap { i -> listOf(lines[i].text, lines[i].backgroundLine?.text.orEmpty()) }
-                val fromGoogle = if (network) runCatching { google(texts, japaneseSong) }.onFailure {
+                val answer = if (network) runCatching { google(texts, japaneseSong) }.onFailure {
+                    if (it is CancellationException) throw it
                     android.util.Log.w("PrismRoman", "Google's romanization failed: $it")
                 }.getOrNull() else null
+                val fromGoogle = answer?.lines
                 // Android's own transliterator for what Google didn't spell out, but never in a Japanese song: it reads kanji
                 // as Chinese and leaves kana as they are (#256, "jūn の zhōng" under a RADWIMPS song). Such a line stays as
                 // it is and is asked for again next time.
@@ -200,6 +206,8 @@ class Romanizer(
                     val main = romanized.getOrNull(2 * k)?.takeIf { it.isNotBlank() }
                     val back = romanized.getOrNull(2 * k + 1)?.takeIf { it.isNotBlank() }
                     if (main == null && wanted(lines[i].text).isNotEmpty()) { complete = false; continue }
+                    // The phone's own spelling, only because Google couldn't be asked: shown, and asked for again next time.
+                    if (answer?.reached != true && (2 * k..2 * k + 1).any { texts[it].isNotBlank() && fromGoogle?.getOrNull(it).isNullOrBlank() }) complete = false
                     out[i] = Stored(t = main ?: lines[i].text, b = back ?: lines[i].backgroundLine?.text)
                 }
             }
@@ -223,9 +231,12 @@ class Romanizer(
         val spelled = localSpelling(line, scripts, japaneseSong) ?: return null
         // A word the Japanese dictionary doesn't know keeps its kanji (#256: 臓 on its own): Google spells that line out
         // whole when it can be asked.
-        if (network && japaneseSong && (Script.HAN in Script.foreignIn(spelled.first) || Script.KANA in Script.foreignIn(spelled.first))) return null
+        if (network && japaneseSong && unread(spelled.first)) return null
         return spelled
     }
+
+    /** Whether a spelling still has Japanese letters in it. */
+    private fun unread(spelled: String?): Boolean = spelled != null && Script.foreignIn(spelled).let { Script.HAN in it || Script.KANA in it }
 
     private suspend fun localSpelling(line: LyricLine, scripts: Set<Script>, japaneseSong: Boolean): Pair<String, List<String>?>? {
         val japanese = if (japaneseSong && (Script.KANA in scripts || Script.HAN in scripts)) japaneseReader() else null
@@ -273,11 +284,17 @@ class Romanizer(
         return line.copy(text = s.t, words = words, background = bgWords)
     }
 
+    /** Google's spellings, line for line; [reached] false when some weren't answered for (offline, or Google resting). */
+    private class Answer(val lines: List<String>, val reached: Boolean)
+
+    /** Google answered, but not with a romanization of what was sent: asking for less at a time may help. */
+    private class NoAnswer(message: String) : IOException(message)
+
     /**
      * Google's romanization of [texts] (blank ones stay blank), in as few requests as it takes. In a [japaneseSong] the
      * kana and kanji lines go together as Japanese: left to itself, Google takes a line of only kanji for Chinese (#370).
      */
-    private suspend fun google(texts: List<String>, japaneseSong: Boolean): List<String> = withContext(Dispatchers.IO) {
+    private suspend fun google(texts: List<String>, japaneseSong: Boolean): Answer = withContext(Dispatchers.IO) {
         // Each text in runs: the words already in Latin letters stay as they're written, only the rest is asked for
         // (#613: Google spelled a Japanese song's English the Japanese way, "you fīru", "tiru the end").
         val runs = texts.map { if (it.isBlank()) emptyList() else runsOf(it) }
@@ -291,24 +308,45 @@ class Romanizer(
             Script.foreignIn(texts[a.text]).minOrNull().let { if (japaneseSong && it == Script.HAN) Script.KANA else it }
         }
         var single = 0
+        var reached = true
         for ((script, wanted) in groups) {
             val japanese = japaneseSong && script == Script.KANA
             val asked = wanted.map { a -> runs[a.text][a.run].text.trim().let { if (japanese) JapaneseKanji.fromChinese(it) else it } }
             val language = if (japanese) "ja" else "auto"
-            val batched = runCatching { requestAll(asked, language, japanese) }.getOrNull()
+            val batched = try {
+                requestAll(asked, language, japanese)
+            } catch (_: NoAnswer) {
+                null
+            } catch (e: Exception) {
+                // No connection, or Google resting: a request per line would only fail as often as there are lines.
+                ensureActive()
+                android.util.Log.w("PrismRoman", "Google's romanization failed: $e")
+                reached = false
+                continue
+            }
             if (batched != null) {
                 wanted.forEachIndexed { k, a -> spelled[at(a)] = batched[k] }
             } else {
                 // The lines came back run together either way: one at a time instead.
+                var failed = 0
                 for ((k, a) in wanted.withIndex()) {
                     if (single++ >= MAX_SINGLE) break
+                    ensureActive()
                     // One line refused (Google resting after many requests, or no romanization in its answer) no longer
                     // sinks the whole song (#256): that line is left for next time.
-                    runCatching { request(asked[k], language).replace('\n', ' ') }.getOrNull()?.let { spelled[at(a)] = it }
+                    try {
+                        spelled[at(a)] = request(asked[k], language).replace('\n', ' ')
+                        failed = 0
+                    } catch (_: NoAnswer) {
+                        failed = 0
+                    } catch (_: Exception) {
+                        reached = false
+                        if (++failed >= MAX_FAILED) break
+                    }
                 }
             }
         }
-        texts.mapIndexed text@{ i, t ->
+        Answer(texts.mapIndexed text@{ i, t ->
             if (t.isBlank()) return@text ""
             val parts = runs[i].mapIndexed { k, r ->
                 if (r.latin || r.text.isBlank()) r.text
@@ -322,7 +360,7 @@ class Romanizer(
                 joined.append(p)
             }
             clean(t, joined.toString())
-        }
+        }, reached)
     }
 
     /**
@@ -344,14 +382,18 @@ class Romanizer(
             .post(FormBody.Builder().add("q", text).build())
             .build()
         http.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) throw IOException(tr(R.string.translate_returned_http, resp.code))
+            if (!resp.isSuccessful) {
+                val message = tr(R.string.translate_returned_http, resp.code)
+                // Refused for what was sent (too much of it, mostly), not because Google is resting.
+                throw if (resp.code == 400 || resp.code == 413 || resp.code == 414) NoAnswer(message) else IOException(message)
+            }
             val root = Json.parseToJsonElement(resp.body.string()).jsonArray
             // The romanization of what was sent is the 4th field of an entry with no translation in it.
             val roman = (root.getOrNull(0) as? JsonArray).orEmpty().mapNotNull { seg ->
                 (seg as? JsonArray)?.takeIf { it.getOrNull(0) !is JsonPrimitive || (it[0] as JsonPrimitive).contentOrNull == null }
                     ?.getOrNull(3)?.let { (it as? JsonPrimitive)?.contentOrNull }
             }.joinToString("")
-            if (roman.isBlank()) throw IOException(tr(R.string.no_romanization_in_the_answer))
+            if (roman.isBlank()) throw NoAnswer(tr(R.string.no_romanization_in_the_answer))
             return roman
         }
     }
@@ -373,7 +415,7 @@ class Romanizer(
         }.getOrDefault("").trim().squeeze()
     }
 
-    private fun String.squeeze() = replace(Regex("\\s{2,}"), " ")
+    private fun String.squeeze() = replace(SPACES, " ")
 
     companion object {
         /** Bumped when an engine changes, so songs romanized the old way are romanized again. */
@@ -408,6 +450,9 @@ class Romanizer(
         private const val READ_AS_PREFIX = "ja-read:"
         /** Line-by-line requests are only made for this many lines (a long song's worth). */
         private const val MAX_SINGLE = 80
+        /** Line-by-line requests that fail in a row before Google is left alone. */
+        private const val MAX_FAILED = 3
+        private val SPACES = Regex("\\s{2,}")
 
         /**
          * Spreads a romanized line ([text], from Google) over [words]' timing: each romanized word is sung at the same

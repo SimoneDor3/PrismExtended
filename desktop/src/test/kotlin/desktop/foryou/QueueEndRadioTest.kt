@@ -66,6 +66,19 @@ class QueueEndRadioTest {
         assertEquals(1, asked.get())
     }
 
+    /** In someone's session, or at a party by link, what plays after the last song isn't Autoplay's to say. */
+    @Test
+    fun nothingIsAddedWhilePlayingAlongWithOthers() {
+        player.playQueue(queue, 4)
+        val w = watcher()
+        player.setParty(true, following = true)
+        feed(w, { at(4) })
+        assertEquals(0, asked.get())
+        player.setParty(false)
+        feed(w, { at(4) })
+        assertEquals("their own queue goes on as ever", queue + more, player.state.value.queue)
+    }
+
     @Test
     fun aLookInProgressIsNotStartedAgain() {
         player.playQueue(queue, 4)
@@ -115,6 +128,23 @@ class QueueEndRadioTest {
         feed(w, { at(3) }, { at(4) }, { at(4, positionMs = 9_000) })
         assertEquals(1, asked.get())
         assertEquals(queue, player.state.value.queue)
+    }
+
+    /** The internet away as the queue neared its end: asked again a while later, not never. */
+    @Test
+    fun aLookWithoutAnAnswerIsMadeAgainAWhileLater() {
+        answer = null
+        player.playQueue(queue, 4)
+        var clock = 1_000L
+        val w = QueueEndRadio(player, { _, _, _, _ -> asked.incrementAndGet(); answer }, clock = { clock })
+        feed(w, { at(4) })
+        feed(w, { at(4, positionMs = 1_000) })
+        assertEquals("not at every state", 1, asked.get())
+        clock += QueueEndRadio.RETRY_MS
+        answer = RadioTopUp.Answer(more, "next-page", "q5")
+        feed(w, { at(4, positionMs = 31_000) })
+        assertEquals(2, asked.get())
+        assertEquals(queue + more, player.state.value.queue)
     }
 
     @Test

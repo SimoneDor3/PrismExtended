@@ -34,6 +34,7 @@ fun main(args: Array<String>) {
     val seekTo = opts["seek-to"]?.toLong() ?: 120
     val volume = opts["volume"]?.toFloat() ?: 0f
 
+    desktop.net.WindowsProxy.install()
     val net = StreamHttp()
     // Prism's defaults, in a folder of its own (never the app's settings, which a running Prism holds open).
     val settings = desktop.data.DesktopSettings.open(java.nio.file.Files.createTempDirectory("prism-cli").toFile())

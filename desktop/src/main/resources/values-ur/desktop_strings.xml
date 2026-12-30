@@ -127,6 +127,8 @@
     <string name="d_prism_mini_player">Prism منی پلیئر</string>
     <string name="d_close_mini_player">منی پلیئر بند کریں</string>
     <string name="d_close_player">پلیئر بند کریں</string>
+    <string name="d_hide_side_panel">سائیڈ پینل چھپائیں</string>
+    <string name="d_show_side_panel">سائیڈ پینل دکھائیں</string>
 
     <!-- Update banner (UpdateStrings) -->
     <string name="d_update_is_out">Prism %1$s آ گیا ہے</string>
@@ -244,7 +246,6 @@
     <string name="d_related">متعلقہ</string>
     <string name="d_loading">لوڈ ہو رہا ہے…</string>
     <string name="d_loading_named">%1$s لوڈ ہو رہا ہے…</string>
-    <string name="d_replay_subtitle">آپ کے تمام آلات پر سننے کے اعداد و شمار</string>
     <string name="d_home_shortcuts_hint">Space چلائیں/روکیں · Ctrl → اگلا · Ctrl L بول</string>
     <string name="d_home_loading">ہوم لوڈ ہو رہا ہے…</string>
     <string name="d_home_error">ہوم لوڈ نہیں ہو سکا</string>
@@ -323,7 +324,6 @@
     <string name="d_imp_bring_from_info">Spotify: spotify.com پر Account → Privacy → اپنا ڈیٹا ڈاؤن لوڈ کریں۔ اکاؤنٹ ڈیٹا چند دن میں آتا ہے (ایک سال کے پلیز)؛ Extended streaming history زیادہ سے زیادہ 30 دن میں آتی ہے (شامل ہونے کے بعد سے ہر پلے)۔ آئی ہوئی zip یا اس کے اندر کی فائلیں چنیں۔\n\nYouTube Music: takeout.google.com پر YouTube اور YouTube Music چنیں، صرف ہسٹری، JSON میں۔ zip یا watch-history.json چنیں۔\n\nکچھ بھی کہیں نہیں بھیجا جاتا۔ ہر گانا ڈھونڈنے کے لیے Prism اسے ویسے ہی تلاش کرتا ہے جیسے اس کی تلاش کرتی ہے۔</string>
     <string name="d_imp_spotify_detail">اس کا ڈیٹا ڈاؤن لوڈ: آپ کے پلیز</string>
     <string name="d_imp_brought">%2$s گانوں کے %1$s پلیز لائے گئے۔ Prism اب انہیں ملا رہا ہے۔</string>
-    <string name="d_imp_library_on_phone">اس کے پسندیدہ گانے، پلے لسٹس، البمز اور فنکار ابھی کمپیوٹر پر نہیں لائے جاتے۔ ان کے لیے یہ ڈاؤن لوڈ اپنے فون پر لائیں۔</string>
     <string name="d_imp_remove_text">اس کے پلیز Replay، Rewind اور آپ کے مکسز سے ہٹ جاتے ہیں۔</string>
     <string name="d_imp_matching_now">ابھی ملایا جا رہا ہے: %2$s میں سے %1$s</string>
     <!-- desktop/lyric-tools -->
@@ -376,9 +376,7 @@
     <string name="d_smart_days">دن</string>
     <string name="d_tag_delete_confirm">ہر گانے سے \"%1$s\" ٹیگ ہٹائیں؟</string>
     <!-- desktop/finish-m9 -->
-    <string name="d_open_files_not_ready">مقامی موسیقی کی فائلیں ابھی نہیں کھل سکتیں۔</string>
     <string name="d_link_opening">لنک کھل رہا ہے…</string>
-    <string name="d_link_invalid">وہ لنک نہیں کھل سکا۔</string>
     <string name="d_blend_subtitle">دو پسندوں کی ایک پلے لسٹ۔ کسی دوست سے اپنے فون پر آپ کا QR کوڈ اسکین کروائیں، یا ان کا کوڈ یہاں پیسٹ کریں۔</string>
     <string name="d_blend_copy_code">میرا کوڈ کاپی کریں</string>
     <string name="d_blend_paste_hint">PRISMBLEND1: کوڈ پیسٹ کریں</string>
@@ -386,7 +384,7 @@
     <string name="d_tour_step_player">مکمل بول اور اپنی قطار کھولنے کے لیے پلیئر بار پر کلک کریں۔</string>
     <string name="d_tour_step_library">پسندیدہ گانوں، پلے لسٹس، پوڈکاسٹس اور Blend کے لیے لائبریری کھولیں۔</string>
     <string name="d_tour_step_settings">لُک چننے، آواز ٹھیک کرنے یا گائیڈ پڑھنے کے لیے ترتیبات کھولیں۔</string>
-    <string name="d_guide_playing_body">چلانے یا روکنے کے لیے Space، گانا چھوڑنے کے لیے Ctrl+بائیں/دائیں، آواز کے لیے Ctrl+اوپر/نیچے، اور منی پلیئر کے لیے Ctrl+M دبائیں۔</string>
+    <string name="d_guide_playing_body">چلانے یا روکنے کے لیے Space، گانا چھوڑنے کے لیے Ctrl+بائیں/دائیں، آواز کے لیے Ctrl+اوپر/نیچے، اور منی پلیئر کے لیے Ctrl+M دبائیں۔ Shift+بائیں/دائیں 10 سیکنڈ پیچھے/آگے لے جاتا ہے، اور M آواز بند کرتا ہے۔</string>
     <string name="d_guide_lyrics_body">پوری ونڈو میں بول اور قطار کے لیے Ctrl+L دبائیں، یا پرسکون اسکرین کے لیے Ctrl+Shift+A دبائیں (Esc اسے بند کرتا ہے)۔</string>
     <string name="d_guide_library_body">آپ کے پسندیدہ گانے اور پلے لسٹس YouTube Music کے ساتھ ہم آہنگ رہتے ہیں۔ QR کوڈ یا پیسٹ کیے گئے کوڈ سے دوست کے ساتھ پسندیں ملانے کے لیے لائبریری میں Blend استعمال کریں۔</string>
     <string name="d_guide_looks_body">ترتیبات ← لُکس میں رنگ، شیشہ، پس منظر اور فونٹس اپنی مرضی کے مطابق بنائیں، یا اپنے فون سے لُک کوڈ پیسٹ کریں۔</string>
@@ -466,9 +464,18 @@
     <string name="d_whats_new_sync_2">یہاں QR کوڈ فون کے کیمرے سے اسکین کریں: Prism آپ کی پلے لسٹس، Looks اور Replay لے آتا ہے، اور ایک ہی وائی فائی پر وہ سنک رہتے ہیں۔ یہ %1$s میں ہے۔</string>
     <string name="d_sync_too_long">بہت دیر لگ گئی۔ دیکھیں کہ فون اسی وائی فائی پر ہو اور Prism کھلا ہو۔</string>
     <string name="d_sync_not_pairing">%1$s ابھی سنک کے لیے نہیں جوڑ رہا۔ اس پر %2$s کھولیں، پھر دوبارہ کوشش کریں۔</string>
-    <string name="d_sync_sign_in_first">%1$s سائن ان نہیں ہے۔ اس کے بجائے اس کا QR کوڈ اسکین کریں: اس سے یہ سائن ان ہو کر جڑ جاتا ہے۔</string>
     <string name="d_sync_scan_signed_out_2">یہاں سائن آؤٹ ہے: فون کے کیمرے سے QR کوڈ اسکین کریں۔ اس سے یہ کمپیوٹر سنک کے لیے جڑ جاتا ہے، اور اگر آپ کا فون سائن ان ہو تو یہ بھی سائن ان ہو جاتا ہے۔</string>
     <string name="d_sync_waiting">فون کا انتظار ہے۔ اگر جلد سنک نہ ہو تو QR کوڈ دوبارہ اسکین کریں۔</string>
     <string name="d_sync_mark_failed">%1$s پر سائن ان ہو گیا، لیکن سنک کا جوڑ محفوظ نہیں ہو سکا۔ اس کا QR کوڈ دوبارہ اسکین کریں۔</string>
     <string name="d_sync_firewall">Windows پوچھ سکتا ہے کہ کیا Prism آپ کا نیٹ ورک استعمال کر سکتا ہے۔ «اجازت دیں» منتخب کریں۔ آپ کا گھر کا Wi-Fi Windows کی ترتیبات میں «نجی» پر سیٹ ہونا چاہیے۔</string>
+    <string name="d_once_lastfm">Last.fm یہاں %1$s کے طور پر جڑا ہے، %2$s سے</string>
+    <string name="d_once_settings">%1$s سے کاپی کی گئی ترتیبات: %2$d</string>
+    <string name="d_once_spotify">%1$s پر Spotify استعمال ہوتا ہے۔ یہاں بھی Spotify میں سائن اِن کریں؟</string>
+    <string name="d_override_offline_mode_info">تمام انٹرنیٹ درخواستیں روک دیتا ہے تاکہ Prism صرف اس کمپیوٹر میں موجود موسیقی، بول اور کور استعمال کرے۔ ہوم نیٹ ورک پر کاسٹنگ، سنک اور ساتھ سننا بدستور کام کرتے رہیں گے۔</string>
+    <string name="d_live_view_info">سنک کے لیے جوڑے گئے آلے پر موسیقی چلتے وقت، یہاں کا پلیئر بار وہی گانا دکھاتا ہے۔ آپ اسے یہیں سے کنٹرول کر سکتے ہیں، یا اس کمپیوٹر پر سننا جاری رکھنے کے لیے «یہاں چلائیں» پر کلک کریں۔ یہ تب کام کرتا ہے جب دونوں آلے ایک ہی Wi-Fi پر ہوں اور Prism کھلا ہو، اور یہ دونوں میں آن ہونا چاہیے۔ آف ہونے پر کچھ نہیں بھیجا جاتا۔</string>
+    <string name="d_pause_canvas_hidden">چھپے ہونے پر Canvas روکیں</string>
+    <string name="d_pause_canvas_hidden_info">جب Prism منیمائز ہو یا ٹرے میں ہو تو کوئی Canvas تلاش یا ڈاؤن لوڈ نہیں کیا جاتا۔ Prism دوبارہ کھولنے پر اسے ظاہر ہونے میں چند سیکنڈ لگ سکتے ہیں۔</string>
+    <string name="d_party_paste">پارٹی لنک پیسٹ کریں</string>
+    <string name="d_party_copied">لنک کاپی ہو گیا۔ اسے دوستوں کے پیغام میں پیسٹ کریں۔</string>
+    <string name="d_party_waits">اگر اس وقت Prism چل رہا ہو تو یہ خود شروع ہو جاتی ہے۔</string>
 </resources>

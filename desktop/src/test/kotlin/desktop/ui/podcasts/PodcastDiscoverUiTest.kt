@@ -289,6 +289,19 @@ class PodcastDiscoverUiTest {
         rule.waitUntil(5_000) { shown("podcast_search_directory_apple:11") }
     }
 
+    @Test fun theDirectorysShowsAreThereThoughYouTubeCannotBeReached() {
+        val down = object : PodcastSource by PodcastSource.None {
+            override suspend fun searchShows(query: String) = throw java.io.IOException("offline")
+            override suspend fun searchEpisodes(query: String) = throw java.io.IOException("offline")
+        }
+        page(DesktopPodcasts(tmp.root, down, feedClient = client()))
+        rule.onNodeWithTag("podcasts_search").performTextInput("harbor")
+        rule.waitUntil(5_000) { shown("podcast_search_directory_apple:11") }
+        Thread.sleep(300)
+        rule.waitForIdle()
+        assertTrue(shown("podcast_search_directory_apple:11") && !shown("podcasts_search_error"))
+    }
+
     @Test fun thePageListsFiveNewEpisodesAndTheRestOnAsking() {
         val podcasts = DesktopPodcasts(tmp.root, PodcastSource.None, feedClient = client())
         val show = runBlocking { podcasts.rss.add("https://example.invalid/dispatch.xml") }

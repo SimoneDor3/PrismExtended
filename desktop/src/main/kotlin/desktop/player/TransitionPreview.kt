@@ -31,6 +31,8 @@ class TransitionPreview(
 
     @Volatile private var engine: AudioEngine? = null
     @Volatile private var run = 0L
+    /** [run] and [phase] change together, so a Listen stopped as it starts never leaves "playing" behind. */
+    private val lock = Any()
 
     /**
      * Plays [t] from [from] into [to] (songs [fromMs] and [toMs] long; [beatMs] the first song's beat, 0 for none clear;
@@ -38,8 +40,7 @@ class TransitionPreview(
      */
     fun play(from: Song, to: Song, t: Transition, fromMs: Long, toMs: Long?, beatMs: Double, curve: CrossfadeCurve, onFailed: () -> Unit = {}) {
         stop()
-        val my = ++run
-        _phase.value = Phase.LOADING
+        val my = synchronized(lock) { _phase.value = Phase.LOADING; ++run }
         Thread({
             val plan = MixPlanner.saved(t, fromMs, toMs, beatMs)
             val startAt = (plan.startMs - LEAD_MS).coerceAtLeast(0)
@@ -61,7 +62,7 @@ class TransitionPreview(
                 e.armBlend(BlendPlan(1, 2, plan.startMs * 1000.0, (plan.lengthMs * e.rate / 1000).coerceAtLeast(1),
                     BlendLaws.style(plan.style ?: t.style, plan.pivot, curve)))
                 e.play()
-                _phase.value = Phase.PLAYING
+                synchronized(lock) { if (my == run) _phase.value = Phase.PLAYING }
                 // Until the second song reaches its end point (or everything has played), then it stops by itself.
                 while (my == run) {
                     val p = e.position()
@@ -75,16 +76,15 @@ class TransitionPreview(
             } finally {
                 e.close()
                 if (engine === e) engine = null
-                if (my == run) _phase.value = Phase.IDLE
+                synchronized(lock) { if (my == run) _phase.value = Phase.IDLE }
             }
         }, "prism-transition-preview").apply { isDaemon = true; start() }
     }
 
     /** Stops a Listen under way (nothing to do otherwise). */
     fun stop() {
-        run++
+        synchronized(lock) { run++; _phase.value = Phase.IDLE }
         engine?.let { runCatching { it.pause() } }
-        _phase.value = Phase.IDLE
     }
 
     override fun close() = stop()

@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.testTag
 import com.prism.music.data.prefs.PlayerBackground
+import com.prism.music.ui.components.LocalHiddenByPlayer
 import com.prism.music.ui.player.ArtworkMeshBackdrop
 import com.prism.music.ui.player.CoverGradientBackdrop
 import com.prism.music.ui.player.FullArtworkBlurBackdrop
@@ -51,6 +52,8 @@ fun PlayerBackground(art: String?, modifier: Modifier = Modifier) {
             PlayerBackground.MESH, PlayerBackground.WHITE -> ArtworkMeshBackdrop(
                 mesh, speed = if (pick == PlayerBackground.MESH) settings.meshSpeed else 0f,
                 intensity = settings.meshIntensity, blur = settings.player.blur,
+                // Minimized, its drift waits where it is (paused songs drift too, so this isn't about playing).
+                held = LocalHiddenByPlayer.current(),
             )
             // "Show background" lifts the darkening: about as before at its default, down to a light veil at full.
             PlayerBackground.BLUR -> {

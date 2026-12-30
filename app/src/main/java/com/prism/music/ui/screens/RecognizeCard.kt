@@ -58,15 +58,18 @@ class RecognizeActivity : ComponentActivity() {
     override fun attachBaseContext(base: android.content.Context) = super.attachBaseContext(com.prism.music.AppLanguage.wrap(base))
     private val c by lazy { container }
     private val denied = mutableStateOf(false)
+    private val refusal = PermissionAsk(Manifest.permission.RECORD_AUDIO)
     private val ask = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         denied.value = !ok
         if (ok) c.recognizer.start(pausePrism = true)
+        refusal.answered(ok)
     }
 
     private fun granted() = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
-    fun listen() {
-        if (granted()) { denied.value = false; c.recognizer.start(pausePrism = true) } else ask.launch(Manifest.permission.RECORD_AUDIO)
+    fun listen(tapped: Boolean = false) {
+        if (granted()) { denied.value = false; c.recognizer.start(pausePrism = true) }
+        else { refusal.asking(this.takeIf { tapped }); ask.launch(Manifest.permission.RECORD_AUDIO) }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -81,7 +84,7 @@ class RecognizeActivity : ComponentActivity() {
                 PrismTheme(settings, null) {
                     RecognizeCard(
                         denied = denied.value,
-                        onListen = ::listen,
+                        onListen = { listen(tapped = true) },
                         onOpen = { uri ->
                             startActivity(Intent(this, PrismActivity::class.java).setAction(Intent.ACTION_VIEW).setData(Uri.parse(uri)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                         },

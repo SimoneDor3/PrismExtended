@@ -10,6 +10,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.RoomDatabase
+import androidx.room.Transaction
 import androidx.room.Update
 import androidx.room.Upsert
 import androidx.room.migration.Migration
@@ -275,6 +276,22 @@ interface SongDao {
     @Upsert
     suspend fun upsertAll(songs: List<SongEntity>)
 
+    /**
+     * [song]'s details go in its row, which keeps what's the listener's (liked, last played) as [change] leaves it. Read
+     * and written as one: between a separate [get] and [upsert] another part of Prism can change the row, and the whole
+     * row written back undid that (an unlike right after a like was lost to the download the like had started).
+     */
+    @Transaction
+    suspend fun put(song: Song, change: (SongEntity) -> SongEntity = { it }) = upsert(change(song.toEntity(get(song.id))))
+
+    /** [put] for many, all in one transaction; [change] also gets each song's place in [songs]. */
+    @Transaction
+    suspend fun putAll(songs: List<Song>, change: (Int, SongEntity) -> SongEntity = { _, row -> row }) {
+        // Chunked: SQLite caps bound parameters at 999 on older Android versions.
+        val have = songs.map { it.id }.chunked(500).flatMap { getAll(it) }.associateBy { it.id }
+        upsertAll(songs.mapIndexed { i, s -> change(i, s.toEntity(have[s.id])) })
+    }
+
     @Query("SELECT * FROM songs WHERE liked = 1 ORDER BY likedAt DESC")
     fun likedFlow(): Flow<List<SongEntity>>
 
@@ -371,6 +388,12 @@ data class HistoryRow(
     val eventId: Long,
 )
 
+/** One distinct song in Library → History with its latest play time (I437, #678: full-history shuffle). */
+data class HistorySongRow(
+    val lastAt: Long,
+    @androidx.room.Embedded val song: SongEntity,
+)
+
 @Dao
 interface PlayEventDao {
     @Insert
@@ -423,9 +446,31 @@ interface PlayEventDao {
     )
     fun historyOfFlow(songIds: List<String>, limit: Int, minMs: Long): Flow<List<HistoryRow>>
 
+    /** Every distinct song played on this device, newest play first, with no row limit (I437, #678). */
+    @Query(
+        """SELECT s.* FROM songs s
+           JOIN (SELECT songId, MAX(timestamp) AS lastAt FROM play_events WHERE playedMs >= :minMs GROUP BY songId) p
+           ON s.id = p.songId
+           ORDER BY p.lastAt DESC"""
+    )
+    suspend fun allHistorySongs(minMs: Long = 0): List<SongEntity>
+
+    /** Distinct songs in [songIds] with their latest play time, newest first (at most 500 ids a call, I437, #678). */
+    @Query(
+        """SELECT p.lastAt AS lastAt, s.* FROM songs s
+           JOIN (SELECT songId, MAX(timestamp) AS lastAt FROM play_events WHERE playedMs >= :minMs AND songId IN (:songIds) GROUP BY songId) p
+           ON s.id = p.songId
+           ORDER BY p.lastAt DESC"""
+    )
+    suspend fun historySongsOf(songIds: List<String>, minMs: Long = 0): List<HistorySongRow>
+
     /** Plays by their own ids, as stored (History's "Remove from history" keeps them for Undo, #469). */
     @Query("SELECT * FROM play_events WHERE id IN (:ids)")
     suspend fun byIds(ids: List<Long>): List<PlayEventEntity>
+
+    /** Every play id of [songId] (History's "Remove all plays of this song", I435, #882). */
+    @Query("SELECT id FROM play_events WHERE songId = :songId")
+    suspend fun idsOfSong(songId: String): List<Long>
 
     /** Takes one play out of the history (not the song's other plays). */
     @Query("DELETE FROM play_events WHERE id = :id")

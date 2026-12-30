@@ -81,6 +81,8 @@ class ForYou(
     private val genres: GenreSource = GenreSource.None,
     private val now: () -> Long = System::currentTimeMillis,
     private val zone: () -> ZoneId = ZoneId::systemDefault,
+    /** YouTube can be asked now, or the listener chose Offline mode (their mixes are then made without it). */
+    private val online: () -> Boolean = { true },
 ) {
     private val prefs = context.getSharedPreferences("for_you", Context.MODE_PRIVATE)
     private val json = Json { ignoreUnknownKeys = true }
@@ -145,12 +147,16 @@ class ForYou(
                 runCatching { retitleTimeMix() }.onFailure { Log.w(TAG, "time mix title failed", it) }
             }
             if (dailyDue || timeDue) {
+                val online = online()
+                // Mixes made with nothing reachable would take the good ones' place.
+                if (!force && !online && withContext(Dispatchers.IO) { database.read { it.mixes().all() } }.any { !Discover.isDiscover(it.id) }) return@withLock
                 val data = withContext(Dispatchers.IO) { load() }
                 if (data != null) {
+                    // Made offline: not counted as done, so they're made again once online.
                     if (dailyDue) runCatching { makeDaily(data) }.onFailure { Log.w(TAG, "daily mixes failed", it) }
-                        .onSuccess { prefs.edit().putString(DAILY_DAY, today).apply() }
+                        .onSuccess { prefs.edit().putString(DAILY_DAY, today.takeIf { online }).apply() }
                     if (timeDue) runCatching { makeTimeMix(data, bucket) }.onFailure { Log.w(TAG, "time mix failed", it) }
-                        .onSuccess { prefs.edit().putString(TIME_KEY, "$today|${bucket.name}").apply() }
+                        .onSuccess { prefs.edit().putString(TIME_KEY, "$today|${bucket.name}".takeIf { online }).apply() }
                 }
             }
         }

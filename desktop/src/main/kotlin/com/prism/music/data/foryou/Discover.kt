@@ -33,6 +33,8 @@ class Discover(
     private val disliked: () -> Set<String> = { emptySet() },
     private val now: () -> Long = System::currentTimeMillis,
     private val zone: () -> ZoneId = ZoneId::systemDefault,
+    /** YouTube can be asked now. */
+    private val online: () -> Boolean = { true },
 ) {
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private val lock = Mutex()
@@ -51,7 +53,7 @@ class Discover(
             if (prefs.getString(WEEK + id, null) == week && withContext(Dispatchers.IO) { database.read { it.mixes().get(id) } } != null) return@withLock
             val now = now()
             // Asked each time Home opens: it doesn't try again for a while after a try that came to nothing.
-            if (now - (prefs.getString(TRIED + id, null)?.toLongOrNull() ?: 0L) < RETRY_MS) return@withLock
+            if (now - (prefs.getString(TRIED + id, null)?.toLongOrNull() ?: 0L) < RETRY_MS || !online()) return@withLock
             prefs.edit().putString(TRIED + id, now.toString()).apply()
             runCatching { make(id, week) }.onFailure { Log.w(TAG, "$id failed", it) }
         }

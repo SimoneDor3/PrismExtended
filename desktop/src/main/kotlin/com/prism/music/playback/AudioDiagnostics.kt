@@ -34,9 +34,6 @@ object AudioDiagnostics {
         file = File(dir, LOG_NAME)
     }
 
-    /** The log file (null before [init]). */
-    val logFile: File? get() = file
-
     /** Turned on or off from the setting; [header] describes this computer and the audio settings at the start. */
     fun setEnabled(on: Boolean, header: () -> String) {
         if (on == enabled) return

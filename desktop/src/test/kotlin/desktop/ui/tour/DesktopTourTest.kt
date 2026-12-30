@@ -129,12 +129,12 @@ class DesktopTourTest {
         rule.waitForIdle()
 
         rule.onNodeWithTag(DesktopTourTags.WHATS_NEW_DIALOG).assertIsDisplayed()
-        // Five pages: the intro, Ambient, links, Blend, and phone/desktop sync (last).
+        // Five pages: the intro, Listen together, Party by link, phone/desktop sync, and Offline mode (last).
         repeat(4) {
             rule.onNodeWithTag(DesktopTourTags.WHATS_NEW_NEXT).performClick()
             rule.waitForIdle()
         }
-        rule.onNodeWithText(com.prism.music.tr(com.prism.music.R.string.tour_sync_title)).assertIsDisplayed()
+        rule.onNodeWithText(com.prism.music.tr(com.prism.music.R.string.offline_mode)).assertIsDisplayed()
         rule.onNodeWithTag(DesktopTourTags.WHATS_NEW_DONE).performClick()
         rule.waitForIdle()
         assertTrue(dismissed)

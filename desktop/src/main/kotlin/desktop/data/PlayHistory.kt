@@ -60,7 +60,7 @@ class PlayHistory(
         if (closed) return
         val t = elapsedMs()
         // Time heard up to this state belongs to the song that was on.
-        if (heardSince >= 0) heardMs += t - heardSince
+        if (heardSince >= 0) heardMs += step(t)
         heardSince = -1
         val song = s.current
         if (song?.id != tracked?.id || (song != null && s.playKey != trackedKey)) {
@@ -71,6 +71,13 @@ class PlayHistory(
         }
         if (song != null && s.playing && !s.buffering && !s.skipping) heardSince = t
     }
+
+    /**
+     * Time heard since [heardSince]. States come several times a second while a song plays, but the clock also runs while
+     * the computer sleeps: one step is never more than the song's own length.
+     */
+    private fun step(t: Long): Long =
+        (t - heardSince).coerceAtMost(tracked?.durationSec?.takeIf { it > 0 }?.times(1000L) ?: LONGEST_STEP_MS)
 
     /** Writes the song that was on, if the phone's rule keeps it, and starts counting from nothing. */
     private fun flush() {
@@ -111,7 +118,7 @@ class PlayHistory(
     override fun close() {
         synchronized(this) {
             if (closed) return
-            if (heardSince >= 0) heardMs += elapsedMs() - heardSince
+            if (heardSince >= 0) heardMs += step(elapsedMs())
             heardSince = -1
             flush()
             tracked = null
@@ -119,5 +126,10 @@ class PlayHistory(
         }
         writer.shutdown()
         writer.awaitTermination(10, TimeUnit.SECONDS)
+    }
+
+    private companion object {
+        /** The longest step for a song whose length isn't known. */
+        const val LONGEST_STEP_MS = 10 * 60_000L
     }
 }

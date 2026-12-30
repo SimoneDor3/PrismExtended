@@ -14,6 +14,7 @@ import com.prism.music.data.prefs.LyricsBackground
 import com.prism.music.data.prefs.LyricsColor
 import com.prism.music.data.prefs.LyricsMotion
 import com.prism.music.data.prefs.RomanizeMode
+import com.prism.music.data.prefs.SettingLimits
 import com.prism.music.data.prefs.SettingsRepository
 import com.prism.music.tr
 import com.prism.music.ui.screens.Needs
@@ -283,7 +284,7 @@ internal fun lsMotionSpeedText(v: Float): String {
 internal fun lsOnOff(on: Boolean) = if (on) tr(R.string.on_2) else tr(R.string.off)
 
 /** One step past 4 GB is "Unlimited" (#238). */
-internal const val LS_SING_ROOM_TOP = 4096f + 256f
+internal val LS_SING_ROOM_TOP = SettingLimits.SING_ROOM_MB.run { last + first }.toFloat()
 internal fun lsSingRoomText(mb: Float): String =
     if (mb >= LS_SING_ROOM_TOP - 1f) tr(R.string.unlimited) else (mb / 1024f).let { gb -> if (gb >= 1) tr(R.string.t_1f_gb).format(gb) else "${mb.roundToInt()} MB" }
 

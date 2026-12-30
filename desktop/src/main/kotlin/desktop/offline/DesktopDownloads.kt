@@ -6,6 +6,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
@@ -73,6 +74,8 @@ class DesktopDownloads(
     /** Live progress (bytes so far, whole length) of what is coming down now. */
     private val live = ConcurrentHashMap<String, Pair<Long, Long>>()
     @Volatile private var closed = false
+    /** Offline mode is on: running fetches stop and stay queued without counting as failed. */
+    @Volatile private var offlineHold = com.prism.music.data.OfflineMode.active
 
     private val _downloads = MutableStateFlow<Map<String, DownloadInfo>>(emptyMap())
     /** The listener's downloads (their own and Smart Downloads' picks), by song id. */
@@ -135,7 +138,35 @@ class DesktopDownloads(
         }.getOrNull()
     }
 
-    private fun deleteOwn(f: File?, roots: Set<java.nio.file.Path> = roots()) { ownFile(f, roots)?.delete() }
+    private fun deleteOwn(f: File?, roots: Set<java.nio.file.Path> = roots()) {
+        val own = ownFile(f, roots) ?: return
+        if (own.delete() || !own.exists() || own.name.endsWith(FileFetcher.PART_SUFFIX)) return
+        // Windows won't delete a file the player has open: it goes at the next start instead ([deleteLeft]).
+        synchronized(prefs) {
+            prefs.edit().putStringSet(KEY_LEFT, prefs.getStringSet(KEY_LEFT, emptySet()).orEmpty() + own.path).apply()
+        }
+    }
+
+    /** Deletes the files that were in use when their download was removed, unless the list names them again. */
+    private fun deleteLeft(roots: Set<java.nio.file.Path>) {
+        val left = synchronized(prefs) { prefs.getStringSet(KEY_LEFT, emptySet()).orEmpty() }
+        if (left.isEmpty()) return
+        val named = index.all().mapNotNull { e -> ownFile(e.file?.let(::File), roots)?.path }.toSet()
+        val still = left.filter { path ->
+            val f = File(path)
+            when {
+                path in named -> false
+                // Its drive isn't connected now: the next start looks again.
+                f.parentFile?.isDirectory != true -> true
+                else -> ownFile(f, roots)?.let { !it.delete() && it.exists() } == true
+            }
+        }.toSet()
+        synchronized(prefs) {
+            // (Whatever was added meanwhile stays.)
+            val now = prefs.getStringSet(KEY_LEFT, emptySet()).orEmpty()
+            prefs.edit().putStringSet(KEY_LEFT, now - (left - still)).apply()
+        }
+    }
 
     /** Open once the list is read and put right: no download runs before (it would race the clean-up of parts). */
     private val ready = java.util.concurrent.CountDownLatch(1)
@@ -163,34 +194,51 @@ class DesktopDownloads(
      * Downloads [song] (the phone's `download`): nothing for a file on this computer, a feed's episode or a live
      * stream, or one that's here or on its way. One in the song cache already becomes a download without a new fetch.
      */
-    fun download(song: Song, smart: Boolean = false) {
-        if (closed || !canDownload(song)) return
+    fun download(song: Song, smart: Boolean = false) = downloadMany(listOf(song), smart)
+
+    /** [download] for many songs, with the list written and shown once for the new ones, not once for each song. */
+    fun downloadMany(songs: Collection<Song>, smart: Boolean = false) {
+        if (closed) return
+        val wanted = songs.filter(::canDownload).distinctBy { it.id }
+        if (wanted.isEmpty()) return
         // Downloaded again: wanted after all, on every kept list (the phone's KeptPlaylists.forgive).
-        if (!smart) onAsked?.invoke(setOf(song.id))
-        val had = index[song.id]
-        if (had != null && had.kind == KeptKind.DOWNLOAD && had.state != DownloadState.FAILED) return
-        if (had != null && had.kind == KeptKind.CACHE && had.state != DownloadState.FAILED) {
-            // In the song cache (whole, or still coming down): it becomes a download in place, in one change of the
-            // list, so a worker writing its file and format meanwhile is never overwritten.
-            val now = index.update(song.id) { it.copy(kind = KeptKind.DOWNLOAD, smart = smart, addedAt = now(), song = song) }
-            publish()
-            if (now?.state == DownloadState.DONE) scope.launch(Dispatchers.IO) { runCatching { asked(song, smart); whenDone(song) } }
-            else {
-                scope.launch(Dispatchers.IO) { runCatching { asked(song, smart) } }
-                start(song.id)
+        if (!smart) onAsked?.invoke(wanted.map { it.id }.toSet())
+        val fresh = ArrayList<DownloadEntry>()
+        /** Asked for now, in order, and whether its file is whole already (it was in the song cache). */
+        val begun = ArrayList<Pair<Song, Boolean>>()
+        /** Smart Downloads' picks the listener asked for themselves: theirs from now on, never tidied away. */
+        val theirs = ArrayList<String>()
+        for (song in wanted) {
+            val had = index[song.id]
+            if (!smart && had?.smart == true) theirs += song.id
+            if (had != null && had.kind == KeptKind.DOWNLOAD && had.state != DownloadState.FAILED) {
+                if (!smart && had.smart) index.update(song.id) { it.copy(smart = false) }
+                continue
             }
-            return
+            if (had != null && had.kind == KeptKind.CACHE && had.state != DownloadState.FAILED) {
+                // In the song cache (whole, or still coming down): it becomes a download in place, in one change of the
+                // list, so a worker writing its file and format meanwhile is never overwritten.
+                val now = index.update(song.id) { it.copy(kind = KeptKind.DOWNLOAD, smart = smart, addedAt = now(), song = song) }
+                begun += song to (now?.state == DownloadState.DONE)
+                continue
+            }
+            fresh += (had ?: DownloadEntry(song.id, song, DownloadState.QUEUED, addedAt = now()))
+                .copy(song = song, state = DownloadState.QUEUED, kind = KeptKind.DOWNLOAD, failure = null, smart = smart)
+            begun += song to false
         }
-        val e = (had ?: DownloadEntry(song.id, song, DownloadState.QUEUED, addedAt = now()))
-            .copy(song = song, state = DownloadState.QUEUED, kind = KeptKind.DOWNLOAD, failure = null, smart = smart)
-        index.put(e)
+        if (begun.isEmpty() && theirs.isEmpty()) return
+        index.putAll(fresh)
         publish()
-        scope.launch(Dispatchers.IO) { runCatching { asked(song, smart) } }
-        start(song.id)
+        scope.launch(Dispatchers.IO) {
+            begun.forEach { (song, _) -> runCatching { asked(song, smart) } }
+            if (theirs.isNotEmpty()) runCatching { unmarked(theirs) }
+            begun.forEach { (song, here) -> if (here) runCatching { whenDone(song) } }
+        }
+        begun.forEach { (song, here) -> if (!here) start(song.id) }
     }
 
     /** A list's download: everything on it but the songs marked to skip (#221), one after another. */
-    fun downloadAll(songs: List<Song>) = PlaylistDownloads.wanted(songs, _skips.value, emptyMap()).forEach { download(it) }
+    fun downloadAll(songs: List<Song>) = downloadMany(PlaylistDownloads.wanted(songs, _skips.value, emptyMap()))
 
     /** Keeps [song] in the song cache (Load ahead, B23); nothing when it's here in any way already. */
     fun cache(song: Song) {
@@ -204,6 +252,19 @@ class DesktopDownloads(
         if (skip) skipPrefs.edit().putBoolean(id, true).apply() else skipPrefs.edit().remove(id).apply()
         _skips.value = if (skip) _skips.value + id else _skips.value - id
         if (skip && index[id]?.let { it.kind == KeptKind.DOWNLOAD && it.state != DownloadState.DONE } == true) removeMany(listOf(id))
+    }
+
+    /** Offline mode turned on or off: holds queued/running downloads without failing them, then resumes when off. */
+    fun holdOffline(on: Boolean) {
+        // (Told at every start too: nothing was held then, and failed downloads wait for the network as always.)
+        if (!on && !offlineHold) return
+        offlineHold = on
+        if (on) {
+            running.values.forEach { it.set(true) }
+        } else {
+            index.all().filter { it.state == DownloadState.QUEUED }.forEach { start(it.id) }
+            onlineAgain()
+        }
     }
 
     /** Starts failed downloads again: all of them, or those in [only]. */
@@ -281,7 +342,7 @@ class DesktopDownloads(
     // ------------------------------------------------------------------ The queue
 
     private fun start(id: String) {
-        if (closed) return
+        if (closed || offlineHold) return
         val stop = AtomicBoolean(false)
         if (running.putIfAbsent(id, stop) != null) return
         try {
@@ -289,7 +350,7 @@ class DesktopDownloads(
                 try { run(id, stop) } finally {
                     running.remove(id, stop); live.remove(id)
                     // Asked for again while this run was stopping: it starts now.
-                    if (stop.get() && !closed && index[id]?.state == DownloadState.QUEUED) start(id)
+                    if (stop.get() && !closed && !offlineHold && index[id]?.state == DownloadState.QUEUED) start(id)
                 }
             }
         } catch (_: java.util.concurrent.RejectedExecutionException) {
@@ -299,7 +360,7 @@ class DesktopDownloads(
 
     private fun run(id: String, stop: AtomicBoolean) {
         ready.await()
-        if (stop.get()) return
+        if (stop.get() || offlineHold) return
         val e = index[id] ?: return
         if (e.state == DownloadState.DONE) return
         // A part already made goes on only where Prism keeps its downloads; a list naming anywhere else starts over.
@@ -318,12 +379,13 @@ class DesktopDownloads(
                 progress = { bytes, length ->
                     live[id] = bytes to length
                     val t = System.nanoTime()
-                    if (t - lastPublish > 250_000_000L) { lastPublish = t; publish() }
+                    if (t - lastPublish > 250_000_000L) { lastPublish = t; publishProgress(id, bytes, length) }
                 },
                 started = { audio, file ->
                     current = file
                     index.update(id) { it.copy(file = file.path, mime = audio.mime, itag = audio.itag, bitrate = audio.bitrate, length = audio.length) }
                 },
+                forDownload = e.kind == KeptKind.DOWNLOAD,
             )
             if (stop.get() && index[id] == null) { deleteOwn(done.file); return }
             val after = index.update(id) {
@@ -341,6 +403,11 @@ class DesktopDownloads(
             if (index[id] != null) index.update(id) { it.copy(state = DownloadState.QUEUED) }
             else deleteOwn(current?.let(fetcher::partOf))
         } catch (t: Throwable) {
+            if (offlineHold || t.isOfflineModeException()) {
+                if (index[id] != null) index.update(id) { it.copy(state = DownloadState.QUEUED) }
+                else deleteOwn(current?.let(fetcher::partOf))
+                return
+            }
             System.err.println("download $id failed: $t")
             runCatching { failed(t) }
             val entry = index[id]
@@ -397,8 +464,8 @@ class DesktopDownloads(
     /**
      * After a crash or a quit, the list and the files agree again: a finished file the list didn't hear of yet (a crash
      * between the rename and the list's write) counts as done when it is whole; a finished one whose file is gone is
-     * dropped; anything not finished is queued again from its part; part files nothing names are deleted. Then the
-     * queue starts again.
+     * dropped (not when its whole folder is out of reach: a drive that isn't connected comes back); anything not
+     * finished is queued again from its part; part files nothing names are deleted. Then the queue starts again.
      */
     fun recover() {
         val roots = roots()
@@ -410,7 +477,7 @@ class DesktopDownloads(
         for (e in all) {
             val f = e.file?.let(::File)
             when (e.state) {
-                DownloadState.DONE -> if (f == null || !f.isFile) gone += e.id
+                DownloadState.DONE -> if (f == null || !f.isFile && (f.parentFile?.isDirectory == true || f.parentFile == defaultFolder)) gone += e.id
                 DownloadState.QUEUED, DownloadState.DOWNLOADING -> {
                     if (f != null && f.isFile && e.length > 0 && f.length() == e.length && !fetcher.partOf(f).exists()) {
                         fixed += e.copy(state = DownloadState.DONE, bytes = f.length(), failure = null)
@@ -424,6 +491,7 @@ class DesktopDownloads(
         }
         index.putAll(fixed)
         index.remove(gone)
+        deleteLeft(roots)
         // Prism's own part files the list doesn't name (a download deleted while a worker still wrote it), in Prism's
         // download folders only. Another program's .part files are never touched.
         val named = index.all().mapNotNull { it.file?.let { p -> ownFile(fetcher.partOf(File(p)), roots, realOf)?.path } }.toSet()
@@ -462,14 +530,18 @@ class DesktopDownloads(
         val list = index.all()
         _downloads.value = list.filter { it.kind == KeptKind.DOWNLOAD }.associate { e ->
             val (bytes, length) = live[e.id] ?: (e.bytes to e.length)
-            val pct = when {
-                e.state == DownloadState.DONE -> 100f
-                length > 0 -> (bytes * 100f / length).coerceIn(0f, 100f)
-                else -> 0f
-            }
+            val pct = if (e.state == DownloadState.DONE) 100f else percentOf(bytes, length)
             e.id to DownloadInfo(e.song, e.state, pct, if (e.state == DownloadState.DONE) e.bytes else bytes, e.addedAt, e.failure, e.smart)
         }
         _cached.value = list.filter { it.kind == KeptKind.CACHE && it.state == DownloadState.DONE }.map { it.id }.toSet()
+    }
+
+    private fun percentOf(bytes: Long, length: Long) = if (length > 0) (bytes * 100f / length).coerceIn(0f, 100f) else 0f
+
+    /** One song got further: only its line changes (several times a second for each worker, however long the list is). */
+    private fun publishProgress(id: String, bytes: Long, length: Long) = _downloads.update { all ->
+        val d = all[id] ?: return@update all
+        all + (id to d.copy(percent = percentOf(bytes, length), bytes = bytes))
     }
 
     /** Stops the workers; what was coming down stays as parts, queued for the next start. */
@@ -492,6 +564,8 @@ class DesktopDownloads(
         private const val KEY_FOLDER = "folder"
         /** Every folder picked for downloads (files may still be there): where Prism may tidy its own files. */
         private const val KEY_USED = "folders_used"
+        /** Files removed while something had them open, to delete at the next start. */
+        private const val KEY_LEFT = "files_left"
 
         /** The phone's rule: a file on this computer is offline already; episodes from a feed and live streams don't download. */
         fun canDownload(song: Song) = !song.isLocal && !song.isRss && !song.isLive

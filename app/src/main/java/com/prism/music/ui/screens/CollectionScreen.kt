@@ -1,6 +1,7 @@
 package com.prism.music.ui.screens
 
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.runningFold
 import com.prism.music.R
 import com.prism.music.tr
@@ -135,11 +136,14 @@ import com.prism.music.ui.components.frostFill
 import com.prism.music.ui.components.rememberArtPalette
 import com.prism.music.ui.components.rememberFrost
 import com.prism.music.ui.rememberLoad
+import com.prism.music.ui.reloadWhenBackOnline
 import com.prism.music.ui.theme.GlassSurface
 import com.prism.music.ui.theme.LocalAppSettings
 import com.prism.music.ui.theme.LocalContainer
 import com.prism.music.ui.theme.LocalIsDark
 import com.prism.music.ui.theme.LocalUi
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /** [PRISM]: a playlist made in Prism and kept on the phone ([com.prism.music.data.PrismLibrary]). */
@@ -160,6 +164,10 @@ internal fun heroCover(type: CollectionType, pictures: com.prism.music.data.pref
         com.prism.music.data.prefs.FullWidthPictures.PLAYLISTS -> type != CollectionType.ALBUM
         com.prism.music.data.prefs.FullWidthPictures.ALBUMS_AND_PLAYLISTS -> true
     }
+
+/** I395 (#860): hides music videos (items that are videos, not songs) in playlists when "Songs only" is on. */
+internal fun filterPlaylistSongs(songs: List<Song>, songsOnly: Boolean): List<Song> =
+    if (songsOnly) songs.filter { !it.isVideo } else songs
 
 /** Names of artists YouTube Music lists as similar ("Fans might also like"), for classifying obscure artists. */
 private suspend fun relatedArtists(c: com.prism.music.AppContainer, s: Song): List<String> {
@@ -217,7 +225,7 @@ fun CollectionScreen(type: CollectionType, id: String, initialGenre: String?, bo
     (remote?.state as? Load.Ok)?.value?.takeIf { !it.offline }?.let { live ->
         val more by live.loadingMore.collectAsState()
         LaunchedEffect(live, more) {
-            if (!more) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { c.offline.savePage(id, live.page.copy(songs = live.songs.value)) }
+            if (!more) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { keepForOffline(c.offline, id, live) }
         }
     }
     val prismLists by c.prismLibrary.lists.collectAsState()
@@ -232,9 +240,11 @@ fun CollectionScreen(type: CollectionType, id: String, initialGenre: String?, bo
             // measurements change; the last of them shows meanwhile.
             // Counted, not the changed tables' names: two changes to the same table in a row are equal sets, and the
             // state would skip the second.
+            // A burst of writes (a library sync, "Measure now") runs the rules once, not after each row.
+            @OptIn(kotlinx.coroutines.FlowPreview::class)
             val changes by remember(rules != null) {
                 if (rules != null) c.db.invalidationTracker.createFlow("songs", "song_traits", "song_tags", "play_events")
-                    .runningFold(0) { n, _ -> n + 1 } else kotlinx.coroutines.flow.flowOf(0)
+                    .runningFold(0) { n, _ -> n + 1 }.debounce(500) else kotlinx.coroutines.flow.flowOf(0)
             }.collectAsState(0)
             val downloadsNow = if (rules != null) downloads.size else 0
             val found by androidx.compose.runtime.produceState<com.prism.music.data.SmartResult?>(null, rules, changes, downloadsNow) {
@@ -278,6 +288,8 @@ fun CollectionScreen(type: CollectionType, id: String, initialGenre: String?, bo
         else -> remote!!.state
     }
 
+    val onlineNow by c.network.online.collectAsState()
+    remote.reloadWhenBackOnline(onlineNow)
     when (page) {
         Load.Loading -> Box(Modifier.fillMaxSize().statusBarsPadding()) { LoadingState(Modifier.align(Alignment.Center)) }
         is Load.Err -> Box(Modifier.fillMaxSize().statusBarsPadding()) { ErrorState(page.message, Modifier.align(Alignment.Center)) { remote?.reload(false) } }
@@ -324,6 +336,9 @@ class LiveCollection(
     /** Each song's slot in an owned playlist, for taking it out again. */
     val setVideoIds = kotlinx.coroutines.flow.MutableStateFlow(page.setVideoIds)
     val loadingMore = kotlinx.coroutines.flow.MutableStateFlow(loadMore != null && page.continuation != null)
+    /** A later page failed to load, so [songs] stops short of the whole list. */
+    @Volatile var cutShort = false
+        private set
 
     init {
         if (loadMore != null && page.continuation != null) scope.launch {
@@ -342,12 +357,15 @@ class LiveCollection(
                         if (attempt == 0 && retryDelayMs > 0L) kotlinx.coroutines.delay(retryDelayMs)
                     }
                 }
-                if (chunk == null) break
+                if (chunk == null) {
+                    cutShort = true
+                    break
+                }
                 if (chunk.songs.isEmpty()) {
                     if (chunk.next == null || ++emptyPages >= 3) break
                 } else {
                     emptyPages = 0
-                    songs.value = (songs.value + chunk.songs).distinctBy { it.id }
+                    songs.update { (it + chunk.songs).distinctBy { s -> s.id } }
                 }
                 if (chunk.setVideoIds.isNotEmpty()) setVideoIds.value = setVideoIds.value + chunk.setVideoIds
                 token = chunk.next
@@ -378,6 +396,13 @@ class LiveCollection(
             batch
         }
     }
+}
+
+/** Keeps [live] to open offline (#55). A list cut short by a failed page doesn't replace a fuller kept copy. */
+internal fun keepForOffline(offline: com.prism.music.data.OfflineLibrary, id: String, live: LiveCollection) {
+    val songs = live.songs.value
+    if (live.cutShort && (offline.page(id)?.songs?.size ?: 0) > songs.size) return
+    offline.savePage(id, live.page.copy(songs = songs))
 }
 
 /**
@@ -415,11 +440,29 @@ internal fun removeSongsFromPlaylist(
         if (failed.isEmpty() && !skipped) {
             onDone(true, null)
         } else {
-            songs.value = before.filter { s -> gone.none { it.id == s.id } || failed.any { it.id == s.id } }
+            // Only the songs that weren't removed go back, into the list as it is now: more pages (or another
+            // removal) may have changed it meanwhile.
+            val back = before.filter { s -> failed.any { it.id == s.id } }
+            songs.update { now -> putBack(now, before, back) }
             val why = error?.friendlyMessage(tr(R.string.try_again_in_a_moment)) ?: tr(R.string.try_again_in_a_moment)
             onDone(false, why)
         }
     }
+}
+
+/** [now] with [back] returned, each behind the nearest song that was before it in [before] and is still there. */
+private fun putBack(now: List<Song>, before: List<Song>, back: List<Song>): List<Song> {
+    val list = now.toMutableList()
+    for (s in back) {
+        if (list.any { it.id == s.id }) continue
+        var at = 0
+        for (i in before.indexOfFirst { it.id == s.id } - 1 downTo 0) {
+            val j = list.indexOfFirst { it.id == before[i].id }
+            if (j >= 0) { at = j + 1; break }
+        }
+        list.add(at, s)
+    }
+    return list
 }
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
@@ -441,12 +484,13 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
     }
     val loadingMore by live.loadingMore.collectAsState()
     val page = live.page.copy(songs = songs)
-    // Plain map + a version counter: results land in batches, so the list re-sorts a handful
-    // of times rather than once per song.
-    val genres = remember(page.id) { HashMap<String, String>() }
+    // Plain maps + a version counter: results land in batches, so the list re-sorts a handful
+    // of times rather than once per song. #823: kept after the page is left, so opening it again shows them at once.
+    val kept = remember(page.id) { c.meta.pageGenres(page.id) }
+    val genres = kept.genres
     // Further genres a song clearly also belongs to (beyond its main one in [genres]).
-    val extraGenres = remember(page.id) { HashMap<String, List<String>>() }
-    val extrasChecked = remember(page.id) { HashSet<String>() }
+    val extraGenres = kept.extra
+    val extrasChecked = kept.extrasChecked
     var genreVersion by remember(page.id) { mutableStateOf(0) }
     fun genresOf(id: String): List<String> = listOfNotNull(genres[id]) + extraGenres[id].orEmpty()
     var genreFilter by rememberSaveable(page.id) { mutableStateOf(initialGenre) }
@@ -480,10 +524,17 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
     // Sorting is there for any list of songs; genres (chips, each song's genre, Group by genre) only while the listener
     // wants them (1.7.9, Reddit: "some people want that same order of the playlist").
     val sortable = type != CollectionType.ALBUM && songs.size > 1
+    // I395 (#860): "Songs only" hides music videos on playlists (not albums, and Downloads already has All / Songs / Videos).
+    val canFilterSongsOnly = type != CollectionType.ALBUM && type != CollectionType.DOWNLOADS
+    val songsOnly = canFilterSongsOnly && settings.behavior.playlistSongsOnly
     val showGenres = sortable && settings.behavior.playlistGenres
     // #310 (1.8.1): Downloads can leave the album's name out from under each song.
     val showAlbums = type != CollectionType.DOWNLOADS || settings.view.downloadsAlbums
-    LaunchedEffect(showGenres) { if (!showGenres) { genreFilter = null; if (groupByGenre) toggleGenreGroups() } }
+    // Only the switch ends grouping: showGenres is also false on the first, still empty frame of a page.
+    val genresOff = !settings.behavior.playlistGenres
+    LaunchedEffect(genresOff) { if (genresOff) { genreFilter = null; if (groupByGenre) toggleGenreGroups() } }
+    // A filter needs chips to take it off again.
+    LaunchedEffect(songs.size == 1) { if (songs.size == 1) genreFilter = null }
     val showSearch = (type != CollectionType.ALBUM || songs.size > 12) && (type != CollectionType.DOWNLOADS || songs.isNotEmpty() || query.isNotBlank())
 
     // Starting a song waits on its stream (a few seconds through NewPipe), so on Wi-Fi the first track's is fetched
@@ -491,19 +542,25 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
     LaunchedEffect(page.id, songs.isNotEmpty()) {
         val first = songs.firstOrNull { !c.downloads.isDownloaded(it.id) } ?: return@LaunchedEffect
         val cm = context.getSystemService(android.net.ConnectivityManager::class.java)
-        if (cm?.isActiveNetworkMetered != false || type == CollectionType.DOWNLOADS) return@LaunchedEffect
+        if (c.network.isOfflineMode() || cm?.isActiveNetworkMetered != false || type == CollectionType.DOWNLOADS) return@LaunchedEffect
         kotlinx.coroutines.delay(600) // not for pages only passed through
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { c.warmUp(first.id) }
     }
 
     // Genres are detected quietly per artist, a few at a time; chips fill in as each batch lands.
     // Main genres come first, then any clear second genre an artist also has.
-    LaunchedEffect(page.id, songs.size) {
+    LaunchedEffect(page.id, songs.size, showGenres) {
         if (!showGenres) return@LaunchedEffect
-        val todo = songs.filter { it.id !in genres }
-        if (todo.isNotEmpty()) c.meta.resolveGenres(todo, related = { s -> relatedArtists(c, s) }) { batch ->
-            genres.putAll(batch)
-            genreVersion++
+        // Only songs not worked out to the end: none when the page is opened again, the new ones when songs are added.
+        val todo = songs.filter { it.id !in kept.done }
+        if (todo.isNotEmpty()) {
+            val around = todo.mapTo(HashSet()) { it.id }.let { asked -> songs.mapNotNull { s -> genres[s.id]?.takeIf { s.id !in asked } } }
+            c.meta.resolveGenres(todo, related = { s -> relatedArtists(c, s) }, around = around) { batch ->
+                genres.putAll(batch)
+                genreVersion++
+            }
+            // The unknown ones are only guessed (offline, or a service that didn't answer): those are asked again next time.
+            kept.done += c.meta.settled(todo)
         }
         val extraTodo = songs.filter { it.id in genres && it.id !in extrasChecked }
         if (extraTodo.isEmpty()) return@LaunchedEffect
@@ -511,17 +568,18 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
             extraGenres.putAll(batch)
             genreVersion++
         }
-        extrasChecked += extraTodo.map { it.id }
+        extrasChecked += c.meta.extrasSettled(extraTodo)
     }
 
-    val genreCounts = remember(songs, genreVersion) {
-        songs.flatMap { genresOf(it.id) }.groupingBy { it }.eachCount().toList().sortedByDescending { it.second }
+    val genreCounts = remember(songs, genreVersion, songsOnly) {
+        // (Only of what "Songs only" shows: a chip's number is the songs it gives.)
+        filterPlaylistSongs(songs, songsOnly).flatMap { genresOf(it.id) }.groupingBy { it }.eachCount().toList().sortedByDescending { it.second }
     }
     // #216: "Hide them" leaves explicit songs out of the list (they're never played either way).
     val explicit = settings.behavior.explicitContent
-    val visible = remember(songs, genreFilter, sort, query, explicit, downloadKind, savedVideos, if (genreFilter != null || sort == SortMode.GENRE || groupByGenre) genreVersion else 0) {
+    val visible = remember(songs, genreFilter, sort, query, explicit, downloadKind, savedVideos, songsOnly, if (genreFilter != null || sort == SortMode.GENRE || groupByGenre) genreVersion else 0) {
         val words = query.trim().lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
-        val filtered = page.songs.filter { s ->
+        val filtered = filterPlaylistSongs(page.songs, songsOnly).filter { s ->
             com.prism.music.data.ExplicitFilter.shows(explicit, s) &&
             downloadKind.shows(s, videoSaved(s)) &&
             (genreFilter == null || genreFilter in genresOf(s.id)) &&
@@ -553,7 +611,7 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
     // YouTube's; not on the TV). Only in the playlist's own order, unfiltered, where the rows are what plays next.
     // One query a playlist for the marks between rows, nothing for any other page.
     val transitionList = source.originId?.takeIf { (type == CollectionType.PLAYLIST || type == CollectionType.PRISM) && !c.isTv }
-    val inOrder = transitionList != null && sort == SortMode.DEFAULT && genreFilter == null && query.isBlank() && !groupByGenre
+    val inOrder = transitionList != null && sort == SortMode.DEFAULT && genreFilter == null && query.isBlank() && !groupByGenre && !songsOnly
     val transitionPairs by remember(transitionList) {
         transitionList?.let { c.transitions.pairs(it) } ?: kotlinx.coroutines.flow.flowOf(emptySet())
     }.collectAsState(emptySet())
@@ -584,9 +642,19 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
     val songRows = remember { com.prism.music.ui.components.SongRowPlaces() }
     // A video row downloaded as its song counts as downloaded (#315).
     val standIns by c.downloadStandIns.collectAsState()
-    val downloadedCount = page.songs.count { downloads.forRow(it.id, standIns)?.state == Download.STATE_COMPLETED }
-    val downloadingCount = page.songs.count { downloads.forRow(it.id, standIns)?.let { d -> d.state != Download.STATE_COMPLETED && d.state != Download.STATE_FAILED } == true }
-    val totalSec = visible.sumOf { it.durationSec }
+    // One pass, and only when something changed: a long playlist recomposes often.
+    val (downloadedCount, downloadingCount) = remember(songs, downloads, standIns) {
+        var done = 0
+        var going = 0
+        songs.forEach {
+            val state = downloads.forRow(it.id, standIns)?.state
+            if (state == Download.STATE_COMPLETED) done++ else if (state != null && state != Download.STATE_FAILED) going++
+        }
+        done to going
+    }
+    // The footer counts what can play, as the header does: a dimmed row isn't a song you can hear (round 4, A16).
+    val counted = playableCollectionSongs(visible, ready = null)
+    val totalSec = counted.sumOf { it.durationSec }
     val popular = remember(live.page) { if (type == CollectionType.ALBUM) live.page.popularIds else emptySet() }
     // Playlists (and Liked songs) can have a picture of the listener's choosing.
     val coverKey = when (type) { CollectionType.PLAYLIST, CollectionType.PRISM -> page.id; CollectionType.LIKED -> "liked"; CollectionType.DOWNLOADS -> "downloads"; else -> null }
@@ -616,12 +684,13 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
         val now = saved
         if (id != null && now != null) {
             saved = !now
-            scope.launch {
+            // The app's scope, here and below: leaving the page must not stop a change half-way.
+            c.scope.launch(Dispatchers.Main) {
                 val done = if (type == CollectionType.ALBUM && now) c.library.removeAlbum(page.id, id)
                     else c.library.setSaved(id, !now, orElse = if (type == CollectionType.ALBUM) live.page.playlistId else null)
                 if (!done) {
                     saved = now
-                    Toast.makeText(context, tr(R.string.couldn_t_update_your_library), Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context.applicationContext, tr(R.string.couldn_t_update_your_library), Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -669,7 +738,10 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
             scope.launch {
                 runCatching { c.radio(null, rid) }.onSuccess { r ->
                     c.player.playQueue(r.songs, 0, QueueSource(QueueKind.RADIO, tr(R.string.radio, page.title)))
-                }.onFailure { Toast.makeText(context, tr(R.string.couldn_t_start_the_radio), Toast.LENGTH_SHORT).show() }
+                }.onFailure {
+                    if (it is kotlinx.coroutines.CancellationException) throw it
+                    Toast.makeText(context, tr(R.string.couldn_t_start_the_radio), Toast.LENGTH_SHORT).show()
+                }
             }
         }
     }
@@ -740,7 +812,7 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
     fun removeAction(s: Song): List<SheetItem> {
         if (smartRules != null) return emptyList()
         if (type == CollectionType.TAG) return listOf(SheetItem(PrismIcons.PlaylistRemove, tr(R.string.remove_this_tag)) {
-            scope.launch { c.tags.remove(page.title, listOf(s.id)) }
+            c.scope.launch(Dispatchers.Main) { c.tags.remove(page.title, listOf(s.id)) }
         })
         if (type == CollectionType.PRISM) return listOf(SheetItem(PrismIcons.PlaylistRemove, tr(R.string.remove_from_this_playlist)) {
             c.prismLibrary.remove(page.id, s.id)
@@ -765,10 +837,10 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
     val selectRemover = when {
         smartRules != null -> null
         type == CollectionType.TAG -> com.prism.music.ui.components.SelectionRemover(page.title, asks = false, label = tr(R.string.remove_this_tag)) { picked ->
-            scope.launch { c.tags.remove(page.title, picked.map { it.id }) }
+            c.scope.launch(Dispatchers.Main) { c.tags.remove(page.title, picked.map { it.id }) }
         }
         type == CollectionType.PRISM -> com.prism.music.ui.components.SelectionRemover(page.title, asks = false) { picked ->
-            picked.forEach { c.prismLibrary.remove(page.id, it.id) }
+            c.prismLibrary.removeAll(page.id, picked.mapTo(HashSet()) { it.id })
             Toast.makeText(context, tr(R.string.removed_from, page.title), Toast.LENGTH_SHORT).show()
         }
         canEditPlaylistItems -> com.prism.music.ui.components.SelectionRemover(page.title, asks = true) { picked ->
@@ -811,7 +883,8 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
     var rearrangeUndo by remember(page.id) { mutableStateOf<Pair<String, () -> Unit>?>(null) }
     LaunchedEffect(rearrangeUndo) { if (rearrangeUndo != null) { kotlinx.coroutines.delay(8_000); rearrangeUndo = null } }
     val selection = com.prism.music.ui.components.LocalSongSelection.current
-    val canRearrange = (canEditPlaylistItems || type == CollectionType.PRISM && smartRules == null) && songs.size > 1
+    val canRearrange = (canEditPlaylistItems || type == CollectionType.PRISM && smartRules == null) && songs.size > 1 && !songsOnly
+    LaunchedEffect(songsOnly) { if (songsOnly && rearranging) rearranging = false }
     val moves = remember(page.id) { kotlinx.coroutines.sync.Mutex() }
     val reorder = rememberLazyReorder(listState, songs)
     fun startRearranging() {
@@ -951,8 +1024,13 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
     ArtworkAccent(palette) {
         Box(Modifier.fillMaxSize().onSizeChanged { with(density) { pageHeight = it.height.toDp(); pageWidth = it.width.toDp() } }) {
             FrostedBackdrop(frost, palette, heroHeight, heroScroll, parallax = if (hero) 0.5f else 0.35f, bleed = true)
-            val headerPlayableCount = remember(loadingMore, songs) {
-                if (!loadingMore && songs.isNotEmpty()) playableCollectionSongs(songs, ready = null).size else null
+            val headerPlayableCount = remember(loadingMore, songs, songsOnly) {
+                if (!loadingMore && songs.isNotEmpty()) playableCollectionSongs(filterPlaylistSongs(songs, songsOnly), ready = null).size else null
+            }
+            // With "Songs only" hiding some, the header's length is of the songs shown too (YouTube's is the whole list's).
+            val headerShownSec = remember(loadingMore, songs, songsOnly) {
+                if (!songsOnly || loadingMore) null
+                else filterPlaylistSongs(songs, true).takeIf { it.size < songs.size }?.let { shown -> playableCollectionSongs(shown, ready = null).sumOf { it.durationSec } }
             }
             val header: @Composable () -> Unit = {
                 if (emptyDownloads) {
@@ -973,7 +1051,7 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
                         shown, centred = !hero, privacy = privacy,
                         saved = if (localAlbum) savedHere else saved.takeIf { savableId != null },
                         onSaved = if (localAlbum) toggleSavedHere else toggleSaved,
-                        playableCount = headerPlayableCount,
+                        playableCount = headerPlayableCount, shownSec = headerShownSec,
                     )
                 }
             }
@@ -981,8 +1059,8 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
                 PlayShufflePills(
                     enabled = playable.isNotEmpty(),
                     // I342: the pages still loading follow behind the songs playing.
-                    onPlay = { c.player.playQueue(playable, 0, source, rest = live.restAfter(playable) { playableCollectionSongs(it, ready) }) },
-                    onShuffle = { c.player.playQueue(playable, 0, source, shuffle = true, rest = live.restAfter(playable) { playableCollectionSongs(it, ready) }) },
+                    onPlay = { c.player.playQueue(playable, 0, source, rest = live.restAfter(playable) { playableCollectionSongs(filterPlaylistSongs(it, songsOnly), ready) }) },
+                    onShuffle = { c.player.playQueue(playable, 0, source, shuffle = true, rest = live.restAfter(playable) { playableCollectionSongs(filterPlaylistSongs(it, songsOnly), ready) }) },
                 )
             }
             // Under Play and Shuffle: above them, a long description pushed Play behind the mini player. The same with an
@@ -1011,14 +1089,16 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
             ) { with(com.prism.music.ui.components.CountingLazyListScope(this)) {
                 // Counted as it's built (D54): what's above the songs differs by page, and a song's row is found by its place.
                 if (!sideBySide) item("header") { header() }
-                if (type == CollectionType.DOWNLOADS) item { DownloadsInfo(page.songs) { text, action -> confirm = text to action } }
+                if (type == CollectionType.DOWNLOADS) item { DownloadsInfo(page.songs) }
                 if (type == CollectionType.DOWNLOADS) item("downloaded-collections") {
                     DownloadedCollections(visible, sort, query, filtered = genreFilter != null || query.isNotBlank() || downloadKind != DownloadKind.ALL)
                 }
                 if (ready != null && type != CollectionType.DOWNLOADS) item("offline") {
+                    // Of the songs "Songs only" shows.
+                    val counted = filterPlaylistSongs(songs, songsOnly)
                     Text(
                         offlineStatusLine(
-                            trp(R.plurals.offline_n_of_songs, songs.size, ready.size, songs.size),
+                            trp(R.plurals.offline_n_of_songs, counted.size, counted.count { it.id in ready }, counted.size),
                             if (live.offline && !live.fromPhone) tr(R.string.as_it_was_when_you_last) else "",
                         ),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
@@ -1059,7 +1139,8 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
                     return@LazyColumn
                 }
                 if (!sideBySide) item("about") { about() }
-                if (showSearch || sortable) {
+                val showSortButton = sortable || (canFilterSongsOnly && songs.isNotEmpty())
+                if (showSearch || showSortButton) {
                     searchRowIndex[0] = added
                     item(key = "search") {
                     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1076,20 +1157,28 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
                             },
                             container = frosted,
                         ) else Spacer(Modifier.weight(1f))
-                        if (sortable) Box {
-                            IconButton(onClick = { sortMenu = true }) {
+                        if (showSortButton) Box {
+                            IconButton(onClick = { sortMenu = true }, modifier = Modifier.testTag("collectionSortButton")) {
                                 Icon(
                                     PrismIcons.Sort, tr(R.string.sort),
-                                    tint = if (sort != SortMode.DEFAULT || groupByGenre) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    tint = if (sort != SortMode.DEFAULT || groupByGenre || songsOnly) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                             DropdownMenu(sortMenu, { sortMenu = false }) {
-                                SortMode.entries.filter { (it != SortMode.OLDEST || type in REVERSIBLE) && (it != SortMode.GENRE || showGenres) }.forEach { m ->
-                                    DropdownMenuItem({ Text(sortLabel(m, type, page.owned)) }, { pickSort(m); sortMenu = false }, trailingIcon = { if (m == sort) Icon(PrismIcons.Check, null) })
+                                if (sortable) {
+                                    SortMode.entries.filter { (it != SortMode.OLDEST || type in REVERSIBLE) && (it != SortMode.GENRE || showGenres) }.forEach { m ->
+                                        DropdownMenuItem({ Text(sortLabel(m, type, page.owned)) }, { pickSort(m); sortMenu = false }, trailingIcon = { if (m == sort) Icon(PrismIcons.Check, null) })
+                                    }
+                                    HorizontalDivider()
+                                    if (showGenres) DropdownMenuItem({ Text(tr(R.string.group_by_genre)) }, { toggleGenreGroups(); sortMenu = false }, trailingIcon = { if (groupByGenre) Icon(PrismIcons.Check, null) })
+                                    DropdownMenuItem({ Text(tr(R.string.show_genres)) }, { c.settings.setPlaylistGenres(!showGenres); sortMenu = false }, trailingIcon = { if (showGenres) Icon(PrismIcons.Check, null) })
                                 }
-                                HorizontalDivider()
-                                if (showGenres) DropdownMenuItem({ Text(tr(R.string.group_by_genre)) }, { toggleGenreGroups(); sortMenu = false }, trailingIcon = { if (groupByGenre) Icon(PrismIcons.Check, null) })
-                                DropdownMenuItem({ Text(tr(R.string.show_genres)) }, { c.settings.setPlaylistGenres(!showGenres); sortMenu = false }, trailingIcon = { if (showGenres) Icon(PrismIcons.Check, null) })
+                                if (canFilterSongsOnly) DropdownMenuItem(
+                                    { Text(tr(R.string.songs_only)) },
+                                    { c.settings.setPlaylistSongsOnly(!settings.behavior.playlistSongsOnly); sortMenu = false },
+                                    Modifier.testTag("songsOnlyMenu"),
+                                    trailingIcon = { if (settings.behavior.playlistSongsOnly) Icon(PrismIcons.Check, null) },
+                                )
                                 // #310: the album's name under each download, or just the artist.
                                 if (type == CollectionType.DOWNLOADS) DropdownMenuItem(
                                     { Text(tr(R.string.show_album_names)) }, { c.settings.setDownloadsAlbums(!showAlbums); sortMenu = false },
@@ -1117,6 +1206,14 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
                 }
                 if (visible.isEmpty()) item {
                     if (query.isNotBlank()) EmptyState(PrismIcons.Search, tr(R.string.no_matches), tr(R.string.nothing_in_matches, title, query.trim()) + if (loadingMore) tr(R.string.yet_more_songs_are_still_loading) else ".")
+                    // Only when it is "Songs only" that empties it, not a genre or hidden explicit songs.
+                    else if (songsOnly && songs.isNotEmpty() && filterPlaylistSongs(songs, true).isEmpty()) Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                        EmptyState(PrismIcons.Song, tr(R.string.playlist_no_songs_only), tr(R.string.playlist_only_videos_hidden))
+                        PrismTextButton(
+                            onClick = { c.settings.setPlaylistSongsOnly(false); genreFilter = null },
+                            modifier = Modifier.testTag("songsOnlyShowAll"),
+                        ) { Text(tr(R.string.show_everything)) }
+                    }
                     else EmptyState(when (type) { CollectionType.LIKED -> PrismIcons.HeartFilled; CollectionType.DOWNLOADS -> PrismIcons.DownloadDone; else -> PrismIcons.Song }, genreFilter?.let { tr(R.string.no_songs, com.prism.music.data.meta.Genres.shown(it)) } ?: tr(R.string.nothing_here_yet),
                         when (type) {
                             CollectionType.LIKED -> tr(R.string.like_songs_from_the_player_and)
@@ -1142,7 +1239,8 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
                                 com.prism.music.ui.components.SwipeToQueue(s, Modifier.locatePulse(locate, s.id)) {
                                     SongRow(
                                         s, dim(s), playing = playingRowId == s.id,
-                                        trailingInfo = if (type != CollectionType.DOWNLOADS) listOfNotNull(formatDuration(s.durationSec).takeIf { it.isNotEmpty() }, s.album?.title?.takeIf { showAlbums }).joinToString(" · ").ifEmpty { null } else null,
+                                        albumInfo = if (type != CollectionType.DOWNLOADS && showAlbums) s.album?.title else null,
+                                        trailingInfo = if (type != CollectionType.DOWNLOADS) formatDuration(s.durationSec).ifEmpty { null } else null,
                                         extraActions = removeAction(s) + skipAction(s), showAlbum = showAlbums, position = gi,
                                     ) {
                                         playFrom(songs, s, source.copy(title = "$title · $g"))
@@ -1164,15 +1262,21 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
                                 starred = s.id in popular,
                                 playing = playingRowId == s.id,
                                 // #314: a song playing from one of your own files says so ("MP3 · 320 kbps, from your file").
+                                albumInfo = when {
+                                    skippedCount > 0 && type != CollectionType.DOWNLOADS && com.prism.music.download.PlaylistDownloads.isSkipped(s.id, skipped, standIns) -> null
+                                    type == CollectionType.ALBUM -> null
+                                    type == CollectionType.DOWNLOADS && downloads[s.id]?.ownFile != null -> null
+                                    showAlbums -> s.album?.title
+                                    else -> null
+                                },
                                 trailingInfo = if (skippedCount > 0 && type != CollectionType.DOWNLOADS && com.prism.music.download.PlaylistDownloads.isSkipped(s.id, skipped, standIns)) tr(R.string.skipped_in_downloads)
                                 else if (type == CollectionType.ALBUM) formatDuration(s.durationSec)
                                 else if (type == CollectionType.DOWNLOADS && downloads[s.id]?.ownFile != null) tr(R.string.x_from_your_file, downloads[s.id]?.ownFile)
                                 else if (type != CollectionType.DOWNLOADS) listOfNotNull(
                                     formatDuration(s.durationSec).takeIf { it.isNotEmpty() },
-                                    s.album?.title?.takeIf { showAlbums },
                                     genreVersion.let { genres[s.id] }?.takeIf { sort == SortMode.GENRE || genreFilter == null && showGenres }?.let { com.prism.music.data.meta.Genres.shown(it) },
                                 ).joinToString(" · ").ifEmpty { null }
-                                else genreVersion.let { genres[s.id] }?.takeIf { sort == SortMode.GENRE || genreFilter == null && showGenres }?.let { g -> listOfNotNull(s.album?.title?.takeIf { showAlbums }, com.prism.music.data.meta.Genres.shown(g)).joinToString(" • ") },
+                                else genreVersion.let { genres[s.id] }?.takeIf { sort == SortMode.GENRE || genreFilter == null && showGenres }?.let { com.prism.music.data.meta.Genres.shown(it) },
                                 extraActions = removeAction(s) + skipAction(s) + transitionAction(i),
                                 showAlbum = showAlbums,
                                 position = i,
@@ -1189,7 +1293,7 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
                     Text(
                         listOfNotNull(
                             page.year?.toString(),
-                            trp(R.plurals.n_songs, visible.size) + (if (totalSec > 0) ", ${durationText(totalSec)}" else ""),
+                            trp(R.plurals.n_songs, counted.size) + (if (totalSec > 0) ", ${durationText(totalSec)}" else ""),
                             if (downloadedCount > 0) tr(R.string.downloaded_2, downloadedCount) else null,
                             if (skippedCount > 0 && type != CollectionType.DOWNLOADS) tr(R.string.n_skipped, skippedCount) else null,
                         ).joinToString(" · ") + if (loadingMore) tr(R.string.loading_more) else "",
@@ -1300,6 +1404,26 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
                         Toast.makeText(context, if (out) tr(R.string.its_plays_count_towards_your_recommendations) else tr(R.string.its_plays_won_t_shape_your), Toast.LENGTH_SHORT).show()
                     })
                 }
+                // I399: pin or unpin this album or playlist on Home's Speed dial.
+                val dialPin = when (type) {
+                    CollectionType.ALBUM -> com.prism.music.data.SpeedDialPin("album", page.id, title, page.artists.joinToString(", ") { it.name }.ifBlank { page.subtitle }, art, playlistId = page.playlistId)
+                    CollectionType.PLAYLIST, CollectionType.PRISM -> com.prism.music.data.SpeedDialPin("playlist", page.id, title, page.subtitle, art)
+                    else -> null
+                }
+                if (dialPin != null) {
+                    val speedDialPinned by c.library.speedDialPinned.collectAsState()
+                    val onDial = speedDialPinned.any { it.id == dialPin.id }
+                    add(SheetItem(if (onDial) PrismIcons.PinFilled else PrismIcons.Pin, if (onDial) tr(R.string.remove_from_speed_dial) else tr(R.string.add_to_speed_dial)) {
+                        if (onDial) {
+                            c.library.removeFromSpeedDial(dialPin.id)
+                            Toast.makeText(context, tr(R.string.removed_from_speed_dial), Toast.LENGTH_SHORT).show()
+                        } else {
+                            val max = speedDialMaxTiles(settings.home.speedDialRows)
+                            if (c.library.pinToSpeedDial(dialPin, max)) Toast.makeText(context, tr(R.string.added_to_speed_dial), Toast.LENGTH_SHORT).show()
+                            else Toast.makeText(context, tr(R.string.speed_dial_is_full), Toast.LENGTH_SHORT).show()
+                        }
+                    })
+                }
                 // #407: an icon on the Home screen that starts this playlist playing (Samsung Routines can run it too).
                 if ((type == CollectionType.PLAYLIST || type == CollectionType.PRISM) && com.prism.music.AppShortcuts.canPin(context)) add(
                     SheetItem(PrismIcons.Play, tr(R.string.add_to_home_screen)) {
@@ -1341,10 +1465,10 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
 
         if (editing && type == CollectionType.TAG) RenameTagDialog(page.title, onDismiss = { editing = false }) { to ->
             editing = false
-            scope.launch {
+            c.scope.launch(Dispatchers.Main) {
                 val name = c.tags.rename(page.title, to) ?: return@launch
                 // The page is the tag's by name: the renamed one opens in its place.
-                if (name != page.title) { nav.back(); nav.go(com.prism.music.ui.Routes.tag(name)) }
+                if (name != page.title && scope.isActive) { nav.leave(); nav.go(com.prism.music.ui.Routes.tag(name)) }
             }
         } else if (editing && smartRules != null) com.prism.music.ui.components.SmartEditorSheet(page.id) { editing = false }
         else if (editing && type == CollectionType.PRISM) EditPlaylistDialog(title, description.orEmpty(), null, onDismiss = { editing = false }) { t, d, _ ->
@@ -1353,7 +1477,7 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
             title = t; description = d.ifBlank { null }
         } else if (editing) EditPlaylistDialog(title, description.orEmpty(), privacy ?: "PRIVATE", onDismiss = { editing = false }) { t, d, p ->
             editing = false
-            scope.launch {
+            c.scope.launch(Dispatchers.Main) {
                 runCatching {
                     c.ytm.editPlaylist(
                         page.id,
@@ -1364,8 +1488,8 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
                 }.onSuccess {
                     title = t; description = d.ifBlank { null }; privacy = p
                     c.library.refreshCollections()
-                    Toast.makeText(context, tr(R.string.saved_2), Toast.LENGTH_SHORT).show()
-                }.onFailure { Toast.makeText(context, tr(R.string.couldn_t_save, it.friendlyMessage()), Toast.LENGTH_SHORT).show() }
+                    Toast.makeText(context.applicationContext, tr(R.string.saved_2), Toast.LENGTH_SHORT).show()
+                }.onFailure { Toast.makeText(context.applicationContext, tr(R.string.couldn_t_save, it.friendlyMessage()), Toast.LENGTH_SHORT).show() }
             }
         }
     }
@@ -1377,8 +1501,8 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
         confirmButton = {
             PrismTextButton(onClick = {
                 deleting = false
-                scope.launch { c.tags.delete(page.title) }
-                nav.back()
+                c.scope.launch(Dispatchers.Main) { c.tags.delete(page.title) }
+                nav.leave()
             }) { Text(tr(R.string.delete), color = MaterialTheme.colorScheme.error) }
         },
         dismissButton = { PrismTextButton(onClick = { deleting = false }) { Text(tr(R.string.cancel)) } },
@@ -1390,11 +1514,12 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
             PrismTextButton(onClick = {
                 deleting = false
                 if (keptNow) c.keptPlaylists.set(page.id, false)
-                if (type == CollectionType.PRISM) { c.prismLibrary.delete(page.id); nav.back(); return@PrismTextButton }
-                scope.launch {
+                if (type == CollectionType.PRISM) { c.prismLibrary.delete(page.id); nav.leave(); return@PrismTextButton }
+                c.scope.launch(Dispatchers.Main) {
                     c.library.deletePlaylist(PlaylistItem(page.id, title, "", page.thumbnail))
-                        .onSuccess { nav.back() }
-                        .onFailure { Toast.makeText(context, tr(R.string.couldn_t_delete, title, it.friendlyMessage()), Toast.LENGTH_LONG).show() }
+                        // Only while this page is still the one shown: otherwise Back would take another page away.
+                        .onSuccess { if (scope.isActive) nav.leave() }
+                        .onFailure { Toast.makeText(context.applicationContext, tr(R.string.couldn_t_delete, title, it.friendlyMessage()), Toast.LENGTH_LONG).show() }
                 }
             }) { Text(tr(R.string.delete), color = MaterialTheme.colorScheme.error) }
         },
@@ -1411,16 +1536,35 @@ private val daysLengthRegex = Regex(
 private val playlistCountPartRegex = Regex("""^([\d,.\s]+)\s+(?:songs?|tracks?|videos?)$""", RegexOption.IGNORE_CASE)
 
 /**
+ * Whether the last of a header line's [parts] is the playlist's length, in any language: YouTube puts it after the views
+ * and the song count, and it has a time word or two numbers ("3 Stunden, 12 Minuten"). A line that ends with the count
+ * or the views has no length to change.
+ */
+private fun endsWithLength(parts: List<String>): Boolean {
+    val last = parts.last()
+    return Regex("""\b(?:days?|hours?|minutes?|seconds?)\b""", RegexOption.IGNORE_CASE).containsMatchIn(last) ||
+        parts.size >= 3 || Regex("""\d+(?:[.,\s]\d+)*""").findAll(last).count() >= 2
+}
+
+/**
  * Formats a playlist header's `secondSubtitle` length line according to [format] (I318, #659, #750) and replaces
- * YouTube's song count with Prism's [playableCount] once the full list is loaded and differs (I309, #823).
+ * YouTube's song count with Prism's [playableCount] once the full list is loaded and differs (I309, #823). [shownSec] is
+ * the length of the songs shown when some are hidden: it takes the place of YouTube's, which comes last on the line
+ * (0, none to play: no length).
  */
 internal fun formatPlaylistLength(
     secondSubtitle: String,
     format: com.prism.music.data.prefs.PlaylistLengthFormat,
     playableCount: Int? = null,
+    shownSec: Int? = null,
 ): String {
     val normalized = secondSubtitle.replace(" • ", " · ")
     if (normalized.isBlank()) return normalized
+    val parts = normalized.split(" · ")
+    if (shownSec != null && endsWithLength(parts)) {
+        val kept = parts.dropLast(1).joinToString(" · ")
+        return listOf(formatPlaylistLength(kept, format, playableCount), if (shownSec > 0) durationText(shownSec) else "").filter { it.isNotEmpty() }.joinToString(" · ")
+    }
     val withCount = if (playableCount == null) normalized else {
         normalized.split(" · ").joinToString(" · ") { part ->
             val m = playlistCountPartRegex.matchEntire(part.trim()) ?: return@joinToString part
@@ -1458,9 +1602,8 @@ private fun rememberTellApart(items: List<com.prism.music.data.model.BrowseItem>
     val repeated = remember(items) {
         items.filterIsInstance<com.prism.music.data.model.AlbumItem>().groupBy { it.title.lowercase() }.values.filter { it.size > 1 }.flatten().take(6)
     }
-    val details by produceState(emptyMap<String, String>(), repeated) {
-        if (repeated.isEmpty()) return@produceState
-        value = kotlinx.coroutines.coroutineScope {
+    val details = (if (repeated.isEmpty()) null else askedOnce("tell-apart:" + repeated.joinToString(",") { it.id }) {
+        kotlinx.coroutines.coroutineScope {
             repeated.map { a ->
                 async {
                     runCatching { withContext(Dispatchers.IO) { c.ytm.album(a.id) } }.getOrNull()?.let { p ->
@@ -1470,8 +1613,8 @@ private fun rememberTellApart(items: List<com.prism.music.data.model.BrowseItem>
                     }
                 }
             }.awaitAll().filterNotNull().toMap()
-        }
-    }
+        }.ifEmpty { throw java.io.IOException() }
+    }).orEmpty()
     return remember(items, details) {
         items.map { item -> details[item.id]?.let { d -> (item as? com.prism.music.data.model.AlbumItem)?.copy(subtitle = d) } ?: item }
     }
@@ -1592,7 +1735,7 @@ private fun Header(type: CollectionType, page: CollectionPage, art: String?, cov
  * (release type and year, explicit, visibility), the library bookmark, and the description.
  */
 @Composable
-internal fun HeaderDetails(page: CollectionPage, centred: Boolean, privacy: String?, saved: Boolean?, onSaved: () -> Unit, playableCount: Int? = null) {
+internal fun HeaderDetails(page: CollectionPage, centred: Boolean, privacy: String?, saved: Boolean?, onSaved: () -> Unit, playableCount: Int? = null, shownSec: Int? = null) {
     val scheme = MaterialTheme.colorScheme
     val align = if (centred) TextAlign.Center else TextAlign.Start
     val nav = LocalNavigator.current
@@ -1636,7 +1779,7 @@ internal fun HeaderDetails(page: CollectionPage, centred: Boolean, privacy: Stri
         // A playlist's length ("3 days, 1 hour, 16 minutes") has its own line and wraps whole: it never shares a
         // line that cuts it short (#750, #659).
         val lengthFormat = LocalAppSettings.current.library.playlistLength
-        val length = if (page.kind == CollectionKind.ALBUM) "" else formatPlaylistLength(page.secondSubtitle, lengthFormat, playableCount)
+        val length = if (page.kind == CollectionKind.ALBUM) "" else formatPlaylistLength(page.secondSubtitle, lengthFormat, playableCount, shownSec)
         if (facts.isNotEmpty() || privacyLabel != null) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
             if (privacyLabel != null) {
                 Icon(if (privacy == "PUBLIC") PrismIcons.Globe else if (privacy == "UNLISTED") PrismIcons.Link else PrismIcons.Lock, null, Modifier.size(14.dp), tint = scheme.onSurfaceVariant)
@@ -1781,10 +1924,10 @@ private fun DownloadedCollections(visible: List<Song>, sort: SortMode, query: St
 private fun MoreBy(name: String, artistId: String, albumId: String) {
     val c = LocalContainer.current
     val nav = LocalNavigator.current
-    val items by produceState<List<AlbumItem>?>(null, artistId) {
-        value = runCatching { c.ytm.artist(artistId) }.getOrNull()?.shelves.orEmpty()
-            .filter { s -> s.title.equals("Albums", true) || s.title.contains("single", true) }
-            .flatMap { it.items }.filterIsInstance<AlbumItem>().filter { it.id != albumId }.distinctBy { it.id }.take(14)
+    val artist = askedOnce("more-by:$artistId") { c.ytm.artist(artistId) }
+    val items = remember(artist, albumId) {
+        artist?.shelves?.filter { s -> s.title.equals("Albums", true) || s.title.contains("single", true) }
+            ?.flatMap { it.items }?.filterIsInstance<AlbumItem>()?.filter { it.id != albumId }?.distinctBy { it.id }?.take(14)
     }
     val list = items ?: return
     if (list.isEmpty()) return
@@ -1864,7 +2007,7 @@ internal fun AddSongsSheet(
             results = withContext(Dispatchers.Default) {
                 search?.invoke(q) ?: c.ytm.search(q, com.prism.music.data.innertube.SearchFilter.SONGS).items
                     .filterIsInstance<com.prism.music.data.model.SongItem>().map { it.song }
-            }
+            }.distinctBy { it.id }
             searchedQuery = q
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
@@ -1884,27 +2027,28 @@ internal fun AddSongsSheet(
             return
         }
         addingIds = addingIds + song.id
-        scope.launch {
+        // The app's scope: closing the sheet must not lose the add.
+        c.scope.launch(Dispatchers.Main) {
             runCatching { withContext(Dispatchers.Default) { c.ytm.addSongsToPlaylist(playlistId, listOf(song.id)) } }
                 .onSuccess { outcome ->
                     when {
                         outcome.added > 0 -> {
                             addedIds = addedIds + song.id
                             c.library.playlistChanged(playlistId)
-                            Toast.makeText(context, tr(R.string.added_to, playlistTitle), Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context.applicationContext, tr(R.string.added_to, playlistTitle), Toast.LENGTH_SHORT).show()
                         }
                         outcome.alreadyThere > 0 -> {
                             addedIds = addedIds + song.id
-                            Toast.makeText(context, tr(R.string.already_in, playlistTitle), Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context.applicationContext, tr(R.string.already_in, playlistTitle), Toast.LENGTH_SHORT).show()
                         }
-                        else -> Toast.makeText(context, tr(R.string.couldn_t_add_it_to_the), Toast.LENGTH_SHORT).show()
+                        else -> Toast.makeText(context.applicationContext, tr(R.string.couldn_t_add_it_to_the), Toast.LENGTH_SHORT).show()
                     }
                 }
-                .onFailure { Toast.makeText(context, tr(R.string.couldn_t_add_it_to_the), Toast.LENGTH_SHORT).show() }
+                .onFailure { Toast.makeText(context.applicationContext, tr(R.string.couldn_t_add_it_to_the), Toast.LENGTH_SHORT).show() }
             addingIds = addingIds - song.id
         }
     }
-    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss) {
+    com.prism.music.ui.components.PrismSheet(onDismiss = onDismiss) { _ ->
         Column(Modifier.fillMaxHeight(0.85f).padding(bottom = 28.dp)) {
             Text(tr(R.string.add_songs), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp))
             Spacer(Modifier.height(8.dp))
@@ -1917,7 +2061,7 @@ internal fun AddSongsSheet(
                 }
             } else if (query.isNotBlank() && results.isEmpty() && searchedQuery == query.trim()) {
                 // YouTube Music was searched, not the playlist: "Nothing in <playlist> matches" would say otherwise.
-                if (offline) EmptyState(PrismIcons.Search, tr(R.string.no_results), tr(R.string.you_re_offline_check_your_connection))
+                if (offline) EmptyState(PrismIcons.Search, tr(R.string.no_results), c.network.offlineMessage())
                 else EmptyState(PrismIcons.Search, tr(R.string.no_matches), tr(R.string.nothing_found))
             }
             LazyColumn(Modifier.weight(1f, fill = false)) {
@@ -2037,56 +2181,67 @@ private class LazyReorder(val listState: androidx.compose.foundation.lazy.LazyLi
     var topCover = 0f
     var order by mutableStateOf<List<Song>>(emptyList())
     var dragging by mutableStateOf<String?>(null)
-    var offset by mutableStateOf(0f)
+    /** The carried row's top in the list, moved only by the finger: the page scrolling under it doesn't move it. */
+    private var top by mutableStateOf(0f)
     private var before: List<Song> = emptyList()
 
-    fun start(id: String) { before = order; dragging = id; offset = 0f }
+    private fun slot(id: String) = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == rowKey(id) }
+
+    /** Where the rows can be seen: under the page's top bar, above the mini player and tab bar (the bottom padding). */
+    private fun seen(): Pair<Float, Float> = listState.layoutInfo.let { it.viewportStartOffset + topCover to (it.viewportEndOffset - it.afterContentPadding).toFloat() }
+
+    fun start(id: String) { before = order; dragging = id; top = slot(id)?.offset?.toFloat() ?: 0f }
 
     fun drag(dy: Float) {
+        if (dragging == null) return
+        top += dy
+        place()
+    }
+
+    /** #843: the carried song takes the place of the row it's over (or the nearest one seen, past the list's edge). */
+    private fun place() {
         val id = dragging ?: return
-        offset += dy
-        val visible = listState.layoutInfo.visibleItemsInfo
-        val cur = visible.firstOrNull { it.key == rowKey(id) } ?: return
-        val center = cur.offset + offset + cur.size / 2f
-        val over = visible.firstOrNull { it.key != cur.key && (it.key as? String)?.startsWith(ROW) == true && center.toInt() in it.offset until it.offset + it.size }
-            ?: return
+        val rows = listState.layoutInfo.visibleItemsInfo.filter { (it.key as? String)?.startsWith(ROW) == true }
+        if (rows.isEmpty()) return
+        val first = order.indexOfFirst { rowKey(it.id) == rows[0].key }
+        // Songs that just traded places aren't laid out that way yet: wait for them, or they'd trade back.
+        if (first < 0 || rows.indices.any { order.getOrNull(first + it)?.let { s -> rowKey(s.id) } != rows[it].key }) return
+        val (start, end) = seen()
+        val center = top + rows[0].size / 2f
+        val over = rows.indices.filter { rows[it].offset + rows[it].size / 2f in start..end }
+            .minByOrNull { kotlin.math.abs(rows[it].offset + rows[it].size / 2f - center) } ?: return
         val from = order.indexOfFirst { it.id == id }
-        val to = order.indexOfFirst { rowKey(it.id) == over.key }
-        if (from < 0 || to < 0) return
+        val to = first + over
+        if (from < 0 || from == to) return
         // I116 (1.8.9, #678): the list stays where it is while rows trade places. It follows its first row's key
         // otherwise, so carrying the top row up took it off the screen and the drag stopped short.
         listState.requestScrollToItem(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset)
         order = order.toMutableList().apply { add(to, removeAt(from)) }
-        // It now lays out in the other row's place: keep it under the finger.
-        offset += cur.offset - over.offset
     }
 
-    /** Nudges the page when the carried row is held near its top or bottom; returns how far it scrolled. */
-    suspend fun edgeScroll(): Float {
-        val id = dragging ?: return 0f
-        val info = listState.layoutInfo
-        val cur = info.visibleItemsInfo.firstOrNull { it.key == rowKey(id) } ?: return 0f
-        val top = cur.offset + offset
-        val bottom = top + cur.size
-        val zone = cur.size * 1.5f
-        // The list runs under the page's top bar and under the mini player and tab bar (its bottom padding): the zones
-        // start where the rows can be seen.
-        val seenTop = info.viewportStartOffset + topCover
-        val seenBottom = info.viewportEndOffset - info.afterContentPadding
-        val step = when {
-            top < seenTop + zone -> -(seenTop + zone - top).coerceIn(2f, 24f)
-            bottom > seenBottom - zone -> (bottom - (seenBottom - zone)).coerceIn(2f, 24f)
-            else -> 0f
-        }
-        if (step == 0f) return 0f
-        val moved = listState.scrollBy(step)
-        offset += moved
-        drag(0f)
-        return moved
+    /** How far the carried row is drawn from its place: with the finger, but never above the first or below the last. */
+    fun lift(id: String): Float {
+        val row = slot(id) ?: return 0f
+        var y = top - row.offset
+        if (order.firstOrNull()?.id == id) y = y.coerceAtLeast(0f)
+        if (order.lastOrNull()?.id == id) y = y.coerceAtMost(0f)
+        return y
+    }
+
+    /** Scrolls the page while the carried row is held near its top or bottom, as far as the first or last song. */
+    suspend fun edgeScroll() {
+        val id = dragging ?: return
+        val size = slot(id)?.size?.toFloat() ?: return place()
+        val (start, end) = seen()
+        var by = com.prism.music.playback.QueueDrag.edgeScroll(top, top + size, start, end, zone = size * 1.5f, max = size * 0.25f)
+        if (by < 0) order.firstOrNull()?.let { slot(it.id) }?.let { by = by.coerceAtLeast((it.offset - start).coerceAtMost(0f)) }
+        if (by > 0) order.lastOrNull()?.let { slot(it.id) }?.let { by = by.coerceAtMost((it.offset + it.size - end).coerceAtLeast(0f)) }
+        if (by != 0f) listState.scrollBy(by)
+        place()
     }
 
     fun end(): List<Song>? {
-        dragging = null; offset = 0f
+        dragging = null
         return order.takeIf { it != before }
     }
 
@@ -2151,7 +2306,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.rearrangeSongs(
                 haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
                 r.start(s.id)
             }
-            val end: () -> Unit = { r.end()?.let(onReorder) }
+            // #843: only the carried row's own gesture ends the drag. A row the finger had touched before (to scroll)
+            // reports a cancel as it leaves the screen, which used to drop the drag on a long playlist.
+            val end: () -> Unit = { if (r.dragging == s.id) r.end()?.let(onReorder) }
             val move: (androidx.compose.ui.input.pointer.PointerInputChange, androidx.compose.ui.geometry.Offset) -> Unit = { change, amount -> change.consume(); r.drag(amount.y) }
             if (afterHold) detectDragGesturesAfterLongPress(start, end, end, move)
             else detectDragGestures(start, end, end, move)
@@ -2161,7 +2318,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.rearrangeSongs(
                 .then(if (held) Modifier else Modifier.animateItem())
                 .zIndex(if (held) 1f else 0f)
                 .graphicsLayer {
-                    translationY = if (held) r.offset else 0f
+                    translationY = if (held) r.lift(s.id) else 0f
                     shadowElevation = if (held) 12.dp.toPx() else 0f
                 }
                 .background(if (held) MaterialTheme.colorScheme.surfaceContainerHighest else Color.Transparent)
@@ -2256,7 +2413,8 @@ private fun sizeText(bytes: Long): String =
 
 /** Under the Downloads header: space used, saved lyrics, and anything still downloading. */
 @Composable
-private fun DownloadsInfo(songs: List<Song>, ask: (String, () -> Unit) -> Unit) {
+internal fun DownloadsInfo(songs: List<Song>) {
+    var asking by remember { mutableStateOf(false) }
     val c = LocalContainer.current
     val scheme = MaterialTheme.colorScheme
     val all by c.downloadState.collectAsState()
@@ -2302,8 +2460,17 @@ private fun DownloadsInfo(songs: List<Song>, ask: (String, () -> Unit) -> Unit) 
             )
         }
         if (active.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(tr(R.string.downloading_4, active.size), style = MaterialTheme.typography.labelMedium, color = scheme.primary)
-            PrismTextButton(onClick = { ask(trp(R.plurals.cancel_n_downloads, active.size)) { c.downloads.removeMany(active.keys) } }) { Text(tr(R.string.cancel)) }
+            // Offline mode holds every download: say that, not "Downloading 64…" while nothing moves (round 3, A16).
+            val offlineMode = com.prism.music.ui.theme.LocalAppSettings.current.behavior.offlineMode
+            Text(if (offlineMode) tr(R.string.downloads_wait_offline) else tr(R.string.downloading_4, active.size), style = MaterialTheme.typography.labelMedium, color = scheme.primary)
+            PrismTextButton(onClick = { asking = true }) { Text(tr(R.string.cancel)) }
+            // Its own question: under "Delete downloads", with a "Cancel" that did the opposite, it was easy to misread (round 4, A16).
+            if (asking) AlertDialog(
+                onDismissRequest = { asking = false },
+                title = { Text(trp(R.plurals.cancel_n_downloads, active.size)) },
+                confirmButton = { PrismTextButton(onClick = { asking = false; c.downloads.removeMany(active.keys) }) { Text(tr(R.string.downloads_stop_them)) } },
+                dismissButton = { PrismTextButton(onClick = { asking = false }) { Text(tr(R.string.downloads_keep_going)) } },
+            )
         }
         val unfinished = remember(all) { all.values.filter { it.state != Download.STATE_COMPLETED } }
         if (unfinished.isNotEmpty()) DownloadQueueStatus(unfinished)

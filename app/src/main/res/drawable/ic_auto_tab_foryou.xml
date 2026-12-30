@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Made for you" tab at the root of Android Auto (#900): white lines on nothing. The car colors a tab icon by its see-through parts, so a filled tile came out a white square. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.75"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M3.5 12a5.5 5.5 0 1 0 11 0a5.5 5.5 0 1 0 -11 0M9.5 12a5.5 5.5 0 1 0 11 0a5.5 5.5 0 1 0 -11 0" />
+</vector>

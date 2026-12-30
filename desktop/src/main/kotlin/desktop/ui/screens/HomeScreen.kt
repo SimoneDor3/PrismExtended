@@ -63,6 +63,7 @@ import com.prism.music.data.prefs.HomeShortcut
 import com.prism.music.data.prefs.QuickPicksSource
 import com.prism.music.data.prefs.RecentShows
 import com.prism.music.tr
+import desktop.ui.components.loadResult
 import desktop.data.ListeningData
 import desktop.data.MusicSource
 import desktop.data.Played
@@ -78,13 +79,9 @@ import desktop.ui.components.ShelfSection
 import desktop.ui.components.openBrowseItem
 import desktop.ui.state.Route
 import desktop.ui.theme.PrismDesktopTheme
-import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import com.prism.music.ui.theme.PrismIcons as PhoneIcons
-
-/** The greeting for [hour] (the phone's hours), with no words of the listener's own. */
-fun greetingForHour(hour: Int): String = homeGreeting(com.prism.music.data.prefs.AppSettings(), hour)
 
 /** YouTube's Home shelves as shown: without explicit songs when "Hide them" is set (#216), and none left empty. */
 internal fun homeShelves(shelves: List<Shelf>, explicit: com.prism.music.data.prefs.ExplicitContent): List<Shelf> =
@@ -139,10 +136,10 @@ fun HomeScreen(
     var uiState by remember(musicSource) { mutableStateOf<HomeUiState>(HomeUiState.Loading) }
     LaunchedEffect(musicSource, retryTick) {
         uiState = HomeUiState.Loading
-        uiState = runCatching { musicSource.home(forceRefresh = retryTick > 0) }
+        uiState = loadResult { musicSource.home(forceRefresh = retryTick > 0) }
             .fold(
                 onSuccess = { HomeUiState.Ready(it) },
-                onFailure = { HomeUiState.Error(it.message ?: tr(R.string.d_home_error)) },
+                onFailure = { HomeUiState.Error(desktop.offline.offlineErrorMessage(it, tr(R.string.d_home_error))) },
             )
     }
     // #216: "Hide them" leaves explicit songs off Home's shelves and rows (albums, artists and playlists stay).
@@ -156,7 +153,7 @@ fun HomeScreen(
     val ownSources = remember(musicSource, listening, extras, ownSongs) {
         OwnSections.Sources(
             music = musicSource, plays = { listening.plays() }, likedSince = { listening.likedSince(it) },
-            holidayMix = { id -> extras.holidays?.mix(id)?.songs.orEmpty() },
+            holidayMix = { id -> extras.holidays?.mixForPin(id)?.songs.orEmpty() },
             own = { id -> ownSongs(id) },
         )
     }
@@ -212,8 +209,7 @@ fun HomeScreen(
                                     is HomeBlock.Tiles -> ShortcutTiles(recent, onNavigate, onPlaySongs)
                                     is HomeBlock.QuickPicks -> QuickPicksSection(block.title, state.shelves, accountName, plays, liked, onPlaySongs, onStartRadio)
                                     is HomeBlock.MadeForYou -> {
-                                        val mixes by forYou.mixes.collectAsState()
-                                        MixShelf(block.title, mixes.orEmpty(), "home_made_for_you", onOpen = { onNavigate(Route.Mix(it.id, it.title)) })
+                                        MixShelf(block.title, ownMixes.orEmpty(), "home_made_for_you", onOpen = { onNavigate(Route.Mix(it.id, it.title)) })
                                         // New to you and Deep cuts beside it while Made for you is set to add them (desktop.foryou).
                                         if (forYou.discoverOnHome && blocks.none { it is HomeBlock.Discover }) DiscoverShelves(forYou, onNavigate)
                                     }
@@ -274,9 +270,10 @@ private fun HomeTop(recent: List<Song>, accountName: String?, nowPlaying: Song?,
     val spacing = PrismDesktopTheme.spacing
     val header = settings.home.header
     val greeting = homeGreeting(settings, LocalTime.now().hour)
-    val dateLabel = remember {
+    val today = rememberToday()
+    val dateLabel = remember(today) {
         val locale = Strings.activeLocale()
-        LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, MMMM d", locale)).uppercase(locale)
+        today.format(DateTimeFormatter.ofPattern("EEEE, MMMM d", locale)).uppercase(locale)
     }
     val pictured = header == HomeHeader.PICTURE || header == HomeHeader.NOW_PLAYING
     if (!pictured) {
@@ -297,7 +294,7 @@ private fun HomeTop(recent: List<Song>, accountName: String?, nowPlaying: Song?,
             val frost = com.prism.music.ui.components.rememberFrost(song?.thumbnail)
             Box(fade) {
                 if (frost != null) Image(frost.image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                else if (song != null) CoverArt(song.thumbnail, song.id, shape = androidx.compose.ui.graphics.RectangleShape, modifier = Modifier.fillMaxSize().blur(48.dp))
+                else if (song != null) CoverArt(song.thumbnail, song.id, shape = androidx.compose.ui.graphics.RectangleShape, modifier = Modifier.fillMaxSize().blur(48.dp), maxPx = 256)
             }
         } else {
             // The design or photo kept for it (the picture picker is a follow-up; the default is Aurora).
@@ -315,8 +312,7 @@ private fun HomeTopRow(greeting: String, dateLabel: String, showGreeting: Boolea
     val colors = PrismDesktopTheme.colors
     val shapes = PrismDesktopTheme.shapes
     val settings = PrismDesktopTheme.settings
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.SpaceBetween) {
-        if (showGreeting) Column(Modifier.weight(1f)) {
+    val greetingColumn: @Composable (Modifier) -> Unit = { at -> if (showGreeting) Column(at) {
             Text(dateLabel, style = MaterialTheme.typography.labelSmall, color = colors.material.onSurfaceVariant, modifier = Modifier.testTag("home_date"))
             Spacer(Modifier.height(2.dp))
             Text(greeting, style = MaterialTheme.typography.displayMedium, color = colors.material.onSurface, maxLines = 2, modifier = Modifier.testTag("home_greeting"))
@@ -325,11 +321,23 @@ private fun HomeTopRow(greeting: String, dateLabel: String, showGreeting: Boolea
                 name, style = MaterialTheme.typography.bodyMedium, color = colors.material.onSurfaceVariant, modifier = Modifier.testTag("home_name"),
             )
             if (settings.home.continueLine) ContinueLine(recent, onNavigate)
-        } else Spacer(Modifier.weight(1f))
+        } else Spacer(at) }
+    val hint: @Composable () -> Unit = {
         Box(
             modifier = Modifier.padding(top = 4.dp).clip(shapes.hintPill).background(colors.hintPillBg).padding(horizontal = 12.dp, vertical = 7.dp),
         ) {
             Text(tr(R.string.d_home_shortcuts_hint), style = MaterialTheme.typography.labelMedium, color = colors.hintPillText)
+        }
+    }
+    // The greeting needs about 340 dp; with the shortcut hint beside it that is under 700 dp of page: the hint goes under it then.
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth < 700.dp) Column(Modifier.fillMaxWidth()) {
+            greetingColumn(Modifier.fillMaxWidth())
+            if (showGreeting) Spacer(Modifier.height(10.dp))
+            hint()
+        } else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.SpaceBetween) {
+            greetingColumn(Modifier.weight(1f))
+            hint()
         }
     }
 }
@@ -365,13 +373,17 @@ private fun ShortcutTiles(recent: List<Song>, onNavigate: (Route) -> Unit, onPla
     val settings = PrismDesktopTheme.settings
     data class Tile(val key: String, val title: String, val icon: ImageVector?, val song: Song?, val onClick: () -> Unit)
     val tiles = buildList {
-        settings.home.shortcuts.filter { it in desktopShortcuts }.forEach { sc ->
+        settings.home.shortcuts.forEach { sc ->
             val (icon, route) = when (sc) {
                 HomeShortcut.LIKED -> PhoneIcons.named("Heart") to Route.PlaylistPage(desktop.ui.chrome.LIKED_PLAYLIST_ID, com.prism.music.tr(com.prism.music.R.string.liked_songs))
                 HomeShortcut.REPLAY -> PhoneIcons.History to Route.Replay
                 HomeShortcut.LIBRARY -> PhoneIcons.named("Library") to Route.Library
                 HomeShortcut.MOODS -> PhoneIcons.named("Mood") to Route.Explore
-                else -> PhoneIcons.Search to Route.Search("")
+                HomeShortcut.SEARCH -> PhoneIcons.Search to Route.Search("")
+                HomeShortcut.DOWNLOADS -> PhoneIcons.named("Download") to Route.Downloads
+                // The equalizer and Listen together live in Settings here.
+                HomeShortcut.EQUALIZER -> PhoneIcons.named("Equalizer") to Route.Settings(desktop.ui.settings.SettingsPage.SOUND_QUALITY.key)
+                HomeShortcut.TOGETHER -> PhoneIcons.named("Groups") to Route.Settings(desktop.ui.settings.SettingsPage.SPEAKERS_TVS_BROWSER.key)
             }
             add(Tile("home_tile_${sc.name}", sc.label, icon, null) { onNavigate(route) })
         }

@@ -3,6 +3,7 @@ package desktop.player
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -10,13 +11,14 @@ import kotlin.math.sqrt
  * Stereo sample-rate converter, streaming: an exact rational polyphase filter (44.1 kHz to 48 kHz is 160/147), each
  * phase a Kaiser-windowed sinc, so a pure tone stays a pure tone (images and aliasing below about -90 dB). Output
  * frame n sits at input time n * inRate / outRate exactly, with no added delay: songs at the same rate can run through
- * one converter back to back and join as one stream. Same rates pass straight through.
+ * one converter back to back and join as one stream. Same rates pass straight through. An odd rate with no such short
+ * ratio (44,099 Hz) takes the nearest one, a few millionths off.
  */
 class Resampler(val inRate: Int, val outRate: Int, halfTaps: Int = 32) {
-    private val g = gcd(inRate, outRate)
+    private val ratio = ratioOf(inRate, outRate)
     /** Output frames per [m] input frames. */
-    val l = outRate / g
-    val m = inRate / g
+    val l = ratio.first
+    val m = ratio.second
     val passthrough = l == m
     private val h = if (passthrough) 0 else ceil(halfTaps * maxOf(1.0, inRate.toDouble() / outRate)).toInt()
     private val taps = 2 * h
@@ -24,7 +26,6 @@ class Resampler(val inRate: Int, val outRate: Int, halfTaps: Int = 32) {
     private val coef = FloatArray(if (passthrough) 0 else l * taps)
 
     init {
-        require(l <= 8192) { "unsupported rate pair $inRate -> $outRate" }
         if (!passthrough) {
             val cutoff = 0.5 * minOf(1.0, outRate.toDouble() / inRate) * 0.91 // cycles per input sample
             val beta = 9.0
@@ -70,7 +71,7 @@ class Resampler(val inRate: Int, val outRate: Int, halfTaps: Int = 32) {
     fun flush(): FloatArray {
         if (passthrough) return FloatArray(0)
         append(FloatArray(2 * (h + 1)), h + 1)
-        return produce(inputFrames).also { }
+        return produce(inputFrames)
     }
 
     /** Input time (in input frames) of output frame [n]. */
@@ -125,7 +126,26 @@ class Resampler(val inRate: Int, val outRate: Int, halfTaps: Int = 32) {
     }
 
     companion object {
+        /** The most phases the filter is made for (each has its own row of taps). */
+        private const val MOST_PHASES = 8192
+
         fun gcd(a: Int, b: Int): Int = if (b == 0) a else gcd(b, a % b)
+
+        /** [Resampler.l] to [Resampler.m]: exact where that takes at most [MOST_PHASES] phases, else the nearest. */
+        private fun ratioOf(inRate: Int, outRate: Int): Pair<Int, Int> {
+            val g = gcd(inRate, outRate)
+            if (outRate / g <= MOST_PHASES) return outRate / g to inRate / g
+            val want = inRate.toDouble() / outRate
+            var best = 1 to maxOf(1, want.roundToInt())
+            var bestOff = Double.MAX_VALUE
+            for (l in 1..MOST_PHASES) {
+                val m = maxOf(1, (want * l).roundToInt())
+                val off = abs(m.toDouble() / l - want)
+                if (off < bestOff) { bestOff = off; best = l to m }
+            }
+            return best
+        }
+
         private fun bessel0(x: Double): Double {
             var sum = 1.0; var term = 1.0; var k = 1
             while (term > 1e-12 * sum) { term *= (x / (2 * k)) * (x / (2 * k)); sum += term; k++ }

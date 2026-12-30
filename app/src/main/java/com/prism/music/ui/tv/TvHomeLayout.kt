@@ -29,33 +29,11 @@ fun phoneKeyOf(tvKey: String): String = when {
 /** Whether [layout] hides the row [tvKey]. */
 fun hiddenIn(layout: List<HomeSectionConfig>, tvKey: String): Boolean = layout.firstOrNull { it.key == phoneKeyOf(tvKey) }?.visible == false
 
-/**
- * [rows] as [layout] arranges them: those it names, in its order, in the places those rows had; the others where they
- * were. Hidden rows are kept ([hiddenIn] tells them apart).
- */
-fun <R> arrangeTvRows(rows: List<R>, layout: List<HomeSectionConfig>, key: (R) -> String): List<R> {
-    val order = layout.withIndex().associate { (i, s) -> s.key to i }
-    val named = rows.withIndex().filter { (_, r) -> phoneKeyOf(key(r)) in order }
-    if (named.size < 2) return rows
-    val sorted = named.map { it.value }.sortedBy { order.getValue(phoneKeyOf(key(it))) }
-    val out = rows.toMutableList()
-    named.forEachIndexed { n, (slot, _) -> out[slot] = sorted[n] }
-    return out
-}
-
 /** [layout] with the row [tvKey] shown or hidden ([shown]); a row it doesn't name yet is added (after the others). */
 fun layoutWithShown(layout: List<HomeSectionConfig>, tvKey: String, title: String, shown: Boolean): List<HomeSectionConfig> {
     val k = phoneKeyOf(tvKey)
     return if (layout.any { it.key == k }) layout.map { if (it.key == k) it.copy(visible = shown) else it }
     else layout + HomeSectionConfig(k, title, visible = shown)
-}
-
-/** [order] with the item at [from] moved [by] places (−1 up, +1 down), held within the list. */
-fun <T> moved(order: List<T>, from: Int, by: Int): List<T> {
-    if (from !in order.indices) return order
-    val to = (from + by).coerceIn(0, order.lastIndex)
-    if (to == from) return order
-    return order.toMutableList().apply { add(to, removeAt(from)) }
 }
 
 /** The TV Home as laid out: its [rows] in order, and where the now-playing hero goes among them (-1: hidden). */
@@ -197,10 +175,6 @@ object TvHomeLayout {
         rest.add(at.coerceIn(0, rest.size), list[from])
         return rest
     }
-
-    /** [list] with [key] moved [by] places (up is negative), stopping at either end. */
-    fun moved(list: List<HomeSectionConfig>, key: String, by: Int): List<HomeSectionConfig> =
-        com.prism.music.ui.tv.moved(list, list.indexOfFirst { it.key == key }, by)
 
     /**
      * The [phone]'s layout with the rows the TV's Home always had shown again (Back to default): Quick picks, Speed dial,

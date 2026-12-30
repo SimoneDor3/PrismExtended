@@ -60,6 +60,17 @@ class PlayerYourWayTest {
     }
 
     @Test
+    fun noNotificationButtonsAtAllStaysSo(): Unit = runBlocking {
+        val s = settings()
+        s.editNow { it.clear() }
+        assertEquals(SessionButton.DEFAULT, s.flow.first().sessionButtons)
+        s.setSessionButtons(emptyList())
+        s.editNow { } // everything asked for before it is in the store
+        assertEquals(emptyList<SessionButton>(), s.flow.first().sessionButtons)
+        s.editNow { it.clear() }
+    }
+
+    @Test
     fun gestureChoicesFitWhereTheyAre() {
         assertTrue(PlayerGesture.SEEK_SIDES in PlayerGesture.choices(double = true))
         assertFalse(PlayerGesture.SEEK_SIDES in PlayerGesture.choices())

@@ -484,4 +484,18 @@ class PlayerSettingsTest {
         await("the radio") { p.state.value.current?.id == "r1" }
         assertEquals("r2 was heard this session", names - "r2", ids(p))
     }
+
+    /** A look for a video's song that failed (no network) isn't kept as "it has none": the next time it's found. */
+    @Test fun aFailedLookForAVideosSongIsTriedAgain() {
+        val asked = java.util.concurrent.atomic.AtomicInteger()
+        val lookup: (Song) -> Song? = { if (asked.incrementAndGet() == 1) throw java.io.IOException("made-up drop") else song("aud", 30) }
+        val files = mapOf("vid" to tone("q", 30.0), "aud" to tone("q", 30.0))
+        prefs = PlayerPrefs(songsEverywhere = true)
+        val p = player(files, songForVideo = lookup)
+        val video = listOf(song("vid", 30).copy(isVideo = true))
+        p.playQueue(video)
+        await("the video, for now") { p.state.value.current?.id == "vid" && p.positionNow() > 100 }
+        p.playQueue(video)
+        await("its song", 10_000) { p.state.value.current?.id == "aud" }
+    }
 }

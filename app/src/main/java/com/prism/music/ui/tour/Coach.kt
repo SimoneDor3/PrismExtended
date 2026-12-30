@@ -220,7 +220,7 @@ const val COACH_SKIP_TAG = "coach:skip"
  * gathers the app's state for the steps' checks. TV gets no coach: a tour started there ends at once, as skipped.
  */
 @Composable
-fun CoachHost(route: String?, playerOpen: Boolean, actions: CoachActions) {
+fun CoachHost(route: String?, playerOpen: Boolean, actions: CoachActions, bottomBar: androidx.compose.ui.unit.Dp = 0.dp) {
     val run = Coach.run ?: return
     val context = LocalContext.current
     if (remember { com.prism.music.ui.tv.TvDevice.isTv(context) }) {
@@ -234,7 +234,7 @@ fun CoachHost(route: String?, playerOpen: Boolean, actions: CoachActions) {
     val settings = LocalAppSettings.current
     val screenReader = remember { context.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true }
     val state = TourState(route, playerOpen, song, playing, liked, TourSignals.lyricsOpen, TourSignals.songHasLyrics, settings)
-    CoachLayer(run, state, actions, reduceMotion = settings.reduceMotion, screenReader = screenReader)
+    CoachLayer(run, state, actions, reduceMotion = settings.reduceMotion, screenReader = screenReader, bottomBar = if (playerOpen) 0.dp else bottomBar)
 }
 
 /**
@@ -249,6 +249,8 @@ fun CoachLayer(
     actions: CoachActions = CoachActions(),
     reduceMotion: Boolean = false,
     screenReader: Boolean = false,
+    /** How much of the page's foot lies under Prism's own bar (and the mini player). */
+    bottomBar: androidx.compose.ui.unit.Dp = 0.dp,
 ) {
     val i = run.index
     val step = run.steps.getOrNull(i) ?: return
@@ -277,7 +279,13 @@ fun CoachLayer(
     val holeNow by rememberUpdatedState(hole)
 
     // A control that is drawn but scrolled out of sight is brought into view, so the hole has somewhere to go.
-    LaunchedEffect(run, i) { step.anchor?.let { TourAnchors.bringIntoViewIfHidden(it) } }
+    val barPx by rememberUpdatedState(with(density) { bottomBar.toPx() })
+    LaunchedEffect(run, i) {
+        step.anchor?.let {
+            TourAnchors.bringIntoViewIfHidden(it)
+            TourAnchors.liftClearOf(it, { barPx }) { layer?.bottom }
+        }
+    }
 
     // Never trapped: Next after 2 s without the control, after 8 s without a touch, or at once for a screen reader.
     LaunchedEffect(run, i, hole != null) {

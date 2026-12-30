@@ -13,6 +13,10 @@ import com.prism.music.tr
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -102,6 +106,41 @@ class DesktopUploads(
     @Volatile private var listedFor: String? = null
     private val epoch = java.util.concurrent.atomic.AtomicLong(0L)
     private fun current(gen: Long, acc: String): Boolean = epoch.get() == gen && account() == acc
+
+    /** Loads and sends run here, not in the page's scope: leaving the page doesn't stop them or lose what they say. */
+    private val scope = CoroutineScope(SupervisorJob() + io)
+    private var opening: Job? = null
+
+    private val _message = MutableStateFlow<String?>(null)
+    /** How the last upload or delete went, in the listener's words. */
+    val message: StateFlow<String?> = _message.asStateFlow()
+
+    /** [load] for the page: not twice at once unless [force] (Refresh). */
+    @Synchronized
+    fun open(force: Boolean = false) {
+        if (force) _message.value = null else if (opening?.isActive == true) return
+        opening = scope.launch { load(force) }
+    }
+
+    fun send(file: File) {
+        if (_uploading.value != null) return
+        _message.value = null
+        scope.launch {
+            _message.value = upload(file).fold(
+                onSuccess = { tr(R.string.uploaded_s_it_shows_up_here, it) },
+                onFailure = { tr(R.string.couldn_t_upload_it_s, it.message ?: it.javaClass.simpleName) },
+            )
+        }
+    }
+
+    fun remove(song: Song) {
+        scope.launch {
+            _message.value = delete(song).fold(
+                onSuccess = { tr(R.string.deleted_from_your_uploads) },
+                onFailure = { tr(R.string.couldn_t_delete_it_s, it.message ?: it.javaClass.simpleName) },
+            )
+        }
+    }
 
     /**
      * Looks once in a while (one request) whether the account has uploads. Signed out, or since the last look within
@@ -309,6 +348,8 @@ class DesktopUploads(
         _has.value = false
         listedFor = null
         entities.clear()
+        opening = null
+        _message.value = null
     }
 
     companion object {

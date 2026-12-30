@@ -26,11 +26,13 @@ android {
         applicationId = "com.prism.music"
         minSdk = 26
         targetSdk = 36
-        versionCode = 73
-        versionName = "1.9.0"
+        versionCode = 74
+        versionName = "1.9.1"
         vectorDrawables { useSupportLibrary = true }
         // The name under the launcher icon; a side-by-side build (below) is called "Prism Dev" so it can't be mistaken for Prism.
         manifestPlaceholders["appLabel"] = "@string/app_name"
+        // The family card (com.prism.family): the release's, for its own key. Debug builds and test copies get a test card.
+        manifestPlaceholders["familyCard"] = "MEQCICVSgs2i1W660AMqCGL5lWkwL7BmVE0X6BA7IgPU9VhuAiALvJbVU3n9PYouq_cRShperJgxBeEYbzhZxTTPFkRIWA"
         // Only the side-by-side test copy can be profiled from adb (simpleperf / Perfetto), for chasing jank (1.7.4).
         manifestPlaceholders["profileable"] = "false"
         // In-app tests (app/src/androidTest, 1.7.9): Prism on a fixed offline setup, YouTube and lyrics answered from
@@ -64,6 +66,12 @@ android {
         rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
     }
     val useReleaseKey = keyProps.isNotEmpty() && !project.hasProperty("debugSign")
+    // The test cards are for this PC's debug key and open only other test copies' doors; built elsewhere the door stays shut.
+    val testCard = when ((project.findProperty("sideBySide") as String?)?.let { it.ifBlank { "dev" } }) {
+        null -> "MEUCIDunp6OEdYIGJ0HNwqUIMdc5m8-m0t94isuPkEitmj-MAiEA_FybS1OGyy0KnESacbMaBO9qkEeJnzeZMqs3_Jo8pU4"
+        "dev" -> "MEUCIQCqhOPBH-41TqaFNPAJ9MOZ-QwXoZu8ElQy5xMz46Dh1gIgXwNjpYBlIP-l9voPV6CNuKt5tVZiErH4o00tqGtBAvw"
+        else -> ""
+    }
     signingConfigs {
         if (useReleaseKey) create("release") {
             storeFile = rootProject.file(keyProps.getProperty("storeFile"))
@@ -78,6 +86,7 @@ android {
             // en-XA (stretched, accented English) and ar-XB (mirrored, right to left) in the phone's language list: text
             // that gets cut off, or a layout that doesn't turn around, shows up before any translation does.
             isPseudoLocalesEnabled = true
+            manifestPlaceholders["familyCard"] = testCard
             // `-PsideBySide`: a debug Prism that installs next to the real one (for trying changes on your own phone), as
             // "Prism Dev". `-PsideBySide=name` installs as com.prism.music.name instead of .dev, beside an older dev copy.
             if (project.hasProperty("sideBySide")) {
@@ -98,6 +107,7 @@ android {
                 proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "r8-trial.pro")
             }
             signingConfig = signingConfigs.getByName(if (useReleaseKey) "release" else "debug")
+            if (!useReleaseKey || project.hasProperty("sideBySide")) manifestPlaceholders["familyCard"] = testCard
             // `-PsideBySide` on a release build: the same "Prism Dev" test copy, but optimised like a release (debug
             // builds run Prism's own audio code slower, which matters when chasing stutters). Always the debug key, so
             // it can't be mistaken for (or installed over) the real Prism.
@@ -318,6 +328,8 @@ dependencies {
     androidTestImplementation(composeBom)
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
     androidTestImplementation("androidx.compose.ui:ui-test-junit4-accessibility")
+    // The accessibility framework's classes are annotated with it; Kotlin needs to see it to read their types (MIT, tests only).
+    androidTestCompileOnly("org.checkerframework:checker-qual:3.43.0")
     // 1.8.9 (I76): 3.7.0 drops reflection on InputManager.getInstance (removed in Android 17); ui-test still pulls 3.5.0.
     androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0")
     androidTestImplementation("androidx.test:runner:1.7.0")

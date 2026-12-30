@@ -70,4 +70,13 @@ class LibraryCheck1885Test {
         val made = makeYouTubePlaylist(yt.ytm, "Road trip", listOf(a, b, a, "local:42"), "PRIVATE")
         assertEquals("PLnew" to 2, made)
     }
+
+    /** Past the first 50 the rest go in a second call: when that fails, they aren't said to be in. */
+    @Test fun aNewPlaylistDoesNotCountTheSongsThatDidNotGoIn() = runBlocking {
+        val yt = FakeYouTube { endpoint, _ ->
+            if (endpoint == "playlist/create") 200 to """{"playlistId":"PLnew"}""" else 500 to "{}"
+        }
+        val ids = (0 until 60).map { "v".plus(it.toString().padStart(10, '0')) }
+        assertEquals("PLnew" to 50, makeYouTubePlaylist(yt.ytm, "Road trip", ids, "PRIVATE"))
+    }
 }

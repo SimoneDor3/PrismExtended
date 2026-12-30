@@ -146,7 +146,8 @@ class Offline(
     fun availableOffline(song: Song): Boolean = playFile(song) != null
 
     /** The player's opener with this computer's files first. */
-    fun opener(inner: TrackOpener): TrackOpener = OfflineTrackOpener(inner, ::playFile, { !network.isOnline() }, failed = network::failed)
+    fun opener(inner: TrackOpener): TrackOpener =
+        OfflineTrackOpener(inner, ::playFile, { !network.isOnline() }, failed = network::failed, offlineMode = network::isOfflineMode)
 
     /** The network as the player asks about it, to wait for it when a stream drops. */
     fun playerNetwork(): desktop.player.PlayerNetwork = object : desktop.player.PlayerNetwork {
@@ -162,7 +163,7 @@ class Offline(
 
     /** [inner] with offline mode (B24): kept pages and pages made from the downloads when there's no network. */
     fun musicSource(inner: desktop.data.MusicSource, signedIn: () -> Boolean = { true }, liked: () -> List<Song> = { emptyList() }): desktop.data.MusicSource =
-        OfflineMusicSource(inner, pages, ::songsHere, network::isOnline, liked, failed = network::failed, signedIn = signedIn)
+        OfflineMusicSource(inner, pages, ::songsHere, network::isOnline, liked, failed = network::failed, signedIn = signedIn, offlineMode = network::isOfflineMode)
 
     /**
      * Follows the player: a played song counts as played for the song cache, and the songs coming up are loaded ahead
@@ -178,7 +179,8 @@ class Offline(
         val cache = songCache ?: return
         scope.launch(Dispatchers.IO) {
             player.state.map { st ->
-                st.current to (if (st.shuffle || st.index < 0) emptyList() else st.queue.drop(st.index + 1).take(UP_NEXT))
+                val from = minOf(st.index + 1, st.queue.size)
+                st.current to (if (st.shuffle || st.index < 0) emptyList() else st.queue.subList(from, minOf(from + UP_NEXT, st.queue.size)).toList())
             }.distinctUntilChanged().collect { (current, next) -> runCatching { cache.follow(current, next) } }
         }
     }
@@ -225,16 +227,33 @@ class Offline(
             radio: (suspend (Song) -> List<Song>?)? = null,
             /** The liked songs' ids (the song cache keeps them longer). */
             likedIds: () -> Set<String> = { emptySet() },
+            /** Called whenever Offline mode turns on, to cancel extra clients (podcasts, etc.). */
+            onOfflineOn: () -> Unit = {},
         ): Offline {
+            val prefsCtx = desktop.data.DesktopSettings.prefsContext(dataDir)
+            val initialOffline = com.prism.music.data.OfflineMode.active ||
+                com.prism.music.data.OfflineMode.saved(prefsCtx) ||
+                settings?.current?.behavior?.offlineMode == true
+            com.prism.music.data.OfflineMode.active = initialOffline
             val covers = OfflineCovers(File(dataDir, "covers"), http)
             OfflineCovers.installed = covers
-            val network = DesktopNetwork(scope, probe = {
-                DesktopNetwork.cardsUp() && (DesktopNetwork.reachable("music.youtube.com", 443, 3_000) || DesktopNetwork.throughClient(http))
-            }).also { it.start() }
+            val network = DesktopNetwork(
+                scope,
+                probe = {
+                    DesktopNetwork.cardsUp() && (DesktopNetwork.reachable("music.youtube.com", 443, 3_000) || DesktopNetwork.throughClient(http))
+                },
+                initialOffline = initialOffline,
+            ).also { it.start() }
             val lyricGate = Semaphore(2)
             val downloads = DesktopDownloads(
                 dataDir,
-                FileFetcher(streamHttp, ResolverSongSource(resolver)),
+                FileFetcher(
+                    streamHttp,
+                    ResolverSongSource(
+                        resolver,
+                        downloadQuality = { settings?.current?.behavior?.downloadQuality ?: com.prism.music.data.prefs.DownloadQuality.SAME_AS_STREAMING },
+                    ),
+                ),
                 scope,
                 // The phone's: the song goes in the songs table when it's asked for (a Smart pick flagged so).
                 asked = { song, smart ->
@@ -256,6 +275,19 @@ class Offline(
                 // A download that failed for want of a network has the network check look again.
                 failed = network::failed,
             )
+            // Follow the Offline mode switch live without requiring a restart: block/cancel internet calls when on,
+            // resume queued downloads and network probing when off.
+            if (settings != null) scope.launch(Dispatchers.IO) {
+                settings.flow.map { it.behavior.offlineMode }.distinctUntilChanged().collect { on ->
+                    com.prism.music.data.OfflineMode.save(prefsCtx, on)
+                    network.setOfflineMode(on)
+                    downloads.holdOffline(on)
+                    if (on) {
+                        desktop.net.StreamHttp.cancelInternetCalls(http, streamHttp)
+                        runCatching(onOfflineOn)
+                    }
+                }
+            }
             // Downloads that failed for want of a network try again when it's back; covers missed then come now.
             // Covers are fetched and written: IO's threads, not the ones for work on the CPU.
             scope.launch(Dispatchers.IO) {
@@ -321,21 +353,30 @@ class OfflineCovers(private val dir: File, private val http: OkHttpClient) {
         else -> null
     }
 
-    /** Keeps [url]'s picture (nothing when it's kept already or can't be fetched). Blocking. */
+    /**
+     * Keeps [url]'s picture, at the player's size where the link can ask for one (W6: a list's link is 120 px); nothing
+     * when it's kept already or can't be fetched. Blocking.
+     */
     fun save(url: String?) {
+        if (com.prism.music.data.OfflineMode.active) return
         if (url == null || !url.startsWith("http") || fileFor(url) != null) return
         runCatching {
-            http.newCall(Request.Builder().url(url).build()).execute().use { r ->
-                if (!r.isSuccessful) return
-                val bytes = r.body.source().let { src -> src.request(MAX + 1); if (src.buffer.size > MAX) return; src.readByteArray() }
-                dir.mkdirs()
-                val tmp = File.createTempFile("cover", ".tmp", dir)
-                try {
-                    tmp.writeBytes(bytes)
-                    java.nio.file.Files.move(tmp.toPath(), File(dir, nameOf(url)).toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE)
-                } finally { tmp.delete() }
-            }
+            val sized = desktop.ui.components.CoverSizes.let { it.sized(url, it.PLAYER) }
+            val bytes = bytesOf(sized) ?: (if (sized != url) bytesOf(url) else null) ?: return
+            // A page instead of a picture (a Wi-Fi's sign-in page) would otherwise stay as this song's cover.
+            if (desktop.ui.components.DesktopImageLoader.sideOf(bytes) == 0) return
+            dir.mkdirs()
+            val tmp = File.createTempFile("cover", ".tmp", dir)
+            try {
+                tmp.writeBytes(bytes)
+                java.nio.file.Files.move(tmp.toPath(), File(dir, nameOf(url)).toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+            } finally { tmp.delete() }
         }
+    }
+
+    private fun bytesOf(link: String): ByteArray? = http.newCall(Request.Builder().url(link).build()).execute().use { r ->
+        if (!r.isSuccessful) return null
+        r.body.source().let { src -> src.request(MAX + 1); if (src.buffer.size > MAX) null else src.readByteArray() }
     }
 
     companion object {

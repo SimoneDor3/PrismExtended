@@ -106,7 +106,12 @@ class SessionTokens(
         }
     }
 
+    /** Spotify refused even a new token: the card offers "Sign in again". */
+    fun end() { store.sessionEnded = true }
+
     private fun take(f: SessionFetch): String {
+        // Disconnected while the token was on its way: nothing is kept.
+        if (!store.sessionOn) throw SpotifyError.NotConnected()
         return when (f) {
             is SessionFetch.Got -> { store.saveSession(f.token); noFetchBefore = 0; f.token.access }
             SessionFetch.SignedOut -> { store.sessionEnded = true; throw SpotifyError.Revoked("signed out of Spotify") }

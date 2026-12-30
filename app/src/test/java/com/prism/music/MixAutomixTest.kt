@@ -441,7 +441,7 @@ class MixAutomixTest {
         assertEquals(listOf("bass swap", "filter out", "echo out", "blend", "cut"), Move.entries.map { MixEngine.moveName(it) })
     }
 
-    // --- Mix it yourself: a saved transition with an effect plays as made (B5 turns EFFECTS_PLAY on) ---
+    // --- Mix it yourself: a saved transition with an effect plays as made ---
 
     @Test fun aSavedBassSwapPlaysAsMadeWithCrossfadeOff() {
         mixOn = false

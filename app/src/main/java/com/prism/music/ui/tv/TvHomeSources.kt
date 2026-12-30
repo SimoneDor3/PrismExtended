@@ -166,7 +166,7 @@ internal fun rememberTvOwnRows(
     val mixes by c.forYou.mixes.collectAsState()
     // Made when due (once a day, the time-of-day one as the day moves on), on the app's scope as the phone does.
     LaunchedEffect(wantMixes) { if (wantMixes) c.scope.launch { runCatching { c.forYou.refresh() } } }
-    val yours by produceState(TvHomeOwn.yours, wantYours, lastPlayed, online, account) {
+    val yours by produceState(TvHomeOwn.yours, wantYours, lastPlayed, online, account, settings.behavior.genreMixes, settings.behavior.longMixes) {
         if (!wantYours) return@produceState
         runCatching { c.yourMusic.sections(offlineOnly = !online) }.getOrNull()?.let { value = it; TvHomeOwn.yours = it }
     }

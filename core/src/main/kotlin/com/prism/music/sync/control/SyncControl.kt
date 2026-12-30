@@ -111,9 +111,12 @@ class SyncSetup(
     private val control: () -> SyncControl,
     private val offer: () -> MirrorOffer = { MirrorOffer.None },
     private val offerOnce: OnceFlag? = null,
+    /** On the phone: this computer is asked about once (Last.fm, Spotify, the rest of the settings; [com.prism.music.sync.once.OnceOffers]). */
+    private val once: (SyncPeer) -> Unit = {},
 ) {
     fun paired(peer: SyncPeer) {
         pairings.mark(peer)
+        runCatching { once(peer) }
         if (offerOnce != null && offerOnce.take()) runCatching { offer().ask() }
         runCatching { control().firstSync(peer) }
     }

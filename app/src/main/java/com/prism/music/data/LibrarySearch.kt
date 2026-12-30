@@ -52,6 +52,17 @@ object LibrarySearch {
     fun norm(s: String): String = java.text.Normalizer.normalize(s.lowercase(), java.text.Normalizer.Form.NFD)
         .replace(MARKS, "").replace(NOT_WORDS, " ").trim()
 
+    /** Digits with a letter on both sides: written for a letter. */
+    private val DIGIT_IN_A_WORD = Regex("(?<=\\p{L})[0-9]+(?=\\p{L})")
+    private val DIGIT_LETTERS = mapOf('0' to 'o', '1' to 'i', '3' to 'e', '4' to 'a', '5' to 's', '6' to 'g', '7' to 't', '8' to 'b', '9' to 'g')
+
+    /**
+     * The word a [norm]ed name spells when it writes letters as digits ("son6formyd3ath", #835), else null: only names
+     * with a digit inside a word, so real numbers ("1999", "7 rings", "24K") match as they always did.
+     */
+    fun lettered(normed: String): String? = if (!DIGIT_IN_A_WORD.containsMatchIn(normed)) null
+    else DIGIT_IN_A_WORD.replace(normed) { m -> m.value.map { DIGIT_LETTERS[it] ?: it }.joinToString("") }
+
     /**
      * The library's songs as entries, each once: [liked], [downloaded] and [files] say where a song is; [others] are
      * songs that are the listener's some other way (in a playlist, tagged).
@@ -73,6 +84,8 @@ object LibrarySearch {
     class Index(val entries: List<LibEntry>, spellings: Map<String, String>) {
         internal val titles = Array(entries.size) { norm(spelled(entries[it].names.first(), spellings)) }
         internal val hays = Array(entries.size) { i -> entries[i].names.joinToString(" ") { norm(spelled(it, spellings)) } }
+        /** The same names with their digits read as letters (#835), for the few that write them so. */
+        internal val lettered = Array(entries.size) { lettered(hays[it]) }
 
         private fun spelled(name: String, spellings: Map<String, String>) = spellings[name]?.let { "$name $it" } ?: name
     }
@@ -92,7 +105,10 @@ object LibrarySearch {
             val rank = when {
                 // Nothing typed (filters alone): everything they let through.
                 words.isEmpty() -> if (query.isBlank()) 2 else if (e.names.any { it.contains(query.trim(), ignoreCase = true) }) 1 else null
-                !words.all { it in index.hays[i] } -> null
+                !words.all { it in index.hays[i] } -> {
+                    val lettered = index.lettered[i]
+                    if (lettered != null && words.all { it in lettered || it in index.hays[i] }) 2 else null
+                }
                 index.titles[i].startsWith(q) -> 0
                 words.all { it in index.titles[i] } -> 1
                 else -> 2

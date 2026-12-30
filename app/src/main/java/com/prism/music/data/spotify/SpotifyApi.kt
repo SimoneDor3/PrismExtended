@@ -59,10 +59,17 @@ class SpotifyApi(
     /** A token fit to use: the kept one, or a new one when it's about to run out. */
     private suspend fun accessToken(force: Boolean = false): String = tokenLock.withLock {
         if (store.revoked) throw SpotifyError.Revoked("earlier")
-        val t = store.tokens() ?: throw SpotifyError.NotConnected()
+        val t = store.tokens() ?: run {
+            // Kept but unreadable (the phone's key is gone): only signing in again helps.
+            if (!store.keptTokens) throw SpotifyError.NotConnected()
+            store.revoked = true
+            throw SpotifyError.Revoked("unreadable token")
+        }
         if (!force && t.expiresAt > now()) return t.access
         val refresh = t.refresh ?: run { store.revoked = true; throw SpotifyError.Revoked("no refresh token") }
         val fresh = tokenCall(SpotifyOAuth.refreshForm(store.clientId, refresh), keepRefresh = refresh)
+        // Disconnected while the renewal was on its way: nothing is kept.
+        if (!store.keptTokens) throw SpotifyError.NotConnected()
         store.saveTokens(fresh)
         fresh.access
     }
@@ -110,7 +117,7 @@ class SpotifyApi(
             code in 200..299 -> text
             // The token ran out early (or was renewed elsewhere): once more with a new one.
             code == 401 && !retried -> { accessToken(force = true); send(method, path, query, retried = true) }
-            code == 401 -> throw SpotifyError.Revoked("401 after a new token")
+            code == 401 -> { store.revoked = true; throw SpotifyError.Revoked("401 after a new token") }
             code == 429 -> throw rateLimited(retryAfter, text)
             code == 403 -> throw SpotifyError.Forbidden(SpotifyParse.errorMessage(text) ?: "403")
             else -> throw SpotifyError.Unavailable(code, SpotifyParse.errorMessage(text) ?: "")

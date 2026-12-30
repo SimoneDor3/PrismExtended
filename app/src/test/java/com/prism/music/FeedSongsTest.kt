@@ -34,12 +34,19 @@ class FeedSongsTest {
     /** What YouTube's Home and charts (browse) answer; null: the request fails as with no network. */
     private var browseSongs: List<Pair<String, String>>? = null
     private var songsOnSecondPage = false
+    /** A request's own answer (null: as the fields above say). */
+    private var answer: ((okhttp3.Request, String) -> String?)? = null
     private val made = lazy {
         TestHooks.network = Interceptor { chain ->
             val req = chain.request()
             val endpoint = req.url.encodedPath.substringAfterLast('/')
             val buf = okio.Buffer().also { req.body?.writeTo(it) }
-            asked += endpoint + " " + buf.readUtf8()
+            val sent = buf.readUtf8()
+            asked += "$endpoint $sent"
+            answer?.invoke(req, sent)?.let {
+                return@Interceptor Response.Builder().request(req).protocol(Protocol.HTTP_1_1).code(200).message("fake")
+                    .body(it.toResponseBody("application/json".toMediaType())).build()
+            }
             val rows = browseSongs
             if (endpoint != "browse" || rows == null) throw UnknownHostException("offline (test)")
             // With [songsOnSecondPage], Home's first page has no songs and points on to a page that has them.
@@ -132,9 +139,86 @@ class FeedSongsTest {
         assertTrue("the played song's radio was asked: " + why(), radiosAskedFor().any { "aaaaaaaaaaa" in it })
     }
 
+    private fun list(title: String, vararg ids: Pair<String, String>) =
+        c.prismLibrary.create(title, ids.map { (id, artist) -> com.prism.music.data.model.Song(id, "Title $id", listOf(com.prism.music.data.model.ArtistRef(artist)), durationSec = 200) })
+
+    private fun radioOf(id: String) = radiosAskedFor().any { id in it }
+
+    /** I401: one old like was the whole taste: plays and the listener's own playlists now have their share. */
+    @Test fun likesPlaysAndPlaylistsEachSeedARadio() = runBlocking {
+        c.db.songs().upsert(song("lllllllllll", "Old Like").copy(liked = true))
+        played("aaaaaaaaaaa" to "Daft Punk")
+        list("Mine", "ppppppppppp" to "Listed Artist")
+        FeedSongs(c).more(emptySet())
+        assertTrue("radios asked: $asked", radioOf("lllllllllll") && radioOf("aaaaaaaaaaa") && radioOf("ppppppppppp"))
+    }
+
+    @Test fun aHugePlaylistDoesNotTakeOverThePlaylistsShare() = runBlocking {
+        list("Huge", *Array(60) { "huge%07d".format(it) to "Artist $it" })
+        list("Small", "sssssssssss" to "Small Artist")
+        FeedSongs(c).more(emptySet())
+        assertEquals("$asked", 3, radiosAskedFor().size)
+        assertTrue("the small playlist has its turn: $asked", radioOf("sssssssssss"))
+    }
+
+    /** #878: the first card is there as soon as one radio answers, not after the slowest one. */
+    @Test fun theFirstCardComesBeforeTheSlowestRadio() = runBlocking {
+        played("aaaaaaaaaaa" to "Daft Punk", "bbbbbbbbbbb" to "Dua Lipa")
+        val shown = java.util.concurrent.CountDownLatch(1)
+        var whileWaiting = false
+        fun radio(id: String) = """{"contents":{"playlistPanelRenderer":{"contents":[{"playlistPanelVideoRenderer":{"videoId":"$id",
+            "title":{"runs":[{"text":"New $id"}]},"longBylineText":{"runs":[{"text":"Artist $id"}]},"lengthText":{"runs":[{"text":"3:00"}]}}}]}}}"""
+        answer = { req, sent ->
+            when {
+                !req.url.encodedPath.endsWith("/next") -> null
+                "aaaaaaaaaaa" in sent -> radio("fffffffffff")
+                else -> { whileWaiting = shown.await(5, java.util.concurrent.TimeUnit.SECONDS); radio("ggggggggggg") }
+            }
+        }
+        val first = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val rest = FeedSongs(c).more(emptySet(), first = { first += it.id; shown.countDown() }).map { it.id }
+        assertTrue("the card came while the other radio was still out: " + why(), whileWaiting)
+        assertEquals(listOf("fffffffffff"), first.toList())
+        assertEquals("the rest doesn't repeat it", listOf("ggggggggggg"), rest)
+    }
+
+    private fun online() {
+        val cm = RuntimeEnvironment.getApplication().getSystemService(android.net.ConnectivityManager::class.java)
+        val caps = org.robolectric.shadows.ShadowNetworkCapabilities.newInstance()
+        org.robolectric.Shadows.shadowOf(caps).addCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        org.robolectric.Shadows.shadowOf(cm).setNetworkCapabilities(cm.activeNetwork, caps)
+    }
+
+    /** #878: the heat curve and the lyrics are waited for side by side. */
+    @Test fun aCardsHeatAndLyricsAreAskedSideBySide() = runBlocking {
+        online()
+        val lyricsAsked = java.util.concurrent.CountDownLatch(1)
+        var sideBySide = false
+        answer = { req, sent ->
+            // The heat curve is the web client's request; YouTube Music's and LRCLIB's are the lyrics'.
+            val heat = req.url.encodedPath.endsWith("/next") && "\"clientName\":\"WEB\"" in sent && "hhhhhhhhhhh" in sent
+            if (heat) sideBySide = lyricsAsked.await(3, java.util.concurrent.TimeUnit.SECONDS)
+            else if ("lrclib" in req.url.host || "hhhhhhhhhhh" in sent) lyricsAsked.countDown()
+            if (heat) "{}" else null
+        }
+        c.bestParts.feedStartMs(com.prism.music.data.model.Song("hhhhhhhhhhh", "Heat", listOf(com.prism.music.data.model.ArtistRef("A")), durationSec = 200), fetch = true)
+        assertTrue("the lyrics were asked for while the heat curve was out: " + why(), sideBySide)
+    }
+
     /** Found on the A16 (14 Dec): signed out, Home's first page gave no songs; the next page has them. */
     @Test fun homeSongsOnItsSecondPageStillFillTheFeed() = runBlocking {
         songsOnSecondPage = true
+        browseSongs = listOf("hhhhhhhhhh1" to "Home One|Artist A|3:30")
+        val got = FeedSongs(c).more(emptySet()).map { it.id }
+        assertEquals(why(), listOf("hhhhhhhhhh1"), got)
+    }
+
+    /** The radios gave songs, but every one was passed over: the feed still isn't left empty. */
+    @Test fun whenEveryRadioSongIsPassedOverHomeSongsFillIn() = runBlocking {
+        played("aaaaaaaaaaa" to "Daft Punk")
+        val short = """{"playlistPanelVideoRenderer":{"videoId":"sssssssssss","title":{"runs":[{"text":"Skit"}]},
+            "longBylineText":{"runs":[{"text":"Artist S"}]},"lengthText":{"runs":[{"text":"0:20"}]}}}"""
+        answer = { req, _ -> if (req.url.encodedPath.endsWith("/next")) """{"contents":{"playlistPanelRenderer":{"contents":[$short]}}}""" else null }
         browseSongs = listOf("hhhhhhhhhh1" to "Home One|Artist A|3:30")
         val got = FeedSongs(c).more(emptySet()).map { it.id }
         assertEquals(why(), listOf("hhhhhhhhhh1"), got)

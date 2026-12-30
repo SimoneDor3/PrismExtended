@@ -39,12 +39,14 @@ class OverlayHooksTest {
         assertTrue(said, said.contains("before=false asked=true after=true"))
     }
 
-    /** The policy only counts for DLLs not in yet, so it comes before everything else in main. */
+    /** The policy only counts for DLLs not in yet: asked for first thing in main, and waited for before there is a window. */
     @Test
     fun mainAsksBeforeAnythingElse() {
         val body = File("src/main/kotlin/desktop/app/Main.kt").readText().substringAfter("fun main(args: Array<String>) {")
         val first = body.lineSequence().map { it.trim() }.first { it.isNotEmpty() && !it.startsWith("//") }
-        assertEquals("desktop.os.OverlayHooks.keepOut()", first)
+        assertEquals("val hooksOut = Beside(\"prism-hooks\") { desktop.os.OverlayHooks.keepOut() }", first)
+        val beforeWindows = body.substringBefore("application(exitProcessOnExit")
+        assertTrue("main waits for it before the windows", beforeWindows.lineSequence().any { it.trim() == "hooksOut.get()" })
     }
 }
 

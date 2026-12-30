@@ -130,4 +130,12 @@ class BlendTest {
         assertEquals(code, BlendCode.findIn("Blend with me: $reddit thanks"))
         assertEquals(BlendCode.decode(code)!!.who, BlendCode.decode(reddit)!!.who)
     }
+
+    /** Two spellings of one artist fold into one; the artists after them keep their own places. */
+    @Test
+    fun aSongKeepsItsArtistWhenTwoSpellingsFold() {
+        val artists = listOf(CodeArtist(null, "Beyoncé", 90), CodeArtist(null, "Beyonce", 80), CodeArtist(null, "Queen", 70))
+        val c = TasteCode("w1", "Sam", artists, listOf(CodeSong("fJ9rUzIMcZQ", "Song", "Queen", null, 50)), emptyMap())
+        assertEquals("Queen", BlendCode.decode(BlendCode.encode(c))!!.songs.single().artist)
+    }
 }

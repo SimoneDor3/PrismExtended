@@ -77,10 +77,12 @@ object FeedPicks {
     /**
      * Up to [limit] cards from [sources] (each a list, best first), taking from each source in turn so no one source
      * fills the feed; songs whose key is in [seen] (already in the feed) are left out, as are repeats. Each artist at
-     * most [PER_ARTIST] times, and never twice running when anything else is left.
+     * most [PER_ARTIST] times, and never twice running when anything else is left. [before]: cards of this batch already
+     * given, which count toward both.
      */
-    fun pick(sources: List<List<Song>>, rules: Rules, seen: Set<String>, limit: Int): List<Song> {
+    fun pick(sources: List<List<Song>>, rules: Rules, seen: Set<String>, limit: Int, before: List<Song> = emptyList()): List<Song> {
         val keys = HashSet(seen)
+        before.forEach { keys += key(it) }
         val pool = ArrayList<Song>()
         val its = sources.map { it.iterator() }
         var any = true
@@ -99,10 +101,11 @@ object FeedPicks {
         val out = ArrayList<Song>()
         val perArtist = HashMap<String, Int>()
         fun artist(s: Song) = s.primaryArtist.lowercase()
+        before.forEach { perArtist[artist(it)] = (perArtist[artist(it)] ?: 0) + 1 }
         while (out.size < limit) {
             val allowed = pool.filter { (perArtist[artist(it)] ?: 0) < PER_ARTIST }
             if (allowed.isEmpty()) break
-            val last = out.lastOrNull()?.let(::artist)
+            val last = (out.lastOrNull() ?: before.lastOrNull())?.let(::artist)
             val next = allowed.firstOrNull { artist(it) != last } ?: allowed.first()
             pool.remove(next)
             out += next

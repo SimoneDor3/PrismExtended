@@ -26,7 +26,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,14 +45,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.prism.music.data.prefs.AppSettings
-import com.prism.music.data.prefs.ColorSource
 import com.prism.music.data.prefs.NavTab
 import com.prism.music.download.formatGb
 import com.prism.music.ui.LocalNavigator
 import com.prism.music.ui.Routes
-import com.prism.music.ui.components.SubPage
 import com.prism.music.ui.components.featurePane
-import com.prism.music.ui.theme.screensOnly
 import com.prism.music.ui.theme.LocalAppSettings
 import com.prism.music.ui.theme.LocalContainer
 import com.prism.music.ui.theme.LocalUi
@@ -85,7 +81,6 @@ import com.prism.music.ui.screens.settings.TabsMiniPlayerMiniRows
 import com.prism.music.ui.screens.settings.TabsMiniPlayerPagesRows
 import com.prism.music.ui.screens.settings.TextIconsButtonsRows
 import com.prism.music.ui.screens.settings.TextIconsShapesRows
-import com.prism.music.ui.screens.settings.lookKeys
 
 /**
  * The settings pages of before 1.8.4, by their keys (1.7.6's hub listed what Prism does, with everything about how it
@@ -125,45 +120,20 @@ enum class SettingsSection(val key: String, val title: String, val icon: ImageVe
     PLAYER("player", tr(R.string.player), PrismIcons.PlayCircle),
     LYRICS_LOOK("lyrics_look", tr(R.string.lyrics), PrismIcons.Lyrics);
 
+    /** The lines the map's pages still take from the old ones (the only callers); nothing else is asked. */
     fun summary(s: AppSettings, dark: Boolean = true): String = when (this) {
-        APPEARANCE -> tr(R.string.looks_colors_fonts_the_player_and)
         INTERFACE -> listOf(tr(R.string.nav_bar_x, s.navStyle.label), com.prism.music.trp(R.plurals.n_tabs, s.navTabs.size), tr(R.string.mini_player_x, s.miniPlayerStyle.label)).joinToString(" · ")
-        PLAYER -> com.prism.music.ui.screens.settings.playerValue(s, dark)
-        SOUND -> listOfNotNull(if (s.lossless) tr(R.string.lossless) else tr(R.string.audio_quality_x, s.audioQuality.label), if (s.mix.on) tr(R.string.crossfade) else null, if (s.normalize) tr(R.string.normalized) else null, if (s.spatial) tr(R.string.prism_spatial) else null, if (s.eq.enabled) "EQ ${com.prism.music.playback.EqPresets.label(s.eq.preset)}" else null).joinToString(" · ")
-        LYRICS -> listOfNotNull(tr(R.string.first, s.lyricsSources.first().label), if (s.lyrics.translate) tr(R.string.translated) else null, tr(R.string.sing)).joinToString(" · ")
-        LYRICS_LOOK -> tr(R.string.style_2, s.lyricsStyle.label, s.lyricsPosition.label)
-        CONTROLS -> tr(R.string.swipes_and_taps_on_the_player)
         // Smart Downloads named only while it's on (a new install has it off: "5 GB" read as if it were on).
-        DOWNLOADS -> listOfNotNull(if (s.smartDownloads) tr(R.string.smart_downloads_2, formatGb(s.offlineGb)) else null, if (s.downloadWifiOnly) tr(R.string.wi_fi_only) else tr(R.string.any_network), if (s.dataSaver) tr(R.string.data_saver) else null).joinToString(" · ")
-        DEVICES -> tr(R.string.android_auto_speakers_tvs_discord_last)
-        // 1.8.4: the pages' own lines (short enough for one line on the root).
-        CONNECT -> com.prism.music.ui.screens.settings.speakersTvsBrowserValue(s, dark)
-        HOME -> tr(R.string.home_s_sections_and_top_library)
+        DOWNLOADS -> listOfNotNull(if (s.behavior.offlineMode) tr(R.string.offline_mode) else null, if (s.smartDownloads) tr(R.string.smart_downloads_2, formatGb(s.offlineGb)) else null, if (s.downloadWifiOnly) tr(R.string.wi_fi_only) else tr(R.string.any_network), if (s.dataSaver) tr(R.string.data_saver) else null).joinToString(" · ")
         // Only what's on the page itself (1.8.4: it showed the content country, which is on Language).
         LIBRARY -> listOfNotNull(tr(R.string.your_artists_new_releases), if (com.prism.music.data.HistoryPause.paused(s.behavior)) tr(R.string.hist_paused_title) else null, tr(R.string.replay_2)).joinToString(" · ")
-        DISCORD -> if (s.discordPresence) tr(R.string.showing_what_you_play_on_your) else tr(R.string.show_what_you_re_playing_on)
-        LASTFM -> tr(R.string.scrobble_what_you_play_to_your)
-        SPOTIFY -> tr(R.string.spot_summary)
         LANGUAGE -> java.util.Locale.getDefault().let { it.getDisplayName(it) }.replaceFirstChar { it.titlecase() }
-        ABOUT -> com.prism.music.ui.screens.settings.backupAboutValue(s, dark)
-        LICENSES -> tr(R.string.gpl_3_0_or_later)
-        COLOR -> listOfNotNull(
-            // The light's name (White shows as Black in light mode).
-            if (s.lightStyle == com.prism.music.data.prefs.LightStyle.WHITE) tr(R.string.light_2, whiteName(dark))
-            else com.prism.music.ui.theme.SpectrumPresets.label(s.spectrumPreset).let { if (it == com.prism.music.ui.theme.SpectrumPresets.COVER_LABEL) tr(R.string.light_from_the_cover) else tr(R.string.light_2, it) },
-            when (s.colorSource) { ColorSource.CUSTOM -> tr(R.string.accent_x, com.prism.music.ui.theme.ColorMath.toHex(s.accent)); ColorSource.ARTWORK -> tr(R.string.accent_from_the_cover); ColorSource.DYNAMIC -> tr(R.string.accent_from_the_wallpaper) },
-        ).joinToString(" · ")
         TEXT -> listOfNotNull(tr(R.string.font_x, s.fontChoice.label), if (s.textScale != 1f) tr(R.string.size_2, (s.textScale * 100).roundToInt()) else null).joinToString(" · ")
-        ICONS -> tr(R.string.icon_pack_and_weight_app_icon)
-        GLASS -> listOfNotNull(when { s.liquidGlass -> tr(R.string.liquid_glass); s.frostedGlass -> tr(R.string.frosted_glass); else -> tr(R.string.solid_bars) }, if (s.backdrops.screensOnly.isEmpty()) null else tr(R.string.backgrounds), if (s.reduceMotion) tr(R.string.reduced_motion) else null).joinToString(" · ")
-        LOOKS -> com.prism.music.ui.screens.settings.looksValue(s, dark)
+        else -> ""
     }
 
     /** 1.8.4: the page of the map that holds what this old page held ([SettingsMap.aliases]). */
     val page: SettingsPageId get() = SettingsMap.aliases.getValue(key).page
-
-    /** The look settings its page's "Reset this page" puts back (1.8.4: each page's own file lists them). */
-    val lookKeys: List<String> get() = page.lookKeys
 
     companion object { fun of(key: String?) = entries.firstOrNull { it.key == key } }
 }
@@ -280,7 +250,7 @@ internal fun AccountCard() {
         c.settings.logout()
         // The account's library kept for offline goes with it (copies in Prism stay: they're the Prism Account's).
         c.library.forgetAccount()
-        CookieManager.getInstance().removeAllCookies(null)
+        forgetGoogleCookies(c.spotify.bySession)
     }
     // With a Prism Account, signing out can keep the YouTube Music library in Prism first.
     if (confirmSignOut) androidx.compose.material3.AlertDialog(
@@ -293,8 +263,10 @@ internal fun AccountCard() {
                 c.scope.launch {
                     val r = runCatching { c.account.bringOver() }.getOrNull()
                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                        signOut()
-                        android.widget.Toast.makeText(context, if (r != null) tr(R.string.signed_out_playlists_and_albums_kept, trp(R.plurals.n_playlists, r.playlists), trp(R.plurals.n_albums, r.albums)) else tr(R.string.signed_out), android.widget.Toast.LENGTH_LONG).show()
+                        val kept = keptAll(r)
+                        // Not all of it could be read: signing out would lose the rest, so it says so and asks again.
+                        if (kept) signOut() else confirmSignOut = c.settings.current.isLoggedIn
+                        android.widget.Toast.makeText(context, keepCopyText(r), android.widget.Toast.LENGTH_LONG).show()
                     }
                 }
             }) { Text(tr(R.string.keep_a_copy)) }
@@ -383,6 +355,7 @@ private fun AccountSwitcher(onDismiss: () -> Unit) {
     val accounts by androidx.compose.runtime.produceState<List<com.prism.music.data.model.YtAccount>?>(null) {
         value = runCatching { c.ytm.accounts() }.getOrDefault(emptyList())
     }
+    val online by c.network.online.collectAsState()
     com.prism.music.ui.components.ActionSheet(s.accountAvatar.ifBlank { null }, onDismiss) { close ->
         Text(
             tr(R.string.accounts_and_channels), Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 4.dp),
@@ -392,7 +365,8 @@ private fun AccountSwitcher(onDismiss: () -> Unit) {
         when {
             list == null -> Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { com.prism.music.ui.components.PrismSpinner(Modifier.size(30.dp)) }
             list.isEmpty() -> Text(
-                tr(R.string.youtube_didn_t_list_any_other),
+                // An empty list without a connection says nothing about the account.
+                if (online) tr(R.string.youtube_didn_t_list_any_other) else tr(R.string.couldn_t_reach_youtube_music_try),
                 Modifier.padding(24.dp), style = MaterialTheme.typography.bodyMedium,
             )
             else -> list.groupBy { it.email }.forEach { (email, channels) ->
@@ -447,37 +421,6 @@ internal fun WholeWords(text: String, style: TextStyle, color: Color, maxLines: 
             val whole = !l.hasVisualOverflow && (0 until l.lineCount - 1).all { i -> text.getOrNull(l.getLineEnd(i) - 1).let { it == ' ' || it == '-' } }
             if (!whole && fitted.fontSize.value > style.fontSize.value * 0.5f) fitted = fitted.copy(fontSize = fitted.fontSize * 0.9f)
         },
-    )
-}
-
-/** "Reset this page" for the page that holds what [section]'s old page held (the old pages' own call). */
-@Composable
-internal fun ResetPage(section: SettingsSection) = ResetPage(section.page.title, section.lookKeys)
-
-/**
- * "Reset this page" (1.7.3), the old pages' button: the look settings [lookKeys] back to how Prism comes, after asking
- * (the dialog names [title]). [also]: what else the reset puts back (the icon style, kept apart from the settings).
- * A page rebuilt with the kit has this under ⋯ instead (`PageReset`).
- */
-@Composable
-internal fun ResetPage(title: String, lookKeys: List<String>, also: () -> Unit = {}) {
-    val c = LocalContainer.current
-    var ask by remember { mutableStateOf(false) }
-    PrismTextButton(onClick = { ask = true }, Modifier.fillMaxWidth()) {
-        Icon(PrismIcons.Refresh, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(tr(R.string.reset_this_page))
-    }
-    if (ask) androidx.compose.material3.AlertDialog(
-        onDismissRequest = { ask = false },
-        title = { Text(tr(R.string.reset_2, title)) },
-        text = { Text(tr(R.string.this_page_s_look_goes_back)) },
-        confirmButton = {
-            PrismTextButton(onClick = {
-                ask = false
-                c.settings.resetLookKeys(lookKeys)
-                also()
-            }) { Text(tr(R.string.reset)) }
-        },
-        dismissButton = { PrismTextButton(onClick = { ask = false }) { Text(tr(R.string.cancel)) } },
     )
 }
 
@@ -570,3 +513,44 @@ internal fun CustomizePlayerGroups(asPrismComes: AppSettings = remember { AppSet
     // "Lyrics" and not "Style": here the group's name has to say whose.
     SettingsGroup(tr(R.string.lyrics)) { LsStyleRows(asPrismComes) }
 }
+
+private val GOOGLE_COOKIE_HOSTS = listOf(
+    "https://music.youtube.com", "https://www.youtube.com", "https://youtube.com", "https://accounts.youtube.com",
+    "https://accounts.google.com", "https://www.google.com",
+)
+
+/**
+ * Signing out of YouTube: the WebView's cookies go. With [keepOthers] (the Spotify sign-in lives in the same store) only
+ * Google's and YouTube's do, each by name; should any sign-in cookie of theirs still be there, everything goes after all.
+ */
+internal fun forgetGoogleCookies(keepOthers: Boolean) {
+    runCatching {
+        val cm = CookieManager.getInstance()
+        if (!keepOthers) return cm.removeAllCookies(null)
+        val gone = forgetByName({ cm.getCookie(it) }, { host, cookie -> cm.setCookie(host, cookie) })
+        cm.flush()
+        if (!gone) cm.removeAllCookies(null)
+    }
+}
+
+/** Google's and YouTube's cookies set again as expired, through [read] and [set]; false when a sign-in one is still there. */
+internal fun forgetByName(read: (String) -> String?, set: (String, String) -> Unit): Boolean {
+    fun names(host: String) = read(host).orEmpty().split(';').map { it.substringBefore('=').trim() }.filter { it.isNotEmpty() }.distinct()
+    for (host in GOOGLE_COOKIE_HOSTS) {
+        val site = if (host.endsWith("youtube.com")) ".youtube.com" else ".google.com"
+        for (name in names(host)) {
+            // Secure and no Domain for the __Host- ones; Expires beside Max-Age for stores that read only that.
+            val gone = "$name=; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/; Secure"
+            set(host, gone)
+            set(host, "$gone; Domain=$site")
+        }
+    }
+    return GOOGLE_COOKIE_HOSTS.flatMap(::names).none { it.endsWith("SID") || it.endsWith("APISID") }
+}
+
+/** Whether "Keep a copy" got everything: signing out after anything less would lose what was asked for. */
+internal fun keptAll(r: com.prism.music.data.PrismAccount.Brought?): Boolean = r != null && r.failed == 0
+
+internal fun keepCopyText(r: com.prism.music.data.PrismAccount.Brought?): String =
+    if (r != null && keptAll(r)) tr(R.string.signed_out_playlists_and_albums_kept, trp(R.plurals.n_playlists, r.playlists), trp(R.plurals.n_albums, r.albums))
+    else broughtText(r)

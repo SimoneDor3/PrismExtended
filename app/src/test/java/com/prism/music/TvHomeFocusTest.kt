@@ -37,7 +37,7 @@ class TvHomeFocusTest {
         compose.setContent {
             TvTheme(AppSettings()) {
                 CompositionLocalProvider(LocalTvScreen provides "section:HOME") {
-                    TvHomeScreen("Good evening", null, shelves, {}, {}, {}, { _, _ -> }, onSearch = {})
+                    TvHomeScreen("Good evening", false, { null }, shelves, {}, {}, {}, { _, _ -> }, onSearch = {})
                 }
             }
         }

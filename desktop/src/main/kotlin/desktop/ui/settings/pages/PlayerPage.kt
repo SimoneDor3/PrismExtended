@@ -47,6 +47,7 @@ import com.prism.music.ui.screens.settings.ShowChipsRow
 import com.prism.music.ui.screens.settings.SliderRow
 import com.prism.music.ui.screens.settings.SwitchRow
 import com.prism.music.ui.screens.worded
+import desktop.data.setPauseCanvasHidden
 import desktop.ui.settings.DesktopWords
 import desktop.ui.settings.Group
 import desktop.ui.settings.OrderRow
@@ -485,13 +486,16 @@ private fun CanvasRow(ctx: PageContext) {
     val c = s.behavior.canvas
     val dc = d.behavior.canvas
     val kinds = CanvasKinds.shown(s)
+    // The desktop's own key (desktop.data.DesktopSettings): a phone has no window to hide.
+    val raw by prefs.prefsNow.collectAsState()
+    val pauses = raw[desktop.data.DesktopSettings.pauseCanvasHidden] == true
     var open by remember { mutableStateOf(false) }
     val place = if (c.fillsBackground) tr(R.string.full_screen) else tr(R.string.settings_player_on_the_cover)
     PickRow(
         tr(R.string.canvas), if (kinds.videos) place else tr(R.string.off),
         changed = kinds.videos != CanvasKinds.shown(d).videos || c.videoFirst != dc.videoFirst || c.lighter != dc.lighter ||
             c.fillsBackground != dc.fillsBackground || c.brightness != dc.brightness || c.keepControls != dc.keepControls || c.lyrics != dc.lyrics ||
-            c.spotifyFirst != dc.spotifyFirst,
+            c.spotifyFirst != dc.spotifyFirst || pauses,
     ) { open = true }
     if (open) SheetOfRows(tr(R.string.canvas), { open = false }) {
         SwitchRow(
@@ -526,5 +530,9 @@ private fun CanvasRow(ctx: PageContext) {
                 SwitchRow(tr(R.string.canvas_lyrics), c.lyrics, info = tr(R.string.canvas_lyrics_info), changed = c.lyrics != dc.lyrics) { prefs.setCanvasLyrics(it) }
             }
         }
+        // Animated covers are looked up too, so it's here whatever is on above.
+        SwitchRow(
+            DesktopWords.PAUSE_CANVAS_HIDDEN, pauses, info = DesktopWords.PAUSE_CANVAS_HIDDEN_INFO, changed = pauses,
+        ) { prefs.setPauseCanvasHidden(it) }
     }
 }

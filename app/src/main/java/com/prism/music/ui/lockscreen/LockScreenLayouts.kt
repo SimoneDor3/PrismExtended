@@ -39,6 +39,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
@@ -449,9 +451,12 @@ private fun Progress(c: LockScreenContent, thickness: Dp, times: Boolean) {
     )
     if (times) {
         val elapsed by remember(c) { derivedStateOf { c.position() / 1000 } }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(clockText(elapsed), style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.7f))
-            if (duration > 0) Text("-" + clockText((duration / 1000 - elapsed).coerceAtLeast(0)), style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.7f))
+        // As the bar, left to right in every language.
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(clockText(elapsed), style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.7f))
+                if (duration > 0) Text("-" + clockText((duration / 1000 - elapsed).coerceAtLeast(0)), style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.7f))
+            }
         }
     }
 }

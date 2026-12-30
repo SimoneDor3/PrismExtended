@@ -184,6 +184,7 @@ class DesktopRecognizer(
 
     /** Fingerprints kept while offline, looked up now (at start, and each time the Recognize window opens). How many were found. */
     suspend fun lookUpPending(): Int = withContext(Dispatchers.IO) {
+        if (com.prism.music.data.OfflineMode.active) return@withContext 0
         val dao = history() ?: return@withContext 0
         var found = 0
         for (p in dao.pending()) {

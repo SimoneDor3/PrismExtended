@@ -13,7 +13,6 @@ object SystemFonts {
 class FontStyle(val weight: Int = 400, val slant: Int = FONT_SLANT_UPRIGHT) {
     companion object {
         const val FONT_SLANT_UPRIGHT = 0
-        const val FONT_SLANT_ITALIC = 1
     }
 }
 

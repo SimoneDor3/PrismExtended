@@ -111,7 +111,8 @@ internal fun uploadArtistCount(artist: ArtistItem, songs: List<Song>): Int =
 
 internal fun sortUploadedArtists(artists: List<ArtistItem>, songs: List<Song>, by: String): List<ArtistItem> = when (by) {
     "NAME" -> artists.sortedBy { it.title.lowercase().removePrefix("the ") }
-    "MOST" -> artists.sortedByDescending { uploadArtistCount(it, songs) }
+    // Counted once each: a count can read every uploaded song.
+    "MOST" -> artists.associateWith { uploadArtistCount(it, songs) }.let { n -> artists.sortedByDescending { n.getValue(it) } }
     else -> artists
 }
 
@@ -136,11 +137,13 @@ fun UploadsScreen(bottomPadding: Dp) {
     var songSort by remember { mutableStateOf(UploadSongSort.entries.firstOrNull { it.name == c.library.sortOf("uploads:songs") } ?: UploadSongSort.LIBRARY) }
     var albumSort by remember { mutableStateOf(UploadAlbumSort.entries.firstOrNull { it.name == c.library.sortOf("uploads:albums") } ?: UploadAlbumSort.LIBRARY) }
     var artistSort by remember { mutableStateOf(UploadArtistSort.entries.firstOrNull { it.name == c.library.sortOf("uploads:artists") } ?: UploadArtistSort.LIBRARY) }
-    val songs = remember(lists.songs, songSort, query) {
-        sortUploadedSongs(lists.songs, songSort.name).filter { s -> matchesWords(query, "${s.title} ${s.artistText} ${s.album?.title.orEmpty()}") }
-    }
-    val albums = remember(lists.albums, albumSort, query) { sortUploadedAlbums(lists.albums, albumSort.name).filter { matchesWords(query, "${it.title} ${it.subtitle}") } }
-    val artists = remember(lists.artists, lists.songs, artistSort, query) { sortUploadedArtists(lists.artists, lists.songs, artistSort.name).filter { matchesWords(query, it.title) } }
+    // Sorted apart from the search, so typing only filters.
+    val sortedSongs = remember(lists.songs, songSort) { sortUploadedSongs(lists.songs, songSort.name) }
+    val sortedAlbums = remember(lists.albums, albumSort) { sortUploadedAlbums(lists.albums, albumSort.name) }
+    val sortedArtists = remember(lists.artists, lists.songs, artistSort) { sortUploadedArtists(lists.artists, lists.songs, artistSort.name) }
+    val songs = remember(sortedSongs, query) { sortedSongs.filter { s -> matchesWords(query, "${s.title} ${s.artistText} ${s.album?.title.orEmpty()}") } }
+    val albums = remember(sortedAlbums, query) { sortedAlbums.filter { matchesWords(query, "${it.title} ${it.subtitle}") } }
+    val artists = remember(sortedArtists, query) { sortedArtists.filter { matchesWords(query, it.title) } }
 
     // Without a network only what's on the phone plays or opens; the rest is dimmed, as on album pages.
     val online by c.network.online.collectAsState()

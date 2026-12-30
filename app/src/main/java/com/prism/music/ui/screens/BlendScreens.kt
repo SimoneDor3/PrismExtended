@@ -269,7 +269,7 @@ fun BlendsScreen(bottomPadding: Dp) {
                 Modifier.fillMaxWidth().clickable { nav.go(Routes.blend(e.friendWho)) }.padding(horizontal = 20.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                BlendCover(e, Modifier.size(56.dp), small = true)
+                BlendCover(e, Modifier.size(56.dp), small = true, known = b)
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     Text("${c.blends.myName.ifBlank { "You" }} + ${e.friendName}", style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -286,11 +286,15 @@ fun BlendsScreen(bottomPadding: Dp) {
  * the corner. [small] drops the words for list-sized covers.
  */
 @Composable
-fun BlendCover(e: com.prism.music.data.db.BlendEntity, modifier: Modifier = Modifier, small: Boolean = false) {
+fun BlendCover(
+    e: com.prism.music.data.db.BlendEntity, modifier: Modifier = Modifier, small: Boolean = false,
+    /** The Blend, where the caller has already worked it out (it decodes both codes). */
+    known: com.prism.music.data.blend.Blend? = null,
+) {
     val c = LocalContainer.current
     val stamp by c.blends.coverStamp.collectAsState()
     val custom = remember(e.friendWho, stamp) { c.blends.coverFile(e.friendWho).takeIf { it.exists() } }
-    val blend = remember(e) { c.blends.blendOf(e) }
+    val blend = known ?: remember(e) { c.blends.blendOf(e) }
     val shape = LocalUi.current.art
     Box(modifier.clip(shape).background(Color(0xFF121017))) {
         if (custom != null) {
@@ -376,12 +380,15 @@ fun BlendScreen(who: String, bottomPadding: Dp) {
     val source = QueueSource(QueueKind.PLAYLIST, tr(R.string.blend_2, title), originId = "blend:$who")
     var menu by remember { mutableStateOf(false) }
     var card by remember { mutableStateOf(false) }
-    val discover by produceState(emptyList<com.prism.music.data.model.Song>(), blend) {
+    val radios = askedOnce("blend-discover:$who:${blend.hashCode()}") {
         // More you might both like: radios from songs you both play (or each of your top songs).
         val seeds = (blend.songs.filter { it.from == BlendSong.BOTH } + blend.songs.take(2)).map { it.song.id }.distinct().take(2)
+        seeds.flatMap { s -> runCatching { withContext(Dispatchers.IO) { c.radio(s, "RDAMVM$s") } }.getOrNull()?.songs.orEmpty() }
+            .ifEmpty { throw java.io.IOException() }
+    }
+    val discover = remember(radios, blend) {
         val inBlend = blend.songs.map { it.song.id }.toSet()
-        value = seeds.flatMap { s -> runCatching { withContext(Dispatchers.IO) { c.radio(s, "RDAMVM$s") } }.getOrNull()?.songs.orEmpty() }
-            .filter { it.id !in inBlend && !it.isVideo && !c.library.isDisliked(it.id) && !c.exclusions.blocks(it) }
+        radios.orEmpty().filter { it.id !in inBlend && !it.isVideo && !c.library.isDisliked(it.id) && !c.exclusions.blocks(it) }
             .distinctBy { it.id }.take(20)
     }
 
@@ -410,16 +417,17 @@ fun BlendScreen(who: String, bottomPadding: Dp) {
                     DropdownMenuItem({ Text(tr(R.string.send_my_code_back)) }, { menu = false; shareCodeText(context, e.myCode, me.name) }, leadingIcon = { Icon(PrismIcons.Groups, null) })
                     if (c.settings.current.isLoggedIn) DropdownMenuItem({ Text(tr(R.string.save_to_youtube_music)) }, {
                         menu = false
-                        scope.launch {
+                        // The app's scope: leaving the page must not lose a save that's on its way.
+                        c.scope.launch(Dispatchers.Main) {
                             val name = tr(R.string.blend_2, title)
                             val id = runCatching { withContext(Dispatchers.IO) { c.ytm.createPlaylist(name, songs.map { it.id }, privacy = "PRIVATE") } }.getOrNull()
-                            Toast.makeText(context, if (id != null) tr(R.string.saved_as_a_private_playlist) else tr(R.string.couldn_t_save_the_blend), Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context.applicationContext, if (id != null) tr(R.string.saved_as_a_private_playlist) else tr(R.string.couldn_t_save_the_blend), Toast.LENGTH_SHORT).show()
                             if (id != null) c.library.created(id, name, songs.size)
                         }
                     }, leadingIcon = { Icon(PrismIcons.PlaylistAdd, null) })
                     DropdownMenuItem({ Text(tr(R.string.remove_this_blend)) }, {
                         menu = false
-                        scope.launch { c.blends.remove(who); nav.back() }
+                        scope.launch { c.blends.remove(who); nav.leave() }
                     }, leadingIcon = { Icon(PrismIcons.Delete, null) })
                 }
             }
@@ -429,7 +437,8 @@ fun BlendScreen(who: String, bottomPadding: Dp) {
             Column(Modifier.padding(horizontal = 20.dp)) {
                 BlendCover(
                     e,
-                    Modifier.align(Alignment.CenterHorizontally).widthIn(max = 280.dp).fillMaxWidth(0.72f).aspectRatio(1f)
+                    known = blend,
+                    modifier = Modifier.align(Alignment.CenterHorizontally).widthIn(max = 280.dp).fillMaxWidth(0.72f).aspectRatio(1f)
                         .clickable(onClickLabel = tr(R.string.pick_a_cover)) { pickCover.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                 )
                 Spacer(Modifier.height(16.dp))
@@ -568,6 +577,10 @@ fun BlendScanScreen(
     }
 }
 
+/** Binds the back camera, else the front one: some tablets and Chromebooks have no back camera and CameraX throws. */
+internal fun bindAnyCamera(bind: (CameraSelector) -> Unit): Boolean =
+    listOf(CameraSelector.DEFAULT_BACK_CAMERA, CameraSelector.DEFAULT_FRONT_CAMERA).any { runCatching { bind(it) }.isSuccess }
+
 @Composable
 private fun CameraScanner(find: (String?) -> String?, onCode: (String) -> Unit) {
     val context = LocalContext.current
@@ -576,7 +589,13 @@ private fun CameraScanner(find: (String?) -> String?, onCode: (String) -> Unit) 
     val executor = remember { Executors.newSingleThreadExecutor() }
     val done = remember { AtomicBoolean(false) }
     LaunchedEffect(Unit) {
-        val provider = ProcessCameraProvider.getInstance(context).await()
+        val provider = try {
+            ProcessCameraProvider.getInstance(context).await()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return@LaunchedEffect
+        }
         val preview = Preview.Builder().build().also { it.surfaceProvider = view.surfaceProvider }
         val analysis = ImageAnalysis.Builder()
             // A Blend code is a dense QR code: frames big enough to resolve it.
@@ -603,8 +622,10 @@ private fun CameraScanner(find: (String?) -> String?, onCode: (String) -> Unit) 
                 image.close()
             }
         }
-        provider.unbindAll()
-        provider.bindToLifecycle(lifecycle, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
+        bindAnyCamera { camera ->
+            provider.unbindAll()
+            provider.bindToLifecycle(lifecycle, camera, preview, analysis)
+        }
     }
     DisposableEffect(Unit) {
         onDispose {

@@ -49,6 +49,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -73,7 +74,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.times
-import coil3.compose.AsyncImage
 import com.prism.music.data.model.AlbumItem
 import com.prism.music.data.model.BrowseItem
 import com.prism.music.data.model.PlaylistItem
@@ -93,10 +93,8 @@ import com.prism.music.ui.components.Artwork
 import com.prism.music.ui.components.ErrorState
 import com.prism.music.ui.components.ItemCard
 import com.prism.music.ui.components.ItemCarousel
-import com.prism.music.ui.components.LocalFrosted
 import com.prism.music.ui.components.TopScrollEdge
 import com.prism.music.ui.components.pane
-import com.prism.music.ui.components.quietFill
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -137,7 +135,7 @@ private const val QUICK_PICKS_WAIT_MS = 6_000L
 private var homeSignIn: String? = null
 
 /** Another sign-in: nothing kept for this session was made for it. */
-private fun forgetHomeLists() {
+internal fun forgetHomeLists() {
     homeShelfCache.value = emptyList()
     lastQuickPicks.value = null
     standInPicks.value = emptyList()
@@ -146,7 +144,34 @@ private fun forgetHomeLists() {
     picksTried.value = -1
     shownPicks.value = null
     earlyPicks.value = null
+    lastGenres.value = emptyList()
+    OwnSections.forget()
 }
+
+/** The top genres last counted, so the section doesn't pop out and in as Home scrolls. */
+private val lastGenres = MutableStateFlow<List<Pair<String, Int>>>(emptyList())
+
+/**
+ * [make]'s answer, or null when it failed, so what's on show can stay. A canceled run (a new song restarts these) is
+ * not an answer either: it stays canceled.
+ */
+internal suspend fun <T : Any> attempt(make: suspend () -> T): T? = try {
+    make()
+} catch (e: kotlinx.coroutines.CancellationException) {
+    throw e
+} catch (e: Exception) {
+    null
+}
+
+/** The first moment of [now]'s year. */
+internal fun yearStart(now: Long): Long = Calendar.getInstance().apply {
+    timeInMillis = now
+    set(Calendar.DAY_OF_YEAR, 1)
+    set(Calendar.HOUR_OF_DAY, 0)
+    set(Calendar.MINUTE, 0)
+    set(Calendar.SECOND, 0)
+    set(Calendar.MILLISECOND, 0)
+}.timeInMillis
 
 /**
  * The YouTube shelves Home adds as sections of their own (Customize Home's "add new sections"). Neither Quick picks is one:
@@ -239,6 +264,15 @@ internal fun shelfKind(shelf: Shelf): String? {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(bottomPadding: androidx.compose.ui.unit.Dp) {
+    // #804: music videos square on Home, if picked.
+    CompositionLocalProvider(com.prism.music.ui.components.LocalSquareVideoCards provides LocalAppSettings.current.view.homeSquareVideos) {
+        HomeContent(bottomPadding)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HomeContent(bottomPadding: androidx.compose.ui.unit.Dp) {
     val c = LocalContainer.current
     val nav = LocalNavigator.current
     // I316 (#826): "YouTube's Home only" reads Home through its own switches; the stored ones stay as they are.
@@ -336,23 +370,30 @@ fun HomeScreen(bottomPadding: androidx.compose.ui.unit.Dp) {
         // One stand-in per session (a pull to refresh asks again): each new play swapped the whole section before.
         if (seed == null || standInPicks.value.isNotEmpty()) return@produceState
         val heard = recent.take(50).map { it.id }.toSet()
-        value = runCatching { c.ytm.next(seed.id, playlistId = "RDAMVM${seed.id}").songs }.getOrDefault(emptyList())
-            .filter { it.id !in heard && !it.isVideo }.distinctBy { it.id }.take(20)
+        val made = attempt { c.ytm.next(seed.id, playlistId = "RDAMVM${seed.id}").songs } ?: return@produceState
+        value = made.filter { it.id !in heard && !it.isVideo }.distinctBy { it.id }.take(20)
             .also { standInPicks.value = it }
     }
     val lastPlayed = recent.firstOrNull()?.id
     val dialMine by produceState(speedDialMine.value, lastPlayed, dialOn) {
         if (!dialOn) return@produceState
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { speedDialFromHistory(c) }.getOrDefault(emptyList()) }
-            .also { speedDialMine.value = it }
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { attempt { speedDialFromHistory(c) } }
+            ?.also { speedDialMine.value = it } ?: return@produceState
     }
     // YouTube's tiles lead; yours fill the rest, unless Customize Home says YouTube's only (#131). With none from
     // YouTube (signed out, offline), yours stand in either way.
     val youtubeDialOnly = settings.speedDialYouTubeOnly && (dial?.items?.size ?: 0) >= 3
     val yoursFirst = settings.behavior.speedDialYoursFirst
     val dialRemoved by c.library.speedDialRemoved.collectAsState()
-    val dialItems = remember(dial, dialMine, youtubeDialOnly, recent, liked, yoursFirst, dialRemoved, settings.home.speedDialRows) {
-        speedDialTiles(dial?.items.orEmpty(), dialMine, (recent + liked).filter { !it.isEpisode && !it.isLive }.map(::SongItem), youtubeDialOnly, yoursFirst, dialRemoved, settings.home.speedDialRows)
+    val dialPins by c.library.speedDialPinned.collectAsState()
+    val dialPlaylists by c.library.playlists.collectAsState()
+    val dialPrism by c.prismLibrary.lists.collectAsState()
+    // A pinned playlist goes by its name and cover now, and one that's gone has no tile.
+    val dialPinned = remember(dialPins, dialPlaylists, dialPrism) { com.prism.music.data.currentSpeedDialPins(dialPins, dialPlaylists, dialPrism) }
+    val dialPinnedItems = remember(dialPinned) { dialPinned.map { it.toBrowseItem() } }
+    val dialPinnedIds = remember(dialPinned) { dialPinned.mapTo(HashSet()) { it.id } }
+    val dialItems = remember(dial, dialMine, youtubeDialOnly, recent, liked, yoursFirst, dialRemoved, dialPinnedItems, settings.home.speedDialRows) {
+        speedDialTiles(dial?.items.orEmpty(), dialMine, (recent + liked).filter { !it.isEpisode && !it.isLive }.map(::SongItem), youtubeDialOnly, yoursFirst, dialRemoved, settings.home.speedDialRows, pinned = dialPinnedItems)
     }
     // Quick picks made around the artists the listener plays (their favourites, new songs from radios of their top
     // artists, YouTube's own that fit): worked out once a session, again on pull to refresh.
@@ -432,12 +473,13 @@ fun HomeScreen(bottomPadding: androidx.compose.ui.unit.Dp) {
     LaunchedEffect(online) { if (online && home.state is Load.Err) { home.reload(false); moods.reload(false) } }
     val offline: (Song) -> Boolean = { online || c.availableOffline(it.id) }
     val wantsYours = !online || layout.any { it.key in YOURS_KEYS }
-    val yours by produceState(lastYours.value, recent.firstOrNull()?.id, online, refreshes, wantsYours) {
+    // The mixes choices (1.9.1) are in it too: back from Settings, Home has as many and as long mixes as just chosen.
+    val yours by produceState(lastYours.value, recent.firstOrNull()?.id, online, refreshes, wantsYours, settings.behavior.genreMixes, settings.behavior.longMixes) {
         if (!wantsYours) return@produceState
-        value = runCatching { c.yourMusic.sections(offlineOnly = !online) }.getOrNull()?.also { lastYours.value = it }
+        value = attempt { c.yourMusic.sections(offlineOnly = !online) }?.also { lastYours.value = it } ?: return@produceState
     }
     val offlinePicks by produceState(emptyList<Song>(), online, recent.firstOrNull()?.id) {
-        if (!online) value = runCatching { c.yourMusic.offlinePicks() }.getOrDefault(emptyList())
+        if (!online) value = attempt { c.yourMusic.offlinePicks() } ?: return@produceState
     }
 
     val onSong: (SongItem) -> Unit = { c.player.playTappedSingle(it.song) }
@@ -525,7 +567,10 @@ fun HomeScreen(bottomPadding: androidx.compose.ui.unit.Dp) {
                             onSearch = { nav.go(Routes.SEARCH) },
                             onRecognize = { nav.go(Routes.RECOGNIZE) },
                         )
-                        HomeSections.SPEED_DIAL -> SpeedDialSection(cfg, if (online) dialItems else dialItems.filter { it is SongItem && c.availableOffline(it.id) }, youtubeDialOnly, settings.home.speedDialRows, openItem)
+                        HomeSections.SPEED_DIAL -> SpeedDialSection(
+                            cfg, if (online) dialItems else dialItems.filter { it.id in dialPinnedIds || (it is SongItem && c.availableOffline(it.id)) },
+                            youtubeDialOnly, settings.home.speedDialRows, openItem, hasPinned = dialPinned.isNotEmpty(),
+                        )
                         HomeSections.MADE_FOR_YOU -> MadeForYouSection(cfg, offline = !online, yours = yours?.mixes.orEmpty())
                         HomeSections.NEW_RELEASES -> if (online) NewReleasesSection(cfg)
                         HomeSections.SEASONAL -> if (online) HolidaySection(cfg)
@@ -688,10 +733,11 @@ private fun PerformanceOffer() {
  * the card away for good (Downloads, storage & data has the switch); it never shows to anyone who had it before.
  */
 @Composable
-private fun SmartDownloadsOffer(answered: Boolean?, onAnswered: () -> Unit) {
+internal fun SmartDownloadsOffer(answered: Boolean?, onAnswered: () -> Unit) {
     val c = LocalContainer.current
     val settings = LocalAppSettings.current
-    if (answered != false || !settings.onboarded) return
+    // Offline mode holds every download, so an offer to download is no use until it is off (round 3, A16).
+    if (answered != false || !settings.onboarded || settings.behavior.offlineMode) return
     val ui = com.prism.music.ui.theme.LocalUi.current
     val answer = { on: Boolean -> c.settings.setSmartDownloads(on); onAnswered() }
     Column(
@@ -719,15 +765,22 @@ private fun SmartDownloadsOffer(answered: Boolean?, onAnswered: () -> Unit) {
 @Composable
 private fun OfflineNote() {
     val ui = com.prism.music.ui.theme.LocalUi.current
+    val c = LocalContainer.current
+    val offlineMode = LocalAppSettings.current.behavior.offlineMode
     Row(
         Modifier.padding(start = 16.dp, end = 16.dp, top = ui.gap(14.dp)).fillMaxWidth().pane(ui.shape(16.dp)).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(PrismIcons.CloudOff, null, tint = MaterialTheme.colorScheme.onSurface)
         Spacer(Modifier.width(14.dp))
-        Column {
-            Text(tr(R.string.you_re_offline), style = MaterialTheme.typography.titleSmall)
+        Column(Modifier.weight(1f)) {
+            Text(tr(if (offlineMode) R.string.offline_mode else R.string.you_re_offline), style = MaterialTheme.typography.titleSmall)
             Text(tr(R.string.home_shows_the_music_on_this), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (offlineMode) {
+            com.prism.music.ui.components.PrismTextButton(onClick = { c.settings.setOfflineMode(false) }) {
+                Text(tr(R.string.turn_off))
+            }
         }
     }
 }
@@ -921,30 +974,46 @@ internal fun UpdateBanner(inSettings: Boolean = false) {
         com.prism.music.data.UpdateProgress.Idle -> tr(R.string.prism_is_available, u.version) to tr(R.string.tap_to_update)
         is com.prism.music.data.UpdateProgress.NewSignature -> tr(R.string.prism_needs_a_reinstall, u.version) to tr(R.string.tap_to_move_over_your_things)
     }
-    Column(
+    // I411 (#872): × sits in its own 48 dp target apart from the update box so a tap on the box starts the update
+    // instead of dismissing it.
+    Row(
         Modifier.padding(start = 16.dp, end = 16.dp, top = if (inSettings) 4.dp else ui.gap(14.dp), bottom = if (inSettings) 8.dp else 0.dp)
-            .fillMaxWidth().pane(ui.shape(16.dp)).border(1.5.dp, com.prism.music.ui.theme.PrismTokens.spectrum, ui.shape(16.dp))
-            // While Android's installer waits, a tap brings its screen back (#278); nothing starts a second update.
-            .clickable(enabled = progress !is com.prism.music.data.UpdateProgress.Downloading) {
-                when {
-                    !u.isApk -> runCatching { uri.openUri(u.url) }
-                    progress is com.prism.music.data.UpdateProgress.NeedsPermission -> runCatching { allow.launch(c.updates.permissionIntent()) }
-                    progress is com.prism.music.data.UpdateProgress.NewSignature -> moving = true
-                    else -> c.updates.install(u)
-                }
-            },
+            .fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(Modifier.padding(start = 16.dp, top = 6.dp, bottom = 6.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(PrismIcons.Update, null, tint = ink)
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f).padding(vertical = if (busy) 10.dp else 0.dp)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, color = ink)
-                Text(detail, style = MaterialTheme.typography.bodySmall, color = ink.copy(alpha = 0.8f))
+        Column(
+            Modifier.weight(1f).pane(ui.shape(16.dp)).border(1.5.dp, com.prism.music.ui.theme.PrismTokens.spectrum, ui.shape(16.dp))
+                // While Android's installer waits, a tap brings its screen back (#278); nothing starts a second update.
+                .clickable(enabled = progress !is com.prism.music.data.UpdateProgress.Downloading) {
+                    when {
+                        !u.isApk -> runCatching { uri.openUri(u.url) }
+                        progress is com.prism.music.data.UpdateProgress.NeedsPermission -> runCatching { allow.launch(c.updates.permissionIntent()) }
+                        progress is com.prism.music.data.UpdateProgress.NewSignature -> moving = true
+                        else -> c.updates.install(u)
+                    }
+                }
+                .testTag("updateBannerAction"),
+        ) {
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(PrismIcons.Update, null, tint = ink)
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(title, style = MaterialTheme.typography.titleSmall, color = ink)
+                    Text(detail, style = MaterialTheme.typography.bodySmall, color = ink.copy(alpha = 0.8f))
+                }
             }
-            if (!busy && !inSettings) IconButton(onClick = { c.updates.dismiss() }) { Icon(PrismIcons.Close, tr(R.string.dismiss), tint = ink) }
+            (progress as? com.prism.music.data.UpdateProgress.Downloading)?.let { p ->
+                com.prism.music.ui.components.PrismProgressBar(p.fraction?.let { f -> { f } }, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
+            }
         }
-        (progress as? com.prism.music.data.UpdateProgress.Downloading)?.let { p ->
-            com.prism.music.ui.components.PrismProgressBar(p.fraction?.let { f -> { f } }, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
+        if (!busy && !inSettings) Box(
+            Modifier.size(48.dp).pane(CircleShape)
+                .clickable(onClickLabel = tr(R.string.dismiss)) { c.updates.dismiss() }
+                .testTag("updateBannerDismiss"),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(PrismIcons.Close, tr(R.string.dismiss), tint = ink.copy(alpha = 0.8f), modifier = Modifier.size(20.dp))
         }
     }
 }
@@ -1090,7 +1159,7 @@ internal fun SongSection(
                 },
             )
             LazyHorizontalGrid(
-                GridCells.Fixed(songs.size.coerceIn(1, 4)), Modifier.height(64.dp * songs.size.coerceIn(1, 4)),
+                GridCells.Fixed(songs.size.coerceIn(1, 4)), Modifier.height(homeListRowHeight() * songs.size.coerceIn(1, 4)),
                 state = grid,
                 contentPadding = PaddingValues(horizontal = 4.dp),
                 flingBehavior = if (snap) snapping else androidx.compose.foundation.gestures.ScrollableDefaults.flingBehavior(),
@@ -1110,7 +1179,7 @@ internal fun SongSection(
 @Composable
 private fun ShelfSection(cfg: HomeSectionConfig, shelf: Shelf, open: (BrowseItem) -> Unit) {
     val nav = LocalNavigator.current
-    val more = shelf.moreBrowseId?.let { id -> { ShelfPages.opened[id] = shelf; nav.go(Routes.browse(id, shelf.moreParams, shelf.title)) } }
+    val more = shelfMoreRoute(shelf)?.let { route -> { shelf.moreBrowseId?.let { ShelfPages.opened[it] = shelf }; nav.go(route) } }
     val songs = shelf.items.filterIsInstance<SongItem>().map { it.song }
     // A shelf of song rows (YouTube's own Quick picks in another language, #131) stops on each column as Prism's does.
     if (cfg.style == SectionStyle.LIST && songs.size == shelf.items.size) {
@@ -1128,8 +1197,8 @@ private fun ShelfSection(cfg: HomeSectionConfig, shelf: Shelf, open: (BrowseItem
  * (and stand in on their own when YouTube has none, signed out or offline).
  */
 @Composable
-private fun SpeedDialSection(cfg: HomeSectionConfig, items: List<BrowseItem>, youtubeOnly: Boolean, rows: Int, open: (BrowseItem) -> Unit) {
-    if (items.size < 3) return
+private fun SpeedDialSection(cfg: HomeSectionConfig, items: List<BrowseItem>, youtubeOnly: Boolean, rows: Int, open: (BrowseItem) -> Unit, hasPinned: Boolean = false) {
+    if (items.isEmpty() || (items.size < 3 && !hasPinned)) return
     val c = LocalContainer.current
     val remove: (BrowseItem) -> Unit = { c.library.removeFromSpeedDial(it.id) }
     SectionHeader(cfg.title, strapline = tr(R.string.your_go_to_music))
@@ -1137,39 +1206,47 @@ private fun SpeedDialSection(cfg: HomeSectionConfig, items: List<BrowseItem>, yo
         SectionStyle.CAROUSEL -> ItemCarousel(items, open)
         SectionStyle.HERO -> HeroRow(items, open)
         SectionStyle.LIST -> StyledItems(SectionStyle.LIST, items, open)
-        SectionStyle.GRID, SectionStyle.DIAL -> SpeedDialPages(items, open, keepShortPage = youtubeOnly, onRemove = remove, rows = rows)
+        SectionStyle.GRID, SectionStyle.DIAL -> SpeedDialPages(items, open, keepShortPage = youtubeOnly || hasPinned, onRemove = remove, rows = rows)
     }
 }
 
 private fun normalizedDialRows(rows: Int): Int = if (rows in listOf(3, 5, 6)) rows else 3
 
+/** Maximum number of tiles Speed dial holds across its three pages for [rows] rows per page. */
+internal fun speedDialMaxTiles(rows: Int): Int = 3 * normalizedDialRows(rows) * 3
+
 /**
- * Speed dial's tiles: YouTube's first, then the listener's own most played ([mine]) and, while the last page still has
- * gaps, their recent plays and likes ([more]). #295 (1.7.9.3): with only the most played to fill in from, 18–26 tiles
- * were cut to whole pages, two of them; now the last page is filled. With "YouTube Music's only" ([youtubeOnly]) only
- * YouTube's own tiles show, all of them ([speedDialPages]). With [yoursFirst] (#372: YouTube's answer to Prism isn't
- * what its app shows, and doesn't follow what you play), your own lead, and YouTube's fill in after them.
+ * Speed dial's tiles: pinned tiles ([pinned], I399) always lead in the order pinned, then YouTube's, then the listener's
+ * own most played ([mine]) and, while the last page still has gaps, their recent plays and likes ([more]). #295 (1.7.9.3):
+ * with only the most played to fill in from, 18–26 tiles were cut to whole pages, two of them; now the last page is
+ * filled. With "YouTube Music's only" ([youtubeOnly]) pinned tiles lead and YouTube's own fill the rest ([speedDialPages]).
+ * With [yoursFirst] (#372), pinned tiles lead, then your own, then YouTube's.
  * I196 (#730, 1.8.9.5): [rows] (3, 5, or 6) sets how many rows of 3 tiles each page holds (up to 3 pages).
  */
 internal fun speedDialTiles(
     youtube: List<BrowseItem>, mine: List<BrowseItem>, more: List<BrowseItem>, youtubeOnly: Boolean, yoursFirst: Boolean = false,
     removed: Set<String> = emptySet(),
     rows: Int = 3,
+    pinned: List<BrowseItem> = emptyList(),
 ): List<BrowseItem> {
     val r = normalizedDialRows(rows)
     val perPage = 3 * r
     val maxTiles = perPage * 3
-    // #521: tiles the listener removed stay away, wherever they'd come from.
-    if (removed.isNotEmpty()) return speedDialTiles(youtube.filter { it.id !in removed }, mine.filter { it.id !in removed }, more.filter { it.id !in removed }, youtubeOnly, yoursFirst, rows = r)
-    val theirs = youtube.filter { it !is MoodItem }
-    if (youtubeOnly) return theirs.distinctBy { it.id }.take(maxTiles)
-    val first = (if (yoursFirst) mine + theirs else theirs + mine).distinctBy { it.id }.take(maxTiles)
+    val pins = pinned.distinctBy { it.id }.take(maxTiles)
+    val pinIds = pins.mapTo(HashSet()) { it.id }
+    // #521: tiles the listener removed stay away, unless pinned again (I399).
+    val hide = removed - pinIds
+    val theirs = youtube.filter { it !is MoodItem && it.id !in hide && it.id !in pinIds }
+    if (youtubeOnly) return (pins + theirs).distinctBy { it.id }.take(maxTiles)
+    val mineClean = mine.filter { it.id !in hide && it.id !in pinIds }
+    val moreClean = more.filter { it.id !in hide && it.id !in pinIds }
+    val first = (pins + if (yoursFirst) mineClean + theirs else theirs + mineClean).distinctBy { it.id }.take(maxTiles)
     // Whole pages: as many as there are tiles for, and a page begun is filled up from the rest.
     val pages = minOf(maxTiles / perPage, (first.size + perPage - 1) / perPage)
     if (first.size >= pages * perPage) return first
     // Not a song whose album is a tile already.
     val shown = first.map { it.id }.toSet()
-    return (first + more.filter { (it as? SongItem)?.song?.album?.id !in shown }).distinctBy { it.id }.take(pages * perPage)
+    return (first + moreClean.filter { (it as? SongItem)?.song?.album?.id !in shown }).distinctBy { it.id }.take(pages * perPage)
 }
 
 /**
@@ -1210,12 +1287,13 @@ internal fun SpeedDialPages(items: List<BrowseItem>, open: (BrowseItem) -> Unit,
     val pager = androidx.compose.foundation.pager.rememberPagerState { pages.size }
     val ui = com.prism.music.ui.theme.LocalUi.current
     val plainMenu = rememberPlayMenu()
-    // #521: Home's own Speed dial offers "Remove from Speed dial" under the tile's usual actions.
+    val c = LocalContainer.current
+    // #521: Home's own Speed dial offers "Remove from Speed dial" under the tile's usual actions (pinned tiles already have it).
     var held by remember { mutableStateOf<Pair<BrowseItem, com.prism.music.ui.components.Playable>?>(null) }
     held?.let { (item, pl) ->
-        com.prism.music.ui.components.PlayActionsSheet(
-            pl, extra = listOf(com.prism.music.ui.components.SheetItem(PrismIcons.Hidden, tr(R.string.remove_from_speed_dial)) { onRemove?.invoke(item) }),
-        ) { held = null }
+        val extra = if (c.library.isPinnedToSpeedDial(item.id)) emptyList()
+            else listOf(com.prism.music.ui.components.SheetItem(PrismIcons.Hidden, tr(R.string.remove_from_speed_dial)) { onRemove?.invoke(item) })
+        com.prism.music.ui.components.PlayActionsSheet(pl, extra = extra) { held = null }
     }
     val menuFor: (BrowseItem, com.prism.music.ui.components.Playable) -> Unit = { item, pl -> if (onRemove != null) held = item to pl else plainMenu(pl) }
     Column(Modifier.testTag("dialPages")) {
@@ -1338,7 +1416,7 @@ private suspend fun loadYearSoFar(
     c: com.prism.music.AppContainer, graph: com.prism.music.data.prefs.ReplayGraph, counted: Set<com.prism.music.data.imports.ImportSource>,
     now: Long = System.currentTimeMillis(),
 ): YearSoFar = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-    val start = Calendar.getInstance().apply { timeInMillis = now; set(Calendar.DAY_OF_YEAR, 1); set(Calendar.HOUR_OF_DAY, 0) }.timeInMillis
+    val start = yearStart(now)
     // 1.8.1: the sources Replay counts (Prism's own plays unless the listener counts an imported history too).
     val plays = c.imports.stats(counted)
     // This year's months, or (#286) the last weeks or days.
@@ -1395,20 +1473,15 @@ private fun ReplayTeaser(cfg: HomeSectionConfig, now: Long) {
     if (cfg.style != SectionStyle.HERO) {
         val open: () -> Unit = { if (rewind) c.rewindRequest.value = year; nav.go(Routes.REPLAY) }
         val dark = com.prism.music.ui.theme.LocalIsDark.current
-        SectionHeader(if (rewind) tr(R.string.rewind, year) else tr(R.string.replay, year), strapline = tr(R.string.your_year_so_far), onMore = open)
+        SectionHeader(cfg.titled(if (rewind) tr(R.string.rewind, year) else tr(R.string.replay, year)), strapline = tr(R.string.your_year_so_far), onMore = open)
         StyledEntries(cfg.style, listOfNotNull(
-            HomeEntry("replay:time", total.full, listOfNotNull(if (rewind) tr(R.string.your_year_in_music) else tr(R.string.listened_this_year)).joinToString(" · "), icon = PrismIcons.ReplayFilled,
+            HomeEntry("replay:time", total.full, if (rewind) tr(R.string.your_year_in_music) else tr(R.string.listened_this_year), icon = PrismIcons.ReplayFilled,
                 fill = com.prism.music.ui.theme.PrismTokens.spectrum(dark), onFill = true, onClick = open),
             top.first?.let { s -> HomeEntry("replay:song", s.title, tr(R.string.your_top_song, s.artistName), image = s.thumbnail, onClick = open) },
             top.second?.let { a -> HomeEntry("replay:artist", a.artistName, tr(R.string.your_top_artist), image = a.thumbnail, icon = PrismIcons.Person, onClick = open) },
         ))
         return
     }
-    // Quiet glass with a hairline edge; the color is a faint wash of split light from one corner, a short spectrum
-    // dash under the label, and the year's months as small bars in hue order (this month brightest). The time listened
-    // is set large and light in plain ink.
-    val dark = com.prism.music.ui.theme.LocalIsDark.current
-    val scheme = MaterialTheme.colorScheme
     val months = soFar.months
     val look = ReplayCardStyle.entries.firstOrNull { it.name == LocalAppSettings.current.replayCard } ?: ReplayCardStyle.WASH
     // The listener's pick of looks (Settings → Home & Library → Replay card); in December the default Wash look keeps
@@ -1515,14 +1588,14 @@ private fun TopGenresSection(cfg: HomeSectionConfig) {
     val c = LocalContainer.current
     val nav = LocalNavigator.current
     val liked by c.library.likedShown.collectAsState()
-    var genres by remember { mutableStateOf<List<Pair<String, Int>>>(emptyList()) }
+    val genres by lastGenres.collectAsState()
     LaunchedEffect(liked.size) {
         val sample = liked.take(150)
         val map = c.meta.cachedGenres(sample)
-        genres = map.values.groupingBy { it }.eachCount().toList().sortedByDescending { it.second }.take(8)
+        lastGenres.value = map.values.groupingBy { it }.eachCount().toList().sortedByDescending { it.second }.take(8)
     }
     if (genres.isEmpty()) return
-    SectionHeader(tr(R.string.your_top_genres), strapline = tr(R.string.from_your_liked_songs))
+    SectionHeader(cfg.titled(tr(R.string.your_top_genres)), strapline = tr(R.string.from_your_liked_songs))
     val palette = listOf(0xFF7C5CFF, 0xFFFF3B5C, 0xFF00B4D8, 0xFF2EC27E, 0xFFFF6B35, 0xFFE056FD, 0xFFFFB627, 0xFF3A86FF)
     val ui = com.prism.music.ui.theme.LocalUi.current
     // Grid (the default) is the colored tiles below; the other styles show the same genres their way.
@@ -1534,15 +1607,16 @@ private fun TopGenresSection(cfg: HomeSectionConfig) {
         })
         return
     }
+    val tileHeight = homeListRowHeight()
     LazyHorizontalGrid(
-        GridCells.Fixed(2), Modifier.height(140.dp), contentPadding = PaddingValues(horizontal = 16.dp),
+        GridCells.Fixed(2), Modifier.height(tileHeight * 2 + 12.dp), contentPadding = PaddingValues(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         items(genres.size) { i ->
             val (g, n) = genres[i]
             val col = Color(palette[i % palette.size]).lit()
             Box(
-                Modifier.width(160.dp).height(64.dp).clip(ui.tile)
+                Modifier.width(160.dp).height(tileHeight).clip(ui.tile)
                     .background(Brush.linearGradient(listOf(col, col.copy(alpha = 0.6f))))
                     .clickable { nav.go(Routes.liked(g)) }.padding(12.dp),
             ) {

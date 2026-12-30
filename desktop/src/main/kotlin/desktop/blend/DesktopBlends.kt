@@ -14,7 +14,12 @@ import com.prism.music.data.model.ArtistRef
 import com.prism.music.data.model.Song
 import com.prism.music.tr
 import desktop.data.DesktopDatabase
+import com.prism.music.data.foryou.Exclusions
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -170,26 +175,34 @@ class DesktopBlends(
             database: DesktopDatabase?,
             prefs: SharedPreferences,
             defaultDisplayName: () -> String = { "" },
+            exclusions: Exclusions? = null,
+            cachedGenres: suspend (List<Song>) -> Map<String, String> = { emptyMap() },
+            genreFor: suspend (Song) -> String? = { null },
         ): DesktopBlends {
             val storage: BlendStorage = if (database != null) DatabaseBlendStorage(database) else InMemoryBlendStorage()
             return DesktopBlends(
                 storage = storage,
                 prefs = prefs,
                 defaultDisplayName = defaultDisplayName,
-                tasteLoader = { loadTasteFromDatabase(database) },
+                tasteLoader = { loadTasteFromDatabase(database, exclusions, cachedGenres, genreFor) },
             )
         }
 
-        private suspend fun loadTasteFromDatabase(database: DesktopDatabase?): TasteSnapshot {
+        private suspend fun loadTasteFromDatabase(
+            database: DesktopDatabase?,
+            exclusions: Exclusions?,
+            cachedGenres: suspend (List<Song>) -> Map<String, String>,
+            genreFor: suspend (Song) -> String?,
+        ): TasteSnapshot {
             if (database == null) return TasteSnapshot()
-            return withContext(Dispatchers.IO) {
+            val (snapshot, weights, tasteSongs) = withContext(Dispatchers.IO) {
                 database.read { db ->
                     val now = System.currentTimeMillis()
                     val since = now - 180L * 86_400_000L
                     val plays = db.plays()
 
                     val artists = plays.tasteTopArtists(since, now, 60)
-                        .filter { it.artistName.isNotBlank() }
+                        .filter { it.artistName.isNotBlank() && exclusions?.isArtistExcluded(it.artistId, it.artistName) != true }
                         .distinctBy { it.artistName.lowercase() }
                         .take(30)
                     val maxArtist = artists.maxOfOrNull { it.plays }?.toDouble() ?: 1.0
@@ -201,22 +214,51 @@ class DesktopBlends(
                     for (s in top) {
                         if (s.songId.length != 11) continue
                         val artist = s.mainArtist
-                        if (artist.isBlank()) continue
+                        if (artist.isBlank() || exclusions?.isSongExcluded(s.songId) == true ||
+                            exclusions?.isArtistExcluded(s.artistId, artist) == true
+                        ) continue
                         songs += CodeSong(s.songId, s.title, artist, s.artistId, weight(s.plays.toDouble(), maxSong))
                         if (songs.size >= 50) break
                     }
                     if (songs.size < 50) {
                         for (l in db.songs().liked()) {
                             if (songs.size >= 50) break
-                            if (l.id.length != 11 || songs.any { it.id == l.id }) continue
+                            if (l.id.length != 11 || songs.any { it.id == l.id } || exclusions?.isSongExcluded(l.id) == true) continue
                             val artist = l.toSong().primaryArtist
-                            if (artist.isBlank()) continue
+                            if (artist.isBlank() || exclusions?.isArtistExcluded(l.artistId, artist) == true) continue
                             songs += CodeSong(l.id, l.title, artist, l.artistId, 5)
                         }
                     }
-                    TasteSnapshot(artists = codeArtists, songs = songs)
+                    val taste = LinkedHashMap<String, Double>()
+                    plays.tasteTopSongs(now - 90L * 86_400_000L, now, 120).forEach { taste.merge(it.songId, it.plays.toDouble(), Double::plus) }
+                    db.songs().liked().take(200).forEach { taste.merge(it.id, 0.6, Double::plus) }
+                    val tasteSongs = taste.keys.toList().chunked(500).flatMap { db.songs().getAll(it) }.map { it.toSong() }
+                    Triple(TasteSnapshot(artists = codeArtists, songs = songs), taste, tasteSongs)
                 }
             }
+            return snapshot.copy(genres = runCatching { genreShares(weights, tasteSongs, cachedGenres, genreFor) }.getOrDefault(emptyMap()))
+        }
+
+        /** The shares of the listener's top genres, worked out as the phone's taste profile does. */
+        private suspend fun genreShares(
+            weights: Map<String, Double>,
+            songs: List<Song>,
+            cachedGenres: suspend (List<Song>) -> Map<String, String>,
+            genreFor: suspend (Song) -> String?,
+        ): Map<String, Int> {
+            if (weights.isEmpty()) return emptyMap()
+            val genres: MutableMap<String, String?> = cachedGenres(songs).toMutableMap()
+            val byId = songs.associateBy { it.id }
+            val missing = weights.entries.sortedByDescending { it.value }.map { it.key }.filter { it !in genres }.take(30).mapNotNull { byId[it] }
+            if (missing.isNotEmpty()) withTimeoutOrNull(8_000) {
+                coroutineScope { missing.map { s -> async { s.id to runCatching { genreFor(s) }.getOrNull() } }.awaitAll() }
+                    .forEach { (id, g) -> genres[id] = g }
+            }
+            val byGenre = HashMap<String, Double>()
+            weights.forEach { (id, w) -> genres[id]?.let { g -> byGenre.merge(g, w, Double::plus) } }
+            val total = byGenre.values.sum().takeIf { it > 0 } ?: return emptyMap()
+            return byGenre.entries.sortedByDescending { it.value }.take(8)
+                .associate { it.key to (it.value / total * 100).roundToInt() }.filterValues { it > 0 }
         }
     }
 }

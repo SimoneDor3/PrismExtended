@@ -74,13 +74,18 @@ class LibraryDownloadedTest {
         compose.onAllNodesWithText("Downloaded Tune").fetchSemanticsNodes().let { assert(it.isNotEmpty()) }
         // No chip until something is downloaded.
         assert(compose.onAllNodes(androidx.compose.ui.test.hasTestTag("downloadedSongs")).fetchSemanticsNodes().isEmpty())
-        // Once the downloads have been read (they publish their own list at the start).
+        // The downloads publish their own list a few times at the start, also after the chip is up: this one is put back each look.
+        val downloaded = mapOf(kept.id to DownloadInfo(kept, Download.STATE_COMPLETED, 100f, 1L))
         compose.waitUntil(10_000) {
-            c.downloadState.value = mapOf(kept.id to DownloadInfo(kept, Download.STATE_COMPLETED, 100f, 1L))
+            c.downloadState.value = downloaded
             compose.onAllNodes(androidx.compose.ui.test.hasTestTag("downloadedSongs")).fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithTag("downloadedSongs").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("Online Tune").fetchSemanticsNodes().isEmpty() }
+        c.downloadState.value = emptyMap()
+        compose.waitUntil(5_000) {
+            c.downloadState.value = downloaded
+            compose.onAllNodesWithText("Online Tune").fetchSemanticsNodes().isEmpty()
+        }
         assert(compose.onAllNodesWithText("Downloaded Tune").fetchSemanticsNodes().isNotEmpty())
     }
 }

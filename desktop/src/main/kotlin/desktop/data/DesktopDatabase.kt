@@ -9,6 +9,8 @@ import androidx.sqlite.execSQL
 import com.prism.music.data.db.LyricsDao
 import com.prism.music.data.db.LyricsEntity
 import com.prism.music.data.db.PrismDatabase
+import com.prism.music.data.db.RecognitionDao
+import com.prism.music.data.db.RecognitionEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -84,6 +86,24 @@ class DesktopDatabase private constructor(val file: File, @Volatile private var 
         override suspend fun get(songId: String, source: String) = withContext(Dispatchers.IO) { read { it.lyrics().get(songId, source) } }
         override suspend fun allFor(songId: String) = withContext(Dispatchers.IO) { read { it.lyrics().allFor(songId) } }
         override suspend fun put(e: LyricsEntity) = withContext(Dispatchers.IO) { write { it.lyrics().put(e) } }
+    }
+
+    /**
+     * Recognized songs (the `recognitions` table), always in the current database: its history follows a swap and ends
+     * quietly at [close] ([live]), the rest waits out a swap. A kept fingerprint is looked up over the network, and the
+     * library may be another by the time the answer is here: it's written only where that fingerprint still waits, never
+     * over another song that has its number.
+     */
+    val recognitions: RecognitionDao = object : RecognitionDao {
+        override fun historyFlow() = live { it.recognitions().historyFlow() }
+        override suspend fun pending() = withContext(Dispatchers.IO) { read { it.recognitions().pending() } }
+        override suspend fun insert(r: RecognitionEntity) = withContext(Dispatchers.IO) { write { it.recognitions().insert(r) } }
+        override suspend fun put(r: RecognitionEntity) = withContext(Dispatchers.IO) {
+            write { db -> if (db.recognitions().pending().any { it.id == r.id && it.at == r.at }) db.recognitions().put(r) }
+        }
+        override suspend fun delete(id: Long) = withContext(Dispatchers.IO) {
+            write { db -> if (db.recognitions().pending().any { it.id == id }) db.recognitions().delete(id) }
+        }
     }
 
     /** Whether it holds anything of the listener's (songs, plays, imported plays, tags, transitions, Blends, recognitions). */
@@ -242,7 +262,7 @@ class DesktopDatabase private constructor(val file: File, @Volatile private var 
         Files.move(back.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
     }
 
-    /** Closes it for good, after the writes in progress; a swap can't start after this. */
+    /** Closes it for good, after the writes in progress; a swap can't start after this. Live queries still running are cut short. */
     override fun close() {
         gate.write {
             if (closed) return
@@ -287,10 +307,13 @@ class DesktopDatabase private constructor(val file: File, @Volatile private var 
          */
         private val databaseThreads = Dispatchers.IO.limitedParallelism(8, "prism-db")
 
-        /** Room on the bundled SQLite, with the phone's migrations and none of its fallbacks: nothing is ever wiped. */
+        /**
+         * Room on the bundled SQLite, with the phone's migrations and none of its fallbacks: nothing is ever wiped.
+         * It can be closed while queries run ([SafeCloseDriver]): [live]'s queries, and those on [db], don't hold the gate.
+         */
         internal fun build(file: File): PrismDatabase =
             Room.databaseBuilder<PrismDatabase>(name = file.absolutePath)
-                .setDriver(BundledSQLiteDriver())
+                .setDriver(SafeCloseDriver(BundledSQLiteDriver()))
                 .setQueryCoroutineContext(databaseThreads)
                 .addMigrations(*PrismDatabase.MIGRATIONS)
                 .build()

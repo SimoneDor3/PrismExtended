@@ -14,7 +14,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -22,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -37,25 +41,20 @@ import com.prism.music.data.model.CollectionKind
 import com.prism.music.data.model.CollectionPage
 import com.prism.music.data.model.Shelf
 import com.prism.music.data.model.Song
+import desktop.ui.components.loadResult
 import desktop.data.ListeningData
 import desktop.data.MusicSource
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.ui.unit.toSize
 import com.prism.music.data.prefs.FullWidthPictures
 import desktop.ui.components.FilterPill
 import kotlinx.coroutines.launch
@@ -227,11 +226,12 @@ private fun CollectionDetailScreen(
     var uiState by remember(id, kind, musicSource) { mutableStateOf<CollectionUiState>(CollectionUiState.Loading) }
 
     LaunchedEffect(id, kind, musicSource, retryTick, playlistsVersion) {
-        uiState = CollectionUiState.Loading
-        uiState = runCatching { load() }
+        // Read again (a song removed, a rename) with the list left where it is.
+        if (uiState !is CollectionUiState.Ready) uiState = CollectionUiState.Loading
+        uiState = loadResult { load() }
             .fold(
                 onSuccess = { CollectionUiState.Ready(it) },
-                onFailure = { CollectionUiState.Error(it.message ?: "Could not load ${kind.name.lowercase()}") },
+                onFailure = { CollectionUiState.Error(desktop.offline.offlineErrorMessage(it, "Could not load ${kind.name.lowercase()}")) },
             )
     }
 
@@ -263,8 +263,6 @@ private fun CollectionDetailScreen(
 
             is CollectionUiState.Ready -> {
                 val page = state.page
-                val playable = remember(page.songs) { page.songs.filter { !it.unavailable } }
-
                 if (page.songs.isEmpty() && page.title.isBlank()) {
                     ScreenEmptyState(
                         title = if (kind == CollectionKind.ALBUM) com.prism.music.tr(com.prism.music.R.string.d_collection_album_not_found) else com.prism.music.tr(com.prism.music.R.string.d_collection_playlist_empty),
@@ -274,14 +272,35 @@ private fun CollectionDetailScreen(
                     return@Column
                 }
 
-                val scroll = rememberScrollState()
-                val locate = remember(id) { LocateState() }
-                Box(Modifier.weight(1f).fillMaxWidth().onGloballyPositioned { locate.viewport = it.boundsInRoot() }) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(scroll),
-                ) {
+                // What the list below needs is kept here: its rows come and go as it's scrolled.
+                val genresOn = kind == CollectionKind.PLAYLIST && (initialGenre != null || page.songs.size > 1 && settings.behavior.playlistGenres)
+                LaunchedEffect(page.songs, genresOn) {
+                    if (!genresOn) { genreFilter = null; return@LaunchedEffect }
+                    var found = emptyMap<String, String>()
+                    listening.genres(page.songs) { batch -> found = found + batch; genres = found }
+                }
+                // #216: "Hide them" leaves explicit songs out of the list (they're never played either way).
+                val explicit = settings.behavior.explicitContent
+                val shownSongs = remember(page.songs, genreFilter, genres, explicit) {
+                    (genreFilter?.let { g -> page.songs.filter { genres[it.id] == g } } ?: page.songs)
+                        .filter { com.prism.music.data.ExplicitFilter.shows(explicit, it) }
+                }
+                // Play, Shuffle and a clicked song follow the genre picked, as the phone does.
+                val playable = remember(shownSongs) { shownSongs.filter { !it.unavailable } }
+                // Theme & colors → "Playing song in the page's color": the playing row's title in the picture's color.
+                val pageMark = if (settings.view.playingInPageColor) desktop.ui.theme.rememberPageColor(page.thumbnail) else null
+                // desktop/sound (B21): Mix it yourself, between a playlist's songs as they stand in it.
+                val mixItYourself = desktop.ui.mix.LocalMixItYourself.current
+                var transitionOpen by remember { mutableStateOf<desktop.ui.mix.TransitionPair?>(null) }
+                if (mixItYourself != null) transitionOpen?.let { p -> desktop.ui.mix.TransitionEditorDialog(p, mixItYourself) { transitionOpen = null } }
+                // The playlist as the player knows it when it plays from here (its queue's source).
+                val transitionList = id.takeIf { it.isNotBlank() && kind == CollectionKind.PLAYLIST && mixItYourself != null }
+
+                val list = rememberLazyListState()
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                // Only what's on screen is made: a playlist, or your likes, can hold 10,000 songs.
+                LazyColumn(Modifier.fillMaxSize().testTag("${tagPrefix}_list"), list) {
+                    item(contentType = "header") { Column {
                     // Header: the cover beside the details, or across the whole width above them (Full-width pictures).
                     val hero = when (kind) {
                         CollectionKind.ALBUM -> settings.fullWidthPictures == FullWidthPictures.ALBUMS_AND_PLAYLISTS
@@ -396,7 +415,8 @@ private fun CollectionDetailScreen(
                                     songActions.onMessage,
                                 )
                                 // Download every song here (desktop/offline, B22); a playlist then stays downloaded (B23).
-                                desktop.ui.offline.DownloadListButton(playable, if (kind == CollectionKind.PLAYLIST) pageId else null, "${tagPrefix}_download")
+                                val downloadable = remember(page.songs) { page.songs.filter { !it.unavailable } }
+                                desktop.ui.offline.DownloadListButton(downloadable, if (kind == CollectionKind.PLAYLIST) pageId else null, "${tagPrefix}_download")
                                 // Its own section on Home (the phone's Pin to Home, 1.7.6): its songs under its name.
                                 if (onSetHomeLayout != null && (page.title.isNotBlank() || initialTitle.isNotBlank())) {
                                     val pin = OwnSections.pinFor(kind == CollectionKind.ALBUM, id, page.title.ifBlank { initialTitle }, page.thumbnail)
@@ -511,68 +531,56 @@ private fun CollectionDetailScreen(
 
                     Spacer(Modifier.height(spacing.lg))
 
-                    if (page.songs.isEmpty()) {
+                    } }
+
+                    // Always there, empty or not: the songs start at FIRST_SONG.
+                    item(contentType = "genres") { if (genresOn) GenreChips(genres, genreFilter, tagPrefix, forced = initialGenre != null) { genreFilter = it } }
+
+                    if (page.songs.isEmpty()) item {
                         ScreenEmptyState(
                             title = if (kind == CollectionKind.ALBUM) com.prism.music.tr(com.prism.music.R.string.d_collection_album_no_tracks) else com.prism.music.tr(com.prism.music.R.string.d_collection_playlist_no_tracks),
                             tag = "${tagPrefix}_empty",
                             modifier = Modifier.fillMaxWidth().height(180.dp),
                         )
                     } else {
-                        GenreChips(kind, page.songs, listening, genreFilter, tagPrefix, forced = initialGenre != null) { genreFilter = it.first; genres = it.second }
-                        // #216: "Hide them" leaves explicit songs out of the list (they're never played either way).
-                        val explicit = settings.behavior.explicitContent
-                        val shownSongs = remember(page.songs, genreFilter, genres, explicit) {
-                            (genreFilter?.let { g -> page.songs.filter { genres[it.id] == g } } ?: page.songs)
-                                .filter { com.prism.music.data.ExplicitFilter.shows(explicit, it) }
-                        }
-                        // Theme & colors → "Playing song in the page's color": the playing row's title in the picture's color.
-                        val pageMark = if (settings.view.playingInPageColor) desktop.ui.theme.rememberPageColor(page.thumbnail) else null
-                        // desktop/sound (B21): Mix it yourself, between a playlist's songs as they stand in it.
-                        val mixItYourself = desktop.ui.mix.LocalMixItYourself.current
-                        var transitionOpen by remember { mutableStateOf<desktop.ui.mix.TransitionPair?>(null) }
-                        if (mixItYourself != null) transitionOpen?.let { p -> desktop.ui.mix.TransitionEditorDialog(p, mixItYourself) { transitionOpen = null } }
-                        // The playlist as the player knows it when it plays from here (its queue's source).
-                        val transitionList = id.takeIf { it.isNotBlank() && kind == CollectionKind.PLAYLIST && mixItYourself != null }
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            shownSongs.forEachIndexed { idx, song ->
-                                val removeAction: (() -> Unit)? =
-                                    if (kind == CollectionKind.PLAYLIST && page.owned && onRemoveFromPlaylist != null) {
-                                        {
-                                            val targetPlaylistId = page.playlistId?.ifBlank { null } ?: page.id.ifBlank { id }
-                                            onRemoveFromPlaylist(targetPlaylistId, song, page.setVideoIds[song.id]) {
-                                                retryTick++
-                                            }
+                        itemsIndexed(shownSongs, contentType = { _, _ -> "song" }) { idx, song ->
+                            val removeAction: (() -> Unit)? =
+                                if (kind == CollectionKind.PLAYLIST && page.owned && onRemoveFromPlaylist != null) {
+                                    {
+                                        val targetPlaylistId = page.playlistId?.ifBlank { null } ?: page.id.ifBlank { id }
+                                        onRemoveFromPlaylist(targetPlaylistId, song, page.setVideoIds[song.id]) {
+                                            retryTick++
                                         }
-                                    } else null
-                                TrackRow(
-                                    index = idx,
-                                    song = song,
-                                    showIndex = true,
-                                    showCover = kind == CollectionKind.PLAYLIST,
-                                    onClick = {
-                                        val playIdx = playable.indexOfFirst { it.id == song.id }
-                                        if (playIdx >= 0) (onPlayTapped ?: onPlaySongs)(playable, playIdx)
-                                    },
-                                    onArtistClick = { ref ->
-                                        ref.id?.takeIf { it.isNotBlank() }?.let { aid ->
-                                            onNavigate(Route.Artist(aid, ref.name))
-                                        }
-                                    },
-                                    songActions = songActions,
-                                    onRemoveFromPlaylist = removeAction,
-                                    onTransition = transitionList?.let { pid ->
-                                        page.songs.getOrNull(page.songs.indexOf(song) + 1)?.takeIf { !it.isLive && !it.isEpisode && !song.isLive && !song.isEpisode }
-                                            ?.let { next -> { transitionOpen = desktop.ui.mix.TransitionPair(pid, song, next) } }
-                                    },
-                                    playingMark = pageMark?.takeIf { song.id == playingId },
-                                    modifier = Modifier.testTag("${tagPrefix}_track_${song.id}")
-                                        .then(if (song.id == playingId) Modifier.onGloballyPositioned { locate.row = Rect(it.positionInRoot(), it.size.toSize()) } else Modifier),
-                                )
-                            }
+                                    }
+                                } else null
+                            TrackRow(
+                                index = idx,
+                                song = song,
+                                showIndex = true,
+                                showCover = kind == CollectionKind.PLAYLIST,
+                                onClick = {
+                                    val playIdx = playable.indexOfFirst { it.id == song.id }
+                                    if (playIdx >= 0) (onPlayTapped ?: onPlaySongs)(playable, playIdx)
+                                },
+                                onArtistClick = { ref ->
+                                    ref.id?.takeIf { it.isNotBlank() }?.let { aid ->
+                                        onNavigate(Route.Artist(aid, ref.name))
+                                    }
+                                },
+                                songActions = songActions,
+                                onRemoveFromPlaylist = removeAction,
+                                onTransition = transitionList?.let { pid ->
+                                    page.songs.getOrNull(page.songs.indexOf(song) + 1)?.takeIf { !it.isLive && !it.isEpisode && !song.isLive && !song.isEpisode }
+                                        ?.let { next -> { transitionOpen = desktop.ui.mix.TransitionPair(pid, song, next) } }
+                                },
+                                playingMark = pageMark?.takeIf { song.id == playingId },
+                                listSize = shownSongs.size,
+                                modifier = Modifier.padding(bottom = if (idx < shownSongs.lastIndex) 6.dp else 0.dp).testTag("${tagPrefix}_track_${song.id}"),
+                            )
                         }
                     }
 
-                    if (page.otherVersions.isNotEmpty()) {
+                    if (page.otherVersions.isNotEmpty()) item {
                         Spacer(Modifier.height(spacing.lg))
                         ShelfSection(
                             shelf = Shelf(title = com.prism.music.tr(com.prism.music.R.string.other_versions), items = page.otherVersions),
@@ -582,11 +590,11 @@ private fun CollectionDetailScreen(
                         )
                     }
 
-                    Spacer(Modifier.height(spacing.lg))
+                    item { Spacer(Modifier.height(spacing.lg)) }
                 }
                 // "Go to the playing song" (Settings → Home & library → Button to find the playing song), while it's out of view.
-                if (settings.behavior.locatePlaying && playingId != null && page.songs.any { it.id == playingId }) {
-                    LocateButton(locate, scroll, Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp), tagPrefix)
+                if (settings.behavior.locatePlaying && playingId != null) {
+                    LocateButton(shownSongs, playingId, list, Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp), tagPrefix)
                 }
                 }
             }
@@ -594,56 +602,51 @@ private fun CollectionDetailScreen(
     }
 }
 
+/** The songs' place in the page's list: after the header and the genre chips. */
+private const val FIRST_SONG = 2
+
 /**
  * Genre chips over a playlist's songs (Settings → Home & library → Show in lists: Genres), as on the phone: All, then
  * each genre with its count, most first; a chip shows only that genre's songs. Albums have none; nor does a list of one.
  */
 @Composable
 private fun GenreChips(
-    kind: CollectionKind, songs: List<Song>, listening: ListeningData, picked: String?, tagPrefix: String,
+    genres: Map<String, String>, picked: String?, tagPrefix: String,
     /** Opened on a genre (a genre card): the chips show whatever "Show in lists" says, so the filter can be seen and undone. */
     forced: Boolean = false,
-    onChange: (Pair<String?, Map<String, String>>) -> Unit,
+    onPick: (String?) -> Unit,
 ) {
-    val on = kind == CollectionKind.PLAYLIST && (forced || songs.size > 1 && PrismDesktopTheme.settings.behavior.playlistGenres)
-    var genres by remember(songs) { mutableStateOf<Map<String, String>>(emptyMap()) }
-    LaunchedEffect(songs, on) {
-        if (!on) { onChange(null to genres); return@LaunchedEffect }
-        listening.genres(songs) { batch -> genres = genres + batch; onChange(picked to genres) }
-    }
-    if (!on) return
     val counts = remember(genres) { genres.values.groupingBy { it }.eachCount().entries.sortedByDescending { it.value } }
     if (counts.size < 2 && !(forced && picked != null)) return
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 12.dp).testTag("${tagPrefix}_genres"),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        FilterPill(label = com.prism.music.tr(com.prism.music.R.string.all), active = picked == null, onClick = { onChange(null to genres) }, tag = "${tagPrefix}_genre_all")
+        FilterPill(label = com.prism.music.tr(com.prism.music.R.string.all), active = picked == null, onClick = { onPick(null) }, tag = "${tagPrefix}_genre_all")
         counts.forEach { (g, n) ->
             FilterPill(
                 label = "${com.prism.music.data.meta.Genres.shown(g)} · $n", active = picked == g,
-                onClick = { onChange((if (picked == g) null else g) to genres) }, tag = "${tagPrefix}_genre_$g",
+                onClick = { onPick(if (picked == g) null else g) }, tag = "${tagPrefix}_genre_$g",
             )
         }
     }
 }
 
-/** Where the list is on screen and where the playing song's row is, for the button that finds it. */
-internal class LocateState {
-    var viewport by mutableStateOf(Rect.Zero)
-    /** Not clipped to the view (where it really is, above or below). */
-    var row by mutableStateOf<Rect?>(null)
-
-    /** Above the view (-1), below it (1), or in it (0). */
-    val side: Int get() {
-        val r = row ?: return 0
-        return when { r.bottom < viewport.top -> -1; r.top > viewport.bottom -> 1; else -> 0 }
-    }
-}
-
+/** The button that finds the playing song, while it's in the list and out of view. */
 @Composable
-private fun LocateButton(state: LocateState, scroll: ScrollState, modifier: Modifier, tagPrefix: String) {
-    val side = state.side
+private fun LocateButton(songs: List<Song>, playingId: String, list: LazyListState, modifier: Modifier, tagPrefix: String) {
+    val at = remember(songs, playingId) { songs.indexOfFirst { it.id == playingId } }
+    // Above the view (-1), below it (1), or in it (0).
+    val side by remember(songs, playingId, at) {
+        derivedStateOf {
+            val seen = list.layoutInfo.visibleItemsInfo
+            when {
+                at < 0 || seen.isEmpty() || seen.any { songs.getOrNull(it.index - FIRST_SONG)?.id == playingId } -> 0
+                at + FIRST_SONG < seen.first().index -> -1
+                else -> 1
+            }
+        }
+    }
     if (side == 0) return
     val colors = PrismDesktopTheme.colors
     val scope = rememberCoroutineScope()
@@ -651,10 +654,8 @@ private fun LocateButton(state: LocateState, scroll: ScrollState, modifier: Modi
     Row(
         modifier.height(36.dp).clip(CircleShape).background(colors.tileSurface).border(1.dp, colors.chipBorder, CircleShape)
             .clickable(onClickLabel = label) {
-                val r = state.row ?: return@clickable
                 // A third of the way down the view, as on the phone.
-                val target = scroll.value + (r.top - state.viewport.top - state.viewport.height / 3f).toInt()
-                scope.launch { scroll.animateScrollTo(target.coerceIn(0, scroll.maxValue)) }
+                scope.launch { list.animateScrollToItem(at + FIRST_SONG, -list.layoutInfo.viewportSize.height / 3) }
             }
             .padding(start = 12.dp, end = 8.dp)
             .testTag("${tagPrefix}_locate"),

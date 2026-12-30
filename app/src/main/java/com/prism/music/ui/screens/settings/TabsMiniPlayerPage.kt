@@ -54,7 +54,7 @@ import com.prism.music.ui.theme.LocalAppSettings
 import com.prism.music.ui.theme.LocalContainer
 import com.prism.music.ui.theme.LocalWindowLayout
 import com.prism.music.ui.theme.PrismIcons
-import kotlin.math.roundToInt
+import com.prism.music.ui.screens.RowOnlyWith
 
 private val page = SettingsPageId.TABS_MINI_PLAYER
 
@@ -101,10 +101,6 @@ fun miniButtonsToMerged(previous: Boolean, playPause: Boolean, next: Boolean): S
     if (next) add(MiniButton.NEXT)
 }
 
-/** The buttons that show, back as (`mini_prev_button`, `mini_play_button`, `mini_skip_buttons`). */
-fun miniButtonsToStored(shown: Set<MiniButton>): Triple<Boolean, Boolean, Boolean> =
-    Triple(MiniButton.PREVIOUS in shown, MiniButton.PLAY_PAUSE in shown, MiniButton.NEXT in shown)
-
 private fun miniButtonsText(shown: Set<MiniButton>) = MiniButton.entries.filter { it in shown }.joinToString(" · ") { it.label }
 
 // ---------------------------------------------------------------------------- The page
@@ -112,7 +108,7 @@ private fun miniButtonsText(shown: Set<MiniButton>) = MiniButton.entries.filter 
 /** The tabs' reorder list: a list, not one of the five rows (plan §2.1.6). The kit has no tag for one yet. */
 internal const val SETTINGS_LIST_TAG = "settings:list"
 
-private fun onOff(on: Boolean) = if (on) tr(R.string.on_2) else tr(R.string.off)
+private fun onOff(on: Boolean) = ListeningResets.onOff(on)
 
 /** "Plain" for the mini player's white (it is the text's color there, black in light mode). */
 private fun progressColorName(c: ScrubberColor) = if (c == ScrubberColor.WHITE) tr(R.string.plain) else c.label
@@ -152,7 +148,7 @@ fun TabsMiniPlayerPage(bottomPadding: Dp, find: String? = null, showBack: Boolea
         Triple(tr(R.string.the_tab_you_re_on), s.shapes.tabTint.label, d.shapes.tabTint.label),
         Triple(tr(R.string.hide_the_tab_line), onOff(s.shapes.tabLineHidden), onOff(d.shapes.tabLineHidden)),
         Triple(tr(R.string.shrink_while_scrolling), onOff(s.navHideOnScroll), onOff(d.navHideOnScroll)),
-        Triple(tr(R.string.tabs), tabs.joinToString(" · ") { name(it) }, d.navTabs.joinToString(" · ") { it.label }),
+        Triple(tr(R.string.tabs), (tabs.map(::name) + s.tabNames.filterKeys { it !in tabs }.values.map { "$it (${tr(R.string.off)})" }).joinToString(" · "), d.navTabs.joinToString(" · ") { it.label }),
         Triple(tr(R.string.open_prism_on), start.label, d.startTab.label),
         Triple(tr(R.string.mini_player), s.miniPlayerStyle.label, d.miniPlayerStyle.label),
         Triple(tr(R.string.larger_cover), onOff(s.view.miniLargeCover), onOff(d.view.miniLargeCover)),
@@ -401,7 +397,7 @@ val tabsMiniPlayerIndex: List<SettingEntry> by lazy {
         // I184: Fill is a row inside the Background sheet now (beside Tab bar color).
         SettingEntry(page, bar, tr(R.string.fill), tr(R.string.tab_bar_see_through_solid_opacity)),
         SettingEntry(page, bar, tr(R.string.look_tab_bar_color), tr(R.string.nav_bar_tint_keywords)),
-        SettingEntry(page, bar, tr(R.string.tabs_on_a_tablet), tr(R.string.down_the_side) + " " + tr(R.string.at_the_bottom)),
+        SettingEntry(page, bar, tr(R.string.tabs_on_a_tablet), tr(R.string.down_the_side) + " " + tr(R.string.at_the_bottom), onlyWith = RowOnlyWith.WIDE_WINDOW),
         SettingEntry(page, bar, tr(R.string.the_tab_you_re_on), tr(R.string.tab_icon_color_tint_accent_light)),
         SettingEntry(page, bar, tr(R.string.hide_the_tab_line), tr(R.string.hide_the_tab_line_keywords),
             needs = Needs(tr(R.string.hide_the_tab_line_needs)) { it.navStyle != NavBarStyle.MINIMAL && it.navLabels == com.prism.music.data.prefs.NavLabels.ALWAYS }),

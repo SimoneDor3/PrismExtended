@@ -74,6 +74,23 @@ class SongMenuDownloadTest {
         assertEquals(song.id, sent!!.getStringExtra(DownloadService.KEY_CONTENT_ID))
     }
 
+    @Test fun aFailedDownloadSaysSoAndIsTriedAgain() {
+        container.visible.value = true
+        // Downloads started first, as in the app: starting it writes its own (empty) list, from the background too.
+        container.downloads
+        repeat(20) { shadowOf(android.os.Looper.getMainLooper()).idle(); Thread.sleep(50) }
+        showMenu(Download.STATE_FAILED)
+        val app = shadowOf(RuntimeEnvironment.getApplication())
+        while (app.nextStartedService != null) Unit
+        compose.onNodeWithText("Failed", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("100%", useUnmergedTree = true).assertDoesNotExist()
+        // The tile's words are its state while there is one.
+        compose.onNodeWithText("Failed", useUnmergedTree = true).performClick()
+        compose.waitForIdle()
+        val sent = generateSequence { app.nextStartedService }.map { it.action }.toList()
+        assertEquals("added again, not removed: $sent", listOf(DownloadService.ACTION_ADD_DOWNLOAD), sent.filter { it == DownloadService.ACTION_ADD_DOWNLOAD || it == DownloadService.ACTION_REMOVE_DOWNLOAD })
+    }
+
     @Test fun aSongNotDownloadedStillOffersDownload() {
         showMenu(null)
         compose.onNodeWithText("Download", useUnmergedTree = true).assertExists()

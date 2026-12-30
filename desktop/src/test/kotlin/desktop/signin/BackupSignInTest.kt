@@ -61,6 +61,18 @@ class BackupSignInTest {
         assertTrue(controller.store.signedIn)
     }
 
+    /** 1.9.1 review: the pages kept for offline are the account's; Main clears them when it leaves. */
+    @Test fun theAccountLeavingIsSaidAtASignOutAndNotAtASignIn() {
+        var left = 0
+        controller.onAccountLeft { left++ }
+        controller.signInFromBackup(backup(listOf("SETTINGS", "ACCOUNTS"), FakeSignIn.tagged + phoneSettings))
+        assertEquals("signing in leaves nobody", 0, left)
+        controller.store.load()
+        assertEquals("the same sign-in read again neither", 0, left)
+        controller.store.signOut()
+        assertEquals(1, left)
+    }
+
     @Test fun aBackupWithoutAccountsSaysSo() {
         val noPart = controller.signInFromBackup(backup(listOf("SETTINGS", "LIBRARY"), phoneSettings))
         assertEquals(SignInResult.Refused(SignInStrings.NO_SIGN_IN), noPart)

@@ -69,7 +69,7 @@ class TvLyricsViewTest {
             TvTheme(AppSettings()) {
                 val memory = remember { TvFocusMemory() }
                 CompositionLocalProvider(LocalTvFocusMemory provides memory, LocalTvScreen provides "lyrics") {
-                    TvLyricsScreen(shown, TvLyrics(lines, 1, 0L, null), clock)
+                    TvLyricsScreen(shown, TvLyrics(lines, 1, null), clock)
                 }
             }
         }
@@ -93,7 +93,7 @@ class TvLyricsViewTest {
                 val memory = remember { TvFocusMemory() }
                 CompositionLocalProvider(LocalTvFocusMemory provides memory, LocalTvScreen provides "lyrics") {
                     val clock = remember { mutableLongStateOf(4_800L) }
-                    TvLyricsScreen(now, TvLyrics(lines, current, 0L, null), clock)
+                    TvLyricsScreen(now, TvLyrics(lines, current, null), clock)
                 }
             }
         }

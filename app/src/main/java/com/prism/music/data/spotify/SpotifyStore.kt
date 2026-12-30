@@ -109,6 +109,9 @@ class SpotifyStore(private val auth: SharedPreferences, val prefs: SharedPrefere
         }.putLong(EXPIRES, t.expiresAt).putString(SCOPE, t.scope).putBoolean(REVOKED, false).commit()
     }
 
+    /** Own-key tokens are stored, whether or not they can still be unsealed. */
+    val keptTokens: Boolean get() = auth.contains(ACCESS)
+
     var userId: String?
         get() = auth.getString(USER_ID, null)
         set(v) { auth.edit().putString(USER_ID, v).apply() }
@@ -148,6 +151,21 @@ class SpotifyStore(private val auth: SharedPreferences, val prefs: SharedPrefere
 
     /** Only the tokens and the account go (a sign-in that didn't finish): the switches and the Client ID stay. */
     fun clearTokens() { auth.edit().clear().commit() }
+
+    /** What a developer-app sign-in writes, as it is now, to put back if it doesn't finish (the other sign-in's keys are left alone). */
+    fun keepOwnApp(): () -> Unit {
+        val before = auth.all
+        return {
+            auth.edit().apply {
+                for (k in listOf(ACCESS, REFRESH, EXPIRES, SCOPE, REVOKED, USER_ID, USER_NAME)) when (val v = before[k]) {
+                    is String -> putString(k, v)
+                    is Long -> putLong(k, v)
+                    is Boolean -> putBoolean(k, v)
+                    else -> remove(k)
+                }
+            }.commit()
+        }
+    }
 
     /** Everything about the connection goes; the Client ID only when [clientIdToo]. */
     fun wipe(clientIdToo: Boolean) {

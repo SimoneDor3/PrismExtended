@@ -126,6 +126,22 @@ class WebRemoteTest {
         }
     }
 
+    /** Shuffled, the page lists what really plays next, each row with its own place in the queue for its buttons. */
+    @Test
+    fun shuffledThePageShowsThePlayOrder() {
+        val queue = List(5) { Song("$it".repeat(11), "Song $it") }
+        fun rows(s: PlayerState): String {
+            val page = WebRemoteDesktop(FakePlayer(s), RemoteBrowsersFile(File(dir, "r.json")), { "" }, searchSongs = { emptyList() }, port = 0)
+            return json.parseToJsonElement(page.state()).jsonObject["queue"]!!.jsonArray.joinToString(" ") {
+                val row = it.jsonObject
+                assertEquals("Song ${row["index"]!!.jsonPrimitive.int}", row["song"]!!.jsonObject["title"]!!.jsonPrimitive.content)
+                row["at"]!!.jsonPrimitive.content + row["index"]!!.jsonPrimitive.content
+            }
+        }
+        assertEquals("played3 now1 next4 next0 next2", rows(PlayerState(queue = queue, index = 1, shuffle = true, order = listOf(3, 1, 4, 0, 2))))
+        assertEquals("played0 now1 next2 next3 next4", rows(PlayerState(queue = queue, index = 1)))
+    }
+
     @Test
     fun aPairedBrowserSeesAndDrivesThePlayer() {
         val cookie = pair()!!

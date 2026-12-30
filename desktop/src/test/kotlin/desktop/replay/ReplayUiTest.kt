@@ -1,5 +1,18 @@
 package desktop.replay
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
+import com.prism.music.data.db.PlayEventEntity
+import com.prism.music.data.db.toEntity
+import com.prism.music.data.model.Song
+import com.prism.music.data.model.ArtistRef
+import kotlinx.coroutines.runBlocking
+import desktop.replay.ui.SONGS_PAGE
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
@@ -125,5 +138,45 @@ class ReplayUiTest {
         rule.waitForIdle()
         assertEquals(Route.Replay, went)
         assertEquals("y2026", replay.storyRequests.value)
+    }
+
+    private fun count(tag: String) = rule.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().size
+
+    @Test fun anHoursSongsOnTheClockCanBePlayed() {
+        val replay = replayAt(ReplayFixtures.at(2026, 11, 20, 12))
+        var played: Pair<Int, Int>? = null
+        rule.setContent { PrismDesktopTheme { ReplayPage(onPlaySongs = { s, i -> played = s.size to i }, onNavigate = {}, replay = replay, storyAutoAdvance = false) } }
+        rule.waitUntil(10_000) { count(ReplayTags.CLOCK_GRID) > 0 }
+        // The made-up plays are in the evening: 18:00's column.
+        node(ReplayTags.CLOCK_GRID).performScrollTo().performMouseInput { click(Offset(width * 0.78f, 9.dp.toPx())) }
+        rule.waitUntil(10_000) { count(ReplayTags.CLOCK_SONG) > 0 }
+        rule.onAllNodesWithTag(ReplayTags.CLOCK_SONG, useUnmergedTree = true).onFirst().performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals(0, played?.second)
+        assertTrue("$played", played!!.first > 0)
+    }
+
+    @Test fun everyTopSongIsMadeAPageAtATime() {
+        val now = ReplayFixtures.at(2026, 11, 20, 12)
+        val d = ReplayFixtures.seeded(tmp.root, until = now).also { db = it }
+        runBlocking {
+            d.write { r ->
+                for (i in 0 until 250) {
+                    r.songs().upsert(Song("extra$i", "Made-up extra $i", listOf(ArtistRef("Made-up Band", null)), durationSec = 200).toEntity())
+                    r.plays().insert(PlayEventEntity(songId = "extra$i", timestamp = now - 3_600_000L - i * 60_000L, playedMs = 60_000))
+                }
+            }
+        }
+        val replay = ReplayFixtures.replay(d, tmp.root, now)
+        rule.setContent { PrismDesktopTheme { ReplayPage(onPlaySongs = { _, _ -> }, onNavigate = {}, replay = replay, storyAutoAdvance = false) } }
+        rule.waitUntil(10_000) { count(ReplayTags.SHOW_ALL_SONGS) > 0 }
+        node(ReplayTags.SHOW_ALL_SONGS).performScrollTo().performClick()
+        rule.waitUntil(10_000) { count(ReplayPageTags.SONG) >= SONGS_PAGE }
+        rule.waitForIdle()
+        // The button was at the end of the first hundred, so that end is in view and one more page is made; not all of them.
+        assertEquals(2 * SONGS_PAGE, count(ReplayPageTags.SONG))
+        // The page's end comes into view: the next page is made (and the end's mark is gone while it's scrolled to).
+        runCatching { node(ReplayPageTags.MORE_SONGS).performScrollTo() }
+        rule.waitUntil(10_000) { count(ReplayPageTags.SONG) > 2 * SONGS_PAGE }
     }
 }

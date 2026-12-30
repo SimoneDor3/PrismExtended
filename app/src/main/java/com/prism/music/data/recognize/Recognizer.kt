@@ -24,8 +24,10 @@ import com.prism.music.data.model.Song
 import com.prism.music.data.model.SongItem
 import com.prism.music.playback.sing.Resampler
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -104,14 +106,21 @@ class Recognizer(private val c: AppContainer) {
         var nextTry = 0
         var offline = false
         var rateLimited = false
+        var micStopped = false
         // Every fingerprint sent starts here, so Shazam's offset is where the song was at this moment.
         var heardAt = android.os.SystemClock.elapsedRealtime()
         try {
             rec.startRecording()
             heardAt = android.os.SystemClock.elapsedRealtime()
+            // A microphone that never really starts would otherwise keep this loop, and the pause, going for good.
+            val deadline = heardAt + MAX_MS + 3_000
             while (isActive && have < all.size) {
                 val n = rec.read(chunk, 0, minOf(chunk.size, all.size - have))
-                if (n <= 0) { delay(10); continue }
+                if (n < 0 || (n == 0 && (rec.recordingState != AudioRecord.RECORDSTATE_RECORDING || android.os.SystemClock.elapsedRealtime() > deadline))) {
+                    micStopped = true
+                    break
+                }
+                if (n == 0) { delay(10); continue }
                 System.arraycopy(chunk, 0, all, have, n)
                 have += n
                 var sum = 0.0
@@ -123,10 +132,23 @@ class Recognizer(private val c: AppContainer) {
                     nextTry++
                     if (c.network.online.value) {
                         val samples = to16k(all, have, rate)
-                        tries += async { runCatching { shazam.recognize(ShazamSignature.of(samples)) }.onFailure { offline = true }.getOrNull() }
+                        tries += async {
+                            try {
+                                shazam.recognizeCancellable(ShazamSignature.of(samples))
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                offline = true
+                                null
+                            }
+                        }
                     } else offline = true
                 }
-                tries.firstOrNull { it.isCompleted && it.getCompleted() is ShazamResult.Match }?.let { return@withContext found(it.getCompleted() as ShazamResult.Match, heardAt) }
+                tries.firstOrNull { it.isCompleted && it.getCompleted() is ShazamResult.Match }?.let {
+                    // The other asks are no longer needed, and this wouldn't return before they end.
+                    coroutineContext.cancelChildren()
+                    return@withContext found(it.getCompleted() as ShazamResult.Match, heardAt)
+                }
                 if (tries.any { it.isCompleted && it.getCompleted() == ShazamResult.RateLimited }) { rateLimited = true; break }
             }
         } finally {
@@ -136,11 +158,15 @@ class Recognizer(private val c: AppContainer) {
         // Listening's over: the last answers.
         for (t in tries) {
             val r = t.await()
-            if (r is ShazamResult.Match) return@withContext found(r, heardAt)
+            if (r is ShazamResult.Match) {
+                coroutineContext.cancelChildren()
+                return@withContext found(r, heardAt)
+            }
             if (r == ShazamResult.RateLimited) rateLimited = true
         }
         when {
             rateLimited -> State.RateLimited
+            micStopped && have < rate * 3 -> State.Failed(tr(R.string.the_microphone_isn_t_available))
             offline && have >= rate * 3 -> {
                 // Kept for later: only the fingerprint.
                 val sig = ShazamSignature.of(to16k(all, have, rate))
@@ -231,6 +257,7 @@ class Recognizer(private val c: AppContainer) {
 class RecognitionWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val c = applicationContext.container
+        if (c.network.isOfflineMode()) return Result.success()
         val shazam = Shazam(c.http)
         for (p in c.db.recognitions().pending()) {
             val sig = runCatching { ShazamSignature.decode(Base64.getDecoder().decode(p.signature ?: continue)) }.getOrNull()
@@ -257,7 +284,8 @@ class RecognitionWorker(context: Context, params: WorkerParameters) : CoroutineW
     companion object {
         fun schedule(context: Context) {
             WorkManager.getInstance(context).enqueueUniqueWork(
-                "recognitions", ExistingWorkPolicy.KEEP,
+                // A fingerprint kept while a run is under way is one that run hasn't read: it gets a run after it.
+                "recognitions", ExistingWorkPolicy.APPEND_OR_REPLACE,
                 OneTimeWorkRequestBuilder<RecognitionWorker>().setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build(),
             )
         }

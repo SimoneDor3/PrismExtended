@@ -26,6 +26,12 @@ data class SettingEntry(
     val shown: String = title,
     /** The switch it only shows under (Crossfade's Length needs Crossfade on); the result says to turn that on first. */
     val needs: Needs? = null,
+    /** Found only while a computer or phone is paired for sync: the row it names shows only then (the live view's). */
+    val needsPairedDevice: Boolean = false,
+    /** Found only while another Prism app is installed: the row it names shows only then (Same look in all Prism apps). */
+    val needsFamilyApp: Boolean = false,
+    /** Found only while the thing its row needs is there ([RowOnlyWith]). */
+    val onlyWith: RowOnlyWith? = null,
     /**
      * For a setting on a page that isn't one of Settings' own (Customize Home): that page's route, which the result opens
      * in place of [page], and its title ([routeTitle]) for the result's line.
@@ -43,6 +49,9 @@ data class SettingEntry(
     val isPage: Boolean get() = page != null && route == null && group.isBlank() && title == page.title
 }
 
+/** What some rows need to be on the page at all, where no switch the listener could turn on would bring them. */
+enum class RowOnlyWith { WIDE_WINDOW, BROUGHT_HISTORY, PLACED_WIDGET, GLASS_BLUR }
+
 /** A setting that only shows while [on] holds; [hint] says what to change first ("Turn on Crossfade songs first"). */
 class Needs(val hint: String, val on: (com.prism.music.data.prefs.AppSettings) -> Boolean)
 
@@ -52,7 +61,6 @@ object SettingNeeds {
     val immersive = turnOn(tr(R.string.immersive_mode)) { it.immersivePlayer }
     // 1.8.6: the setting is called Canvas now.
     val canvas = turnOn(tr(R.string.canvas)) { it.behavior.canvas.enabled }
-    val canvasSave = turnOn(tr(R.string.animated_covers_and_save_with_downloads)) { it.behavior.canvas.enabled && it.behavior.canvas.withDownloads }
     val holdSeek = turnOn(tr(R.string.hold_previous_next_to_seek)) { it.holdSeekSeconds > 0 }
     val songsOnly = turnOn(tr(R.string.songs_not_videos)) { it.radioSongsOnly }
     val crossfade = turnOn(tr(R.string.crossfade_songs)) { it.mix.on }
@@ -83,16 +91,32 @@ object SettingsIndex {
 
     /**
      * Settings matching [query]: every word typed has to turn up in the title, group, page (or an old page's name) or
-     * keywords. Titles that start with the query come first, then titles that contain it, then pages found by another
-     * name, then the rest.
+     * keywords. The best title comes first ([rank]), then pages found by another name, then the rest, a whole word before
+     * a piece of one: "ai" is "Skip AI songs" before everything with "main" in it.
      */
     fun search(query: String): List<SettingEntry> {
         val q = SearchRank.norm(query)
         if (q.isBlank()) return emptyList()
         val words = q.split(' ')
         return prepared.filter { p -> words.all { it in p.hay } }
-            .sortedBy { p -> when { p.title.startsWith(q) -> 0; q in p.title -> 1; p.entry.isPage -> 2; else -> 3 } }
+            .sortedBy { p -> rank(p, q, words) }
             .map { it.entry }
+    }
+
+    private fun rank(p: Prepared, q: String, words: List<String>): Int {
+        val title = " ${p.title} "
+        return when {
+            p.title == q -> 0
+            " $q " in title -> if (p.title.startsWith(q)) 1 else 2
+            " $q" in title -> if (p.title.startsWith(q)) 3 else 4
+            words.all { " $it" in title } -> 5
+            // Letters inside a title's word say something only when there are enough of them.
+            q.length > 2 && q in p.title -> 6
+            p.entry.isPage -> 7
+            words.all { " $it " in " ${p.hay} " } -> 8
+            words.all { " $it" in " ${p.hay}" } -> 9
+            else -> 10
+        }
     }
 
     /** An entry's words as [search] compares them, read once: it runs while composing, for every letter typed (#355). */

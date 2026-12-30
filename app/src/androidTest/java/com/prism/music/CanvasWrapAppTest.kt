@@ -73,7 +73,6 @@ class CanvasWrapAppTest {
         assertFalse("battery saver is on: Canvas would hold still", power.isPowerSaveMode)
         if (android.os.Build.VERSION.SDK_INT >= 29) assertTrue("the phone is hot (${power.currentThermalStatus})", power.currentThermalStatus < 3)
         val errors = CanvasStats.errors
-        val coveredBefore = CanvasStats.covered
         CanvasFrames.clear()
         CanvasFrames.on = true
         compose.setContent {
@@ -93,13 +92,11 @@ class CanvasWrapAppTest {
         val frames = onMain { CanvasFrames.framesNs() }
         val went = onMain { CanvasFrames.roundsNs() }
         val drawn = wrapGaps(frames, went)
-        // What the viewer sees: the kept first frame standing over the video counts as standing still.
-        val gaps = wrapGaps(onMain { CanvasFrames.visibleNs() }, went)
         val wraps = synchronized(CanvasFrames.wraps) { CanvasFrames.wraps.toList() }
         android.util.Log.i(
             "CanvasWrap",
-            "$kind:${went.size} rounds (${CanvasStats.covered - coveredBefore} meant to be under the kept first frame, ${onMain { CanvasFrames.coversUp() }} shown), ${frames.size} frames; seen at the restarts ${gaps.atWrapsMs.map { "%.0f".format(it) }} ms, " +
-                "drawn by the video view ${drawn.atWrapsMs.map { "%.0f".format(it) }} ms; " +
+            "$kind: ${went.size} rounds, ${frames.size} frames; " +
+                "seen at the restarts ${drawn.atWrapsMs.map { "%.0f".format(it) }} ms; " +
                 "inside the loop typically ${"%.1f".format(drawn.typicalMs)} ms (longest ${"%.0f".format(drawn.longestElsewhereMs)} ms); " +
                 "decoder: $wraps",
         )
@@ -107,7 +104,7 @@ class CanvasWrapAppTest {
         assertEquals("nothing failed (${CanvasStats.lastError})", errors, CanvasStats.errors)
         assertTrue("$kind went round ${went.size} times, wanted ${rounds + 1}", went.size >= rounds + 1)
         assertTrue("frames came inside the loop (typical gap ${drawn.typicalMs} ms)", drawn.typicalMs in 5.0..60.0)
-        return gaps.copy(typicalMs = drawn.typicalMs)
+        return drawn
     }
 
     private fun assertNoStandStill(kind: String, gaps: WrapGaps) {

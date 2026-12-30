@@ -25,6 +25,7 @@ import com.prism.music.ui.Routes
 import com.prism.music.ui.screens.Needs
 import com.prism.music.ui.screens.SettingEntry
 import com.prism.music.ui.screens.SettingsSection
+import com.prism.music.ui.screens.ShowOption
 import com.prism.music.ui.screens.StoryTypeSample
 import com.prism.music.ui.screens.pausedUntilText
 import com.prism.music.ui.screens.worded
@@ -32,6 +33,7 @@ import com.prism.music.ui.theme.LocalAppSettings
 import com.prism.music.ui.theme.LocalContainer
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import com.prism.music.ui.screens.RowOnlyWith
 
 private val page = SettingsPageId.RECOMMENDATIONS_HISTORY
 
@@ -101,13 +103,19 @@ fun RecommendationsHistoryPage(bottomPadding: Dp, find: String? = null, showBack
     // What differs from how Prism comes, for the rows' dots and for Reset this page (top to bottom, as the page).
     val releasesChanged = reset.add(tr(R.string.new_release_notifications), s.releaseNotifications, d.releaseNotifications, onOff) { prefs.setReleaseNotifications(it) }
     val feedChanged = reset.add(tr(R.string.feed_setting_title), b.swipeFeed, d.behavior.swipeFeed, onOff) { prefs.setSwipeFeed(it) }
+    val genreMixText: (Int) -> String = { java.text.NumberFormat.getIntegerInstance().format(it) }
+    val longText: (Boolean) -> String = { if (it) tr(R.string.mix_songs_100) else tr(R.string.mix_songs_usual) }
+    val genreMixes = com.prism.music.data.foryou.MadeForYou.genreMixes(b.genreMixes)
+    val genreMixesChanged = reset.add(tr(R.string.genre_mixes_title), genreMixes, d.behavior.genreMixes, genreMixText) { prefs.setGenreMixes(it) }
+    val longMixesChanged = reset.add(tr(R.string.mix_songs_title), b.longMixes, d.behavior.longMixes, longText) { prefs.setLongMixes(it) }
     // The three sliders are stored together: any one's reset writes all three as they will be once all are back.
     val newnessChanged = reset.add(tr(R.string.tune_familiar_new), tune.newness, tuneAsItComes.newness, { tuneText(it, tr(R.string.tune_familiar), tr(R.string.tune_new)) }) { prefs.setRadioTune(tuneAsItComes) }
     val depthChanged = reset.add(tr(R.string.tune_hits_deep), tune.depth, tuneAsItComes.depth, { tuneText(it, tr(R.string.tune_hits), tr(R.string.tune_deep)) }) { prefs.setRadioTune(tuneAsItComes) }
     val energyChanged = reset.add(tr(R.string.tune_calm_energetic), tune.energy, tuneAsItComes.energy, { tuneText(it, tr(R.string.tune_calm), tr(R.string.tune_energetic)) }) { prefs.setRadioTune(tuneAsItComes) }
     val pauseChanged = reset.add(tr(R.string.hist_pause), pausedUntil, 0L, ::pauseText) { prefs.setHistoryPausedUntil(it) }
     val countAfterChanged = reset.add(tr(R.string.hist_count_after), countAfter, d.behavior.playCountSeconds, PlayCount::label) { prefs.setPlayCountSeconds(it) }
-    val accountChanged = reset.add(tr(R.string.hist_count_account), b.playCountOnAccount, d.behavior.playCountOnAccount, onOff) { prefs.setPlayCountOnAccount(it) }
+    // Signed out, the row isn't there.
+    val accountChanged = s.isLoggedIn && reset.add(tr(R.string.hist_count_account), b.playCountOnAccount, d.behavior.playCountOnAccount, onOff) { prefs.setPlayCountOnAccount(it) }
     val hoursChanged = reset.add(tr(R.string.show_time_in_hours), s.replayHours, d.replayHours, onOff) { prefs.setReplayHours(it) }
     val themeColorsChanged = reset.add(tr(R.string.use_theme_colors), s.replayThemeColors, d.replayThemeColors, onOff) { prefs.setReplayThemeColors(it) }
     val storyTypeChanged = reset.add(tr(R.string.replay_story_font), s.view.replayStoryFont, d.view.replayStoryFont, storyType) { prefs.setReplayStoryFont(it) }
@@ -116,6 +124,7 @@ fun RecommendationsHistoryPage(bottomPadding: Dp, find: String? = null, showBack
     val recapChanged = reset.add(tr(R.string.recap_notification), b.recapNotify, d.behavior.recapNotify, onOff) { prefs.setRecapNotify(it) }
     val milestoneChanged = reset.add(tr(R.string.milestone_notification), b.milestoneNotify, d.behavior.milestoneNotify, onOff) { prefs.setMilestoneNotify(it) }
     val skipAiChanged = reset.add(tr(R.string.skip_ai_songs_title), b.skipAiSongs, d.behavior.skipAiSongs, onOff) { prefs.setSkipAiSongs(it) }
+    val replayShowChanged = reset.add(tr(R.string.replay_show_title), b.replayHidesMilestones, d.behavior.replayHidesMilestones, { if (it) tr(R.string.none) else tr(R.string.milestones) }) { prefs.setReplayHidesMilestones(it) }
     val finishLyricChanged = reset.add(tr(R.string.finish_lyric_title), b.finishLyric, d.behavior.finishLyric, onOff) { prefs.setFinishLyric(it) }
     // Replay as it comes counts Prism's own plays only.
     val countedChanged = reset.add(tr(R.string.imp_count_history_from), countedNow, emptySet(), ::countedText) { countedNow.forEach { source -> c.imports.setCounted(source, false) } }
@@ -127,10 +136,6 @@ fun RecommendationsHistoryPage(bottomPadding: Dp, find: String? = null, showBack
                 tr(R.string.new_release_notifications), s.releaseNotifications,
                 info = tr(R.string.when_a_starred_artist_puts_out), changed = releasesChanged,
             ) { prefs.setReleaseNotifications(it) }
-            LinkRow(tr(R.string.make_my_mixes_again), value = tr(R.string.fresh_daily_mixes_now), action = true) {
-                c.scope.launch { c.forYou.refresh(force = true) }
-                Toast.makeText(context, tr(R.string.making_your_mixes), Toast.LENGTH_SHORT).show()
-            }
             LinkRow(tr(R.string.exclusions), info = tr(R.string.artists_not_to_play_and_playlists)) { nav.go(Routes.EXCLUSIONS) }
             // I335 (1.9.0): AI artists left out of Prism's picks, the same way an excluded artist is.
             SwitchRow(tr(R.string.skip_ai_songs_title), b.skipAiSongs, info = tr(R.string.skip_ai_songs_info), changed = skipAiChanged) { prefs.setSkipAiSongs(it) }
@@ -140,6 +145,22 @@ fun RecommendationsHistoryPage(bottomPadding: Dp, find: String? = null, showBack
             LinkRow(tr(R.string.forget_skipped_suggestions), value = tr(R.string.let_every_song_be_suggested_again), info = tr(R.string.forget_skipped_suggestions_info), action = true) {
                 c.recFeedback.clear()
                 Toast.makeText(context, tr(R.string.suggestions_start_fresh), Toast.LENGTH_SHORT).show()
+            }
+        }
+        // 1.9.1: what the mixes are made of, and making them now (Made for you holds its seven rows).
+        group(tr(R.string.mixes_group)) {
+            // 1.9.1 (#865, #577): more genre mixes, and longer mixes; they take from the next making.
+            ChoiceRow(
+                tr(R.string.genre_mixes_title), com.prism.music.data.foryou.MadeForYou.GENRE_MIXES, genreMixes, genreMixText,
+                info = tr(R.string.genre_mixes_info), changed = genreMixesChanged,
+            ) { prefs.setGenreMixes(it) }
+            ChoiceRow(
+                tr(R.string.mix_songs_title), listOf(false, true), b.longMixes, longText,
+                info = tr(R.string.mix_songs_info), changed = longMixesChanged,
+            ) { prefs.setLongMixes(it) }
+            LinkRow(tr(R.string.make_my_mixes_again), value = tr(R.string.fresh_daily_mixes_now), action = true) {
+                c.scope.launch { c.forYou.refresh(force = true) }
+                Toast.makeText(context, tr(R.string.making_your_mixes), Toast.LENGTH_SHORT).show()
             }
         }
         // 1.8.2: three sliders over every radio and autoplay, each with both its ends named; each goes by what the
@@ -197,6 +218,12 @@ fun RecommendationsHistoryPage(bottomPadding: Dp, find: String? = null, showBack
             ) { StoryTypeSample(it) }
             // 1.8.5: Replay's three notices are one row (the group stays within its seven); each has its switch in the sheet.
             RhReplayNotices(rewindChanged, recapChanged, milestoneChanged)
+            // I446: what Replay's page shows.
+            ShowChipsRow(
+                tr(R.string.replay_show_title),
+                listOf(ShowOption(tr(R.string.milestones), !b.replayHidesMilestones) { prefs.setReplayHidesMilestones(!it) }),
+                changed = replayShowChanged,
+            )
             SwitchRow(tr(R.string.finish_lyric_title), b.finishLyric, info = tr(R.string.finish_lyric_info), changed = finishLyricChanged) { prefs.setFinishLyric(it) }
         }
     }
@@ -301,6 +328,7 @@ val recommendationsHistoryOldGroups: Map<String, String> = emptyMap()
 /** The page's lines in Settings' search (each names the group it is drawn in). */
 val recommendationsHistoryIndex: List<SettingEntry> by lazy {
     val made = tr(R.string.made_for_you)
+    val mixes = tr(R.string.mixes_group)
     val radios = tr(R.string.tune_radios)
     val history = tr(R.string.hist_title)
     val replay = tr(R.string.replay_2)
@@ -310,12 +338,14 @@ val recommendationsHistoryIndex: List<SettingEntry> by lazy {
         // GitHub requests in 1.7.5 (#111 #115 #116).
         SettingEntry(page, made, tr(R.string.your_artists), tr(R.string.onboarding_pick_artists_favourites_starred_recom)),
         SettingEntry(page, made, tr(R.string.new_release_notifications), tr(R.string.release_radar_new_music_alerts)),
-        SettingEntry(page, made, tr(R.string.make_my_mixes_again), tr(R.string.daily_mix_refresh_recommendations)),
         SettingEntry(page, made, tr(R.string.exclusions), tr(R.string.taste_profile_exclude_artist_playlist_don)),
         SettingEntry(page, made, tr(R.string.skip_ai_songs_title), tr(R.string.skip_ai_songs_keywords)),
         // 1.9.0: the swipe feed (preview).
         SettingEntry(page, made, tr(R.string.feed_setting_title), tr(R.string.feed_keywords)),
         SettingEntry(page, made, tr(R.string.forget_skipped_suggestions), tr(R.string.skipped_suggestions_keywords) + " " + tr(R.string.let_every_song_be_suggested_again)),
+        SettingEntry(page, mixes, tr(R.string.genre_mixes_title), tr(R.string.genre_mixes_keywords)),
+        SettingEntry(page, mixes, tr(R.string.mix_songs_title), tr(R.string.mix_songs_keywords)),
+        SettingEntry(page, mixes, tr(R.string.make_my_mixes_again), tr(R.string.daily_mix_refresh_recommendations)),
         SettingEntry(page, radios, tr(R.string.tune_familiar_new), radioWords),
         SettingEntry(page, radios, tr(R.string.tune_hits_deep), radioWords),
         SettingEntry(page, radios, tr(R.string.tune_calm_energetic), radioWords),
@@ -324,12 +354,12 @@ val recommendationsHistoryIndex: List<SettingEntry> by lazy {
         SettingEntry(page, history, tr(R.string.hist_count_after), tr(R.string.hist_count_keywords)),
         SettingEntry(page, history, tr(R.string.hist_count_account), tr(R.string.hist_count_keywords), needs = signedIn),
         // 1.8.1: Bring your history (its row is on Accounts & sharing since 1.8.7.6).
-        SettingEntry(page, history, tr(R.string.imp_shape_mixes), tr(R.string.imp_shape_mixes_keywords)),
+        SettingEntry(page, history, tr(R.string.imp_shape_mixes), tr(R.string.imp_shape_mixes_keywords), onlyWith = RowOnlyWith.BROUGHT_HISTORY),
         SettingEntry(page, history, tr(R.string.imp_count_history_from), tr(R.string.imp_count_keywords) + " " + tr(R.string.imp_prism_plays)),
-        // On the Bring your history screen (opened from this group): the fresh-download reminder.
-        SettingEntry(page, history, tr(R.string.imp_remind), tr(R.string.imp_remind_keywords)),
+        // On the Bring your history screen (its row is on Accounts & sharing): the fresh-download reminder.
+        SettingEntry(page, history, tr(R.string.imp_remind), tr(R.string.imp_remind_keywords), route = Routes.BRING_HISTORY, routeTitle = tr(R.string.imp_title)),
         // And YouTube Music (live): the account's History page every few hours (signed in).
-        SettingEntry(page, history, tr(R.string.ytlive_title), tr(R.string.ytlive_keywords), needs = Needs(tr(R.string.ytlive_sign_in)) { it.isLoggedIn }),
+        SettingEntry(page, history, tr(R.string.ytlive_title), tr(R.string.ytlive_keywords), needs = Needs(tr(R.string.ytlive_sign_in)) { it.isLoggedIn }, route = Routes.BRING_HISTORY, routeTitle = tr(R.string.imp_title)),
         SettingEntry(page, replay, tr(R.string.show_time_in_hours), tr(R.string.stats_minutes)),
         SettingEntry(page, replay, tr(R.string.use_theme_colors), tr(R.string.colors_stats)),
         SettingEntry(page, replay, tr(R.string.replay_story_font), tr(R.string.replay_story_font_keywords)),
@@ -342,6 +372,7 @@ val recommendationsHistoryIndex: List<SettingEntry> by lazy {
         SettingEntry(page, replay, tr(R.string.rewind_notification), tr(R.string.rewind_wrapped_year_in_review_december)),
         SettingEntry(page, replay, tr(R.string.recap_notification), tr(R.string.recap_ready_text)),
         SettingEntry(page, replay, tr(R.string.milestone_notification), tr(R.string.milestones)),
+        SettingEntry(page, replay, tr(R.string.replay_show_title), tr(R.string.milestones)),
         SettingEntry(page, replay, tr(R.string.finish_lyric_title), tr(R.string.finish_lyric_info)),
     )
 }

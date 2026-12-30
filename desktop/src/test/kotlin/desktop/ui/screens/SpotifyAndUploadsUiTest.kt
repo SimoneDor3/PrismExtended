@@ -150,6 +150,24 @@ class SpotifyAndUploadsUiTest {
         waitFor(UploadsTags.item("alb_up"))
     }
 
+    /** An account can hold 100,000 uploads: only the rows on screen are made. */
+    @Test
+    fun uploadsScreenOfThousandsMakesOnlyTheRowsOnScreen() {
+        val many = (1..5_000).map { Song("u_song_$it", "Made-up upload $it", listOf(com.prism.music.data.model.ArtistRef("Nobody Real", null)), durationSec = 180) }
+        val uploads = DesktopUploads(FakeUploadsRemote(songs = many.toMutableList()), FilePrefs(File(dir, "u9.json")), File(dir, "k9.json"), account = { "0|sync" })
+        rule.setContent {
+            PrismDesktopTheme(darkTheme = true) {
+                UploadsScreen(uploads = uploads, isLoggedIn = true, onPlaySongs = { _, _ -> }, onNavigate = {}, pickFile = { null })
+            }
+        }
+        waitFor(UploadsTags.song("u_song_1"))
+        val made = rule.onAllNodes(
+            androidx.compose.ui.test.SemanticsMatcher("an upload's row") { n -> many.any { n.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.TestTag) { null } == UploadsTags.song(it.id) } },
+            useUnmergedTree = true,
+        ).fetchSemanticsNodes().size
+        assertTrue("$made rows", made in 1..100)
+    }
+
     @Test
     fun uploadsScreenListsTabsPlaysUploadsAndDeletesWithConfirmation() {
         val songA = Song("u_song_1", "Morning Tape", listOf(ArtistRef("Home Band", "ar_home")), durationSec = 185)

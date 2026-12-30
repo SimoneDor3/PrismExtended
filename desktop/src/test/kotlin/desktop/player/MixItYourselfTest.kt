@@ -6,6 +6,8 @@ import com.prism.music.data.prefs.CrossfadeCurve
 import com.prism.music.playback.Tempo
 import com.prism.music.playback.Transition
 import com.prism.music.playback.TransitionStyle
+import desktop.data.backup.BackupLibrary
+import desktop.data.backup.TransitionsFile
 import desktop.ui.mix.TransitionEditing
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -22,7 +24,6 @@ class MixItYourselfTest {
         override fun get(playlistId: String, from: String, to: String) = synchronized(rows) { rows.firstOrNull { it.playlistId == playlistId && it.fromId == from && it.toId == to } }
         override fun put(e: TransitionEntity) { synchronized(rows) { rows.removeAll { it.playlistId == e.playlistId && it.fromId == e.fromId && it.toId == e.toId }; rows += e } }
         override fun delete(playlistId: String, from: String, to: String) { synchronized(rows) { rows.removeAll { it.playlistId == playlistId && it.fromId == from && it.toId == to } } }
-        override fun all() = synchronized(rows) { rows.toList() }
         override fun used(playlistId: String, from: String, to: String, at: Long) {
             synchronized(rows) { rows.replaceAll { if (it.playlistId == playlistId && it.fromId == from && it.toId == to) it.copy(usedAt = at) else it } }
         }
@@ -33,13 +34,15 @@ class MixItYourselfTest {
         """{"playlistId":"VLPLmadeup2","fromId":"songCCCCCCC","toId":"songDDDDDDD","outMs":200000,"inMs":0,"lengthMs":0,"style":"smooth","snap":false,"changedAt":1765000000001,"usedAt":1765000000500}]}"""
 
     @Test fun thePhonesFileRoundTrips() {
-        val book = TransitionBook(MemoryRows()) { 1_765_000_009_999L }
-        assertEquals(2, book.importJson(phoneFile))
+        val rows = MemoryRows()
+        BackupLibrary.transitions(phoneFile).rows.forEach(rows::put)
+        val book = TransitionBook(rows) { 1_765_000_009_999L }
+        assertEquals(2, rows.rows.size)
         assertEquals(Transition(181_500, 2_250, 8_000, TransitionStyle.BASS_SWAP, snap = true), book.get("PLmadeup1", "songAAAAAAA", "songBBBBBBB"))
         // Known with or without "VL" (the phone keeps either).
         assertEquals(Transition(200_000, 0, 0, TransitionStyle.SMOOTH, false), book.cached("PLmadeup2", "songCCCCCCC", "songDDDDDDD"))
         // Written back the phone's way: the same file.
-        assertEquals(phoneFile, book.exportJson())
+        assertEquals(phoneFile, BackupLibrary.transitionsJson(TransitionsFile(rows.rows.toList())))
     }
 
     @Test fun savedChangedAndReset() {
@@ -58,8 +61,8 @@ class MixItYourselfTest {
         assertNull(book.cached("PL1", "a", "b"))
         assertTrue(rows.rows.isEmpty())
         // A style the phone no longer offers (or one this build doesn't know) plays as Automatic.
-        book.importJson("""{"rows":[{"playlistId":"PL1","fromId":"a","toId":"b","outMs":1,"inMs":2,"lengthMs":3,"style":"made_up_style","snap":false,"changedAt":5}]}""")
-        assertEquals(TransitionStyle.AUTOMATIC, book.cached("PL1", "a", "b")?.style)
+        BackupLibrary.transitions("""{"rows":[{"playlistId":"PL1","fromId":"a","toId":"b","outMs":1,"inMs":2,"lengthMs":3,"style":"made_up_style","snap":false,"changedAt":5}]}""").rows.forEach(rows::put)
+        assertEquals(TransitionStyle.AUTOMATIC, book.get("PL1", "a", "b")?.style)
     }
 
     @Test fun theEditorsRules() {
@@ -160,7 +163,6 @@ class MixItYourselfTest {
             override fun put(e: TransitionEntity) = inner.put(e)
             override fun delete(playlistId: String, from: String, to: String) = inner.delete(playlistId, from, to)
             override fun used(playlistId: String, from: String, to: String, at: Long) = inner.used(playlistId, from, to, at)
-            override fun all() = inner.all()
         }
         val reader = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "made-up-reader").apply { isDaemon = true } }
         try {
@@ -174,7 +176,7 @@ class MixItYourselfTest {
             book.save("PL9", "a", "b", Transition(110_000, 0, 6_000, TransitionStyle.ECHO_OUT))
             assertEquals(TransitionStyle.ECHO_OUT, book.cached("VLPL9", "a", "b")?.style)
             book.used("PL9", "a", "b")
-            assertTrue("marked used where it's kept", rows.inner.all().all { it.usedAt == 77L })
+            assertTrue("marked used where it's kept", rows.inner.rows.all { it.usedAt == 77L })
             book.reset("VLPL9", "a", "b")
             assertNull(book.cached("PL9", "a", "b"))
         } finally { reader.shutdownNow() }
@@ -199,5 +201,21 @@ class MixItYourselfTest {
         await("on the next song") { p.state.value.index == 1 }
         await("a few seconds into it") { p.positionNow() > 4_000 }
         assertTrue("the third song isn't opened 35 s before its time: ${opener.opens}", opener.opens.none { it.startsWith("c@") })
+    }
+
+    /** Stopped just as it starts (the output opening): it doesn't say "playing" afterwards, with nothing playing. */
+    @Test fun aListenStoppedAsItStartsStaysStopped() {
+        val opener = CrossfadePlayerTest.SideOpener(mapOf("a" to Triple(0.5f, 0f, 40.0), "b" to Triple(0f, 0.5f, 40.0)))
+        val stopped = java.util.concurrent.CountDownLatch(1)
+        var preview: TransitionPreview? = null
+        val inner = NullOutput(paced = true, speed = 4.0)
+        val out = object : AudioOutput by inner {
+            override fun open() { inner.open(); preview!!.stop(); stopped.countDown() }
+        }
+        val pv = TransitionPreview(opener, { out }, { 0f }).also { closers += it; preview = it }
+        pv.play(song("a"), song("b"), Transition(30_000, 2_000, 4_000, TransitionStyle.STRAIGHT), 40_000, 40_000, 0.0, CrossfadeCurve.EQUAL_POWER)
+        assertTrue("the output was opened", stopped.await(20, java.util.concurrent.TimeUnit.SECONDS))
+        Thread.sleep(300)
+        assertEquals(TransitionPreview.Phase.IDLE, pv.phase.value)
     }
 }

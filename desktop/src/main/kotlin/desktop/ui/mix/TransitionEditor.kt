@@ -27,6 +27,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -211,6 +212,7 @@ fun TransitionEditorDialog(pair: TransitionPair, mix: MixItYourself, onClose: ()
     var waveB by remember { mutableStateOf<FloatArray?>(null) }
     var measuring by remember { mutableStateOf(false) }
     var pausedQueue by remember { mutableStateOf(false) }
+    var changed by remember(pair) { mutableStateOf(false) }
     val listening by mix.preview.phase.collectAsState()
 
     suspend fun readSides() = withContext(Dispatchers.IO) {
@@ -221,8 +223,8 @@ fun TransitionEditorDialog(pair: TransitionPair, mix: MixItYourself, onClose: ()
     }
     LaunchedEffect(pair) {
         readSides()
-        t = withContext(Dispatchers.IO) { runCatching { mix.book.get(pair.playlistId, pair.from.id, pair.to.id) }.getOrNull() }
-            ?: Transitions.automatic(a, b, fromMs)
+        val saved = withContext(Dispatchers.IO) { runCatching { mix.book.get(pair.playlistId, pair.from.id, pair.to.id) }.getOrNull() }
+        t = saved ?: Transitions.automatic(a, b, fromMs)
         // Songs not measured yet are measured now (in the background, as every scan), and the editor fills in when they are.
         val missing = listOf(pair.from, pair.to).filter { mix.scans?.scanned(it.id) == false }
         if (missing.isNotEmpty()) {
@@ -233,6 +235,8 @@ fun TransitionEditorDialog(pair: TransitionPair, mix: MixItYourself, onClose: ()
             while (missing.any { mix.scans?.let { sc -> !sc.scanned(it.id) && sc.pending(it.id) } == true } && System.currentTimeMillis() < until) kotlinx.coroutines.delay(500)
             measuring = false
             readSides()
+            // Nothing saved and nothing changed: the automatic one again, now from the measured songs.
+            if (saved == null && !changed) t = Transitions.automatic(a, b, fromMs)
         }
     }
     DisposableEffect(Unit) {
@@ -244,6 +248,7 @@ fun TransitionEditorDialog(pair: TransitionPair, mix: MixItYourself, onClose: ()
 
     fun save(next: Transition) {
         t = next
+        changed = true
         TransitionEditing.io.execute { runCatching { mix.book.save(pair.playlistId, pair.from.id, pair.to.id, next) } }
     }
 
@@ -267,6 +272,7 @@ fun TransitionEditorDialog(pair: TransitionPair, mix: MixItYourself, onClose: ()
                     mix.preview.stop()
                     TransitionEditing.io.execute { runCatching { mix.book.reset(pair.playlistId, pair.from.id, pair.to.id) } }
                     t = Transitions.automatic(a, b, fromMs)
+                    changed = false
                 },
                 onListen = {
                     if (listening != TransitionPreview.Phase.IDLE) mix.preview.stop()
@@ -374,6 +380,8 @@ private fun WaveEditor(wave: FloatArray?, songMs: Long, bounds: LongRange, handl
     val handleColor = MaterialTheme.colorScheme.primary
     val shade = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
     var width by remember { mutableStateOf(1f) }
+    // The pointer loop below outlives a change made elsewhere in the dialog: it moves the transition as it is now.
+    val move by rememberUpdatedState(onMove)
     Box(
         Modifier.fillMaxWidth().height(84.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
             .testTag(tag)
@@ -392,7 +400,7 @@ private fun WaveEditor(wave: FloatArray?, songMs: Long, bounds: LongRange, handl
                             if (!ch.pressed) break
                             if (ch.positionChanged()) { dragMs = TransitionEditing.msAt(ch.position.x, width, view); ch.consume() }
                         }
-                        dragMs?.let(onMove)
+                        dragMs?.let { move(it) }
                         dragMs = null
                     }
                 }

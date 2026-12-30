@@ -12,7 +12,11 @@ import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.height
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.unit.dp
 import com.prism.music.data.lyrics.LyricLine
 import com.prism.music.data.lyrics.LyricWord
@@ -48,6 +52,7 @@ import org.robolectric.annotation.Config
  * caption is drawn at all; a tap opens the lyrics.
  */
 @RunWith(RobolectricTestRunner::class)
+@org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w384dp-h800dp", application = Application::class)
 class VideoCaptionTest {
     @get:Rule val compose = createComposeRule()
@@ -164,6 +169,33 @@ class VideoCaptionTest {
         compose.waitForIdle()
         val raised = compose.onNodeWithText("first line", useUnmergedTree = true).getBoundsInRoot().bottom
         assertTrue("the caption rose by about ${CAPTION_LIFT}: $resting -> $raised", resting - raised >= CAPTION_LIFT - 2.dp)
+    }
+
+    /** #854: over a full-bleed video the shade ended as a line across the picture once the buttons had hidden. */
+    @Test fun theShadeFadesOutUnderTheWordsWithNoLine() {
+        val clock = mutableLongStateOf(1_500L)
+        val shown = androidx.compose.runtime.mutableStateOf(false)
+        compose.setContent {
+            PrismTheme(settings(true), artworkColor = null) {
+                CompositionLocalProvider(LocalContainer provides c) {
+                    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.height(400.dp).background(androidx.compose.ui.graphics.Color.White).testTag("picture")) {
+                        VideoCaptionBody(lines, null, clock, rememberLyricsLook(settings(true), null), controlsShown = shown.value, onOpenLyrics = {}, modifier = androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.BottomCenter))
+                    }
+                }
+            }
+        }
+        for (controls in listOf(false, true)) {
+            shown.value = controls
+            compose.mainClock.advanceTimeBy(1_000)
+            compose.waitForIdle()
+            val px = compose.onNodeWithTag("picture").captureToImage().toPixelMap()
+            // Down the picture's edge, beside the words: how bright each row is.
+            val rows = (0 until px.height).map { px[2, it].red }
+            assertTrue("a dark shade behind the words: ${rows.min()}", rows.min() < 0.45f)
+            assertEquals("and nothing of it left at the foot (controls $controls)", 1f, rows.last(), 0.05f)
+            val step = rows.zipWithNext { a, b -> kotlin.math.abs(a - b) }.max()
+            assertTrue("a line shows: $step of full brightness from one row to the next (controls $controls)", step < 0.04f)
+        }
     }
 
     @Test fun aTapOpensTheLyrics() {

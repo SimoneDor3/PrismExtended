@@ -94,10 +94,6 @@ class LiveApiTest {
         val pl = ytm.playlistAll(playlists.first().id, 300)
         log("playlist '${pl.title}' ${pl.subtitle} · ${pl.songs.size} songs")
         assertTrue(pl.songs.isNotEmpty())
-
-        val sugg = ytm.searchSuggestions("taylor sw")
-        log("suggestions: $sugg")
-        assertTrue(sugg.isNotEmpty())
     }
 
     @Test

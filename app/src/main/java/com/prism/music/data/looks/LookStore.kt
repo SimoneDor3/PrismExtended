@@ -11,6 +11,7 @@ import com.prism.music.ui.theme.Backdrop
 import com.prism.music.ui.theme.IconPack
 import com.prism.music.ui.theme.IconStyle
 import com.prism.music.ui.theme.IconWeight
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -22,6 +23,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -42,7 +44,11 @@ import java.util.zip.ZipOutputStream
 
 /** One step in the look's history: what it was [before] a change, and the change as it reads ("Corners → Sharp"). */
 @Serializable
-data class LookStep(val label: String, val at: Long, val before: Map<String, String>, val keys: List<String> = emptyList(), val look: Boolean = false)
+data class LookStep(
+    val label: String, val at: Long, val before: Map<String, String>, val keys: List<String> = emptyList(), val look: Boolean = false,
+    /** What a Look also changes outside the settings, as it was before: the icon style, and the own font's file (its hash). */
+    val icons: LookIcons? = null, val font: String? = null,
+)
 
 /** "Undo: …" for the bar that shows after a change; [id] tells two notes with the same words apart. */
 data class UndoNote(val label: String, val id: Long, val undo: (() -> Unit)? = null, val actionLabel: String? = null)
@@ -91,11 +97,6 @@ class LookStore(private val app: Context, private val settings: SettingsReposito
      */
     val keptBySchedule = MutableStateFlow(prefs.getString(KEPT, null))
 
-    private fun noteKept(name: String) {
-        keptBySchedule.value = name
-        prefs.edit().putString(KEPT, name).apply()
-    }
-
     fun dismissKept() {
         keptBySchedule.value = null
         prefs.edit().remove(KEPT).apply()
@@ -108,9 +109,12 @@ class LookStore(private val app: Context, private val settings: SettingsReposito
     }
 
     private val iconsVersion = MutableStateFlow(0)
+    /** Goes up with each change to the icon style, which is kept outside the settings. */
+    val iconsChangeCount: StateFlow<Int> get() = iconsVersion
 
     /** The Look the app is in, when its settings and icons are exactly one's. */
-    val currentId: StateFlow<String?> = combine(settings.prefsNow, _mine, iconsVersion, _other) { p, _, _, _ -> lookNow(p)?.id }
+    // Only when something of a Look changed: matching reads the settings once for each Look.
+    val currentId: StateFlow<String?> = combine(settings.prefsNow.distinctUntilChangedBy(settings::lookStateOf), _mine, iconsVersion, _other) { p, _, _, _ -> lookNow(p)?.id }
         .flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, null)
 
     /** Your own Look last put on or saved, so changes made to it afterwards can be saved into it ([edited], [update]). */
@@ -136,8 +140,15 @@ class LookStore(private val app: Context, private val settings: SettingsReposito
     private fun lookNow(p: androidx.datastore.preferences.core.Preferences = settings.prefsNow.value): Look? {
         val icons = currentIcons()
         val s = settings.storedOf(p)
-        return (_mine.value + listOfNotNull(_other.value) + BuiltInLooks.all).firstOrNull { l -> l.icons == icons && settings.previewLook(p, resolved(l)) == s }
+        val stored = settings.lookValuesOf(p)
+        return (_mine.value + listOfNotNull(_other.value) + BuiltInLooks.all)
+            .firstOrNull { l -> l.icons == icons && settings.previewLook(p, withOwnLyricsFont(resolved(l), stored)) == s }
     }
+
+    /** An own font on the lyrics stays outside Looks ([saveCurrent]): it isn't a change to one that names no lyrics font. */
+    private fun withOwnLyricsFont(values: Map<String, String>, stored: Map<String, String>): Map<String, String> =
+        stored[Look.LYRICS_FONT]?.takeIf { LookValue.text(it) == "CUSTOM" && Look.LYRICS_FONT !in values }
+            ?.let { values + (Look.LYRICS_FONT to it) } ?: values
 
     // ---------------------------------------------------------------- Keeping Looks
 
@@ -261,7 +272,7 @@ class LookStore(private val app: Context, private val settings: SettingsReposito
     /** What you've changed since [look] was saved ("You've changed its colors and type"); null for nothing. */
     fun edits(look: Look): String? {
         val now = settings.lookValues.value
-        val saved = settings.lookAfter(resolved(look))
+        val saved = settings.lookAfter(withOwnLyricsFont(resolved(look), now))
         return LookLabels.summary((now.keys + saved.keys).filter { now[it] != saved[it] }, look.icons != currentIcons(), lead = R.string.you_ve_changed_its)
     }
 
@@ -285,6 +296,7 @@ class LookStore(private val app: Context, private val settings: SettingsReposito
     private fun sweepAssets() {
         val used = HashSet<String>()
         _mine.value.forEach { l -> used += l.photoAssets; l.font?.let(used::add) }
+        _steps.value.forEach { s -> s.font?.let(used::add) }
         val paths = (listOf(settings.lookValues.value) + _steps.value.map { it.before })
             .flatMap { Backgrounds.parse(it[Look.BACKDROPS]).values }.map { it.substringAfter('|') }
         assetDir.listFiles()?.forEach { f -> if (f.name !in used && paths.none { p -> p == f.absolutePath }) f.delete() }
@@ -346,7 +358,7 @@ class LookStore(private val app: Context, private val settings: SettingsReposito
         return listOfNotNull(find(s.day), find(s.night), look).any { l -> l.icons == icons && layout(settings.lookAfter(resolved(l))) == now }
     }
 
-    suspend fun apply(look: Look, label: String = tr(R.string.look_2, look.name), scheduled: Boolean = false) = withContext(Dispatchers.IO) {
+    suspend fun apply(look: Look, label: String = tr(R.string.look_2, look.name), scheduled: Boolean = false, quiet: Boolean = false) = withContext(Dispatchers.IO) {
         val latest = settings.prefsLatest()
         val from = lookNow(latest)
         // 1.8.9.6 (I274): a scheduled turn applies the new Look in full only while the listener's layout (every Look setting
@@ -366,16 +378,20 @@ class LookStore(private val app: Context, private val settings: SettingsReposito
         val values = if (partial) {
             settings.lookValuesOf(latest).filterKeys { it !in LookColors.names } + resolved(look).filterKeys { it in LookColors.names }
         } else resolved(look)
+        val oldIcons = currentIcons().takeIf { !partial && it != look.icons }
+        var oldFont: String? = null
         var fontChanged = false
         if (!partial && LookValue.text(values[Look.FONT_CHOICE]) == "CUSTOM") look.font?.let { h ->
             val dst = File(app.filesDir, "fonts/${AppFonts.FontSlot.APP.fileName}")
             if (!dst.isFile || sha1(dst.readBytes()) != h) {
+                oldFont = keep(dst)
                 dst.parentFile?.mkdirs()
                 File(assetDir, h).copyTo(dst, overwrite = true)
                 fontChanged = true
             }
         }
-        expect = Expect(settings.lookAfter(values), label = label)
+        // [quiet] (1.9.1, the first run's set-up): picking there is not a change to take back, so History starts empty.
+        expect = Expect(settings.lookAfter(values), label = label, silent = quiet, icons = oldIcons, font = oldFont)
         val yours = _mine.value.any { it.id == look.id }
         if (BuiltInLooks.of(look.id) == null && !yours) _other.value = look.copy(id = look.id.ifBlank { "shared" })
         if (!partial) setBasis(if (yours) look.id else null)
@@ -386,6 +402,22 @@ class LookStore(private val app: Context, private val settings: SettingsReposito
             .takeIf { it.isNotEmpty() }?.let { runCatching { AppFonts.warm(app, it) } }
         settings.applyLook(values, fontChanged)
         if (!partial) applyIcons(look.icons)
+    }
+
+    /**
+     * What another Prism app's Look changes (FamilyLooks): the Look settings [changes] (null: back to the default) and the
+     * icons' weight. It reads in History as any change does, so Undo takes the settings back.
+     */
+    suspend fun applyShared(changes: Map<String, String?>, weight: IconWeight?) = withContext(Dispatchers.IO) {
+        weight?.let { applyIcons(currentIcons().copy(weight = it.name)) }
+        if (changes.isEmpty()) return@withContext
+        val now = settings.lookValuesOf(settings.prefsLatest())
+        // Putting a Look on turns a new install's own defaults on where unset; ones the listener turned off stay off.
+        val off = (settings.lookAfter(now).keys - now.keys).associateWith { "b:0" }
+        val values = now + off - changes.keys + changes.mapNotNull { (k, v) -> v?.let { k to it } }
+        LookValue.text(changes[Look.FONT_CHOICE])?.let { n -> FontChoice.entries.firstOrNull { it.name == n } }
+            ?.let { runCatching { AppFonts.warm(app, listOf(it)) } }
+        settings.applyLook(values)
     }
 
     fun currentIcons(): LookIcons {
@@ -430,9 +462,6 @@ class LookStore(private val app: Context, private val settings: SettingsReposito
 
     /** [look] as a code to send or show as a QR code (no photos or own font: those need a file, [writeFile]). */
     fun code(look: Look): String = LookCode.encode(forCode(look))
-
-    /** Whether [look] has photos or a font a code would leave out. */
-    fun hasFiles(look: Look): Boolean = look.photoAssets.isNotEmpty() || look.font != null
 
     /** A shared Look in [text] (a code), checked, or null. */
     fun decode(text: String?): Look? = LookCode.decode(text, settings.lookKinds)
@@ -508,6 +537,8 @@ class LookStore(private val app: Context, private val settings: SettingsReposito
         val label: String? = null,
         val silent: Boolean = false,
         val undo: Boolean = false,
+        val icons: LookIcons? = null,
+        val font: String? = null,
         val until: Long = System.currentTimeMillis() + 5_000,
     ) {
         fun matches(now: Map<String, String>) = now == target && System.currentTimeMillis() < until
@@ -543,6 +574,9 @@ class LookStore(private val app: Context, private val settings: SettingsReposito
         // Kept for the change it's waiting for until it lands or runs out (a change of the listener's may come first).
         if (e != null || (pending != null && System.currentTimeMillis() >= pending.until)) expect = null
         if (e?.silent == true || e?.undo == true) return
+        // 1.9.1: Looks tried in the first run's set-up are nothing to take back, also when tapped faster than they land
+        // (one [expect] at a time).
+        settings.current.let { s -> if (!s.onboarded && s.behavior.setupStep > 0) return }
         val keys = changedKeys(before, now)
         if (keys.isEmpty()) return
         val reset = resetRows?.takeIf { System.currentTimeMillis() < it.second }?.first
@@ -553,7 +587,7 @@ class LookStore(private val app: Context, private val settings: SettingsReposito
         val at = System.currentTimeMillis()
         // Dragging a slider or flicking one switch back and forth is one step.
         val merged = e == null && top != null && !top.look && top.keys == keys && at - top.at < MERGE_MS
-        saveSteps(if (merged) listOf(top!!.copy(label = label, at = at)) + steps.drop(1) else (listOf(LookStep(label, at, before, keys, look = e != null)) + steps).take(MAX_STEPS))
+        saveSteps(if (merged) listOf(top!!.copy(label = label, at = at)) + steps.drop(1) else (listOf(LookStep(label, at, before, keys, look = e != null, icons = e?.icons, font = e?.font)) + steps).take(MAX_STEPS))
         _notes.tryEmit(UndoNote(label, ++noteId))
     }
 
@@ -573,9 +607,19 @@ class LookStore(private val app: Context, private val settings: SettingsReposito
     fun goBack(index: Int) {
         val steps = _steps.value
         val step = steps.getOrNull(index) ?: return
+        // Each as it was before the oldest step taken back that changed it.
+        val taken = steps.take(index + 1)
+        val icons = taken.lastOrNull { it.icons != null }?.icons
+        val font = taken.lastOrNull { it.font != null }?.font
         saveSteps(steps.drop(index + 1))
         expect = Expect(settings.lookAfter(step.before), undo = true)
-        scope.launch { settings.applyLook(step.before) }
+        scope.launch {
+            val fontBack = font != null && withContext(Dispatchers.IO) {
+                runCatching { File(assetDir, font).copyTo(File(app.filesDir, "fonts/${AppFonts.FontSlot.APP.fileName}"), overwrite = true) }.isSuccess
+            }
+            settings.applyLook(step.before, fontBack)
+            icons?.let(::applyIcons)
+        }
     }
 
     // ---------------------------------------------------------------- Schedule
@@ -609,8 +653,13 @@ class LookStore(private val app: Context, private val settings: SettingsReposito
                 val key = "${last.to}@${last.at.epochSecond / 60}|$id"
                 if (key != prefs.getString(LAST_TURN, null)) {
                     // A seasonal Look picked for day or night stays put away outside its month.
-                    find(id)?.takeIf { Seasons.shown(it.id) }?.let { apply(it, tr(if (last.to == SunClock.Part.DAY) R.string.look_for_the_day else R.string.look_for_the_night, it.name), scheduled = true) }
-                    prefs.edit().putString(LAST_TURN, key).apply()
+                    // A write that fails (a full disk) is tried again at the next look, not left to end the app.
+                    runCatching {
+                        find(id)?.takeIf { Seasons.shown(it.id) }?.let { apply(it, tr(if (last.to == SunClock.Part.DAY) R.string.look_for_the_day else R.string.look_for_the_night, it.name), scheduled = true) }
+                    }.onSuccess { prefs.edit().putString(LAST_TURN, key).apply() }.onFailure {
+                        if (it is CancellationException) throw it
+                        android.util.Log.w("PrismLooks", "day and night could not switch", it)
+                    }
                 }
                 // Looked at again by the turn, and at least every 15 minutes (the clock or time zone may change).
                 delay(Duration.between(now, next.at).toMillis().plus(1_000).coerceIn(5_000, 15 * 60_000))

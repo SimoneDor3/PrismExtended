@@ -165,6 +165,21 @@ class ImportedHistoryTest {
         assertEquals("held to the song's length (it was the 10-minute cap)", prismMs + 295_000, takeout.totalMs(0, Long.MAX_VALUE))
     }
 
+    /** 1.9.1: Prism notes a play when it ends, Takeout when it starts: an hour's mix ends an hour later. */
+    @Test fun aLongMixPlayedInPrismIsLeftOutToo() = runBlocking {
+        db.songs().upsert(song("longMix0001", "Night Drive Mix", "Some DJ", 3_600).toEntity())
+        db.songs().upsert(song("shortOne001", "Short One", "Some DJ", 180).toEntity())
+        db.plays().insert(PlayEventEntity(songId = "longMix0001", timestamp = at("2024-06-01T11:00:00Z"), playedMs = 3_600_000))
+        db.plays().insert(PlayEventEntity(songId = "shortOne001", timestamp = at("2024-06-02T11:00:00Z"), playedMs = 180_000))
+        val session = importer.session(ImportSource.TAKEOUT)
+        fun play(id: String, title: String, iso: String) = ParsedPlay(timestamp = at(iso), playedMs = 180_000, title = title, artist = "Some DJ", youtubeId = id, estimated = true)
+        session.add(play("longMix0001", "Night Drive Mix", "2024-06-01T10:00:00Z"))
+        session.add(play("shortOne001", "Short One", "2024-06-02T10:15:00Z"))
+        val stats = session.finish()
+        assertEquals("the mix is Prism's own", 1, stats.prismsOwn)
+        assertEquals("a short song played elsewhere 45 minutes before isn't", 1, stats.stored)
+    }
+
     @Test fun mixesLearnFromImportsOnlyWhenAllowed() = runBlocking {
         prismHistory()
         bringSpotify()

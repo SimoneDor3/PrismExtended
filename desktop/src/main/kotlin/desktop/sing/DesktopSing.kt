@@ -14,6 +14,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -118,17 +119,17 @@ class DesktopSing(
     /** The model downloaded since (or the engine reset): the way is chosen again. */
     fun rechoose() { _method.value = choose() }
 
-    private val working: Boolean get() = onNow || (prefs().alwaysReady && !heldBack)
+    private val working: Boolean get() = onNow || prefs().alwaysReady
     @Volatile private var offAt = 0L
     private val stillWorking: Boolean get() = !letGo && !closed && (working || System.nanoTime() - offAt < GRACE_NS)
     @Volatile private var letGo = false
-    @Volatile private var heldBack = false
     @Volatile private var closed = false
 
     fun setOn(on: Boolean) {
         _on.value = on
         onNow = on
-        if (on) heldBack = false
+        // The model may have come since the way was chosen (its download went on after what asked for it closed).
+        if (on) rechoose()
         if (!on) offAt = System.nanoTime()
         if (!on && !prefs().alwaysReady) {
             synchronized(wanted) { wanted.clear() }
@@ -178,8 +179,8 @@ class DesktopSing(
         if (job?.isActive != true) job = scope.launch { drain() }
     }
 
-    /** Downloads Sing's model (once); the way is chosen again after. */
-    suspend fun downloadModel(model: SingModel): Boolean = model.download().also { rechoose() }
+    /** Downloads Sing's model (once); the way is chosen again after, also when what asked for it has closed meanwhile. */
+    suspend fun downloadModel(model: SingModel): Boolean = scope.async { model.download().also { rechoose() } }.await()
 
     private suspend fun drain() {
         while (true) {

@@ -1,6 +1,5 @@
 package com.prism.music.ui.player
 
-import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -41,17 +40,6 @@ class CanvasWrapTest {
         assertEquals(true, cut.startsAtKeyFrame)
     }
 
-    /**
-     * A16, "Flowers" (1.8.7.5's code): the loop ran straight on (frames 56 to 80 ms apart at the restart) but its first
-     * frame's word came before the word that it went round, and the kept first frame stood over the moving loop for
-     * 1.5 s every time round. Loops that run straight on get no kept frame.
-     */
-    @Test fun noKeptFrameGoesUpOverALoopThatRunsStraightOn() {
-        assertEquals("an animated cover", false, restartNeedsCover(null))
-        assertEquals("a loop cut on a key frame", false, restartNeedsCover(loop(startMs = 12_066, endMs = 16_066, fileStartMs = 10_000)))
-        assertEquals("a loop from the file's start", false, restartNeedsCover(loop(startMs = 10_000, endMs = 15_000, fileStartMs = 10_000)))
-    }
-
     @Test fun aTinyLoopStillEndsAfterItStarts() {
         val cut = loopCut(loop(startMs = 2_000, endMs = 2_001, fileStartMs = 0))
         assertTrue(cut.endUs > cut.startUs)
@@ -71,17 +59,5 @@ class CanvasWrapTest {
         val frames = ms(*(0L..3_000L step 33).toList().toLongArray())
         assertEquals("a second of frames is wanted on each side", emptyList<Double>(), wrapGaps(frames, ms(500, 2_900), aroundMs = 1_000).atWrapsMs)
         assertEquals(1, wrapGaps(frames, ms(1_500), aroundMs = 1_000).atWrapsMs.size)
-    }
-
-    @Test fun framesUnderTheKeptFirstFrameChangeNothingOnScreen() {
-        // Frames every 100 ms; the kept frame stands over the video from 250 to 620 ms.
-        val frames = ms(0, 100, 200, 300, 400, 500, 600, 700, 800)
-        val seen = visibleChanges(frames, listOf(250_000_000L to true, 620_000_000L to false))
-        assertArrayEquals(ms(0, 100, 200, 250, 620, 700, 800), seen)
-    }
-
-    @Test fun aKeptFrameThatGoesUpAndStaysIsOneChange() {
-        val seen = visibleChanges(ms(0, 100, 200, 300), listOf(150_000_000L to true, 160_000_000L to true))
-        assertArrayEquals(longArrayOf(0, 100_000_000L, 150_000_000L), seen)
     }
 }

@@ -14,7 +14,6 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.prism.music.container
 import com.prism.music.data.db.PlayEventEntity
-import com.prism.music.data.db.toEntity
 import com.prism.music.data.model.Song
 import java.util.Calendar
 import java.util.concurrent.TimeUnit
@@ -90,9 +89,11 @@ class SmartDownloadWorker(context: Context, params: WorkerParameters) : Coroutin
     override suspend fun doWork(): Result {
         val c = applicationContext.container
         val s = c.settings.current
-        if (!runs(s.smartDownloads, c.isTv)) return Result.success()
-        val quality = s.audioQuality
+        if (!runs(s.smartDownloads, c.isTv) || c.network.isOfflineMode()) return Result.success()
+        val quality = s.behavior.downloadQuality.effective(s.audioQuality)
         val now = System.currentTimeMillis()
+        // Woken by itself, Prism has only just started: without this, everything kept looked like it was missing.
+        c.downloads.awaitLoaded()
         val downloads = c.downloads.downloads.value
 
         // Plays the listener left out of their taste don't count.
@@ -166,7 +167,7 @@ class SmartDownloadWorker(context: Context, params: WorkerParameters) : Coroutin
             }
         }
         toAdd.forEach { song ->
-            c.db.songs().upsert(song.toEntity(c.db.songs().get(song.id)).copy(smartDownload = true))
+            c.db.songs().put(song) { it.copy(smartDownload = true) }
             c.downloads.download(song)
         }
         if (toAdd.isNotEmpty()) prefs.edit().putLong("last_added", now).apply()

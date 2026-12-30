@@ -53,11 +53,22 @@ class ClipRepository(private val dao: CanvasClipDao, private val finder: ClipFin
      * "Use:" for one song ([source] null: back to the setting's order). Works before the song was ever looked up: the
      * row then only holds the choice, and is looked up as if new.
      */
-    suspend fun setChoice(songId: String, source: CanvasSource?) {
+    suspend fun setChoice(songId: String, source: CanvasSource?): Unit = writes.withLock {
         val row = dao.get(songId)
-        if (row == null && source == null) return
+        if (row == null && source == null) return@withLock
         dao.put((row ?: clipRow(songId, null, NoClip.NO_VIDEO, null, now = 0)).copy(prefer = source?.stored))
         bump()
+    }
+
+    /**
+     * Held only while a row is read and written again, never across the network (a song's [lock] is, so a choice made in
+     * the menu can't wait for it): a choice and [loopFor]'s own writes can't undo each other.
+     */
+    private val writes = kotlinx.coroutines.sync.Mutex()
+
+    /** Writes [next] only if the row is still as [seen]: a choice made meanwhile stays. */
+    private suspend fun putIfStill(seen: CanvasClipEntity, next: CanvasClipEntity) = writes.withLock {
+        if (dao.get(seen.songId) == seen) dao.put(next)
     }
 
     /**
@@ -65,13 +76,13 @@ class ClipRepository(private val dao: CanvasClipDao, private val finder: ClipFin
      * new guess never replaces it) and cut again to the real frames when it is next fetched. The part it was takes the
      * picked one's place among the others. False when the song has no loop.
      */
-    suspend fun pickPart(songId: String, startMs: Long): Boolean {
-        val row = dao.get(songId) ?: return false
-        if (row.videoId == null || startMs < 0) return false
+    suspend fun pickPart(songId: String, startMs: Long): Boolean = writes.withLock {
+        val row = dao.get(songId) ?: return@withLock false
+        if (row.videoId == null || startMs < 0) return@withLock false
         // The part already playing: kept as it is (already cut to its frames), only marked as the listener's.
         if (startMs == row.startMs) {
             if (!row.picked) { dao.put(row.copy(picked = true)); bump() }
-            return true
+            return@withLock true
         }
         val others = row.otherParts().let { o ->
             val at = o.indexOf(startMs)
@@ -79,7 +90,7 @@ class ClipRepository(private val dao: CanvasClipDao, private val finder: ClipFin
         }.filter { it != startMs }.distinct()
         dao.put(row.copy(startMs = startMs, endMs = startMs + PICK_LENGTH_MS, refined = false, picked = true, windows = others.joinToString(","), crops = ""))
         bump()
-        return true
+        true
     }
 
     /** The videos "Pick another video" offers for the song (a search; empty offline), and which one it uses now. */
@@ -110,10 +121,13 @@ class ClipRepository(private val dao: CanvasClipDao, private val finder: ClipFin
      * do the files kept of it; the song shows its animated cover if it has one, else its cover. False when it has no loop.
      */
     suspend fun rejectVideo(songId: String, now: Long = System.currentTimeMillis()): Boolean {
-        val row = dao.get(songId) ?: return false
-        val video = row.videoId ?: return false
-        val rejected = (row.rejected() + video).joinToString(",")
-        dao.put(clipRow(songId, null, NoClip.REJECTED, row.copy(rejectedVideos = rejected), now, videoType = row.videoType))
+        val video = writes.withLock {
+            val row = dao.get(songId) ?: return false
+            val video = row.videoId ?: return false
+            val rejected = (row.rejected() + video).joinToString(",")
+            dao.put(clipRow(songId, null, NoClip.REJECTED, row.copy(rejectedVideos = rejected), now, videoType = row.videoType))
+            video
+        }
         files?.let { f -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { f.delete(video) } }
         bump()
         return true
@@ -160,7 +174,10 @@ class ClipRepository(private val dao: CanvasClipDao, private val finder: ClipFin
         }
     }
 
-    private suspend fun loopFor(song: Song, height: Int, saved: Boolean, allowed: () -> Boolean, chorusMs: Long?, now: Long, retried: Boolean, run: CanvasTimes.Run?): CanvasArtwork? {
+    private suspend fun loopFor(song: Song, height: Int, saved: Boolean, allowed: () -> Boolean, chorusMs: Long?, now: Long, retried: Boolean, run: CanvasTimes.Run?,
+        /** The part left for being mostly a face, to go back to if the one tried instead flashes. */
+        fallback: CanvasClipEntity? = null,
+    ): CanvasArtwork? {
         var row = dao.get(song.id)
         // A "no loop" is asked again after a week (a video may have been posted); a loop that was found stays.
         if (needsFinding(row, now) && allowed()) row = find(song, row, height, chorusMs, now) { s -> run?.note("find", s) } ?: row
@@ -189,14 +206,20 @@ class ClipRepository(private val dao: CanvasClipDao, private val finder: ClipFin
             when {
                 judged == null -> if (refiner != null) unreadable += got.file.path
                 judged.flashing -> {
+                    // The part tried instead of a close-up flashes: back to the close-up, which was fine to show.
+                    if (fallback != null) {
+                        putIfStill(current, fallback.copy(windows = fallback.otherParts().filter { it != current.startMs }.joinToString(",")))
+                        run?.step("write")
+                        return loopFor(song, height, saved, allowed, chorusMs, now, retried = true, run)
+                    }
                     // Another part of the same video, once; if that flashes too (or there is none), the cover.
                     val next = current.otherParts().firstOrNull { it != current.startMs }
                     if (next == null || retried) {
-                        dao.put(clipRow(song.id, null, NoClip.FLASHING, current, now, videoType = current.videoType))
+                        putIfStill(current, clipRow(song.id, null, NoClip.FLASHING, current, now, videoType = current.videoType))
                         run?.step("write")
                         return null
                     }
-                    dao.put(current.copy(
+                    putIfStill(current, current.copy(
                         startMs = next, endMs = next + PICK_LENGTH_MS, refined = false, picked = false, crops = "",
                         windows = current.otherParts().filter { it != next && it != current.startMs }.joinToString(","),
                     ))
@@ -207,12 +230,12 @@ class ClipRepository(private val dao: CanvasClipDao, private val finder: ClipFin
                 // picked this one. The part stays among the others, last, so "Pick another part" can still have it.
                 judged.closeUp && !retried && !current.picked && allowed() && current.otherParts().any { it != current.startMs } -> {
                     val next = current.otherParts().first { it != current.startMs }
-                    dao.put(current.copy(
+                    putIfStill(current, current.copy(
                         startMs = next, endMs = next + PICK_LENGTH_MS, refined = false, crops = "",
                         windows = (current.otherParts().filter { it != next && it != current.startMs } + current.startMs).joinToString(","),
                     ))
                     run?.step("write")
-                    return loopFor(song, height, saved, allowed, chorusMs, now, retried = true, run)
+                    return loopFor(song, height, saved, allowed, chorusMs, now, retried = true, run, fallback = current)
                 }
                 else -> loop = loop.copy(endMs = judged.endMs.coerceIn(loop.startMs + 1, got.endMs.coerceAtLeast(loop.startMs + 1)), cropX = judged.cropX ?: loop.cropX, refined = true, crops = judged.crops)
             }
@@ -220,7 +243,7 @@ class ClipRepository(private val dao: CanvasClipDao, private val finder: ClipFin
         if (loop.startMs != current.startMs || loop.endMs != current.endMs || got.height != current.height || got.itag != current.itag ||
             loop.cropX != current.cropX || loop.refined != current.refined || SceneCrop.encode(loop.crops) != current.crops
         ) {
-            dao.put(current.copy(startMs = loop.startMs, endMs = loop.endMs, height = got.height, itag = got.itag, cropX = loop.cropX, refined = loop.refined, crops = SceneCrop.encode(loop.crops)))
+            putIfStill(current, current.copy(startMs = loop.startMs, endMs = loop.endMs, height = got.height, itag = got.itag, cropX = loop.cropX, refined = loop.refined, crops = SceneCrop.encode(loop.crops)))
         }
         run?.step("write")
         return CanvasArtwork(url = fileUrl(got.file, loop), title = song.title, artist = song.artistText, album = song.album?.title, clip = loop)
@@ -247,7 +270,16 @@ class ClipRepository(private val dao: CanvasClipDao, private val finder: ClipFin
     ): CanvasClipEntity? = try {
         val found = finder.findWithCost(song, old, height, chorusMs, now)
         steps(found.steps)
-        found.row.also { dao.put(it) }
+        writes.withLock {
+            val current = dao.get(song.id)
+            // A choice made while the search ran stays: only "Use:" can be carried over to what it found.
+            val onlyUse = current != null && (if (old == null) current.checkedAt == 0L else current.copy(prefer = old.prefer) == old)
+            when {
+                current == old -> found.row.also { dao.put(it) }
+                onlyUse -> found.row.copy(prefer = current!!.prefer).also { dao.put(it) }
+                else -> current
+            }
+        }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
@@ -265,7 +297,8 @@ class ClipRepository(private val dao: CanvasClipDao, private val finder: ClipFin
         const val MAX_OTHER_PARTS = 4
 
         fun needsFinding(row: CanvasClipEntity?, now: Long): Boolean =
-            row == null || (row.videoId == null && (now - row.checkedAt > CLIP_RECHECK_MS || (row.why in ASK_AGAIN && row.checkedAt < RULES_CHANGED_AT)))
+            row == null || (row.videoId == null && (now - row.checkedAt > CLIP_RECHECK_MS || (row.why in ASK_AGAIN && row.checkedAt < RULES_CHANGED_AT) ||
+                (row.why == NoClip.NO_VIDEO.name && row.checkedAt < TITLES_CHANGED_AT)))
 
         /**
          * 1.8.6, before its release: a first video refused by its title or type now has another searched for, and an
@@ -273,6 +306,14 @@ class ClipRepository(private val dao: CanvasClipDao, private val finder: ClipFin
          */
         const val RULES_CHANGED_AT = 1794606067204L
         private val ASK_AGAIN = setOf(NoClip.TITLE.name, NoClip.NOT_OFFICIAL.name)
+
+        /**
+         * Songs titled with a reading after a dash ("夏霞 - Summer haze") and videos naming the song in 【】 now match
+         * (MusicVideoMatch): a "no video" given before then is asked again once, not kept a week. The 1.9.1 freeze (Tue 22 Dec
+         * 2026 23:00 UTC), never later than the release: a later time would ask every play until then, as checkedAt is the
+         * last ask. A "no video" 1.9.0 gave after it waits its week.
+         */
+        const val TITLES_CHANGED_AT = 1797980400000L
 
         /**
          * The loop inside a kept file: it must start on a key frame (the phone decodes everything since the last one

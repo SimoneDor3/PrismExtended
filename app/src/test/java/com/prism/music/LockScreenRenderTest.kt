@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -103,6 +105,31 @@ class LockScreenRenderTest {
 
     private val lines = listOf("First test line", "Second test line", "Third test line", "Fourth test line").mapIndexed { i, text ->
         LyricLine(i * 5_000L, text, (i + 1) * 5_000L).withWords()
+    }
+
+    /** Arabic and the like: the lock screen's bar fills from the left too, so its elapsed time stays at the left end. */
+    @Test fun theTimesKeepTheBarsEndsRightToLeft() {
+        var layout by androidx.compose.runtime.mutableStateOf(LockLayout.entries.first())
+        val content = content(picture())
+        compose.setContent {
+            PrismTheme(AppSettings(themeMode = ThemeMode.DARK), artworkColor = null) {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl,
+                ) { LockScreenLayout(layout, content, noActions) }
+            }
+        }
+        var seen = 0
+        for (each in LockLayout.entries) {
+            layout = each
+            compose.waitForIdle()
+            fun left(time: String) = compose.onAllNodes(androidx.compose.ui.test.hasText(time), useUnmergedTree = true)
+                .fetchSemanticsNodes().firstOrNull()?.positionInRoot?.x
+            val elapsed = left("1:24") ?: continue
+            val remaining = left("-1:58") ?: continue
+            seen++
+            assertTrue("$each: elapsed $elapsed, left $remaining", elapsed < remaining)
+        }
+        assertTrue("a layout shows the times", seen > 0)
     }
 
     private fun show(layout: LockLayout, content: LockScreenContent, settings: AppSettings = AppSettings(themeMode = ThemeMode.DARK)) {

@@ -99,7 +99,7 @@ internal fun crossfadeDetail(x: Crossfade): String = tr(
 )
 
 /** "1×", "0.85×", "1.25×". */
-fun speedText(speed: Float): String = "%.2f".format(speed).trimEnd('0').trimEnd('.') + "×"
+fun speedText(speed: Float): String = java.text.DecimalFormat("0.##").format(speed) + "×"
 
 /** "As recorded", "+3", "−2" (semitones). */
 fun pitchText(semitones: Int): String = when {

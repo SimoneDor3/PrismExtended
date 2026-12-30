@@ -26,7 +26,7 @@ data class ReviewRow(val songKey: String, val title: String, val artist: String,
 data class StatusCount(val status: String, val n: Int)
 
 /** A Prism play with its song's name, to tell an imported play that is really one of Prism's own. */
-data class PrismPlayName(val songId: String, val timestamp: Long, val title: String, val primaryArtist: String, val artistName: String)
+data class PrismPlayName(val songId: String, val timestamp: Long, val title: String, val primaryArtist: String, val artistName: String, val durationSec: Int)
 
 /** One stored play as an earlier import's index reads it ([com.prism.music.data.imports.ImportedIndex]). */
 data class ImportIndexRow(val songKey: String, val timestamp: Long, val id: Long, val plain: Boolean, val artist: String)
@@ -146,7 +146,7 @@ interface ImportDao {
 
     /** Prism's own plays between two times with their songs' names (to leave out Takeout and Last.fm plays that are Prism's). */
     @Query(
-        """SELECT e.songId AS songId, e.timestamp AS timestamp, s.title AS title, s.primaryArtist AS primaryArtist, s.artistName AS artistName
+        """SELECT e.songId AS songId, e.timestamp AS timestamp, s.title AS title, s.primaryArtist AS primaryArtist, s.artistName AS artistName, s.durationSec AS durationSec
            FROM play_events e JOIN songs s ON s.id = e.songId WHERE e.timestamp BETWEEN :from AND :to"""
     )
     suspend fun prismPlays(from: Long, to: Long): List<PrismPlayName>

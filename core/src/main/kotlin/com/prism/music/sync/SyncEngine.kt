@@ -51,6 +51,9 @@ interface ListKind : DataKind {
      */
     fun lists(): Map<String, List<Member>>?
 
+    /** Lists left out of the last [lists] on purpose, not gone: what other devices sent for them waits. */
+    val heldBack: Set<String> get() = emptySet()
+
     /** Lists changed by other devices, each whole and in order: make the app's copy exactly this. */
     fun applyIncoming(changed: Map<String, List<Member>>)
 }
@@ -125,10 +128,16 @@ class SyncEngine(val store: SyncStore, kinds: List<DataKind>) {
         store.knownKinds = registers.keys + lists.keys.flatMap { listOf(it, OrderedLists.valueKind(it), OrderedLists.orderKind(it)) }
     }
 
+    /*
+     * Every call that reads or writes this engine's held items, or reads the app's data and the store into each other,
+     * holds the store's lock ([SyncStore.oneAtATime]), not this object's: an engine built again shares the store.
+     */
+
     /** The app's rows of every kind (or of [only]) written as this device's changes; the changes written. */
-    @Synchronized
-    fun scan(only: Collection<String>? = null): List<Change> {
-        runCatching { deliverPending() }
+    fun scan(only: Collection<String>? = null): List<Change> = store.oneAtATime { scanNow(only) }
+
+    private fun scanNow(only: Collection<String>?): List<Change> {
+        runCatching { deliverNow() }
         val waiting = store.pending()
         val out = ArrayList<Change>()
         for (k in registers.values) {
@@ -187,15 +196,14 @@ class SyncEngine(val store: SyncStore, kinds: List<DataKind>) {
      * @throws SyncRefusedException when the page isn't an answer to this device's hello, or is over the limits
      *   (nothing applied).
      */
-    @Synchronized
-    fun receive(batch: SyncBatch, peerKey: String): List<Change> {
+    fun receive(batch: SyncBatch, peerKey: String): List<Change> = store.oneAtATime {
         val won = store.apply(batch, peerKey)
-        runCatching { deliverPending() }
-        return won
+        runCatching { deliverNow() }
+        won
     }
 
     /** Kinds with items whose deliveries keep failing, for the UI ("Some playlists couldn't be updated: ..."). */
-    @Synchronized fun quarantined(): List<Quarantined> =
+    fun quarantined(): List<Quarantined> =
         heldItems().entries.groupBy { it.key.kind }.map { (kind, list) ->
             Quarantined(kind, list.maxOf { it.value.failures }, list.last().value.message, list.size, list.last().value.reason)
         }
@@ -204,18 +212,17 @@ class SyncEngine(val store: SyncStore, kinds: List<DataKind>) {
      * The items (a list: its kind and list id) whose deliveries keep failing, and the app's rows this build can't sync
      * (over its limits), with the last error.
      */
-    @Synchronized fun quarantinedItems(): Map<ItemKey, String> = heldItems().mapValues { it.value.message }
+    fun quarantinedItems(): Map<ItemKey, String> = heldItems().mapValues { it.value.message }
 
     /** The same items as [quarantinedItems], each with a typed [HeldReason] for the UI. */
-    @Synchronized fun heldItems(): Map<ItemKey, HeldItem> = LinkedHashMap(failures).apply { putAll(refused) }
+    fun heldItems(): Map<ItemKey, HeldItem> = store.oneAtATime { LinkedHashMap(failures).apply { putAll(refused) } }
 
     /**
      * Hands every pending change to its kind, item by item where needed. An item the app changed since the change
      * arrived keeps the app's value (written as this device's newer change). Returns true when nothing is left
      * waiting for a registered kind.
      */
-    @Synchronized
-    fun deliverPending(): Boolean {
+    private fun deliverNow(): Boolean {
         val keys = store.pending()
         if (keys.isEmpty()) { failures.clear(); return true }
         val byKind = keys.groupBy { it.kind }
@@ -268,6 +275,12 @@ class SyncEngine(val store: SyncStore, kinds: List<DataKind>) {
                 val listKeys = keysOf[listId].orEmpty()
                 // A list whose owner is deleted (or not here yet) has nowhere to go: it comes whole when the owner does.
                 if (parent != null && store.value(parent, listId) == null) { done += listKeys; continue }
+                // Held back (half its songs gone at once here): giving it whole would undo that unasked. A list whose
+                // owner comes new or back with it starts empty here, and is given.
+                if (listId in k.heldBack) {
+                    val owner = parent?.let { ItemKey(it, listId) }
+                    if (owner == null || owner !in keys || store.pendingBase(owner)?.value != null) continue
+                }
                 var incoming = OrderedLists.members(store, k.name, listId)
                 val app = apps?.get(listId)
                 val listKey = ItemKey(k.name, listId)
@@ -332,7 +345,8 @@ class SyncEngine(val store: SyncStore, kinds: List<DataKind>) {
 
     /** The list as it was before its pending changes came in. */
     private fun baseMembers(kind: String, listId: String): List<Member> {
-        fun before(c: Change): Change? = if (c.key in store.pending()) store.pendingBase(c.key) else c
+        val waiting = store.pending()
+        fun before(c: Change): Change? = if (c.key in waiting) store.pendingBase(c.key) else c
         val entries = store.scan(kind, "$listId/").mapNotNull(::before)
         val values = store.scan(OrderedLists.valueKind(kind), "$listId/").mapNotNull(::before)
         val order = store.get(OrderedLists.orderKind(kind), listId)?.let(::before)

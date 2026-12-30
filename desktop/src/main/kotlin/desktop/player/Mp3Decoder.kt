@@ -32,6 +32,8 @@ class Mp3Decoder(private val src: ByteSource) : Decoder {
     override val durationFrames: Long
     /** The Xing/Info header's frame count, or -1. */
     private val xingFrames: Long
+    /** Whether that count is this whole file's: files joined into one keep only the first one's header. */
+    private val trimEnd: Boolean
 
     private var bits: Bitstream
     private var dec = JLayer()
@@ -59,17 +61,19 @@ class Mp3Decoder(private val src: ByteSource) : Decoder {
         val x = runCatching { src.readFully(xingAt, 120) }.getOrNull()
         val tag = x?.let { String(it, 0, 4, Charsets.ISO_8859_1) }
         var frames = -1L
+        var bytes = -1L
         var table: IntArray? = null
         if (tag == "Xing" || tag == "Info") {
             val flags = int32(x, 4)
             var at = 8
             if (flags and 1 != 0) { frames = int32(x, at).toLong() and 0xFFFFFFFFL; at += 4 }
-            if (flags and 2 != 0) at += 4
+            if (flags and 2 != 0) { bytes = int32(x, at).toLong() and 0xFFFFFFFFL; at += 4 }
             // Only a VBR file's (Xing) table is used: a CBR file's (Info) is the bytes in proportion, rounded to 1/256.
             if (flags and 4 != 0 && tag == "Xing") table = IntArray(100) { x[at + it].toInt() and 0xFF }
         }
         toc = table
         xingFrames = frames
+        trimEnd = frames > 0 && bytes > 0 && kotlin.math.abs(src.length - audioStart - bytes) <= 4096
         // A Xing/Info frame is silence that only describes the file: the sound starts after it (LAME's frame count
         // leaves it out too). JLayer would hand out some such frames as silence and skip others.
         if (tag == "Xing" || tag == "Info") {
@@ -159,10 +163,10 @@ class Mp3Decoder(private val src: ByteSource) : Decoder {
             if (n <= 0) continue
             val start = next
             next += n
-            if (durationFrames > 0 && start >= durationFrames) return null
+            if (trimEnd && start >= durationFrames) return null
             val keepFrom = DecoderLimits.dropped(dropUntil, start, n)
             var keepTo = n
-            if (durationFrames > 0 && start + keepTo > durationFrames) keepTo = (durationFrames - start).toInt()
+            if (trimEnd && start + keepTo > durationFrames) keepTo = (durationFrames - start).toInt()
             if (keepTo <= keepFrom) continue
             val frames = keepTo - keepFrom
             val pcm = out.buffer

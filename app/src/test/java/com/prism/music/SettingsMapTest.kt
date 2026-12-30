@@ -144,8 +144,8 @@ class SettingsMapTest {
         val twice = pages.flatMap { it.lookKeys }.groupingBy { it }.eachCount().filter { it.value > 1 }.keys
         assertTrue("on two pages' resets: $twice", twice.isEmpty())
         // The old pages' resets are their new pages' (OldTabs still calls it by its old section).
-        assertEquals(SettingsPageId.TABS_MINI_PLAYER.lookKeys, SettingsSection.INTERFACE.lookKeys)
-        assertTrue("nav_style" in SettingsSection.INTERFACE.lookKeys)
+        assertEquals(SettingsPageId.TABS_MINI_PLAYER, SettingsSection.INTERFACE.page)
+        assertTrue("nav_style" in SettingsSection.INTERFACE.page.lookKeys)
         assertTrue("font_choice" in SettingsPageId.TEXT_ICONS.lookKeys && "corners" in SettingsPageId.TEXT_ICONS.lookKeys)
     }
 

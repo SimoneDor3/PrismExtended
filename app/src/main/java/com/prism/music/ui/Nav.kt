@@ -22,6 +22,8 @@ import kotlinx.coroutines.launch
 
 object Routes {
     const val WELCOME = "welcome"
+    /** 1.9.1: a new install's set-up (language, look, music), before [PICK_ARTISTS]. */
+    const val SETUP = "setup"
     const val HOME = "home"
     const val SEARCH = "search"
     const val LIBRARY = "library"
@@ -119,14 +121,44 @@ internal fun normalizedRoute(route: String) = route.replace(EMPTY_QUERY, "").rep
 fun filledRoute(pattern: String, arg: (String) -> String?): String =
     normalizedRoute(ROUTE_ARGUMENT.replace(pattern) { m -> arg(m.groupValues[1])?.let(Uri::encode) ?: "" })
 
+/**
+ * A page's ← : goes back one page, and never past the start page. Two quick taps used to pop twice: the second pop
+ * took Home too, leaving only the mini player and the tabs (round 3, A16). So it pops only when the page showing has
+ * settled (RESUMED, not still on its way out) and there is a page to go back to. Android's own Back is not this.
+ */
+fun NavController.popBackOnce(): Boolean {
+    val here = currentBackStackEntry ?: return false
+    if (here.lifecycle.currentState != androidx.lifecycle.Lifecycle.State.RESUMED) return false
+    // The graph itself sits under the start page in the stack: it is not a page to go back to.
+    val before = previousBackStackEntry?.destination
+    if (before == null || before is androidx.navigation.NavGraph) return false
+    return popBackStack()
+}
+
+/**
+ * A page that closes itself when its work is done (a code scanned, a sign-in finished, a playlist deleted): goes back one
+ * page, never past the start page, whether or not the page has settled. [popBackOnce]'s wait for RESUMED is for taps; a
+ * page finishing as it opens, or while a system prompt is over it, would otherwise stay open with nothing left to do.
+ */
+fun NavController.popBackFromCode(): Boolean {
+    val before = previousBackStackEntry?.destination
+    if (before == null || before is androidx.navigation.NavGraph) return false
+    return popBackStack()
+}
+
 /** Everything a screen needs to move around the app. */
-class Navigator(val nav: NavController, val openPlayer: () -> Unit, private val playMix: (PlaylistItem) -> Unit = {}) {
+class Navigator(
+    val nav: NavController, val openPlayer: () -> Unit, private val playMix: (PlaylistItem) -> Unit = {},
+    /** A page is about to be seen (also one that is showing already): what covers it makes way. */
+    private val onGo: () -> Unit = {},
+) {
     /**
      * Opens [route] on top. Only the very page that's showing is not opened twice (a double tap): launchSingleTop alone
      * compared the destination ("artist/{id}"), so a similar artist, another album or Licenses from About replaced the
      * page it was opened from, and Back skipped it.
      */
     fun go(route: String) {
+        onGo()
         if (currentRoute() == normalized(route)) return
         nav.navigate(route)
     }
@@ -138,7 +170,9 @@ class Navigator(val nav: NavController, val openPlayer: () -> Unit, private val 
         @Suppress("DEPRECATION")
         return filledRoute(pattern) { e.arguments?.get(it)?.toString() }
     }
-    fun back() = nav.popBackStack()
+    fun back() = nav.popBackOnce()
+    /** The page closes itself, its work done ([popBackFromCode]). */
+    fun leave() = nav.popBackFromCode()
 
     private fun normalized(route: String) = normalizedRoute(route)
 
@@ -186,6 +220,17 @@ class LoaderViewModel : ViewModel() {
 }
 
 class Loaded<T>(val state: Load<T>, val refreshing: Boolean, val reload: (silent: Boolean) -> Unit)
+
+/**
+ * A page that didn't load loads again by itself when the phone is back online ([online] turns true), as Home does (1.9.1:
+ * an album link opened offline kept saying "You're offline" after Wi-Fi came back, until Try again was tapped).
+ */
+@Composable
+fun Loaded<*>?.reloadWhenBackOnline(online: Boolean) {
+    val failed = this?.state is Load.Err
+    val reload = this?.reload
+    LaunchedEffect(online) { if (online && failed) reload?.invoke(false) }
+}
 
 /** Loads data once per back-stack entry (survives recomposition and tab switches). */
 @Suppress("UNCHECKED_CAST")

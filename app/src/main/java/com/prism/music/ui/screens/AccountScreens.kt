@@ -61,7 +61,9 @@ import com.prism.music.ui.theme.LocalContainer
 import com.prism.music.ui.theme.PrismIcons
 import com.prism.music.ui.theme.PrismTokens
 import com.prism.music.ui.theme.drawPrismAvatar
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * The listener's picture, wherever Prism shows who they are: their Prism Account's picture, else (signed in) their
@@ -143,6 +145,11 @@ private fun AvatarPicker(selected: String?, photoChosen: Boolean, onPhotos: () -
         }
     }
 }
+
+/** What the copy into Prism came to; null when YouTube Music couldn't be reached. */
+internal fun broughtText(r: com.prism.music.data.PrismAccount.Brought?): String =
+    if (r == null) tr(R.string.couldn_t_reach_youtube_music_try)
+    else tr(R.string.copied_playlists_albums_and_artists, trp(R.plurals.n_playlists, r.playlists), trp(R.plurals.n_albums, r.albums), trp(R.plurals.n_artists, r.artists)) + if (r.failed > 0) trp(R.plurals.n_playlists_couldn_t_be_read, r.failed) else ""
 
 /**
  * Making or changing the Prism Account: a picture (from the photo picker) and a name, kept on this phone. With
@@ -289,15 +296,13 @@ fun PrismAccountScreen(onboarding: Boolean, bottomPadding: Dp, onDone: () -> Uni
                         PrismOutlinedButton({
                             if (bringing != null) return@PrismOutlinedButton
                             bringing = tr(R.string.starting)
-                            scope.launch {
+                            // Not in the page's scope: leaving the page would stop it half way.
+                            c.scope.launch {
                                 val r = runCatching { c.account.bringOver { bringing = it } }.getOrNull()
-                                bringing = null
-                                Toast.makeText(
-                                    context,
-                                    if (r == null) tr(R.string.couldn_t_reach_youtube_music_try)
-                                    else tr(R.string.copied_playlists_albums_and_artists, trp(R.plurals.n_playlists, r.playlists), trp(R.plurals.n_albums, r.albums), trp(R.plurals.n_artists, r.artists)) + if (r.failed > 0) trp(R.plurals.n_playlists_couldn_t_be_read, r.failed) else "",
-                                    Toast.LENGTH_LONG,
-                                ).show()
+                                withContext(Dispatchers.Main) {
+                                    bringing = null
+                                    Toast.makeText(context, broughtText(r), Toast.LENGTH_LONG).show()
+                                }
                             }
                         }, Modifier.fillMaxWidth(), enabled = bringing == null) {
                             if (bringing != null) { com.prism.music.ui.components.PrismSpinner(Modifier.size(16.dp), stroke = 2.dp); Spacer(Modifier.width(10.dp)); Text(bringing!!) }

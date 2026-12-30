@@ -41,7 +41,7 @@ fun TvMoodPage(mood: MoodItem, nav: TvNav) {
     val rows = remember(loaded) { loaded.mapNotNull { s -> s.items.take(20).takeIf { it.isNotEmpty() }?.let { s.title to it } } }
     val tvShelves = remember(rows) { rows.map { (title, items) -> TvShelf(title, items.map { it.toTvItem() }) } }
     TvHomeScreen(
-        mood.title, null, tvShelves,
+        mood.title, playing = false, now = { null }, shelves = tvShelves,
         onPlayPause = {}, onOpenPlayer = {}, onOpenLyrics = {},
         onItem = { r, i ->
             val (title, items) = rows.getOrNull(r) ?: return@TvHomeScreen

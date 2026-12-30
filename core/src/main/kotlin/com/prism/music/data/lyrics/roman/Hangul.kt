@@ -59,6 +59,14 @@ object Hangul {
             }
             return "" to initialRoman(f[0])
         }
+        // ㅎ before ㅅ is silent (좋습니다 → "joseumnida").
+        if (f == "ㅎ" && i == 'ㅅ') return "" to "s"
+        // A two-letter final before ㅎ keeps its first; the second joins the ㅎ (읽히 → "ilki").
+        if (i == 'ㅎ') when (f) {
+            "ㄹㄱ" -> return "l" to "k"
+            "ㄴㅈ" -> return "n" to "ch"
+            "ㄹㅂ" -> return "l" to "p"
+        }
         if (i == 'ㅎ') return when (rep) {
             "k" -> "" to "k"
             "t" -> if (f == "ㅈ" || f == "ㅊ") "" to "ch" else "" to "t"
@@ -107,6 +115,4 @@ object Hangul {
     }
 
     fun romanize(text: String): String = pieces(text).joinToString("")
-
-    fun isHangul(c: Char) = decompose(c) != null
 }

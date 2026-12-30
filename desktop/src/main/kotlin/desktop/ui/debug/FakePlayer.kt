@@ -15,11 +15,17 @@ import kotlinx.coroutines.flow.update
  * Silent in-memory [PlayerController] used while the real audio engine is being wired in, and in UI tests.
  * Makes no sound and never blocks.
  */
-class FakePlayer(initialState: PlayerState = PlayerState()) : PlayerController {
+class FakePlayer(
+    initialState: PlayerState = PlayerState(),
+    /** Given a clock (in ns), the song moves on as it plays, at its speed; without one the position stays as set. */
+    private val runsBy: (() -> Long)? = null,
+) : PlayerController {
     private val _state = MutableStateFlow(initialState.counted())
     override val state: StateFlow<PlayerState> = _state.asStateFlow()
 
     val playQueueCalls = mutableListOf<Pair<List<Song>, Int>>()
+    /** Every place it was sought to. */
+    val seeks: MutableList<Long> = java.util.Collections.synchronizedList(ArrayList())
     /** Silenced for casting ([setCastSilent]). */
     @Volatile var castSilent = false
         private set
@@ -28,6 +34,7 @@ class FakePlayer(initialState: PlayerState = PlayerState()) : PlayerController {
 
     override fun playQueue(songs: List<Song>, startIndex: Int, startMs: Long) {
         playQueueCalls += songs to startIndex
+        placed++
         if (songs.isEmpty()) {
             edit { it.copy(queue = emptyList(), index = -1, playing = false, positionMs = 0, durationMs = 0) }
             return
@@ -44,6 +51,7 @@ class FakePlayer(initialState: PlayerState = PlayerState()) : PlayerController {
                 positionMs = startMs.coerceIn(0L, duration),
                 durationMs = duration,
                 error = null,
+                queueKey = it.queueKey + 1,
             )
         }
     }
@@ -121,6 +129,7 @@ class FakePlayer(initialState: PlayerState = PlayerState()) : PlayerController {
     }
 
     override fun skipTo(index: Int) {
+        placed++
         edit { s ->
             if (index !in s.queue.indices) return@edit s
             val song = s.queue[index]
@@ -130,6 +139,7 @@ class FakePlayer(initialState: PlayerState = PlayerState()) : PlayerController {
                 positionMs = 0,
                 durationMs = (song.durationSec.takeIf { it > 0 } ?: 221) * 1000L,
                 error = null,
+                pickKey = s.pickKey + 1,
             )
         }
     }
@@ -156,6 +166,7 @@ class FakePlayer(initialState: PlayerState = PlayerState()) : PlayerController {
             val song = s.queue[nextIdx]
             s.copy(
                 index = nextIdx,
+                pickKey = s.pickKey + 1,
                 playing = true,
                 positionMs = 0,
                 durationMs = (song.durationSec.takeIf { it > 0 } ?: 221) * 1000L,
@@ -177,6 +188,7 @@ class FakePlayer(initialState: PlayerState = PlayerState()) : PlayerController {
             val song = s.queue[prevIdx]
             s.copy(
                 index = prevIdx,
+                pickKey = s.pickKey + 1,
                 positionMs = 0,
                 durationMs = (song.durationSec.takeIf { it > 0 } ?: 221) * 1000L,
             )
@@ -184,6 +196,8 @@ class FakePlayer(initialState: PlayerState = PlayerState()) : PlayerController {
     }
 
     override fun seekTo(ms: Long) {
+        seeks += ms
+        placed++
         edit { s ->
             val target = ms.coerceIn(0L, s.durationMs.coerceAtLeast(0L))
             s.copy(positionMs = target)
@@ -202,7 +216,43 @@ class FakePlayer(initialState: PlayerState = PlayerState()) : PlayerController {
         edit { it.copy(repeat = mode) }
     }
 
-    override fun positionNow(): Long = _state.value.positionMs
+    /** When [PlayerState.positionMs] was set, by [runsBy]. */
+    @Volatile private var setNs = runsBy?.invoke() ?: 0L
+
+    override fun positionNow(): Long {
+        val s = _state.value
+        val clock = runsBy ?: return s.positionMs
+        return if (s.playing && !s.buffering) s.positionMs + ((clock() - setNs) / 1e6 * s.speed).toLong() else s.positionMs
+    }
+
+    /** In a Listen together session ([setParty]), as a guest; and every speed it was asked for. */
+    @Volatile var party = false
+        private set
+    @Volatile var partyGuest = false
+        private set
+    val partySpeeds: MutableList<Double> = java.util.Collections.synchronizedList(ArrayList())
+    /** Songs this player can't play: they stay where they are, as [PlayerState.skipping]. */
+    @Volatile var refuses: Set<String> = emptySet()
+
+    /** Told to stop at the song's end ([partyStopAtEnd]). */
+    @Volatile var stopsAtEnd = false
+        private set
+    override fun partyStopAtEnd(on: Boolean) { stopsAtEnd = on }
+    override val followsOthers get() = partyGuest
+    override fun keep() = state.value
+        .let { desktop.player.ResumeInfo(it.queue, it.index, positionNow(), it.shuffle, it.places, it.repeat, it.volume) }
+    override fun putBack(kept: desktop.player.ResumeInfo?, queueKey: Long) {
+        if (state.value.queueKey > queueKey) return
+        edit {
+            it.copy(queue = kept?.songs.orEmpty(), index = kept?.index ?: -1, positionMs = kept?.positionMs ?: 0, durationMs = (kept?.songs?.getOrNull(kept.index)?.durationSec ?: 0) * 1000L,
+                playing = false, shuffle = kept?.shuffle == true, repeat = kept?.repeat ?: it.repeat, queueKey = it.queueKey + 1)
+        }
+    }
+    @Volatile override var placed = 0L
+        private set
+
+    override fun setParty(on: Boolean, following: Boolean) { party = on; partyGuest = following; if (!on) edit { it.copy(speed = 1f) } }
+    override fun partySpeed(speed: Double) { if (party) { partySpeeds += speed; edit { it.copy(speed = speed.toFloat()) } } }
 
     /** The sleep timer as the player keeps it: when it pauses ([clock] is the wall clock), or at the song's end. */
     var clock: () -> Long = System::currentTimeMillis
@@ -216,7 +266,15 @@ class FakePlayer(initialState: PlayerState = PlayerState()) : PlayerController {
     }
 
     /** Every change, with [PlayerState.remaining] counted as the player does (no shuffled order here: the queue's). */
-    private inline fun edit(change: (PlayerState) -> PlayerState) = _state.update { change(it).counted() }
+    @Synchronized private fun edit(change: (PlayerState) -> PlayerState) {
+        val at = positionNow()
+        val t = runsBy?.invoke() ?: 0L
+        _state.update { was ->
+            val from = if (runsBy == null) was else was.copy(positionMs = at)
+            change(from).counted().let { it.copy(skipping = it.current?.id in refuses) }
+        }
+        setNs = t
+    }
 
     private fun PlayerState.counted() = copy(remaining = if (index < 0) 0 else (queue.size - index).coerceAtLeast(0))
 

@@ -4,7 +4,6 @@ import com.prism.music.data.db.PrismDatabase
 import com.prism.music.data.db.SongEntity
 import com.prism.music.data.db.SongTagEntity
 import com.prism.music.data.db.TagSummary
-import com.prism.music.data.db.toEntity
 import com.prism.music.data.innertube.InnerTube
 import com.prism.music.data.model.Song
 import kotlinx.coroutines.CoroutineScope
@@ -98,17 +97,17 @@ class TagStore(private val db: PrismDatabase, scope: CoroutineScope, private val
     suspend fun readPending() = withContext(Dispatchers.IO) {
         val f = File(libraryDir, PENDING)
         if (!f.isFile) return@withContext
-        runCatching { replaceWith(InnerTube.json.decodeFromString(TagsFile.serializer(), f.readText())) }
-            .onFailure { android.util.Log.w("PrismTags", "the restored tags didn't read", it) }
-        f.delete()
+        val tags = runCatching { InnerTube.json.decodeFromString(TagsFile.serializer(), f.readText()) }
+            .onFailure { android.util.Log.w("PrismTags", "the restored tags didn't read", it) }.getOrNull()
+        // Not written (a full phone): kept, and tried again at the next start.
+        val done = tags == null || runCatching { replaceWith(tags) }
+            .onFailure { android.util.Log.w("PrismTags", "the restored tags weren't written", it) }.isSuccess
+        if (done) f.delete()
     }
 
     /** Songs a tag shows come from the songs table: each tagged one goes in (keeping what's known of one there). */
     private suspend fun keepSongs(songs: List<Song>) {
-        songs.chunked(500).forEach { part ->
-            val have = db.songs().getAll(part.map { it.id }).associateBy { it.id }
-            db.songs().upsertAll(part.map { it.toEntity(have[it.id]) })
-        }
+        songs.chunked(500).forEach { db.songs().putAll(it) }
     }
 
     companion object {

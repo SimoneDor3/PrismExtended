@@ -127,6 +127,8 @@
     <string name="d_prism_mini_player">Prism minilejátszó</string>
     <string name="d_close_mini_player">Minilejátszó bezárása</string>
     <string name="d_close_player">A lejátszó bezárása</string>
+    <string name="d_hide_side_panel">Oldalsó panel elrejtése</string>
+    <string name="d_show_side_panel">Oldalsó panel megjelenítése</string>
 
     <!-- Update banner (UpdateStrings) -->
     <string name="d_update_is_out">Megjelent a Prism %1$s</string>
@@ -244,7 +246,6 @@
     <string name="d_related">Hasonló</string>
     <string name="d_loading">Betöltés…</string>
     <string name="d_loading_named">Betöltés: %1$s…</string>
-    <string name="d_replay_subtitle">Hallgatási statisztikák az eszközeidről</string>
     <string name="d_home_shortcuts_hint">Szóköz lejátszás/szünet · Ctrl → következő · Ctrl L dalszöveg</string>
     <string name="d_home_loading">Kezdőlap betöltése…</string>
     <string name="d_home_error">Nem sikerült betölteni a Kezdőlapot</string>
@@ -323,7 +324,6 @@
     <string name="d_imp_bring_from_info">Spotify: a spotify.com oldalon Fiók → Adatvédelem → Töltsd le az adataidat. A fiókadatok pár nap alatt jönnek (egy évnyi lejátszás); a kiterjesztett streamelési előzmények legfeljebb 30 nap alatt (minden lejátszás a csatlakozásod óta). Válaszd ki a kapott zipet, vagy a benne lévő fájlokat.\n\nYouTube Music: a takeout.google.com oldalon válaszd a YouTube-ot és a YouTube Musicot, csak az előzményeket, JSON formátumban. Válaszd ki a zipet vagy a watch-history.json fájlt.\n\nSemmi sem megy sehova. Minden dal megtalálásához a Prism rákeres, ahogy a saját keresése is teszi.</string>
     <string name="d_imp_spotify_detail">Az adatletöltése: a lejátszásaid</string>
     <string name="d_imp_brought">%1$s lejátszás áthozva %2$s dalból. A Prism most párosítja őket.</string>
-    <string name="d_imp_library_on_phone">A kedvelt dalai, lejátszási listái, albumai és előadói még nem hozhatók át a számítógépre. Ezekhez told be ezt a letöltést a telefonodon.</string>
     <string name="d_imp_remove_text">A lejátszásai kikerülnek a Replayből, a Rewindból és a mixeidből.</string>
     <string name="d_imp_matching_now">Párosítás folyamatban: %1$s / %2$s</string>
     <!-- desktop/lyric-tools -->
@@ -376,9 +376,7 @@
     <string name="d_smart_days">Nap</string>
     <string name="d_tag_delete_confirm">Eltávolítod a(z) „%1$s” címkét minden dalról?</string>
     <!-- desktop/finish-m9 -->
-    <string name="d_open_files_not_ready">A helyi zenefájlokat még nem lehet megnyitni.</string>
     <string name="d_link_opening">Link megnyitása…</string>
-    <string name="d_link_invalid">Nem sikerült megnyitni a linket.</string>
     <string name="d_blend_subtitle">Egy lejátszási lista két ízlésből. Kérd meg egy barátodat, hogy a telefonján olvassa be a QR-kódodat, vagy illeszd be ide az övét.</string>
     <string name="d_blend_copy_code">Kódom másolása</string>
     <string name="d_blend_paste_hint">Illessz be egy PRISMBLEND1: kódot</string>
@@ -386,7 +384,7 @@
     <string name="d_tour_step_player">Kattints a lejátszósávra a teljes dalszöveg és a lejátszási sor megnyitásához.</string>
     <string name="d_tour_step_library">A Könyvtárban találod a kedvelt dalaidat, lejátszási listáidat, podcastjaidat és Blendjeidet.</string>
     <string name="d_tour_step_settings">A Beállításokban arculatot választhatsz, hangolhatod a hangzást, vagy elolvashatod az Útmutatót.</string>
-    <string name="d_guide_playing_body">A szóköz elindítja vagy szünetelteti a lejátszást, a Ctrl+Balra/Jobbra lép a dalok között, a Ctrl+Fel/Le a hangerőt állítja, a Ctrl+M pedig megnyitja a minilejátszót.</string>
+    <string name="d_guide_playing_body">A szóköz elindítja vagy szünetelteti a lejátszást, a Ctrl+Balra/Jobbra lép a dalok között, a Ctrl+Fel/Le a hangerőt állítja, a Ctrl+M pedig megnyitja a minilejátszót. A Shift+Balra/Jobbra 10 másodpercet ugrik, az M pedig némít.</string>
     <string name="d_guide_lyrics_body">A Ctrl+L teljes ablakos dalszöveget és a lejátszási sort nyitja meg, a Ctrl+Shift+A pedig a nyugodt Hangulat asztali képernyőt (az Esc bezárja).</string>
     <string name="d_guide_library_body">A kedvelt dalaid és a lejátszási listáid szinkronban maradnak a YouTube Musickal. A Könyvtár Blend funkciójával QR-kóddal vagy beillesztett kóddal keverheted az ízlésedet egy baráttal.</string>
     <string name="d_guide_looks_body">A színeket, az üveghatást, a hátteret és a betűtípusokat a Beállítások → Arculatok alatt szabhatod testre, vagy illessz be egy arculatkódot a telefonodról.</string>
@@ -466,9 +464,18 @@
     <string name="d_whats_new_sync_2">Olvasd be itt a QR-kódot a telefonod kamerájával: a Prism áthozza a lejátszási listáidat, Lookjaidat és a Replay-t, és ugyanazon a Wi-Fin szinkronban maradnak. Itt találod: %1$s.</string>
     <string name="d_sync_too_long">Túl sokáig tartott. Ellenőrizd, hogy a telefon ugyanazon a Wi-Fin van, és a Prism nyitva van.</string>
     <string name="d_sync_not_pairing">%1$s most nem párosít szinkronizáláshoz. Nyisd meg rajta az %2$s lehetőséget, majd próbáld újra.</string>
-    <string name="d_sync_sign_in_first">%1$s nincs bejelentkezve. Inkább olvasd be a QR-kódját: az bejelentkezteti és párosítja.</string>
     <string name="d_sync_scan_signed_out_2">Itt nincs bejelentkezés: olvasd be a QR-kódot a telefon kamerájával. Ez párosítja ezt a számítógépet a szinkronizáláshoz, és bejelentkezteti, ha a telefonod be van jelentkezve.</string>
     <string name="d_sync_waiting">Várakozás a telefonra. Ha hamarosan nem szinkronizál, olvasd be újra a QR-kódot.</string>
     <string name="d_sync_mark_failed">Bejelentkezve itt: %1$s, de a szinkronizálási párosítást nem sikerült menteni. Olvasd be újra a QR-kódját.</string>
     <string name="d_sync_firewall">A Windows megkérdezheti, használhatja-e a Prism a hálózatodat. Válaszd az Engedélyezés lehetőséget. Az otthoni Wi-Fi-t a Windows beállításaiban Magánhálózatra kell állítani.</string>
+    <string name="d_once_lastfm">A Last.fm itt %1$s néven csatlakozik, innen: %2$s</string>
+    <string name="d_once_settings">Innen másolt beállítások (%1$s): %2$d</string>
+    <string name="d_once_spotify">%1$s használja a Spotifyt. Itt is bejelentkezel a Spotifyba?</string>
+    <string name="d_override_offline_mode_info">Minden internetes kérést leállít, így a Prism csak ezen a számítógépen már meglévő zenéket, dalszövegeket és borítókat használja. Az otthoni hálózaton az átküldés, a szinkronizálás és a Közös hallgatás továbbra is működik.</string>
+    <string name="d_live_view_info">Amíg zene szól egy szinkronizálásra párosított eszközön, az itteni lejátszósáv azt a számot mutatja. Innen vezérelheted, vagy kattints a „Lejátszás itt” gombra, hogy ezen a számítógépen hallgasd tovább. Akkor működik, ha mindkét eszköz ugyanazon a Wi-Fi-n van, a Prism meg van nyitva, és mindkettőn be van kapcsolva. Kikapcsolva semmit sem küld.</string>
+    <string name="d_pause_canvas_hidden">Canvas szüneteltetése, amíg rejtve van</string>
+    <string name="d_pause_canvas_hidden_info">Amíg a Prism kis méretben vagy az értesítési területen van, nem keres és nem tölt le Canvast. Amikor újra megnyitod a Prismet, néhány másodpercbe telhet, mire megjelenik.</string>
+    <string name="d_party_paste">Bulilink beillesztése</string>
+    <string name="d_party_copied">Link másolva. Illeszd be egy üzenetbe a barátaidnak.</string>
+    <string name="d_party_waits">Magától elindul, ha a Prism akkor fut.</string>
 </resources>

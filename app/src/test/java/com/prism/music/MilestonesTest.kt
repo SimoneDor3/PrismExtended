@@ -126,19 +126,11 @@ class MilestonesTest {
         assertTrue(Milestones.of(events, zone).of(MilestoneKind.TOP_ARTIST).isEmpty())
     }
 
-    /** Years of history aren't news: only what was reached after milestones were first looked at, and not seen yet. */
-    @Test fun freshIsWhatCameAfterTheFirstLookAndWasntSeen() {
+    /** What's been seen is kept by key, so reading the same history again must give the same ones. */
+    @Test fun aMilestoneKeepsItsKey() {
         val start = at(2024, 1, 1)
         val events = (0 until 110).map { play("a", start + it * 86_400_000L / 4) }
-        val all = Milestones.of(events, zone)
-        val firstLook = events[60].timestamp
-        val fresh = Milestones.fresh(all, since = firstLook, seen = emptySet())
-        assertTrue("25 and 50 plays were before the first look", fresh.none { it.kind == MilestoneKind.SONG_PLAYS && it.value < 100 })
-        assertTrue(fresh.any { it.kind == MilestoneKind.SONG_PLAYS && it.value == 100 })
-        val seen = fresh.map { it.key }.toSet()
-        assertTrue("seen ones aren't told again", Milestones.fresh(all, firstLook, seen).isEmpty())
-        // Read again from the same history, a milestone has the same key.
-        assertEquals(all.map { it.key }, Milestones.of(events, zone).map { it.key })
+        assertEquals(Milestones.of(events, zone).map { it.key }, Milestones.of(events, zone).map { it.key })
     }
 
     /** A play taken out of the history (or a source switched off) takes its milestone with it: nothing is stored. */
@@ -149,10 +141,9 @@ class MilestonesTest {
     }
 
     @Test fun theCheapCheckAfterAPlay() {
-        assertTrue(Milestones.mayHaveReached(songPlays = 100, beforeMs = 0, totalMs = 1, songsBefore = 3, songs = 3))
-        assertTrue(Milestones.mayHaveReached(songPlays = 3, beforeMs = 10 * 3_600_000L - 1, totalMs = 10 * 3_600_000L + 5, songsBefore = 3, songs = 3))
-        assertTrue(Milestones.mayHaveReached(songPlays = 1, beforeMs = 0, totalMs = 1, songsBefore = 99, songs = 100))
-        assertFalse(Milestones.mayHaveReached(songPlays = 26, beforeMs = 5, totalMs = 9, songsBefore = 100, songs = 100))
+        assertTrue(Milestones.mayHaveReached(beforeMs = 10 * 3_600_000L - 1, totalMs = 10 * 3_600_000L + 5, songsBefore = 3, songs = 3))
+        assertTrue(Milestones.mayHaveReached(beforeMs = 0, totalMs = 1, songsBefore = 99, songs = 100))
+        assertFalse(Milestones.mayHaveReached(beforeMs = 5, totalMs = 9, songsBefore = 100, songs = 100))
     }
 
     /** 60,000 plays over three years in well under a second: it runs when Replay opens. */

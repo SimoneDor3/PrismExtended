@@ -116,7 +116,15 @@ fun CommunityLooksDialog(gallery: LookGallery, looks: LookStore, current: String
             ensureActive()
             shown = result.fold(
                 { CommunityGallery.Shown(it) },
-                { CommunityGallery.Failed(if (it is java.net.UnknownHostException) tr(R.string.you_re_offline) else it.message ?: tr(R.string.couldn_t_reach_github)) },
+                {
+                    CommunityGallery.Failed(
+                        when {
+                            it is com.prism.music.data.OfflineModeException -> tr(R.string.offline_mode_on_hint)
+                            it is java.net.UnknownHostException -> tr(R.string.you_re_offline)
+                            else -> it.message ?: tr(R.string.couldn_t_reach_github)
+                        }
+                    )
+                },
             )
         }
     }

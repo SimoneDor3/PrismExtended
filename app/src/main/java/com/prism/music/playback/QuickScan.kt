@@ -55,11 +55,13 @@ object QuickScan {
             val pieces = ArrayList<FloatArray>()
             val mono = Downmix()
             val info = MediaCodec.BufferInfo()
-            for ((startMs, lengthMs) in windows) {
+            for ((n, window) in windows.withIndex()) {
+                val (startMs, lengthMs) = window
                 val from = startMs * 1000
                 val to = (startMs + lengthMs) * 1000
                 ex.seekTo(from, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
-                dec.flush()
+                // Not before the first: a flush right after start can drop the codec's setup data.
+                if (n > 0) dec.flush()
                 var out = FloatArray(((lengthMs / 1000.0 + 1) * rate / factor).toInt().coerceAtLeast(1024))
                 var count = 0
                 mono.restart()

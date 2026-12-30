@@ -44,6 +44,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.prism.music.R
 import com.prism.music.tr
+import com.prism.music.ui.components.LocalHiddenByPlayer
 import com.prism.music.ui.theme.PrismIcons
 import desktop.player.PlayerController
 import desktop.player.PlayerState
@@ -115,9 +116,10 @@ object SleepTimerTags {
 @Composable
 private fun rememberNow(running: Boolean, everyMs: Long = 15_000): Long {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(running) {
+    val seen = !LocalHiddenByPlayer.current()
+    LaunchedEffect(running, seen) {
         now = System.currentTimeMillis()
-        while (running) { delay(everyMs); now = System.currentTimeMillis() }
+        while (running && seen) { delay(everyMs); now = System.currentTimeMillis() }
     }
     return now
 }

@@ -11,14 +11,19 @@ import kotlinx.coroutines.flow.StateFlow
  * Whether the phone can reach the internet right now, and over what. Offline, Prism shows what it saved (playlists,
  * covers, downloads) instead of waiting on requests that can't go anywhere; on mobile data, data saver applies.
  */
-class NetworkState(context: Context) {
+class NetworkState(context: Context, initialOffline: Boolean = OfflineMode.saved(context)) {
+    private val appContext = context.applicationContext
     private val cm = context.getSystemService(ConnectivityManager::class.java)
 
-    private val _online = MutableStateFlow(read().first)
-    /** A network with internet access (see [read]). */
+    private val _offlineMode = MutableStateFlow(initialOffline.also { OfflineMode.save(appContext, it) })
+    /** True while the user's Offline mode switch is on. */
+    val offlineMode: StateFlow<Boolean> = _offlineMode
+
+    private val _online = MutableStateFlow(!_offlineMode.value && read().first)
+    /** A network with internet access (see [read]), always false while [offlineMode] is on. */
     val online: StateFlow<Boolean> = _online
     /** When [online] last went false ([android.os.SystemClock.elapsedRealtime]); offline from the start, since then. */
-    @Volatile private var lostAtMs = android.os.SystemClock.elapsedRealtime()
+    @Volatile private var lostAtMs = android.os.SystemClock.elapsedRealtime() - if (_offlineMode.value) OFFLINE_GRACE_MS else 0L
 
     /**
      * C27 (1.8.9.6): how long the phone has been without a network as far as the callbacks say, 0 while [online]. A
@@ -68,13 +73,40 @@ class NetworkState(context: Context) {
         }
     }
 
+    /** Turns Offline mode on or off at runtime without a restart. */
+    fun setOfflineMode(on: Boolean) {
+        OfflineMode.save(appContext, on)
+        val changed = _offlineMode.value != on
+        _offlineMode.value = on
+        if (on) {
+            synchronized(switch) { switch.seen(null, false) }
+            lostAtMs = android.os.SystemClock.elapsedRealtime() - OFFLINE_GRACE_MS
+            _online.value = false
+        } else if (changed) {
+            val activeNet = cm?.activeNetwork
+            val (sysOnline, sysMetered) = of(cm?.getNetworkCapabilities(activeNet))
+            val back = sysOnline && !_online.value
+            if (synchronized(switch) { switch.seen(activeNet, sysOnline) }) _changes.value++
+            _online.value = sysOnline
+            _metered.value = sysMetered
+            if (back) listeners.forEach { runCatching { it() } }
+        }
+    }
+
+    fun isOfflineMode(): Boolean = _offlineMode.value
+
+    /** Plain-word offline message: names Offline mode when the switch is on. */
+    fun offlineMessage(): String = OfflineMode.message(_offlineMode.value)
+
     private fun update(state: Pair<Boolean, Boolean>, network: Network?) {
-        if (synchronized(switch) { switch.seen(network, state.first) }) _changes.value++
+        val effective = !_offlineMode.value && state.first
+        if (synchronized(switch) { switch.seen(network, effective) }) _changes.value++
         update(state)
     }
 
     private fun update(state: Pair<Boolean, Boolean>) {
-        val (online, metered) = state
+        val (sysOnline, metered) = state
+        val online = !_offlineMode.value && sysOnline
         val back = online && !_online.value
         if (!online && _online.value) lostAtMs = android.os.SystemClock.elapsedRealtime()
         _online.value = online
@@ -83,7 +115,7 @@ class NetworkState(context: Context) {
     }
 
     /** True when it's worth trying the network (a fresh check, as the callback can lag a moment behind). */
-    fun isOnline(): Boolean = read().first
+    fun isOnline(): Boolean = !_offlineMode.value && read().first
 
     companion object {
         /** C27: a network gone for less than this may be a handover or a flap; playback rides it out first. */

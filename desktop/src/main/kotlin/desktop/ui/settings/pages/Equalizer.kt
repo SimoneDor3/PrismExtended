@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerInput
@@ -62,6 +63,7 @@ import com.prism.music.R
 import com.prism.music.data.prefs.EqPresetStore
 import com.prism.music.data.prefs.EqSettings
 import com.prism.music.data.prefs.SavedEq
+import com.prism.music.data.prefs.SettingLimits
 import desktop.data.EqPresetsOnDesktop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
@@ -126,7 +128,7 @@ class EqWrites(
 )
 
 /** The 10-band curve reaches this far up and down, as on the phone. */
-internal const val EQ_MAX_DB = 12f
+internal const val EQ_MAX_DB = SettingLimits.EQ_MAX_DB
 
 /** The band at [x] across a curve [width] wide (ten equal columns). */
 internal fun eqBandAt(x: Float, width: Float): Int = (x / (width / 10f)).toInt().coerceIn(0, 9)
@@ -143,6 +145,7 @@ internal fun eqDbAt(y: Float, height: Float): Float {
  * presets, the tone (preamp, bass boost, loudness) and Prism Spatial. Writes the phone's keys (`eq`, `soft_spatial`,
  * `soft_spatial_amount`) through [writes]; the correction is kept per sound device by [corrections].
  */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun EqualizerPage(
     ctx: PageContext,
@@ -179,7 +182,17 @@ fun EqualizerPage(
             }
             PrismSwitch(eq.enabled, { update(eq.copy(enabled = it)) }, Modifier.testTag(EqualizerTags.SWITCH))
         }
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 32.dp)) {
+        val scroll = rememberScrollState()
+        var mouseAt by remember { mutableStateOf<Offset?>(null) }
+        var movedAt by remember { mutableStateOf(-1) }
+        // Placed outside the scrolling: a page moving under a still mouse does not count as the mouse moving.
+        fun mouse(p: Offset?) { if (p != null && p != mouseAt) { mouseAt = p; movedAt = scroll.value } }
+        Column(
+            Modifier.weight(1f).fillMaxWidth()
+                .onPointerEvent(PointerEventType.Move, PointerEventPass.Initial) { mouse(it.changes.firstOrNull()?.position) }
+                .onPointerEvent(PointerEventType.Press, PointerEventPass.Initial) { movedAt = scroll.value }
+                .verticalScroll(scroll).padding(start = 24.dp, end = 24.dp, bottom = 32.dp),
+        ) {
             Column(Modifier.widthIn(max = 760.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 if (corrections != null) CorrectionGroup(corrections, pickFile)
                 // Read at the moment of each change (a drag sends many before the page is drawn again).
@@ -187,16 +200,17 @@ fun EqualizerPage(
                     eq,
                     onBand = { band, db -> update(eq.copy(enabled = true, preset = CUSTOM, bands = withBand(eq.bands, band, db))) },
                     onPreset = { name, bands -> update(eq.copy(enabled = true, preset = name, bands = bands)) },
+                    mayUseWheel = { movedAt == scroll.value },
                 )
                 if (presets != null) YourPresets(presets, eq, corrections, ctx.actions.copy, ctx.actions.paste) { update(it) }
                 Group(tr(R.string.tone)) {
-                    SliderRow(tr(R.string.preamp), eq.preampDb, -12f..6f, { tr(R.string.t_1f_db).format(it) }, steps = 35) {
+                    SliderRow(tr(R.string.preamp), eq.preampDb, SettingLimits.EQ_PREAMP_DB, { tr(R.string.t_1f_db).format(it) }, steps = 35) {
                         update(eq.copy(enabled = true, preampDb = (it * 2).roundToInt() / 2f))
                     }
-                    SliderRow(tr(R.string.bass_boost), eq.bassBoost.toFloat(), 0f..1000f, { "${it.toInt() / 10}%" }) {
+                    SliderRow(tr(R.string.bass_boost), eq.bassBoost.toFloat(), SettingLimits.EQ_STRENGTH.run { first.toFloat()..last.toFloat() }, { "${it.toInt() / 10}%" }) {
                         update(eq.copy(enabled = true, bassBoost = it.toInt()))
                     }
-                    SliderRow(tr(R.string.loudness), eq.loudnessGainMb.toFloat(), 0f..1500f, { tr(R.string.t_1f_db_2).format(it / 100f) }) {
+                    SliderRow(tr(R.string.loudness), eq.loudnessGainMb.toFloat(), SettingLimits.EQ_LOUDNESS_MB.run { first.toFloat()..last.toFloat() }, { tr(R.string.t_1f_db_2).format(it / 100f) }) {
                         update(eq.copy(enabled = true, loudnessGainMb = it.toInt()))
                     }
                 }
@@ -215,9 +229,11 @@ fun EqualizerPage(
 /** The 10-band curve, its frequencies and Prism's presets. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun BandsGroup(eq: EqSettings, onBand: (Int, Float) -> Unit, onPreset: (String, List<Float>) -> Unit) {
+private fun BandsGroup(
+    eq: EqSettings, onBand: (Int, Float) -> Unit, onPreset: (String, List<Float>) -> Unit, mayUseWheel: () -> Boolean,
+) {
     Group(tr(R.string.t_10_band_equalizer, EqPresets.label(eq.preset))) {
-        EqCurveEditor(eq, Modifier.fillMaxWidth().height(240.dp).padding(horizontal = 16.dp, vertical = 8.dp), onBand)
+        EqCurveEditor(eq, Modifier.fillMaxWidth().height(240.dp).padding(horizontal = 16.dp, vertical = 8.dp), onBand, mayUseWheel)
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             EqPresets.labels.forEach {
                 Text(it, Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
@@ -248,7 +264,7 @@ private fun YourPresets(
     val saved by store.saved.collectAsState()
     val outputs by store.outputs.collectAsState()
     var output by remember { mutableStateOf<HeadphoneCorrections.Output?>(null) }
-    if (corrections != null) LaunchedEffect(corrections) { output = withContext(Dispatchers.IO) { corrections.refreshOutput() } }
+    if (corrections != null) LaunchedEffect(corrections) { followOutput(corrections) { output = it } }
     var naming by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf<SavedEq?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -362,7 +378,7 @@ internal fun withBand(bands: List<Float>, band: Int, db: Float): List<Float> =
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun EqCurveEditor(eq: EqSettings, modifier: Modifier, onBand: (Int, Float) -> Unit) {
+private fun EqCurveEditor(eq: EqSettings, modifier: Modifier, onBand: (Int, Float) -> Unit, mayUseWheel: () -> Boolean) {
     val primary = MaterialTheme.colorScheme.primary
     val tertiary = MaterialTheme.colorScheme.tertiary
     val grid = MaterialTheme.colorScheme.outlineVariant
@@ -388,6 +404,7 @@ private fun EqCurveEditor(eq: EqSettings, modifier: Modifier, onBand: (Int, Floa
             }
             .onPointerEvent(PointerEventType.Scroll) { e ->
                 val c = e.changes.firstOrNull() ?: return@onPointerEvent
+                if (!mayUseWheel()) return@onPointerEvent
                 val band = eqBandAt(c.position.x, size.width.toFloat())
                 val now = bands.getOrElse(band) { 0f }
                 val step = if (c.scrollDelta.y < 0) 0.5f else if (c.scrollDelta.y > 0) -0.5f else 0f
@@ -415,6 +432,14 @@ private fun EqCurveEditor(eq: EqSettings, modifier: Modifier, onBand: (Int, Floa
     }
 }
 
+/** Windows can move the sound to another device while the page is open: asked again every two seconds. */
+private suspend fun followOutput(corrections: HeadphoneCorrections, on: (HeadphoneCorrections.Output) -> Unit) {
+    while (true) {
+        on(withContext(Dispatchers.IO) { corrections.refreshOutput() })
+        delay(2_000)
+    }
+}
+
 /**
  * Headphone correction (AutoEq), for the sound device Windows plays to: the correction picked for it (its curve and
  * strength), a search of AutoEq's measured headphones, importing a ParametricEQ file, and the corrections kept for
@@ -427,7 +452,7 @@ private fun CorrectionGroup(corrections: HeadphoneCorrections, pickFile: () -> F
     var out by remember { mutableStateOf<HeadphoneCorrections.Output?>(null) }
     var picking by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(Unit) { out = withContext(Dispatchers.IO) { corrections.refreshOutput() } }
+    LaunchedEffect(corrections) { followOutput(corrections) { out = it } }
     val output = out
     val binding = output?.let { bindings[it.key] }
 
@@ -512,7 +537,7 @@ private fun HeadphonePicker(
         delay(250)
         if (query.isBlank()) { results = emptyList(); return@LaunchedEffect }
         loading = true
-        runCatching { corrections.search(query) }
+        desktop.ui.components.loadResult { corrections.search(query) }
             .onSuccess { results = it; error = null }
             .onFailure { error = tr(R.string.couldn_t_load_autoeq_s_list, it.message ?: "") }
         loading = false

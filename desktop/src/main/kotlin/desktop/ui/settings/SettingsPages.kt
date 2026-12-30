@@ -45,6 +45,8 @@ object DesktopWords {
     val COVER_BESIDE_LYRICS: String get() = tr(R.string.d_cover_beside_lyrics)
     val CLOSE_BUTTON: String get() = tr(R.string.d_keep_playing_in_tray)
     val CLOSE_BUTTON_INFO: String get() = tr(R.string.d_keep_playing_in_tray_info)
+    val PAUSE_CANVAS_HIDDEN: String get() = tr(R.string.d_pause_canvas_hidden)
+    val PAUSE_CANVAS_HIDDEN_INFO: String get() = tr(R.string.d_pause_canvas_hidden_info)
     val PAUSE_ON_MUTE: String get() = tr(R.string.d_pause_on_mute)
     val WINDOWS_NOTIFICATION: String get() = tr(R.string.d_windows_notification)
     val FULL_WINDOW_VIEW: String get() = tr(R.string.d_full_window_view)

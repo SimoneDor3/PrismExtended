@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import com.prism.music.data.innertube.InnerTube
 import com.prism.music.data.prefs.SettingsRepository
+import com.prism.music.data.stream.LinkTries
 import com.prism.music.data.stream.StreamResolver
 import com.prism.music.data.stream.WayMemory
 import kotlinx.coroutines.CoroutineScope
@@ -28,8 +29,8 @@ import java.util.concurrent.TimeUnit
 
 /**
  * GitHub #558, live against YouTube, signed out (the PC has no account): a music video's links are refused as the app
- * would be told (the stream's watcher, then each leg and the player); after its IPv4-only step is refused too, the next
- * lookup comes from another way than the first, never the refused one again.
+ * would be told (the stream's watcher, then each leg and the player). Each lookup after it brings a fresh link, and once
+ * the other visitors' links and the IPv4-only step are refused too, it comes from another way than the first.
  */
 @Category(LiveNetwork::class)
 @RunWith(RobolectricTestRunner::class)
@@ -63,14 +64,18 @@ class MusicVideoRefusal558LiveTest {
         assertNotNull("a picture", first.videoUrl)
         val firstWay = streams.pictureOf(video)!!.substringAfter(" via ")
         println("[558 live] first: client ${client(first)}, via $firstWay")
-        refuse(first)
-        val step = streams.resolve(video, withVideo = true)
-        println("[558 live] after the refusal: client ${client(step)}, via ${streams.pictureOf(video)!!.substringAfter(" via ")}, IPv4 only: ${"prism_v4" in step.videoUrl!!}")
-        refuse(step)
-        val next = streams.resolve(video, withVideo = true)
-        val nextWay = streams.pictureOf(video)!!.substringAfter(" via ")
-        println("[558 live] next: client ${client(next)}, via $nextWay")
+        // Refused, the same way is asked again as another visitor first (I430), then over IPv4 only; then another way.
+        var last = first
+        var nextWay = firstWay
+        var refusals = 0
+        while (nextWay == firstWay && refusals++ < LinkTries.FRESH) {
+            refuse(last)
+            val next = streams.resolve(video, withVideo = true)
+            assertNotEquals("a fresh link", last.videoUrl, next.videoUrl)
+            nextWay = streams.pictureOf(video)!!.substringAfter(" via ")
+            println("[558 live] after refusal $refusals: client ${client(next)}, via $nextWay, IPv4 only: ${"prism_v4" in next.videoUrl!!}")
+            last = next
+        }
         assertNotEquals("the fallback comes another way than the refused first one", firstWay, nextWay)
-        assertNotEquals("a fresh link", first.videoUrl, next.videoUrl)
     }
 }

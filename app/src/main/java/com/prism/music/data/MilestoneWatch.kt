@@ -113,7 +113,7 @@ class MilestoneWatch internal constructor(
         val beforeMs = totalMs - new.sumOf { it.playedMs }
         val songs = s.songCount(0, now)
         val songsBefore = s.songCount(0, looked)
-        if (Milestones.mayHaveReached(0, beforeMs, totalMs, songsBefore, songs)) return true
+        if (Milestones.mayHaveReached(beforeMs, totalMs, songsBefore, songs)) return true
         // Each song played since: any of its plays since then could be a mark (a song played twice may pass one between).
         return new.filter { it.songId.isNotEmpty() }.groupingBy { it.songId }.eachCount().any { (id, k) ->
             val n = s.playsOf(id, now)

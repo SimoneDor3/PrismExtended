@@ -78,7 +78,8 @@ fun InlineQueue(onRevealPlayer: () -> Unit, onHidePlayer: () -> Unit, modifier: 
     val settings by c.settings.flow.collectAsState()
     // Songs already played sit above Now Playing (#68), a scroll up; the list opens at Now Playing.
     val playedIdx by pc.played.collectAsState()
-    val played = playedIdx.takeLast(MAX_PLAYED).mapNotNull { queue.getOrNull(it) }
+    // Worked out again only when the queue is: each tap while picking recomposes this, and a queue can hold thousands.
+    val played = remember(queue, playedIdx) { playedIdx.takeLast(MAX_PLAYED).mapNotNull { queue.getOrNull(it) } }
     val nowItem = if (played.isEmpty()) 0 else played.size + 1
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = nowItem)
     LaunchedEffect(index) { if (listState.firstVisibleItemIndex != nowItem) listState.animateScrollToItem(nowItem) }
@@ -88,15 +89,17 @@ fun InlineQueue(onRevealPlayer: () -> Unit, onHidePlayer: () -> Unit, modifier: 
     val upNext by pc.upNext.collectAsState()
     val shuffled by pc.shuffle.collectAsState()
     // In play order, so with shuffle on this is the shuffled order.
-    val order = upNext.mapNotNull { queue.getOrNull(it) }
     val userQueued by c.queue.userQueued.collectAsState()
     // What the listener lined up next has its own heading; every song is listed where it plays (#368).
     // I111: an added copy of a song the list has coming too is the one under "Next in queue", not the list's.
-    val markedAhead = order.filter { it.queuedMark }.mapTo(HashSet()) { it.song.id }
-    val sections = com.prism.music.playback.QueueEdit.sections(
-        order, { com.prism.music.playback.QueueEdit.queuedByListener(it.song.id, it.queuedMark, userQueued, markedAhead) },
-        { it.index >= autoplayFrom },
-    )
+    val order = remember(queue, upNext) { upNext.mapNotNull { queue.getOrNull(it) } }
+    val sections = remember(order, userQueued, autoplayFrom) {
+        val markedAhead = order.filter { it.queuedMark }.mapTo(HashSet()) { it.song.id }
+        com.prism.music.playback.QueueEdit.sections(
+            order, { com.prism.music.playback.QueueEdit.queuedByListener(it.song.id, it.queuedMark, userQueued, markedAhead) },
+            { it.index >= autoplayFrom },
+        )
+    }
     val queued = sections.queued
     val upcoming = sections.upcoming
     val autoplay = sections.autoplay
@@ -630,7 +633,7 @@ private fun djBadge(key: com.prism.music.playback.MusicKey?, bpmValue: Double?):
 }
 
 @Composable
-private fun Heading(title: String, modifier: Modifier = Modifier) {
+internal fun Heading(title: String, modifier: Modifier = Modifier) {
     Text(title, style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.75f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier.fillMaxWidth())
 }
 
@@ -726,7 +729,8 @@ internal fun QueueRow(
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             // #328: as the version picked to play in its place, if any.
-            val shown = com.prism.music.data.SongVersions.shownOf(song)
+            // (Not for another device's song, 1.9.1: that one plays as it is there.)
+            val shown = if (com.prism.music.ui.player.live.LocalAwayPlayer.current != null) song else com.prism.music.data.SongVersions.shownOf(song)
             Text(shown.title, style = MaterialTheme.typography.titleMedium, color = if (isCurrent) Color.White else Color.White.copy(alpha = 0.92f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(shown.artistText, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.55f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }

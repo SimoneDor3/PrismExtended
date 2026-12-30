@@ -38,12 +38,15 @@ class SongScanner(
     private val log: (String) -> Unit = {},
     /** Where each song's outline goes (the phone's files/waves): Mix it yourself's waveforms, the waveform bar's. */
     val waves: com.prism.music.data.SongWaves? = null,
+    private val now: () -> Long = System::currentTimeMillis,
 ) : Closeable, SongScans {
     private val tempoPrefs = prefs("mix_tempo")
     private val loudPrefs = prefs("song_loudness")
     private val peakPrefs = prefs("song_peak")
     private val keyPrefs = prefs("song_key")
-    private val failed = ConcurrentHashMap.newKeySet<String>()
+    /** Songs whose scan failed, and when each may be tried again. */
+    private val failed = ConcurrentHashMap<String, Long>()
+    private fun hasFailed(id: String) = failed[id]?.let { now() < it } == true
     private val queue = LinkedBlockingDeque<Song>()
     private val queued = ConcurrentHashMap.newKeySet<String>()
     @Volatile private var running = true
@@ -68,7 +71,7 @@ class SongScanner(
 
     /** Asks for [songs] to be scanned (those not yet), in order; [urgent] ones go before the rest. */
     override fun want(songs: List<Song>, urgent: Boolean) {
-        val todo = songs.filter { it.id.isNotBlank() && !it.isLive && !it.isEpisode && !scanned(it.id) && it.id !in failed }
+        val todo = songs.filter { it.id.isNotBlank() && !it.isLive && !it.isEpisode && !scanned(it.id) && !hasFailed(it.id) }
         val list = if (urgent) todo.reversed() else todo
         for (s in list) {
             if (!queued.add(s.id)) { if (urgent) { queue.removeIf { it.id == s.id }; queue.addFirst(s) }; continue }
@@ -89,14 +92,16 @@ class SongScanner(
             // Marked as being scanned before it leaves the queue, so [pending] never reads false in between.
             scanning = song.id
             queued.remove(song.id)
-            if (scanned(song.id) || song.id in failed) { scanning = null; continue }
+            if (scanned(song.id) || hasFailed(song.id)) { scanning = null; continue }
             val started = System.nanoTime()
             val found = runCatching { scanNow(song) }
             scanning = null
             val ms = (System.nanoTime() - started) / 1_000_000
             found.onFailure {
                 if (it is InterruptedException) return
-                failed += song.id
+                // The network may be back later; a file that can't be read stays that way.
+                val network = generateSequence(it) { e -> e.cause }.take(8).any { e -> e is java.io.IOException }
+                failed[song.id] = if (network) now() + TRY_AGAIN_MS else Long.MAX_VALUE
                 log("song scan of ${song.id} failed after $ms ms: $it")
             }
             // Too short (under 20 s of sound) or not read at all: kept as such, so it isn't fetched and read again each time.
@@ -145,6 +150,8 @@ class SongScanner(
     }
 
     companion object {
+        private const val TRY_AGAIN_MS = 10 * 60_000L
+
         /**
          * The app's scanner: prefs in [dataDir]`/prefs` (beside the others), traits in [database]'s `song_traits`, its
          * steps logged to the diagnostics.

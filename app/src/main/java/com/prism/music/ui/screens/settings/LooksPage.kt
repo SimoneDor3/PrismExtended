@@ -1,7 +1,6 @@
 package com.prism.music.ui.screens.settings
 
 import androidx.lifecycle.compose.currentStateAsState
-import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -22,6 +21,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -77,6 +77,7 @@ import com.prism.music.ui.theme.isAppDark
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.prism.music.AppLanguage
 
 private val page = SettingsPageId.LOOKS
 
@@ -118,8 +119,12 @@ fun LooksPage(bottomPadding: Dp, find: String? = null, showBack: Boolean = true,
     var renaming by remember { mutableStateOf<Look?>(null) }
     var clearing by remember { mutableStateOf(false) }
     var resetting by remember { mutableStateOf(false) }
+    val family by c.familyLooks.installed.collectAsState()
+    val sameLook by c.familyLooks.on.collectAsState()
+    LaunchedEffect(Unit) { c.familyLooks.look() }
 
-    fun apply(look: Look) = scope.launch { c.looks.apply(look) }
+    // Not the page's scope: leaving the page must not stop a switch halfway.
+    fun apply(look: Look) = c.scope.launch { c.looks.apply(look) }
     fun take(look: Look?) {
         if (look == null) Toast.makeText(context, tr(R.string.that_isn_t_a_prism_look), Toast.LENGTH_SHORT).show() else c.looks.pending.value = look
     }
@@ -138,8 +143,9 @@ fun LooksPage(bottomPadding: Dp, find: String? = null, showBack: Boolean = true,
     fun set(s: LookSchedule) = c.looks.setSchedule(s)
     fun time(minutes: Int): String = android.text.format.DateFormat.getTimeFormat(context)
         .format(java.util.Date(java.time.LocalDate.now().atTime(minutes / 60, minutes % 60).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()))
+    val dark = com.prism.music.ui.theme.LocalIsDark.current
     fun pickTime(at: Int, done: (Int) -> Unit) {
-        android.app.TimePickerDialog(context, { _, h, m -> done(h * 60 + m) }, at / 60, at % 60, android.text.format.DateFormat.is24HourFormat(context)).show()
+        com.prism.music.ui.components.pickTimeOfDay(context, dark, at / 60, at % 60) { h, m -> done(h * 60 + m) }
     }
 
     SettingsPageScaffold(
@@ -200,6 +206,10 @@ fun LooksPage(bottomPadding: Dp, find: String? = null, showBack: Boolean = true,
             }
         }
         group(tr(R.string.tl_history_and_editing)) {
+            // Only with another Prism app on the phone: nobody else has anything to share a Look with.
+            if (family) SwitchRow(
+                tr(R.string.same_look_in_all_prism_apps), sameLook, info = tr(R.string.same_look_in_all_prism_apps_info), changed = sameLook,
+            ) { c.familyLooks.set(it) }
             // The last changes to the look, newest first: a tap goes back to before it.
             if (steps.isEmpty()) StateLine(tr(R.string.your_last_changes_to_the_look, LookStore.MAX_STEPS))
             steps.forEachIndexed { i, step ->
@@ -306,13 +316,7 @@ private fun LookNow(now: Look?, edited: Look?, onSave: () -> Unit, onShare: (Loo
             }
         }
         // Icons are drawn as Prism starts: a Look with other icons shows them after a restart.
-        if (c.looks.iconsNeedRestart()) PrismTextButton({
-            val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
-            if (launch != null) {
-                context.startActivity(Intent.makeRestartActivityTask(launch.component).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                Runtime.getRuntime().exit(0)
-            }
-        }) { Icon(PrismIcons.Refresh, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(tr(R.string.restart_prism_to_see_its_icons)) }
+        if (c.looks.iconsNeedRestart()) PrismTextButton({ AppLanguage.restart(context) }) { Icon(PrismIcons.Refresh, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(tr(R.string.restart_prism_to_see_its_icons)) }
     }
 }
 
@@ -376,6 +380,7 @@ val looksIndex: List<SettingEntry> by lazy {
         SettingEntry(page, tr(R.string.day_and_night), tr(R.string.switch_text), tr(R.string.schedule_sunrise_sunset_set_times)),
         SettingEntry(page, tr(R.string.day_and_night), tr(R.string.day_starts_at), tr(R.string.schedule_time)),
         SettingEntry(page, tr(R.string.day_and_night), tr(R.string.night_starts_at), tr(R.string.schedule_time)),
+        SettingEntry(page, history, tr(R.string.same_look_in_all_prism_apps), tr(R.string.same_look_in_all_prism_apps_info), needsFamilyApp = true),
         SettingEntry(page, history, tr(R.string.history), tr(R.string.undo_go_back_changes_revert)),
         SettingEntry(page, history, tr(R.string.clear_history), tr(R.string.delete_forget_look_changes_history)),
         SettingEntry(page, history, tr(R.string.customize_by_tapping), tr(R.string.edit_mode_customise_tap_long_press) + " " + tr(R.string.customize_this)),

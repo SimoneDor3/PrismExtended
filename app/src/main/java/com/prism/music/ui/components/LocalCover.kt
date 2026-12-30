@@ -41,7 +41,8 @@ fun LocalCover(song: Song, modifier: Modifier = Modifier) {
             modifier = Modifier.align(Alignment.Center),
         )
         if (size > 120.dp) Text(
-            song.artistText.ifBlank { tr(R.string.on_this_phone) },
+            // (Not a file on another device, 1.9.1's live view.)
+            song.artistText.ifBlank { if (com.prism.music.ui.player.live.LocalAwayPlayer.current != null) "" else tr(R.string.on_this_phone) },
             style = TextStyle(fontSize = (size.value * 0.045f).coerceAtLeast(11f).sp, color = Color.White.copy(alpha = 0.7f)),
             maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.align(Alignment.BottomStart).padding(start = size * 0.07f, end = size * 0.07f, bottom = size * 0.07f),

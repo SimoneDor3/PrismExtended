@@ -4,6 +4,7 @@ import com.prism.music.R
 import com.prism.music.tr
 import com.prism.music.trp
 import com.prism.music.ui.components.pane
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import com.prism.music.ui.components.PrismButton
@@ -38,10 +39,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -81,7 +80,6 @@ import com.prism.music.data.prefs.HomeSectionConfig
 import com.prism.music.ui.LocalNavigator
 import com.prism.music.ui.Routes
 import com.prism.music.ui.components.Artwork
-import com.prism.music.ui.components.ItemCarousel
 import com.prism.music.ui.components.PrismChip
 import com.prism.music.ui.components.RoundAction
 import com.prism.music.ui.components.SectionHeader
@@ -172,12 +170,12 @@ fun MadeForYouSection(cfg: HomeSectionConfig, offline: Boolean = false, yours: L
         return
     }
     SectionHeader(cfg.title, strapline = tr(R.string.made_on_your_phone_from_what))
+    val playMix: (Mix) -> Unit = { mix ->
+        val songs = com.prism.music.data.foryou.MadeForYou.filterDisliked(mix.id, mix.songs, c.library.dislikedIds.value)
+        if (songs.isNotEmpty()) c.player.playQueue(songs, 0, com.prism.music.playback.QueueSource(com.prism.music.playback.QueueKind.PLAYLIST, mix.title, originId = mix.id))
+    }
     // Carousel (the default) is the row of covers below; the other styles show the same mixes their way.
     if (cfg.style != com.prism.music.data.prefs.SectionStyle.CAROUSEL) {
-        val playMix: (Mix) -> Unit = { mix ->
-            val songs = com.prism.music.data.foryou.MadeForYou.filterDisliked(mix.id, mix.songs, c.library.dislikedIds.value)
-            if (songs.isNotEmpty()) c.player.playQueue(songs, 0, com.prism.music.playback.QueueSource(com.prism.music.playback.QueueKind.PLAYLIST, mix.title, originId = mix.id))
-        }
         StyledEntries(cfg.style, shown.map { mix ->
             HomeEntry(
                 mix.id, mix.title, mix.subtitle,
@@ -194,10 +192,7 @@ fun MadeForYouSection(cfg: HomeSectionConfig, offline: Boolean = false, yours: L
                 Modifier.width(w).clip(LocalUi.current.tile)
                     .combinedClickable(
                         onClick = { nav.go(Routes.mix(mix.id)) },
-                        onLongClick = {
-                            val songs = com.prism.music.data.foryou.MadeForYou.filterDisliked(mix.id, mix.songs, c.library.dislikedIds.value)
-                            if (songs.isNotEmpty()) c.player.playQueue(songs, 0, com.prism.music.playback.QueueSource(com.prism.music.playback.QueueKind.PLAYLIST, mix.title, originId = mix.id))
-                        },
+                        onLongClick = { playMix(mix) },
                     ).padding(4.dp),
             ) {
                 MixCover(mix, Modifier.fillMaxWidth().aspectRatio(1f))
@@ -249,6 +244,7 @@ fun NewReleasesScreen(bottomPadding: Dp) {
     val scope = rememberCoroutineScope()
     val today = remember { LocalDate.now() }
     val running by c.releaseRadar.running.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(running) { c.releaseRadar.pageSeen() }
     val releases by remember { c.db.releases().freshFlow(today.year - 1).map { list -> list.filter { ReleaseRadar.isRecent(it, today, 90) } } }
         .collectAsState(initial = null)
     fun age(r: ReleaseEntity): Long {
@@ -457,8 +453,11 @@ fun PickArtistsScreen(onboarding: Boolean, bottomPadding: Dp, onDone: () -> Unit
     val nav = LocalNavigator.current
     val favorites by c.artistPrefs.favorites.collectAsState()
     val startedWith = remember { favorites.map { it.id }.toSet() }
-    val genres by produceState<List<MoodItem>?>(null) {
-        value = runCatching { withContext(Dispatchers.IO) { c.ytm.moodsAndGenres() } }.getOrNull()
+    // Asked again when the connection comes back, if nothing came the first time.
+    val online by c.network.online.collectAsState()
+    val genres by produceState<List<MoodItem>?>(null, online) {
+        if (!value.isNullOrEmpty()) return@produceState
+        value = attempt { withContext(Dispatchers.IO) { c.ytm.moodsAndGenres() } }
             // The genres shelf (the other is moods & moments): the longer one.
             ?.maxByOrNull { s -> s.items.count { it is MoodItem } }?.items?.filterIsInstance<MoodItem>()
             ?: emptyList()
@@ -467,21 +466,26 @@ fun PickArtistsScreen(onboarding: Boolean, bottomPadding: Dp, onDone: () -> Unit
     var query by remember { mutableStateOf("") }
     var searched by remember { mutableStateOf<String?>(null) }
     val forGenres = remember { HashMap<String, List<Pickable>>() }
-    val artists by produceState<List<Pickable>?>(null, picked.toList(), searched, genres) {
+    val shownFor = remember { mutableStateOf<Any?>(null) }
+    val artists by produceState<List<Pickable>?>(null, picked.toList(), searched, genres, online) {
         val q = searched
+        // The connection came or went: what's shown for this search or these genres stays.
+        val asked = Triple(picked.toList(), q, genres)
+        if (shownFor.value == asked && !value.isNullOrEmpty()) return@produceState
+        shownFor.value = asked
         value = null
         value = if (!q.isNullOrBlank()) {
-            runCatching { withContext(Dispatchers.IO) { c.ytm.search(q, SearchFilter.ARTISTS) } }.getOrNull()?.items
+            attempt { withContext(Dispatchers.IO) { c.ytm.search(q, SearchFilter.ARTISTS) } }?.items
                 ?.filterIsInstance<ArtistItem>()?.map { Pickable(it.id, it.title, it.thumbnail) } ?: emptyList()
         } else {
             val g = genres ?: return@produceState
             // Before a genre is picked: the most popular ones to start from.
-            val chosen = picked.toList().ifEmpty { g.filter { it.title.lowercase() in DEFAULT_GENRES } }
+            val chosen = picked.toList().ifEmpty { startingGenres(g) }
             // Keyed by id and params: every YouTube genre has the same browse id (they differ only in params), so keying by
             // the id alone gave every chip the first genre's artists.
             val lists = chosen.map { genre ->
                 val key = genre.id + "|" + genre.params
-                forGenres[key] ?: runCatching { withContext(Dispatchers.IO) { genreArtists(c, genre) } }.getOrDefault(emptyList())
+                forGenres[key] ?: (attempt { withContext(Dispatchers.IO) { genreArtists(c, genre) } } ?: emptyList())
                     .also { if (it.isNotEmpty()) forGenres[key] = it }
             }
             // Taken in turn from each genre, so one doesn't crowd out the rest.
@@ -497,11 +501,13 @@ fun PickArtistsScreen(onboarding: Boolean, bottomPadding: Dp, onDone: () -> Unit
         }
         onDone()
     }
+    // Leaving with Back keeps the picks too, so the mixes and Release Radar are remade for them just the same.
+    BackHandler(enabled = !onboarding && favorites.map { it.id }.toSet() != startedWith) { finish() }
 
     // Clear of the mini player and tab bar (none during onboarding, then just the gesture bar).
     Column(Modifier.fillMaxSize().statusBarsPadding().then(if (bottomPadding > 0.dp) Modifier.padding(bottom = bottomPadding) else Modifier.navigationBarsPadding())) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (!onboarding) RoundAction(PrismIcons.ArrowBack, tr(R.string.back), glass = true) { nav.back() }
+            if (!onboarding) RoundAction(PrismIcons.ArrowBack, tr(R.string.back), glass = true) { finish() }
             Spacer(Modifier.weight(1f))
             if (onboarding) PrismTextButton({ finish() }) { Text(tr(R.string.skip)) }
         }
@@ -561,6 +567,9 @@ fun PickArtistsScreen(onboarding: Boolean, bottomPadding: Dp, onDone: () -> Unit
                 }
             }
             val list = artists
+            if (list?.isEmpty() == true && !online) item(span = { GridItemSpan(maxLineSpan) }) {
+                Text(tr(R.string.you_re_offline_check_your_connection), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 6.dp))
+            }
             if (list == null) item(span = { GridItemSpan(maxLineSpan) }) {
                 Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { com.prism.music.ui.components.PrismSpinner(Modifier.size(30.dp)) }
             } else {
@@ -628,6 +637,9 @@ private suspend fun genreArtists(c: com.prism.music.AppContainer, genre: MoodIte
 }
 
 private val DEFAULT_GENRES = setOf("pop", "hip-hop", "rock")
+
+/** Genre names come in the listener's language: where none of the English ones is there, the first few. */
+internal fun startingGenres(all: List<MoodItem>): List<MoodItem> = all.filter { it.title.lowercase() in DEFAULT_GENRES }.ifEmpty { all.take(3) }
 
 // ---------------------------------------------------------------------------- Exclusions
 

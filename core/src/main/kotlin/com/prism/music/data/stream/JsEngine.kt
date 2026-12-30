@@ -30,8 +30,18 @@ interface JsContext {
      */
     fun evaluate(script: String, timeoutS: Long, large: Boolean = false): String
 
+    /** A result of several MB can come back from [evaluate]. */
+    val returnsLarge: Boolean get() = true
+
     fun close()
 }
+
+/**
+ * The context went away under the call: Android ends the sandbox's process when it wants its memory, above all with the app
+ * in the background. Asking in a fresh one is worth it at once ([PlayerJsSolver.solve]); a script that only took too long
+ * is a plain [IOException].
+ */
+class JsContextGoneException(message: String, cause: Throwable? = null) : IOException(message, cause)
 
 /** The script threw: the context is still good to use. */
 class JsScriptException(message: String, cause: Throwable? = null) : IOException(message, cause)

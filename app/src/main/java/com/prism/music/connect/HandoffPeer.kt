@@ -39,9 +39,11 @@ interface HandoffLocal {
     fun showCode(code: String?, from: String)
     /**
      * The code [from] has to type to pair, shown here; null when this device isn't taking pairings now (a TV only takes
-     * them while its pairing screen is open).
+     * them while its pairing screen is open, a phone one at a time).
      */
     fun pairingCode(from: String): String? = HandoffKeys.newCode().also { showCode(it, from) }
+    /** [from]'s try with [code] is over: it's put away, if it's still the one shown. */
+    fun codeDone(code: String, from: String) = showCode(null, from)
     /** Whether this device takes pairings now (asked before [pairingCode], which shows one). */
     fun takesPairing(): Boolean = true
     /**
@@ -227,7 +229,7 @@ class HandoffPeer(
                 // Only tries that get as far as a code count, so asking while pairing is closed never uses them up.
                 if (!local.takesPairing()) { link.send(closed); return }
                 if (!pairAllowed(link.remote)) { link.send(HMsg.Denied(tr(R.string.too_many_pairing_tries_wait_a))); return }
-                val code = local.pairingCode(them) ?: run { link.send(closed); return }
+                val code = local.pairingCode(them) ?: run { link.send(if (local.isTv) closed else HMsg.Denied(tr(R.string.too_many_pairing_tries_wait_a))); return }
                 var ended = false
                 try {
                     link.send(HMsg.EnterCode)
@@ -252,7 +254,7 @@ class HandoffPeer(
                     key
                 } finally {
                     if (!ended) local.pairingEnded(code, false)
-                    local.showCode(null, them)
+                    local.codeDone(code, them)
                 }
             }
             else -> return

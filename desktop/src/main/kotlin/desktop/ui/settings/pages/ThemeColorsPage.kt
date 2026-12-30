@@ -61,7 +61,7 @@ private enum class GlassAlso { MORE, PAGES;
 /** The theme's chips and Pure black as one choice (the phone's ThemeChoice). */
 private enum class ThemeChoice { SYSTEM, LIGHT, DARK, BLACK;
     val label: String get() = when (this) {
-        SYSTEM -> tr(R.string.system); LIGHT -> tr(R.string.light); DARK -> tr(R.string.dark); BLACK -> tr(R.string.black)
+        SYSTEM -> tr(R.string.system); LIGHT -> tr(R.string.theme_light); DARK -> tr(R.string.dark); BLACK -> tr(R.string.black)
     }
 }
 

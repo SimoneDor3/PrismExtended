@@ -132,6 +132,13 @@ class HttpResponse internal constructor(private val out: OutputStream, private v
 }
 
 /**
+ * What strangers may use of one server at most, for one anybody on the Wi-Fi can reach (the party's page for guests):
+ * [connections] at once, [perAddress] of them from one address, a request in within [requestMs] however it trickles in, all
+ * of it answered and taken within [wholeMs] (then the connection is cut), and [maxHead] bytes of request line and headers.
+ */
+class HttpLimits(val connections: Int, val perAddress: Int, val maxHead: Int, val requestMs: Long, val wholeMs: Long)
+
+/**
  * A small HTTP/1.1 server for the local network: one request per connection, GET/HEAD/POST, bodies up to [maxBody].
  * Connections from anywhere but the local network ([Lan.isLocal]) are closed unanswered.
  */
@@ -140,10 +147,17 @@ class HttpServer(
     private val preferredPort: Int,
     private val maxBody: Int = 64 * 1024,
     private val allow: (InetAddress) -> Boolean = Lan::isLocal,
+    /** Null: as Prism's own devices and paired browsers need it (event streams and songs run as long as they like). */
+    private val limits: HttpLimits? = null,
+    /** Whether [stop] also closes the connections open then; else what is being sent (a song, Prism for a TV) finishes. */
+    private val closeOnStop: Boolean = limits != null,
     private val handler: (HttpRequest, HttpResponse) -> Unit,
 ) {
     @Volatile private var server: ServerSocket? = null
-    private val pool = ThreadPoolExecutor(0, MAX_CONNECTIONS, 30, TimeUnit.SECONDS, SynchronousQueue()) { r ->
+    /** With [closeOnStop]: every connection open now; and, with [limits], what cuts the slow ones. */
+    private val live: MutableSet<Socket> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    @Volatile private var cutter: java.util.concurrent.ScheduledThreadPoolExecutor? = null
+    private val pool = ThreadPoolExecutor(0, limits?.connections ?: MAX_CONNECTIONS, 30, TimeUnit.SECONDS, SynchronousQueue()) { r ->
         Thread(r, "$name-http").apply { isDaemon = true }
     }
 
@@ -155,31 +169,49 @@ class HttpServer(
     fun start(): Boolean {
         if (running) return true
         val ss = runCatching { ServerSocket(preferredPort) }.getOrNull() ?: runCatching { ServerSocket(0) }.getOrNull() ?: return false
+        if (limits != null) cutter = java.util.concurrent.ScheduledThreadPoolExecutor(1) { r -> Thread(r, "$name-cut").apply { isDaemon = true } }
+            .apply { removeOnCancelPolicy = true }
         server = ss
         Thread({ acceptLoop(ss) }, "$name-accept").apply { isDaemon = true }.start()
         return true
     }
 
+    /** Listens no more; with [closeOnStop] every connection still open is closed too. */
     @Synchronized
     fun stop() {
         runCatching { server?.close() }
         server = null
+        for (s in live) runCatching { s.close() }
+        cutter?.shutdownNow()
+        cutter = null
     }
+
+    /** With [limits]: [s] is closed in [ms], whatever it is doing (unless that is called off). */
+    private fun cut(s: Socket, ms: Long): java.util.concurrent.Future<*>? =
+        runCatching { cutter?.schedule({ runCatching { s.close() } }, ms, TimeUnit.MILLISECONDS) }.getOrNull()
 
     private fun acceptLoop(ss: ServerSocket) {
         while (!ss.isClosed) {
             val s = try { ss.accept() } catch (_: IOException) { break }
             if (!allow(s.inetAddress)) { runCatching { s.close() }; continue }
+            if (limits != null && live.count { it.inetAddress == s.inetAddress } >= limits.perAddress) { runCatching { s.close() }; continue }
+            if (closeOnStop) {
+                live += s
+                // (Stopped while this one came in.)
+                if (ss.isClosed) runCatching { s.close() }
+            }
             try {
                 pool.execute { serve(s) }
             } catch (_: java.util.concurrent.RejectedExecutionException) {
                 runCatching { s.getOutputStream().write("HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray()) }
                 runCatching { s.close() }
+                live -= s
             }
         }
     }
 
     private fun serve(s: Socket) {
+        var end = limits?.let { cut(s, it.requestMs) }
         try {
             s.soTimeout = 15_000
             s.tcpNoDelay = true
@@ -191,6 +223,7 @@ class HttpServer(
             if (req === TOO_BIG) {
                 out.write("HTTP/1.1 413 Payload Too Large\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray()); out.flush(); return
             }
+            if (limits != null) { end?.cancel(false); end = cut(s, limits.wholeMs) }
             // Writing a long body can take as long as the other side takes to read it (a TV reads a song as it plays).
             s.soTimeout = 0
             val res = HttpResponse(out, req.method == "HEAD")
@@ -207,7 +240,9 @@ class HttpServer(
             runCatching { out.flush() }
         } catch (_: Exception) {
         } finally {
+            end?.cancel(false)
             runCatching { s.close() }
+            live -= s
         }
     }
 
@@ -226,6 +261,7 @@ class HttpServer(
         val length = headers["content-length"]?.toLongOrNull() ?: 0
         if (headers["transfer-encoding"] != null) return null
         if (length > maxBody) return TOO_BIG
+        if (length < 0) return null
         val body = ByteArray(length.toInt())
         var got = 0
         while (got < body.size) {
@@ -238,7 +274,7 @@ class HttpServer(
         return HttpRequest(method, path, parseQuery(target.substringAfter('?', "")), headers, body, remote)
     }
 
-    /** Up to the blank line; null if it's longer than 16 KB or the connection ends first. */
+    /** Up to the blank line; null if it's longer than 16 KB ([HttpLimits.maxHead]) or the connection ends first. */
     private fun readHead(input: InputStream): String? {
         val buf = java.io.ByteArrayOutputStream(512)
         var last4 = 0
@@ -248,7 +284,7 @@ class HttpServer(
             buf.write(b)
             last4 = (last4 shl 8) or b
             if (last4 == 0x0d0a0d0a) return buf.toString("ISO-8859-1").removeSuffix("\r\n\r\n")
-            if (buf.size() > 16 * 1024) return null
+            if (buf.size() > (limits?.maxHead ?: (16 * 1024))) return null
         }
     }
 

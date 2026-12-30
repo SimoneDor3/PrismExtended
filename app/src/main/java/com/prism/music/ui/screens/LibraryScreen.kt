@@ -4,7 +4,6 @@ import com.prism.music.R
 import com.prism.music.tr
 import com.prism.music.trp
 import androidx.compose.foundation.border
-import com.prism.music.ui.components.PrismButton
 import com.prism.music.ui.components.PrismTextButton
 import com.prism.music.ui.theme.PrismIcons
 import com.prism.music.data.friendlyMessage
@@ -28,7 +27,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
@@ -41,7 +39,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,7 +53,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
@@ -88,7 +84,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.ui.semantics.contentDescription
 
 // The phone's own music files have their own page (Local files, from Playlists), with Songs, Artists and Albums.
 // Tags (1.8.3) last, and only once there's a tag: the other tabs keep their places.
@@ -104,7 +99,7 @@ internal fun visibleLibraryTabs(hiddenTabs: Set<String>, hasTags: Boolean): List
         }
     }
 
-internal const val LIBRARY_START_LAST = "LAST"
+internal const val LIBRARY_START_LAST = com.prism.music.data.prefs.SettingLimits.LIBRARY_START_LAST
 
 /** I167 (#711), I285 (#799): the initial page index in [tabs] for [startTab] (or [last] when "LAST"), falling back to Playlists (0) if hidden or unknown. */
 internal fun libraryStartPage(tabs: List<LibTab>, startTab: String, last: String = "PLAYLISTS"): Int {
@@ -148,19 +143,26 @@ private fun historyByDay(rows: List<com.prism.music.data.db.HistoryRow>, now: Lo
         else entries += HistoryEntry(r.song.toSong(), r.playedAt, 1, listOf(r.eventId))
     }
     val today = dayStart(now)
+    val yesterday = dayBefore(today)
     val dayMs = 86_400_000L
     val dateFormat = java.text.SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(java.util.Locale.getDefault(), tr(R.string.eeedmmmyyyy)), java.util.Locale.getDefault())
     val weekday = java.text.SimpleDateFormat("EEEE", java.util.Locale.getDefault())
     return entries.groupBy { dayStart(it.at) }.map { (day, list) ->
         val title = when {
             day >= today -> tr(R.string.today)
-            day >= today - dayMs -> tr(R.string.yesterday)
+            day >= yesterday -> tr(R.string.yesterday)
             day > today - 7 * dayMs -> weekday.format(java.util.Date(day))
             else -> dateFormat.format(java.util.Date(day))
         }
         title to list
     }
 }
+
+/** The start of the day before [day] by the calendar: a day is 23 or 25 hours when the clocks change. */
+internal fun dayBefore(day: Long): Long = java.util.Calendar.getInstance().apply {
+    timeInMillis = day
+    add(java.util.Calendar.DAY_OF_YEAR, -1)
+}.timeInMillis
 
 private fun dayStart(at: Long): Long = java.util.Calendar.getInstance().apply {
     timeInMillis = at
@@ -219,7 +221,7 @@ private fun HistoryHeading(title: String) {
 private enum class SongSort(val label: String) { RECENT(tr(R.string.recently_liked)), TITLE(tr(R.string.title)), ARTIST(tr(R.string.artist)), ALBUM(tr(R.string.album)) }
 /** DOWNLOADED (Reddit 1.7): albums with the most downloaded songs first, the rest after in library order. */
 /** Library → Albums' filter (Reddit, 1.7.9.1): by the kind YouTube gives first in a release's subtitle ("Single • …"). */
-private enum class AlbumKind {
+internal enum class AlbumKind {
     ALL, ALBUMS, SINGLES;
 
     fun shows(a: com.prism.music.data.model.BrowseItem): Boolean {
@@ -227,6 +229,9 @@ private enum class AlbumKind {
         return when (this) { ALL -> true; ALBUMS -> !single; SINGLES -> single }
     }
 }
+
+/** The filter in force: with only one kind of album there are no chips to change a stored one, so it shows everything. */
+internal fun albumKindInForce(stored: AlbumKind, kinds: Set<Boolean>): AlbumKind = if (kinds.size > 1) stored else AlbumKind.ALL
 
 /**
  * Saved by name ("library:albums" in [com.prism.music.data.LibraryRepository.sortOf]): new ones are added at the end and
@@ -350,6 +355,13 @@ fun LibraryScreen(bottomPadding: Dp) {
             historyUndo = removed
         }
     }
+    fun removeAllPlaysOf(songId: String) {
+        scope.launch {
+            val removed = runCatching { com.prism.music.data.HistoryRemoval.removeAllOfSong(c.db, songId) }.getOrNull() ?: return@launch
+            forgetYearSoFar()
+            historyUndo = removed
+        }
+    }
 
     // #537: what's downloaded (a video row downloaded as its song counts, #315), for the tabs' "Downloaded" chips.
     val standIns by c.downloadStandIns.collectAsState()
@@ -357,7 +369,8 @@ fun LibraryScreen(bottomPadding: Dp) {
     val songDone: (String) -> Boolean = { id -> id in doneIds || standIns[id] in doneIds }
     val anyDownloads = doneIds.isNotEmpty()
     // The account's saved albums / artists first, then the ones your liked and downloaded songs come from.
-    val mine = remember(liked, dls) {
+    // Keyed on which downloads are finished, not on every progress tick of the ones that aren't.
+    val mine = remember(liked, doneIds) {
         (liked + dls.values.filter { it.state == androidx.media3.exoplayer.offline.Download.STATE_COMPLETED }.mapNotNull { it.song }).distinctBy { it.id }
     }
     // Signed in, Albums is the account's saved albums (and ones saved in Prism), as in YouTube Music (#191: 56 saved
@@ -391,11 +404,8 @@ fun LibraryScreen(bottomPadding: Dp) {
     // Songs "From" (1.8.3, #382): liked songs and the songs of playlists the listener picks, once each. Prism's own
     // lists are read as they are now; YouTube's are loaded whole once per session.
     var songsFrom by remember { mutableStateOf(com.prism.music.data.SongsFrom.decode(c.library.sortOf(com.prism.music.data.SongsFrom.KEY))) }
-    val fromLoaded by androidx.compose.runtime.produceState(emptyMap<String, List<com.prism.music.data.model.Song>>(), songsFrom.playlists) {
-        songsFrom.playlists.filter { !com.prism.music.data.PrismLibrary.isPrismList(it) }.forEach { id ->
-            c.playlistSongs.songs(id)?.let { value = value + (id to it) }
-        }
-    }
+    val online by c.network.online.collectAsState()
+    val fromLoaded = rememberFromSongs(songsFrom.playlists.filter { !com.prism.music.data.PrismLibrary.isPrismList(it) }, online) { c.playlistSongs.songs(it) }
     val fromLoading = songsFrom.playlists.any { !com.prism.music.data.PrismLibrary.isPrismList(it) && it !in fromLoaded }
     val songsBase = remember(liked, songsFrom, prismLists, fromLoaded) {
         if (songsFrom.isDefault) liked
@@ -419,7 +429,7 @@ fun LibraryScreen(bottomPadding: Dp) {
     }
     val albumSongs = remember(mine) { mine.filter { it.album?.id != null }.groupBy { it.album!!.id!! } }
     // Downloaded songs per album: by the album's id, and by its title for albums YouTube lists under another edition's id.
-    val downloadedPerAlbum = remember(dls) {
+    val downloadedPerAlbum = remember(doneIds) {
         val done = dls.values.filter { it.state == androidx.media3.exoplayer.offline.Download.STATE_COMPLETED }.mapNotNull { it.song }
         done.mapNotNull { s -> s.album?.id?.let { it to s } }.groupingBy { it.first }.eachCount() to
             done.mapNotNull { s -> s.album?.title?.lowercase()?.let { it to s } }.groupingBy { it.first }.eachCount()
@@ -441,10 +451,11 @@ fun LibraryScreen(bottomPadding: Dp) {
     // #537: Albums' "Downloaded" chip: albums with at least one downloaded song.
     var albumsDownloaded by rememberSaveable { mutableStateOf(false) }
     val onlyDownloadedAlbums = albumsDownloaded && anyDownloads
-    val shownAlbums = remember(sortedAlbums, albumKind, albumQuery, pinned, onlyDownloadedAlbums, downloadedPerAlbum) {
+    val shownKind = albumKindInForce(albumKind, albumKinds)
+    val shownAlbums = remember(sortedAlbums, shownKind, albumQuery, pinned, onlyDownloadedAlbums, downloadedPerAlbum) {
         val single = tr(R.string.single)
         val base = if (onlyDownloadedAlbums) LibraryDownloaded.albums(sortedAlbums, downloadedPerAlbum.first, downloadedPerAlbum.second) else sortedAlbums
-        pinnedFirst(base.filter { a -> albumKind.shows(a) && (albumQuery.isBlank() || libraryMatches(albumQuery, a.title, *albumNames(a.subtitle, single).toTypedArray())) })
+        pinnedFirst(base.filter { a -> shownKind.shows(a) && (albumQuery.isBlank() || libraryMatches(albumQuery, a.title, *albumNames(a.subtitle, single).toTypedArray())) })
     }
     val artistSongs = remember(mine) { mine.flatMap { s -> s.artists.mapNotNull { it.id } }.groupingBy { it }.eachCount() }
     val sortedArtists = remember(artists, artistSort, artistSongs, favorites) {
@@ -1076,7 +1087,20 @@ fun LibraryScreen(bottomPadding: Dp) {
                                     Spacer(Modifier.width(8.dp))
                                 } else Spacer(Modifier.weight(1f))
                                 com.prism.music.ui.components.RoundAction(PrismIcons.Shuffle, tr(R.string.shuffle), Modifier.testTag("historyShuffle")) {
-                                    if (pickList.isNotEmpty()) c.player.playQueue(pickList, 0, com.prism.music.playback.QueueSource(com.prism.music.playback.QueueKind.LIBRARY, tr(R.string.history)), shuffle = true)
+                                    val src = com.prism.music.playback.QueueSource(com.prism.music.playback.QueueKind.LIBRARY, tr(R.string.history))
+                                    if (fromAccountShown) {
+                                        val all = accountHistory?.getOrNull().orEmpty().flatMap { it.second }
+                                        val songs = (if (historyQuery.isBlank()) all else all.filter { s -> libraryMatches(historyQuery, s.title, s.artistText, s.album?.title.orEmpty()) }).distinctBy { it.id }
+                                        if (songs.isNotEmpty()) c.player.playQueue(songs, 0, src, shuffle = true)
+                                    } else {
+                                        val q = historyQuery
+                                        scope.launch {
+                                            val songs = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                                runCatching { com.prism.music.data.HistorySearch.allSongs(c.db.plays(), q) }.getOrDefault(emptyList())
+                                            }
+                                            if (songs.isNotEmpty()) c.player.playQueue(songs, 0, src, shuffle = true)
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -1122,9 +1146,13 @@ fun LibraryScreen(bottomPadding: Dp) {
                                     val e = entries[i]
                                     val at = time.format(java.util.Date(e.at))
                                     // #469: the row's own plays out (a run of the same song is one row), not the song's others.
+                                    // I435 (#882): also offer removing every play of the song (Replay / stats lose it too).
                                     SongRow(
                                         e.song, trailingInfo = if (e.times > 1) "$at · ${e.times}×" else at,
-                                        extraActions = listOf(com.prism.music.ui.components.SheetItem(PrismIcons.Delete, tr(R.string.remove_from_history)) { removePlays(e.ids) }),
+                                        extraActions = listOf(
+                                            com.prism.music.ui.components.SheetItem(PrismIcons.Delete, tr(R.string.remove_from_history)) { removePlays(e.ids) },
+                                            com.prism.music.ui.components.SheetItem(PrismIcons.Delete, tr(R.string.remove_all_plays_of_song)) { removeAllPlaysOf(e.song.id) },
+                                        ),
                                         position = i,
                                     ) { c.player.playTappedSingle(e.song) }
                                 }
@@ -1444,6 +1472,26 @@ private fun LibraryOrderSample(playlistsFirst: Boolean) {
     }
 }
 
+/**
+ * The songs of each of [ids], read once. A read that failed counts as done with nothing (so the spinner stops), and is
+ * tried again when [online] changes.
+ */
+@Composable
+internal fun rememberFromSongs(
+    ids: List<String>, online: Boolean, read: suspend (String) -> List<com.prism.music.data.model.Song>?,
+): Map<String, List<com.prism.music.data.model.Song>> {
+    val loaded by androidx.compose.runtime.produceState(emptyMap<String, List<com.prism.music.data.model.Song>>(), ids, online) {
+        ids.forEach { id -> value = value + (id to (read(id) ?: value[id].orEmpty())) }
+    }
+    return loaded
+}
+
+/** The rows under the Downloads card: the ones moving first, and no more than a screenful (the page has them all). */
+internal fun shownQueue(active: List<com.prism.music.download.DownloadInfo>): List<com.prism.music.download.DownloadInfo> =
+    active.filter { it.song != null }
+        .sortedByDescending { it.state == androidx.media3.exoplayer.offline.Download.STATE_DOWNLOADING }
+        .take(20)
+
 @Composable
 private fun DownloadsSummary() {
     val c = LocalContainer.current
@@ -1476,7 +1524,7 @@ private fun DownloadsSummary() {
             }
         }
         if (active.isNotEmpty()) com.prism.music.ui.screens.DownloadQueueStatus(active)
-        active.forEach { d ->
+        shownQueue(active).forEach { d ->
             d.song?.let { s ->
                 Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(s.title, Modifier.weight(1f), maxLines = 1, style = MaterialTheme.typography.bodyMedium)

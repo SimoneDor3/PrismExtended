@@ -339,11 +339,11 @@ fun DesktopWhatsNewDialog(
     val pages = remember(version) {
         listOf(
             tr(R.string.whats_new) to tr(R.string.d_whats_new_intro, version),
-            tr(R.string.tv_ambient_screen) to tr(R.string.d_whats_new_ambient),
-            tr(R.string.d_guide_links_title) to tr(R.string.d_whats_new_links),
-            tr(R.string.blend) to tr(R.string.d_whats_new_blend),
-            // Phone/desktop sync (plan-sync.md section Q).
-            tr(R.string.tour_sync_title) to tr(R.string.d_whats_new_sync_2, desktop.ui.sync.syncPath()),
+            // 1.9.1, in the words of the phone's own cards.
+            tr(R.string.tour_191_together_title) to tr(R.string.tour_191_together_point_1, tr(R.string.listen_together)),
+            tr(R.string.party_link_title) to tr(R.string.tour_191_together_point_3, tr(R.string.party_link_title)),
+            tr(R.string.device_sync) to tr(R.string.tour_191_together_point_4, tr(R.string.device_sync)),
+            tr(R.string.offline_mode) to tr(R.string.tour_191_also_offline, tr(R.string.offline_mode)),
         )
     }
     var page by remember { mutableIntStateOf(0) }

@@ -62,7 +62,6 @@ class SongShapeTest {
         assertEquals(141, shape.seconds)
         val outro = shape.outroStartMs()
         assertTrue("outro at $outro", abs(outro - 120_500) <= 1_500)
-        assertEquals(true, shape.introHasBass())
     }
 
     @Test
@@ -79,17 +78,6 @@ class SongShapeTest {
     }
 
     @Test
-    fun anIntroWithoutBassIsSaidSo() {
-        // Twelve seconds of pad before the drums and bass come in.
-        val pcm = song(Triple(12, false, 0.8), Triple(120, true, 1.0))
-        val shape = SongShape.of(pcm, pcm.size, sr)
-        assertEquals(false, shape.introHasBass())
-        // With the music's start given (the scan's firstSoundMs), the intro is read from there.
-        assertEquals(false, shape.introHasBass(firstSoundMs = 500))
-        assertEquals(true, shape.introHasBass(firstSoundMs = 13_000))
-    }
-
-    @Test
     fun theOutroStopsWhereTheMusicDoes() {
         // A silent tail after the outro: lastSoundMs bounds it, and the outro is still found where it starts.
         val pcm = song(Triple(120, true, 1.0), Triple(15, false, 0.35), Triple(10, false, 0.0))
@@ -103,7 +91,6 @@ class SongShapeTest {
         val pcm = song(Triple(15, true, 1.0))
         val shape = SongShape.of(pcm, pcm.size, sr)
         assertEquals(-1L, shape.outroStartMs())
-        assertNull(shape.introHasBass())
     }
 
     @Test
@@ -146,14 +133,12 @@ class SongShapeTest {
         val outro = simple.outroStartMs(simpleT.firstSoundMs, simpleT.lastSoundMs)
         assertEquals(339_000L, outro)
         assertTrue(abs(outro - (simpleT.lastSoundMs - simpleT.fadeOutMs)) <= 2_000)
-        assertEquals(false, simple.introHasBass(simpleT.firstSoundMs)) // it opens on guitar alone
         // Dance Gavin Dance, "Man Of The Year": seven thinner seconds before its last chord.
         val (year, yearT) = saved("I2AcToLhESE")
         assertEquals(323_000L, year.outroStartMs(yearT.firstSoundMs, yearT.lastSoundMs))
-        // Pierce The Veil, "I'm Low On Gas And You Need A Jacket": at full tilt to its last 4 s: no outro, bass from the start.
+        // Pierce The Veil, "I'm Low On Gas And You Need A Jacket": at full tilt to its last 4 s: no outro.
         val (gas, gasT) = saved("cRGqiBjnEqc")
         assertEquals(-1L, gas.outroStartMs(gasT.firstSoundMs, gasT.lastSoundMs))
-        assertEquals(true, gas.introHasBass(gasT.firstSoundMs))
     }
 
     @Test

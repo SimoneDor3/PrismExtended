@@ -32,6 +32,14 @@ enum class AccountChange {
     }
 }
 
+/** Calls [left] when the account that was signed in no longer is: signed out, or another one straight from it. */
+fun SignInController.onAccountLeft(left: () -> Unit) = onAccountChange { previous, now ->
+    when (AccountChange.of(previous, now)) {
+        AccountChange.SIGNED_OUT, AccountChange.SWITCHED -> left()
+        AccountChange.SIGNED_IN, AccountChange.NONE -> Unit
+    }
+}
+
 /**
  * The likes follow the sign-in, the phone's way: signed out, the likes waiting to land are forgotten
  * ([LibraryActions.forgetAccount]); signed in to another account straight from the last, the last one's likes go

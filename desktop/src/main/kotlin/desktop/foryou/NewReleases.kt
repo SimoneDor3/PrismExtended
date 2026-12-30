@@ -77,15 +77,18 @@ class NewReleases(
 
     /** Looks round [artists] when [due] (or [force]d); the number of new releases found. */
     suspend fun refresh(artists: List<Artist>, force: Boolean = false): Int = lock.withLock {
+        if (com.prism.music.data.OfflineMode.active) return@withLock 0
         if (!force && !due()) return@withLock 0
         val at = now()
         var k = kept
         var found = 0
+        var answered = 0
         val checked = k.checked.toMutableSet()
         val releases = k.releases.toMutableList()
         for ((i, a) in artists.distinctBy { it.id }.take(MAX_ARTISTS).withIndex()) {
             if (i > 0 && pageGapMs > 0) delay(pageGapMs)
             val page = runCatching { withContext(Dispatchers.IO) { artistPage(a.id) } }.getOrNull() ?: continue
+            answered++
             val known = releases.filter { it.artistId == a.id }.map { it.id }.toSet()
             val first = a.id !in checked
             discography(page).filter { it.id !in known }.forEach { r ->
@@ -94,6 +97,8 @@ class NewReleases(
             }
             checked += a.id
         }
+        // Not one page answered (offline, YouTube down): that was no look, so it stays due.
+        if (answered == 0 && artists.isNotEmpty()) return@withLock 0
         k = Kept(releases, checked, at)
         save(k)
         found

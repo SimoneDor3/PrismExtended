@@ -76,6 +76,13 @@ class RomajiMixedLinesTest {
         assertTrue("no English sent to Google: $requests", requests.single().none { "you" in it || "till" in it })
     }
 
+    /** It asked for each line on its own as well, all of them failing: up to 80 requests a song while Google rests. */
+    @Test fun googleOutOfReachIsAskedOnce() = runBlocking {
+        down = true
+        romanizer.romanize("roar-down", song, emptySet(), network = true)
+        assertEquals("$requests", 1, requests.size)
+    }
+
     @Test fun aFailedTryIsNotRemembered() = runBlocking {
         down = true
         val first = romanizer.romanize("roar-later", song, emptySet(), network = true)

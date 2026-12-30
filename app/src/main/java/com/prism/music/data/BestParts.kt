@@ -4,6 +4,8 @@ import com.prism.music.AppContainer
 import com.prism.music.data.db.HeatmapEntity
 import com.prism.music.data.model.Song
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -94,10 +96,16 @@ class BestParts(private val c: AppContainer) {
     suspend fun feedStartMs(song: Song, fetch: Boolean): Long {
         val duration = song.durationSec * 1000L
         mine(song.id)?.let { own -> return com.prism.music.data.feed.FeedStart.choose(duration, own, null, null).ms }
-        val heat = if (hasHeat(song)) withTimeoutOrNull(FEED_HEAT_WAIT_MS) { heatmap(song.id, fetch) } else null
-        val lines = withTimeoutOrNull(FEED_LYRICS_WAIT_MS) {
-            runCatching { c.lyrics.best(song, fetch)?.takeIf { it.synced }?.lines }.getOrNull()
-        }.orEmpty()
+        // #878: the two waits run side by side, so a card waits for the slower one, not for both in turn.
+        val (heat, lines) = coroutineScope {
+            val curve = async { if (hasHeat(song)) withTimeoutOrNull(FEED_HEAT_WAIT_MS) { heatmap(song.id, fetch) } else null }
+            val words = async {
+                withTimeoutOrNull(FEED_LYRICS_WAIT_MS) {
+                    runCatching { c.lyrics.best(song, fetch)?.takeIf { it.synced }?.lines }.getOrNull()
+                }.orEmpty()
+            }
+            curve.await() to words.await()
+        }
         val heatMs = heat?.let { BestPart.peakMs(it, duration, BestPart.FEED_SKIP_HEAD_MS) }
         val chorus = BestPart.chorusMs(lines, duration, BestPart.FEED_SKIP_HEAD_MS)
         val start = com.prism.music.data.feed.FeedStart.choose(duration, null, heatMs, chorus)

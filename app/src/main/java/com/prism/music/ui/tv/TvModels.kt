@@ -40,4 +40,4 @@ data class TvNow(
 )
 
 /** Lyrics as the TV shows them: the lines, which one is sung now, and the playhead for the sung line's sweep. */
-data class TvLyrics(val lines: List<LyricLine>, val current: Int, val positionMs: Long, val source: String?)
+data class TvLyrics(val lines: List<LyricLine>, val current: Int, val source: String?)

@@ -88,6 +88,15 @@ class SearchWithAccountTest {
         assertEquals(false, asked.single { it.endpoint == "music/get_search_suggestions" }.withAccount)
     }
 
+    /** What a party's guest types (1.9.1) never brings the host's account in; where the host's own searches need it, theirs find songs too. */
+    @Test fun aGuestsSearchNeverBringsTheAccountIn() = runBlocking {
+        val (ytm, asked) = korea()
+        repeat(2) { assertEquals(0, ytm.search("beat it", SearchFilter.SONGS, others = true).items.size) }
+        assertEquals("never with the account", listOf(false, false), asked.searches().map { it.withAccount })
+        ytm.search("beat it", SearchFilter.SONGS)
+        assertEquals(1, ytm.search("thriller", SearchFilter.SONGS, others = true).items.size)
+    }
+
     @Test fun signedOutNothingIsAskedAgain() = runBlocking {
         val (ytm, asked) = korea(signedIn = false)
         assertEquals(0, ytm.search("beat it", SearchFilter.SONGS).items.size)

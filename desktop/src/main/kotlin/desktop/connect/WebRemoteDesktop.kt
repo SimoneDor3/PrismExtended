@@ -162,10 +162,13 @@ class WebRemoteDesktop(
         val queue = s.queue
         val idx = s.index
         val current = s.current
+        // In the order it plays, as the phone's remote shows it; each with its place in the queue, for the buttons.
+        val places = s.places
+        val at = places.indexOf(idx)
         val items = ArrayList<RItem>()
-        if (idx > 0) (maxOf(0, idx - 20) until idx).forEach { i -> items += RItem(i, rsong(queue[i]), "played") }
+        if (at > 0) places.subList(maxOf(0, at - 20), at).forEach { i -> items += RItem(i, rsong(queue[i]), "played") }
         if (current != null) items += RItem(idx, rsong(current), "now")
-        if (idx >= 0) (idx + 1 until minOf(queue.size, idx + 151)).forEach { i -> items += RItem(i, rsong(queue[i]), "next") }
+        s.coming.take(150).forEach { i -> items += RItem(i, rsong(queue[i]), "next") }
         return json.encodeToString(RState.serializer(), RState(
             song = current?.let(::rsong),
             positionMs = player.positionNow(),

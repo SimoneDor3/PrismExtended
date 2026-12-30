@@ -39,9 +39,6 @@ class PrepareGate(private val maxActive: Int = 2) {
     /** Whether new periods beyond [maxActive] are held back from preparing. Thread-safe. */
     val isGated: Boolean get() = synchronized(lock) { gated }
 
-    /** Number of currently preparing/prepared periods tracked by this gate (for diagnostics and tests). */
-    internal val activeCount: Int get() = synchronized(lock) { active.size }
-
     /** Number of periods currently held back by this gate (for diagnostics and tests). */
     internal val heldCount: Int get() = synchronized(lock) { held.size }
 

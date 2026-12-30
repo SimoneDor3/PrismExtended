@@ -87,6 +87,12 @@ data class AlbumItem(
     val playlistId: String? = null,
 ) : BrowseItem
 
+/**
+ * The albums among these, or everything when none is one. By what isn't a single or EP: an album's subtitle on an
+ * artist's page is often only its year.
+ */
+fun List<AlbumItem>.albumsFirst(): List<AlbumItem> = filterNot { it.subtitle.substringBefore(" • ") in setOf("Single", "EP") }.ifEmpty { this }
+
 data class PlaylistItem(
     override val id: String,
     override val title: String,

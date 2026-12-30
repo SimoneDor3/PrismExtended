@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import com.prism.music.playback.Spectrum
 import com.prism.music.playback.VisualizerTap
+import com.prism.music.ui.components.LocalHiddenByPlayer
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -46,19 +47,23 @@ fun rememberVisualizerLevel(): FloatState? = LocalVisualizer.current?.level
 
 /**
  * A visualizer that runs while [running] (the player shown, a style picked, Reduce motion off): it listens to the
- * tap and updates once a frame. The frame clock stops with the screen, and leaving composition stops it all.
+ * tap and updates once a frame. The frame clock stops with the screen, and leaving composition stops it all; out of sight
+ * without either (the desktop's window minimized), it neither listens nor moves until it's seen again.
  */
 @Composable
 fun rememberVisualizer(running: Boolean): VisualizerState? {
     if (!running) return null
     val state = remember { VisualizerState() }
-    DisposableEffect(Unit) {
-        VisualizerTap.listen()
-        onDispose { VisualizerTap.stop() }
+    val hidden = LocalHiddenByPlayer.current()
+    DisposableEffect(hidden) {
+        if (!hidden) VisualizerTap.listen()
+        onDispose { if (!hidden) VisualizerTap.stop() }
     }
-    LaunchedEffect(state) {
+    val rest = com.prism.music.ui.components.LocalFrameRest.current
+    if (!hidden) LaunchedEffect(state, rest) {
         var last = 0L
         while (true) {
+            rest?.invoke()
             withFrameNanos { now ->
                 val dt = if (last == 0L) 16f else ((now - last) / 1_000_000f).coerceIn(1f, 100f)
                 last = now

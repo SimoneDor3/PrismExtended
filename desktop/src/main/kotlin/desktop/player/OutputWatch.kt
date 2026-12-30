@@ -10,7 +10,8 @@ import javax.sound.sampled.AudioSystem
  * - the computer **slept**: the wall clock jumped more than [sleepJumpMs] past one [periodMs] (devices are often reset on
  *   wake; links may have expired too, which the reader handles by itself on its next 403);
  * - the **devices changed**: the list of sound devices Java sees is different (a device plugged in or out), so a new
- *   default is picked up.
+ *   default is picked up. Asking Java for the list has every sound driver looked through, so it's only asked for while the
+ *   output is open: with none open (Prism just started, nothing played yet) there's nothing to open again.
  * The engine then carries on from the position that was being heard ([EngineListener.onOutputReopened]).
  */
 class OutputWatch(
@@ -33,7 +34,8 @@ class OutputWatch(
     private fun run() {
         var lastWall = wallClock()
         var lastPlayed = -1L
-        var lastDevices = runCatching(devices).getOrDefault("")
+        /** The devices as they were when last looked at with the output open; null while it isn't. */
+        var lastDevices: String? = null
         var lastDeviceCheck = 0L
         while (running) {
             try { Thread.sleep(periodMs) } catch (_: InterruptedException) { if (!running) return }
@@ -56,10 +58,12 @@ class OutputWatch(
                 continue
             }
             lastPlayed = played
-            if (wall - lastDeviceCheck >= devicesEveryMs) {
+            if (!engine.output.isOpen) lastDevices = null
+            else if (lastDevices == null || wall - lastDeviceCheck >= devicesEveryMs) {
                 lastDeviceCheck = wall
                 val now = runCatching(devices).getOrNull()
-                if (now != null && now != lastDevices) {
+                if (lastDevices == null) lastDevices = now
+                else if (now != null && now != lastDevices) {
                     deviceChanges++
                     log("the sound devices changed: opening the sound output again on the default")
                     lastDevices = now

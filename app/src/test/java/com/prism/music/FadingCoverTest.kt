@@ -19,6 +19,7 @@ import coil3.SingletonImageLoader
 import coil3.asImage
 import coil3.decode.DataSource
 import coil3.intercept.Interceptor
+import coil3.request.ErrorResult
 import coil3.request.ImageResult
 import coil3.request.SuccessResult
 import com.prism.music.ui.theme.FadingCover
@@ -57,5 +58,23 @@ class FadingCoverTest {
         url.value = null
         compose.waitForIdle()
         assertEquals("nothing playing: no cover", android.graphics.Color.BLACK, middle())
+    }
+
+    @Test fun aCoverThatCantLoadDoesntLeaveTheLastOne() {
+        val red = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.RED) }
+        val ctx = org.robolectric.RuntimeEnvironment.getApplication()
+        SingletonImageLoader.setUnsafe(ImageLoader.Builder(ctx).components {
+            add(Interceptor { chain: Interceptor.Chain ->
+                (if (chain.request.data.toString().endsWith("broken")) ErrorResult(null, chain.request, java.io.IOException("offline"))
+                else SuccessResult(red.asImage(), chain.request, DataSource.MEMORY)) as ImageResult
+            })
+        }.build())
+        val url = mutableStateOf<String?>("cover://song")
+        compose.setContent {
+            Box(Modifier.size(40.dp).background(Color.Black).testTag("cover")) { FadingCover(url.value, 300, Modifier.fillMaxSize()) }
+        }
+        compose.waitUntil(5_000) { middle() == android.graphics.Color.RED }
+        url.value = "cover://broken"
+        compose.waitUntil(5_000) { middle() == android.graphics.Color.BLACK }
     }
 }

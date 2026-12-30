@@ -33,6 +33,14 @@ class ArtworkStore(
         // A cover saved under a key many covers used to share (every YouTube Music mix's) is dropped; they're saved again.
         SHARED_OLD_KEYS.forEach { File(dir, "$it.jpg").delete() }
         dir.list()?.filter { it.endsWith(".jpg") }?.forEach { add(it.removeSuffix(".jpg")) }
+        // Left by a save the app was killed in the middle of.
+        dir.list()?.filter { it.endsWith(".tmp") }?.forEach { File(dir, it).delete() }
+    }
+    /** The biggest size a cover was fetched for and came back smaller than: asking again won't get more. */
+    private val asked = ConcurrentHashMap<String, Int>().apply {
+        dir.list()?.filter { it.endsWith(".asked") }?.forEach { name ->
+            runCatching { File(dir, name).readText().toInt() }.onSuccess { put(name.removeSuffix(".asked"), it) }
+        }
     }
     private val gate = Semaphore(3)
 
@@ -44,7 +52,7 @@ class ArtworkStore(
     /** Saved at about [size] px or more (a video's thumbnail, at most 480 px wide, counts as soon as it's saved). */
     fun hasFull(url: String?, size: Int = 1080): Boolean {
         val key = keyOf(url)?.takeIf { it in saved } ?: return false
-        return url!!.contains("ytimg.com/vi") || widthOf(key) >= size * 3 / 4
+        return url!!.contains("ytimg.com/vi") || widthOf(key) >= size * 3 / 4 || (asked[key] ?: 0) >= size
     }
 
     /** Saves the cover at [url] (asked for at [size] px), unless it's already here. True once it's on the phone. */
@@ -62,7 +70,13 @@ class ArtworkStore(
                     http.newCall(Request.Builder().url(hiRes(url, size) ?: url!!).build()).execute().use { res ->
                         if (!res.isSuccessful) return@use false
                         val bytes = res.body.bytes()
-                        bytes.isNotEmpty() && write(key, bytes)
+                        val written = bytes.isNotEmpty() && write(key, bytes)
+                        // The original is small: remembered, or every look at it would download it again.
+                        if (written && widthOf(key) in 1 until size * 3 / 4) {
+                            asked[key] = size
+                            File(dir, "$key.asked").writeText(size.toString())
+                        }
+                        written
                     }
                 }.getOrDefault(false)
             }
@@ -88,7 +102,7 @@ class ArtworkStore(
         widths.remove(key)
         // Its own temporary name: two saves of the same cover (an album's songs finishing together) can overlap.
         val tmp = File(dir, "$key.${System.nanoTime()}.${Thread.currentThread().id}.tmp")
-        tmp.writeBytes(bytes)
+        runCatching { tmp.writeBytes(bytes) }.onFailure { tmp.delete() }.getOrThrow()
         if (!tmp.renameTo(File(dir, "$key.jpg"))) { tmp.delete(); return false }
         saved += key
         return true
@@ -100,10 +114,9 @@ class ArtworkStore(
         for (key in saved.toList()) if (key !in wanted) {
             File(dir, "$key.jpg").delete()
             saved -= key
+            if (asked.remove(key) != null) File(dir, "$key.asked").delete()
         }
     }
-
-    val bytesUsed: Long get() = dir.listFiles()?.sumOf { it.length() } ?: 0L
 
     companion object {
         /**

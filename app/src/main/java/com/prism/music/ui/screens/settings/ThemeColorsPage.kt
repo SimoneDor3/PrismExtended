@@ -88,6 +88,9 @@ import com.prism.music.ui.theme.screensOnly
 import com.prism.music.widget.WidgetOptionsStore
 import com.prism.music.widget.WidgetStyle
 import kotlin.math.roundToInt
+import com.prism.music.ui.screens.RowOnlyWith
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private val page = SettingsPageId.THEME_COLORS
 
@@ -95,7 +98,7 @@ private val page = SettingsPageId.THEME_COLORS
 
 /** **Theme**: the three theme chips and the Pure black switch as one choice. Black is Dark on true black. */
 enum class ThemeChoice(val label: String) {
-    SYSTEM(tr(R.string.system)), LIGHT(tr(R.string.light)), DARK(tr(R.string.dark)), BLACK(tr(R.string.black)),
+    SYSTEM(tr(R.string.system)), LIGHT(tr(R.string.theme_light)), DARK(tr(R.string.dark)), BLACK(tr(R.string.black)),
 }
 
 /** The stored theme ([mode], [pureBlack]) as the one control shows it. Pure black only shows as Black with Dark. */
@@ -198,7 +201,8 @@ fun themeColorsChanges(s: AppSettings, dark: Boolean): List<String> {
     line(s.themeMode != d.themeMode || s.pureBlack != d.pureBlack, R.string.theme, themeToMerged(s.themeMode, s.pureBlack).label, themeToMerged(d.themeMode, d.pureBlack).label)
     line(LookChoices.screenChange(s) != LookChoices.screenChange(d), R.string.changing_screens, LookChoices.screenChange(s).label, LookChoices.screenChange(d).label)
     line(s.reduceMotion != d.reduceMotion, R.string.reduce_motion, onOff(s.reduceMotion), onOff(d.reduceMotion))
-    line(lightKey(s) != lightKey(d) || s.spectrumStops != d.spectrumStops, R.string.tl_preset, lightLabel(lightKey(s), dark), lightLabel(lightKey(d), dark))
+    // Colors left over from a custom light are only in use while Custom is picked.
+    line(lightKey(s) != lightKey(d) || (lightKey(s) == "CUSTOM" && s.spectrumStops != d.spectrumStops), R.string.tl_preset, lightLabel(lightKey(s), dark), lightLabel(lightKey(d), dark))
     line(s.spectrumBands != d.spectrumBands, R.string.smooth_or_bands, bandsLabel(s.spectrumBands), bandsLabel(d.spectrumBands))
     line(s.colorSource != d.colorSource, R.string.accent_from, sourceLabel(s.colorSource), sourceLabel(d.colorSource))
     line(s.accent != d.accent, R.string.accent_color, ColorMath.toHex(s.accent), ColorMath.toHex(d.accent))
@@ -631,20 +635,32 @@ internal fun PerformanceNote() {
 /** A Prism widget on the home screen: its name there, and whether it has settings of its own. */
 private class PlacedWidget(val id: Int, val label: String, val own: Boolean)
 
+/** Whether any Prism widget is on the home screen (Settings' search offers their group only then). */
+internal fun anyWidgetPlaced(context: android.content.Context): Boolean = WidgetStyle.entries.any { style ->
+    runCatching { AppWidgetManager.getInstance(context).getAppWidgetIds(android.content.ComponentName(context, style.provider)).isNotEmpty() }.getOrDefault(false)
+}
+
 /** The Prism widgets on the home screen now, looked at again whenever the page comes back (one added or removed meanwhile). */
 @Composable
 private fun placedWidgets(): List<PlacedWidget> {
     val context = LocalContext.current
-    val manager = remember { AppWidgetManager.getInstance(context) }
-    var tick by remember { mutableStateOf(0) }
+    var placed by remember { mutableStateOf(emptyList<PlacedWidget>()) }
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(lifecycle) { lifecycle.currentStateFlow.collect { if (it == androidx.lifecycle.Lifecycle.State.RESUMED) tick++ } }
-    return remember(tick) {
-        WidgetStyle.entries.flatMap { style ->
-            runCatching { manager.getAppWidgetIds(android.content.ComponentName(context, style.provider)).toList() }.getOrDefault(emptyList()).map { id ->
-                val label = runCatching { manager.getAppWidgetInfo(id).loadLabel(context.packageManager) }.getOrNull() ?: style.name
-                PlacedWidget(id, label, own = !WidgetOptionsStore.get(context, id).isDefault)
-            }
+    // Several system calls per widget: off the main thread, so the page doesn't wait to open.
+    LaunchedEffect(lifecycle) {
+        lifecycle.currentStateFlow.collect {
+            if (it == androidx.lifecycle.Lifecycle.State.RESUMED) placed = withContext(Dispatchers.IO) { readPlacedWidgets(context) }
+        }
+    }
+    return placed
+}
+
+private fun readPlacedWidgets(context: android.content.Context): List<PlacedWidget> {
+    val manager = AppWidgetManager.getInstance(context)
+    return WidgetStyle.entries.flatMap { style ->
+        runCatching { manager.getAppWidgetIds(android.content.ComponentName(context, style.provider)).toList() }.getOrDefault(emptyList()).map { id ->
+            val label = runCatching { manager.getAppWidgetInfo(id).loadLabel(context.packageManager) }.getOrNull() ?: style.name
+            PlacedWidget(id, label, own = !WidgetOptionsStore.get(context, id).isDefault)
         }
     }
 }
@@ -722,10 +738,10 @@ val themeColorsIndex: List<SettingEntry> by lazy {
             SettingEntry(page, pages, tr(R.string.now_playing_background_fades), tr(R.string.now_playing_background_fades_keywords)),
             // The old titles stay as search words.
             SettingEntry(page, glass, tr(R.string.glass), tr(R.string.blur_transparent) + " " + tr(R.string.liquid_glass) + " " + tr(R.string.frosted_glass) + " " + tr(R.string.glass_style)),
-            SettingEntry(page, glass, tr(R.string.glass_blur), tr(R.string.glass_blur_info), needs = turnOn(tr(R.string.frosted_glass)) { (it.frostedGlass || it.liquidGlass) && !(it.liquidGlass && it.glassKind == GlassKind.CLEAR) }),
-            SettingEntry(page, glass, tr(R.string.glass_frost), tr(R.string.glass_frost_info), needs = turnOn(tr(R.string.frosted_glass)) { it.frostedGlass || it.liquidGlass }),
+            SettingEntry(page, glass, tr(R.string.glass_blur), tr(R.string.glass_blur_info), needs = turnOn(tr(R.string.frosted_glass)) { (it.frostedGlass || it.liquidGlass) && !(it.liquidGlass && it.glassKind == GlassKind.CLEAR) }, onlyWith = RowOnlyWith.GLASS_BLUR),
+            SettingEntry(page, glass, tr(R.string.glass_frost), tr(R.string.glass_frost_info), needs = turnOn(tr(R.string.frosted_glass)) { it.frostedGlass || it.liquidGlass }, onlyWith = RowOnlyWith.GLASS_BLUR),
             SettingEntry(page, glass, tr(R.string.tl_glass_also_on), listOf(R.string.glass_on_more_of_the_screen, R.string.glass_on_more_of_the_screen_detail, R.string.frosted_pages, R.string.blur_artist_album_playlist).joinToString(" ") { tr(it) }),
-            SettingEntry(page, tr(R.string.home_screen_widgets), tr(R.string.home_screen_widgets), tr(R.string.widget_background_transparent_see_through_color)),
+            SettingEntry(page, tr(R.string.home_screen_widgets), tr(R.string.home_screen_widgets), tr(R.string.widget_background_transparent_see_through_color), onlyWith = RowOnlyWith.PLACED_WIDGET),
         )
     }
 }

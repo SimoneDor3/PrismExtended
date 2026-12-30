@@ -35,7 +35,6 @@ import com.prism.music.ui.screens.toSong
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.time.Instant
 import java.time.ZoneId
 import java.time.format.TextStyle
 import java.util.Calendar
@@ -244,8 +243,5 @@ internal data class Story(
             topLyric = s.topLyric, previousTopArtist = s.previousTopArtist, previousSongCount = s.previousSongCount,
             days = s.days, weekHours = s.weekHours, hourSongs = s.hourSongs, milestones = s.milestones, finds = s.finds, findCount = s.findCount,
         )
-
-        /** When a story's slide is on screen, in local time (for the calendar slide's days). */
-        fun dayOf(ms: Long, zone: ZoneId = ZoneId.systemDefault()) = Instant.ofEpochMilli(ms).atZone(zone).toLocalDate()
     }
 }

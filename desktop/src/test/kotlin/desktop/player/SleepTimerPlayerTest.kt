@@ -74,15 +74,18 @@ class SleepTimerPlayerTest {
 
     @Test fun turningTheTimerOffMidFadeBringsTheSoundBack() {
         prefs = PlayerPrefs(sleepFadeSeconds = 4)
-        val p = player(mapOf("a" to tone("a", 30.0)))
-        p.playQueue(listOf(song("a", 30)))
+        // (Long: the stand-in output plays four times as fast, and a song of 20 seconds is over before the last check.)
+        val p = player(mapOf("a" to tone("a", 120.0)))
+        p.playQueue(listOf(song("a", 120)))
         await("playing") { p.state.value.playing && p.positionNow() > 200 }
         p.sleepAfterMs(4_500)
         // The fade starts half a second in and takes four.
         await("fading", 8_000) { p.engine.fadeGain < 0.9f }
+        val before = p.state.value
+        assertTrue("the timer hasn't ended yet", before.playing && before.sleepAtMs - System.currentTimeMillis() > 500)
         p.setSleepTimer(0)
         await("full again") { p.engine.fadeGain == 1f }
-        Thread.sleep(5_000)
+        Thread.sleep((before.sleepAtMs - System.currentTimeMillis()).coerceAtLeast(0) + 1_000)
         assertTrue("not paused by the old timer", p.state.value.playing)
         assertEquals(0L, p.state.value.sleepAtMs)
         assertEquals(1f, p.engine.fadeGain)
@@ -96,5 +99,23 @@ class SleepTimerPlayerTest {
         await("paused") { !p.state.value.playing }
         assertFalse(p.state.value.sleepEndOfSong)
         assertEquals(0, p.state.value.index)
+    }
+
+    /** The song ends during the timer's fade and the next one starts by itself (not joined on): the fade goes on. */
+    @Test fun theFadeGoesOnIntoASongThatStartsByItself() {
+        prefs = PlayerPrefs(sleepFadeSeconds = 4)
+        val opener = PlayerTest.FileOpener(mapOf("a" to tone("fade_a", 8.0), "b" to tone("fade_b", 60.0)))
+        // It can't be made ready ahead, so it is opened when the first one has ended.
+        opener.wrap = { id, before, d -> if (id == "b" && before == 0) throw java.io.IOException("made-up drop") else d }
+        val p = DesktopPlayer(opener, NullOutput(paced = true, speed = 4.0), initialVolume = 0f, skipAfterFailureMs = 300,
+            tickMs = 50, watch = false, prefs = { prefs }).also { players += it }
+        p.playQueue(listOf(song("a", 8), song("b", 60)))
+        await("playing") { p.state.value.playing && p.positionNow() > 100 }
+        p.sleepAfterMs(4_500)
+        await("on the next song") { p.state.value.index == 1 && p.positionNow() > 100 }
+        assertTrue("still going down (${p.engine.fadeGain})", p.engine.fadeGain < 0.9f)
+        await("paused at the timer's end", 10_000) { !p.state.value.playing }
+        assertEquals(1, p.state.value.index)
+        assertEquals(0L, p.state.value.sleepAtMs)
     }
 }

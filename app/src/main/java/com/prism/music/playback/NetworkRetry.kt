@@ -6,6 +6,12 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
+/** This error and what caused it, outermost first. */
+internal fun Throwable.causes(): Sequence<Throwable> = generateSequence(this) { it.cause }
+
+/** The outermost [T] among this error and what caused it. */
+internal inline fun <reified T : Throwable> Throwable.causeOf(): T? = causes().filterIsInstance<T>().firstOrNull()
+
 /**
  * 1.8.7 (plan 4.4): whether a song failed because the connection did (a timeout, a dropped or refused connection, no
  * route to YouTube), not because of the song. Such a song is tried again where it stopped ([NetworkRetry]); before, a
@@ -15,7 +21,7 @@ internal fun networkFailure(errorCode: Int, error: Throwable): Boolean {
     if (errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
         errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT) return true
     if (errorCode != PlaybackException.ERROR_CODE_IO_UNSPECIFIED) return false
-    return generateSequence(error) { it.cause }.any { e ->
+    return error.causes().any { e ->
         e is java.net.SocketException || e is java.net.UnknownHostException || e is javax.net.ssl.SSLException ||
             // OkHttp's timeouts ("timeout") and SocketTimeoutException are InterruptedIOExceptions.
             e is java.io.InterruptedIOException || e.javaClass.simpleName == "StreamResetException"

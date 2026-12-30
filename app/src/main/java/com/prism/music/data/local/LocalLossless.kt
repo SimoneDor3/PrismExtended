@@ -75,7 +75,11 @@ class LocalLossless(private val context: Context) {
         return alac
     }
 
-    @Volatile private var byTitle: Map<String, List<Track>> = emptyMap()
+    /** A file with its artist cleaned for comparing (lossless files only; the others are compared by [OwnFiles.sameSong]). */
+    private data class Filed(val track: Track, val artist: String)
+    // Both made once a scan: song rows ask the matcher too (#385).
+    @Volatile private var byTitle: Map<String, List<Filed>> = emptyMap()
+    @Volatile private var byUri: Map<Uri, Track> = emptyMap()
     /** Every lossless file found in the last scan. */
     @Volatile var tracks: List<Track> = emptyList()
         private set
@@ -177,9 +181,12 @@ class LocalLossless(private val context: Context) {
     internal fun use(found: List<Track>) {
         val ordered = found.sortedBy { if (it.lossy) 1 else 0 }
         // Your own files by their cleaned title ("03 - Artist - Title" is filed under "title").
-        byTitle = ordered.groupBy { norm(if (it.lossy) OwnFiles.clean(it.title, it.artist).title else it.title) }
+        byTitle = ordered.groupBy({ norm(if (it.lossy) OwnFiles.clean(it.title, it.artist).title else it.title) }) { Filed(it, if (it.lossy) "" else norm(it.artist)) }
+        byUri = ordered.associateBy { it.uri }
         tracks = ordered
-        matched.clear()
+        // A song may be playing from its file right now: it stays matched while the file's there, or [setAside] has
+        // nothing to set aside and the song is skipped.
+        matched.keys.forEach { id -> matched.computeIfPresent(id) { _, t -> byUri[t.uri] } }
     }
 
     /**
@@ -191,18 +198,17 @@ class LocalLossless(private val context: Context) {
     fun match(song: Song, lossless: Boolean = true, lossy: Boolean = true, note: Boolean = true): Track? {
         if (byTitle.isEmpty() || song.isVideo) return null
         fun allowed(t: Track) = t.uri !in unplayable && (if (t.lossy) lossy && PlaySourceRule.beatsStream(t) else lossless)
-        val tied = linked[song.id]?.let { uri -> tracks.firstOrNull { it.uri == uri && allowed(it) } }
+        val tied = linked[song.id]?.let { uri -> byUri[uri]?.takeIf(::allowed) }
         // A tied lossy file still gives way to a lossless one of the same song.
         if (tied != null && !tied.lossy) { if (note) matched[song.id] = tied; return tied }
-        val candidates = byTitle[norm(song.title)]?.filter(::allowed).orEmpty()
+        val candidates = byTitle[norm(song.title)]?.filter { allowed(it.track) }.orEmpty()
         val artist = norm(song.primaryArtist)
-        val hit = candidates.firstOrNull { t ->
+        val hit = candidates.firstOrNull { (t, a) ->
             if (t.lossy) return@firstOrNull false
-            val a = norm(t.artist)
             val artistOk = artist.isBlank() || a.isBlank() || a.contains(artist) || artist.contains(a)
             val lengthOk = song.durationSec <= 0 || t.durationMs <= 0 || kotlin.math.abs(t.durationMs / 1000 - song.durationSec) <= 4
             artistOk && lengthOk
-        } ?: tied ?: candidates.firstOrNull { it.lossy && OwnFiles.sameSong(it.title, it.artist, it.durationMs, song) }
+        }?.track ?: tied ?: candidates.firstOrNull { (t, _) -> t.lossy && OwnFiles.sameSong(t.title, t.artist, t.durationMs, song) }?.track
         hit ?: return null
         // [note]: a play, kept for the stats; a song row only asking (#385) isn't one.
         if (note) matched[song.id] = hit

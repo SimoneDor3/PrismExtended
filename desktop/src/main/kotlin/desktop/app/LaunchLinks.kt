@@ -1,6 +1,11 @@
 package desktop.app
 
+import com.prism.music.data.model.NextResult
+import com.prism.music.data.model.Song
 import desktop.ui.state.Route
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.receiveAsFlow
 import java.net.URI
 import java.net.URLDecoder
 import java.nio.file.Path
@@ -10,7 +15,10 @@ import java.nio.file.Path
  * and local audio files passed via CLI args, single-instance handoff, paste-into-search, or drag-and-drop.
  */
 sealed interface LaunchTarget {
-    data class Song(val videoId: String) : LaunchTarget
+    /** [listId]: the link's own list, played from this song (the phone's I326). */
+    data class Song(val videoId: String, val listId: String? = null) : LaunchTarget
+    /** A `watch_videos?video_ids=…` link. */
+    data class Videos(val videoIds: List<String>) : LaunchTarget
     data class Playlist(val listId: String, val autoPlay: Boolean = false) : LaunchTarget
     data class Album(val browseId: String) : LaunchTarget
     data class Podcast(val browseId: String) : LaunchTarget
@@ -21,12 +29,24 @@ sealed interface LaunchTarget {
         val replayLink: String? = null,
     ) : LaunchTarget
     data class Files(val paths: List<Path>) : LaunchTarget
+    /** A party by link (1.9.1), in [text]; read by the party's clock (desktop.connect.DesktopTogether.open). */
+    data class Party(val text: String) : LaunchTarget
 }
 
 /** Supported music file extensions registered by the Windows installer and accepted by drag-and-drop / CLI. */
 val SUPPORTED_AUDIO_EXTENSIONS: Set<String> = setOf(
     "mp3", "flac", "m4a", "aac", "ogg", "opus", "wav", "wma", "webm",
 )
+
+/**
+ * Links and files on their way to the window: each is handled once (a window opened again from the tray doesn't get
+ * them again), and kept until there is a window to take it.
+ */
+class LaunchInbox {
+    private val channel = Channel<List<String>>(16)
+    val args: Flow<List<String>> = channel.receiveAsFlow()
+    fun offer(args: List<String>) { channel.trySend(args) }
+}
 
 object LaunchLinks {
     /**
@@ -36,6 +56,7 @@ object LaunchLinks {
     fun parseLink(raw: String?): LaunchTarget? {
         val trimmed = raw?.trim().orEmpty()
         if (trimmed.isEmpty()) return null
+        com.prism.music.playback.together.PartyLink.findIn(trimmed, System.currentTimeMillis())?.let { return LaunchTarget.Party(trimmed) }
         val url = extractUrl(trimmed) ?: return null
         val uri = runCatching { URI(url) }.getOrNull() ?: return null
         val scheme = uri.scheme?.lowercase() ?: return null
@@ -121,11 +142,14 @@ object LaunchLinks {
         val v = q["v"]?.takeIf { it.isNotBlank() }
         val list = q["list"]?.takeIf { it.isNotBlank() }
 
+        val ids = com.prism.music.data.ShareLinks.watchVideoIds(path, q["video_ids"])
         return when {
-            isShort -> path.firstOrNull()?.takeIf { it.isNotBlank() }?.let(LaunchTarget::Song)
-            v != null -> LaunchTarget.Song(v)
+            isShort -> path.firstOrNull()?.takeIf { it.isNotBlank() }?.let { LaunchTarget.Song(it) }
+            ids.isNotEmpty() -> LaunchTarget.Videos(ids)
+            v != null -> LaunchTarget.Song(v, list?.takeUnless { com.prism.music.data.ShareLinks.isSingleSongRadio(v, it) })
             path.firstOrNull() == "shorts" && path.size > 1 -> LaunchTarget.Song(path[1])
             list != null -> LaunchTarget.Playlist(list)
+            path.firstOrNull() in setOf("live", "embed") && path.size > 1 && path[1] !in setOf("videoseries", "live_stream") -> LaunchTarget.Song(path[1])
             path.firstOrNull() == "browse" && path.size > 1 -> {
                 val id = path[1]
                 when {
@@ -145,9 +169,9 @@ object LaunchLinks {
         val path = pathSegments(uri)
         val q = queryMap(uri)
         return when (host) {
-            "watch" -> q["v"]?.takeIf { it.isNotBlank() }?.let(LaunchTarget::Song)
+            "watch" -> q["v"]?.takeIf { it.isNotBlank() }?.let { LaunchTarget.Song(it) }
             "play" -> q["list"]?.takeIf { it.isNotBlank() }?.let { LaunchTarget.Playlist(it, autoPlay = true) }
-                ?: q["v"]?.takeIf { it.isNotBlank() }?.let(LaunchTarget::Song)
+                ?: q["v"]?.takeIf { it.isNotBlank() }?.let { LaunchTarget.Song(it) }
             "player" -> LaunchTarget.PrismRoute(route = null, openPlayer = true)
             "search" -> LaunchTarget.PrismRoute(Route.Search(q["q"].orEmpty()))
             "liked" -> LaunchTarget.PrismRoute(Route.PlaylistPage("LM"))
@@ -165,4 +189,39 @@ object LaunchLinks {
             else -> null
         }
     }
+}
+
+/** The songs a watch link with a list brings, where to start, and how to get the rest. */
+internal class WatchList(val songs: List<Song>, val start: Int, val rest: suspend () -> List<Song>)
+
+/**
+ * The list of a `watch?v=…&list=…` link, from its song (the phone's `loadWatchQueue`); null when YouTube gives none.
+ * A list that doesn't have the song in its first page plays after it.
+ */
+internal suspend fun loadWatchList(
+    videoId: String,
+    listId: String,
+    next: suspend (videoId: String?, listId: String?, continuation: String?) -> NextResult,
+): WatchList? {
+    val clean = listId.removePrefix("VL")
+    val first = runCatching { next(videoId, clean, null) }.getOrNull()?.takeIf { it.songs.isNotEmpty() } ?: return null
+    val found = first.songs.indexOfFirst { it.id == videoId || first.counterparts[it.id] == videoId }
+    val mix = com.prism.music.data.PrismLibrary.isMix(clean)
+    var songs = first.songs
+    if (found < 0 && !mix) {
+        val linked = runCatching { next(videoId, null, null).songs.firstOrNull { it.id == videoId } }.getOrNull()
+        songs = listOf(linked ?: Song(id = videoId, title = videoId)) + songs
+    }
+    val rest: suspend () -> List<Song> = {
+        val more = ArrayList<Song>()
+        var token = first.continuation.takeUnless { mix || first.isInfinite }
+        val seen = HashSet<String>()
+        while (token != null && first.songs.size + more.size < 1000 && seen.add(token)) {
+            val page = runCatching { next(null, null, token) }.getOrNull() ?: break
+            more += page.songs.filter { it.id != videoId || found >= 0 }
+            token = page.continuation
+        }
+        more
+    }
+    return WatchList(songs, found.coerceAtLeast(0), rest)
 }

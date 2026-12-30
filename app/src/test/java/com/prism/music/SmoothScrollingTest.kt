@@ -25,11 +25,12 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
 import com.prism.music.data.prefs.AppSettings
 import com.prism.music.data.prefs.BehaviorPrefs
+import com.prism.music.data.prefs.ScreenSpeed
 import com.prism.music.ui.DisplayModeInfo
-import com.prism.music.ui.SmoothScrollingEffect
+import com.prism.music.ui.ScreenSpeedEffect
 import com.prism.music.ui.displayOf
-import com.prism.music.ui.fastestModeId
 import com.prism.music.ui.hasFasterMode
+import com.prism.music.ui.preferredModeId
 import com.prism.music.ui.screens.settings.SettingsRootContent
 import com.prism.music.ui.screens.settings.SettingsTags
 import com.prism.music.ui.screens.settings.rootIndex
@@ -76,32 +77,32 @@ class SmoothScrollingTest {
     private val panel = listOf(mode(1, 1080, 2400, 60f), mode(2, 1080, 2400, 90f), mode(3, 1080, 2400, 120f))
 
     @Test fun theFastestModeAtTheCurrentResolutionIsAskedFor() {
-        assertEquals(3, fastestModeId(panel, currentId = 1, wanted = true))
+        assertEquals(3, preferredModeId(panel, currentId = 1, ScreenSpeed.FASTEST))
         // Already granted: the request stays the same (it doesn't flip back to 0).
-        assertEquals(3, fastestModeId(panel, currentId = 3, wanted = true))
+        assertEquals(3, preferredModeId(panel, currentId = 3, ScreenSpeed.FASTEST))
         assertTrue(hasFasterMode(panel, 1))
     }
 
     @Test fun aFasterModeAtAnotherResolutionIsNotTaken() {
         val modes = panel + listOf(mode(4, 720, 1600, 144f), mode(5, 1440, 3200, 165f))
-        assertEquals(3, fastestModeId(modes, currentId = 1, wanted = true))
+        assertEquals(3, preferredModeId(modes, currentId = 1, ScreenSpeed.FASTEST))
         // At the lower resolution, only its own modes count: 144 Hz there.
-        assertEquals(4, fastestModeId(modes + mode(6, 720, 1600, 60f), currentId = 6, wanted = true))
+        assertEquals(4, preferredModeId(modes + mode(6, 720, 1600, 60f), currentId = 6, ScreenSpeed.FASTEST))
     }
 
     @Test fun aSixtyHertzScreenIsLeftToTheSystem() {
         val only60 = listOf(mode(1, 1080, 2400, 60f))
-        assertEquals(0, fastestModeId(only60, currentId = 1, wanted = true))
+        assertEquals(0, preferredModeId(only60, currentId = 1, ScreenSpeed.FASTEST))
         assertFalse(hasFasterMode(only60, 1))
         // 59.94 and 60 are the same speed; a faster mode at another resolution doesn't make this one fast.
-        assertEquals(0, fastestModeId(listOf(mode(1, 1080, 2400, 59.94f), mode(2, 1080, 2400, 60f), mode(3, 720, 1600, 120f)), 2, true))
+        assertEquals(0, preferredModeId(listOf(mode(1, 1080, 2400, 59.94f), mode(2, 1080, 2400, 60f), mode(3, 720, 1600, 120f)), 2, ScreenSpeed.FASTEST))
         // A current mode that isn't listed: nothing asked.
-        assertEquals(0, fastestModeId(panel, currentId = 9, wanted = true))
+        assertEquals(0, preferredModeId(panel, currentId = 9, ScreenSpeed.FASTEST))
     }
 
     @Test fun switchedOffTheSystemDecides() {
-        assertEquals(0, fastestModeId(panel, currentId = 1, wanted = false))
-        assertEquals(0, fastestModeId(emptyList(), currentId = 0, wanted = true))
+        assertEquals(0, preferredModeId(panel, currentId = 1, ScreenSpeed.PHONE))
+        assertEquals(0, preferredModeId(emptyList(), currentId = 0, ScreenSpeed.FASTEST))
     }
 
     // ------------------------------------------------------------------ The setting
@@ -186,7 +187,7 @@ class SmoothScrollingTest {
         assertTrue("the test's panel has a faster mode at the current resolution ($current)", want.refreshRate > 100f && want.physicalWidth == current.physicalWidth)
 
         val on = mutableStateOf(false)
-        compose.setContent { SmoothScrollingEffect(on.value) }
+        compose.setContent { ScreenSpeedEffect(if (on.value) ScreenSpeed.FASTEST else ScreenSpeed.PHONE) }
         compose.waitForIdle()
         assertEquals("off: the system decides", 0, requested())
 

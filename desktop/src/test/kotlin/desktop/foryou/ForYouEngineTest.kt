@@ -27,7 +27,8 @@ class ForYouEngineTest {
         ctx: android.content.Context = kit.context(),
         feedback: RecFeedback = RecFeedback(ctx),
         exclusions: Exclusions = Exclusions(ctx),
-    ) = ForYou(kit.db, { sources }, ctx, feedback, exclusions, { disliked }, now = { kit.now }, zone = { kit.zone })
+        online: () -> Boolean = { true },
+    ) = ForYou(kit.db, { sources }, ctx, feedback, exclusions, { disliked }, now = { kit.now }, zone = { kit.zone }, online = online)
 
     @Test
     fun aWeekOfPlaysMakesDailyMixesAndTheTimeMixSavedInTheDatabase() {
@@ -102,6 +103,42 @@ class ForYouEngineTest {
         val tomorrow = FakeSources()
         blocking { forYou(tomorrow, ctx = kit.context()).refresh() }
         assertTrue("made again the next day", tomorrow.asked.get() > 0)
+    }
+
+    /** 1.9.1 review: a computer opened before its Wi-Fi is up kept that moment's thin mixes for the day. */
+    @Test
+    fun mixesMadeWithNoConnectionAreMadeAgainOnceThereIsOne() {
+        kit.weekOfPlays()
+        var online = false
+        val sources = FakeSources()
+        val f = forYou(sources, online = { online })
+        blocking { f.refresh() }
+        assertTrue("something to play meanwhile", f.mixes.value!!.isNotEmpty())
+
+        val before = sources.asked.get()
+        blocking { f.refresh() }
+        assertEquals("still offline: the ones there stay", before, sources.asked.get())
+        online = true
+        blocking { f.refresh() }
+        assertTrue("made again the same day", sources.asked.get() > before)
+        val made = sources.asked.get()
+        blocking { f.refresh() }
+        assertEquals("and that counts as the day's", made, sources.asked.get())
+    }
+
+    /** 1.9.1 review: a look with no connection used up the try for six hours. */
+    @Test
+    fun newToYouIsTriedAgainAsSoonAsTheresAConnection() {
+        kit.weekOfPlays()
+        val sources = FakeSources(newArtists = 20)
+        val ctx = kit.context()
+        var online = false
+        val d = Discover(kit.db, forYou(sources, ctx = ctx), { sources }, ctx, now = { kit.now }, zone = { kit.zone }, online = { online })
+        blocking { d.refresh(Discover.NEW) }
+        assertEquals("nothing asked offline", 0, sources.asked.get())
+        online = true
+        blocking { d.refresh(Discover.NEW) }
+        assertNotNull(d.mixes.value[Discover.NEW])
     }
 
     @Test

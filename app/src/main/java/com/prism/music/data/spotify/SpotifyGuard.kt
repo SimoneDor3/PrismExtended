@@ -3,6 +3,9 @@ package com.prism.music.data.spotify
 import android.content.SharedPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import java.net.SocketException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 
 /** The Spotify features, each with its own switch, its own guard and its own word on the page. */
 enum class SpotifyFeature(val key: String) {
@@ -25,8 +28,8 @@ class SpotifyGuard(
     private fun k(name: String) = "guard_${feature.key}_$name"
 
     private val _state = MutableStateFlow(stateNow())
-    /** What the page says for this feature. */
-    val state: StateFlow<State> = _state
+    /** What the page says for this feature, worked out when asked for: a pause ends without a run. */
+    val state: StateFlow<State> get() = _state.also { it.value = stateNow() }
 
     val failures: Int get() = prefs.getInt(k("failures"), 0)
     val pausedUntil: Long get() = prefs.getLong(k("paused_until"), 0)
@@ -47,6 +50,8 @@ class SpotifyGuard(
 
     /** A run failed with [e]. Returns true when that paused the feature. */
     fun failed(e: Throwable): Boolean {
+        // No internet isn't Spotify failing.
+        if (noConnection(e)) return false
         val edit = prefs.edit()
         val paused = when (e) {
             is SpotifyError.RateLimited -> {
@@ -68,7 +73,7 @@ class SpotifyGuard(
             }
         }
         edit.commit()
-        _state.value = stateNow().let { if (it == State.OK) State.NOT_ANSWERING else it }
+        _state.value = stateNow()
         return paused
     }
 
@@ -81,5 +86,8 @@ class SpotifyGuard(
     companion object {
         const val LIMIT = 5
         const val DAY_MS = 86_400_000L
+
+        /** The request never got through: no address, no route, the line dropped or timed out. */
+        fun noConnection(e: Throwable) = e is UnknownHostException || e is SocketException || e is SocketTimeoutException
     }
 }

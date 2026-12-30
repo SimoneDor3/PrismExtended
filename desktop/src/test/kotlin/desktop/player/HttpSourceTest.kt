@@ -119,4 +119,24 @@ class HttpSourceTest {
             assertEquals(emptyList<Int>(), links.refreshes)
         }
     }
+
+    /** A long episode doesn't stay in memory whole: what is far behind is let go, and fetched again when asked for. */
+    @Test fun whatIsFarBehindIsLetGoAndFetchedAgain() {
+        HttpSource(http, Links(), aheadBytes = 256L shl 10, keepBehindBytes = 512L shl 10).use { src ->
+            assertArrayEquals(bytes, readAll(src))
+            val before = src.requests
+            src.readFully(0, 5000)
+            assertEquals("the start stays (the file's headers)", before, src.requests)
+            assertArrayEquals(bytes.copyOfRange(1_100_000, 1_105_000), src.readFully(1_100_000, 5000))
+            assertTrue("fetched again", src.requests > before)
+        }
+    }
+
+    /** Something other than a network error in the fetcher: the read fails, it doesn't wait forever. */
+    @Test(timeout = 20_000) fun anUnexpectedErrorFailsTheRead() {
+        val odd = http.newBuilder().addInterceptor { throw IllegalStateException("made-up") }.build()
+        HttpSource(odd, Links()).use { src ->
+            try { src.length; fail("a length out of nowhere") } catch (e: java.io.IOException) { /* the player says so */ }
+        }
+    }
 }

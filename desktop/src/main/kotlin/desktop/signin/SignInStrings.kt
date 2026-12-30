@@ -35,7 +35,6 @@ object SignInStrings {
     val COULD_NOT_SAVE: String get() = tr(R.string.d_signin_could_not_save)
 
     val SIGNED_IN: String get() = tr(R.string.d_signin_signed_in)
-    val SIGNED_IN_AS: String get() = tr(R.string.d_signin_signed_in_as)
     val SIGN_OUT: String get() = tr(R.string.sign_out)
     val SIGN_OUT_NOTE: String get() = tr(R.string.d_signin_sign_out_note)
     val ACCOUNT: String get() = tr(R.string.your_account)
@@ -62,7 +61,6 @@ object SignInStrings {
     val TOO_MANY_TRIES: String get() = tr(R.string.d_signin_too_many_tries)
     val CODE_DIDNT_MATCH: String get() = tr(R.string.d_signin_code_didnt_match)
     val NOT_PAIRED_ANY_MORE: String get() = tr(R.string.d_signin_not_paired_any_more)
-    val SIGNED_IN_FROM: String get() = tr(R.string.d_signin_signed_in_from)
     val ONLY_PHONE: String get() = tr(R.string.d_signin_only_phone)
     val PAIRING_BUSY: String get() = tr(R.string.d_signin_pairing_busy)
     val SWITCH_DECLINED: String get() = tr(R.string.d_signin_switch_declined)

@@ -63,6 +63,8 @@ import java.util.Locale
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], application = android.app.Application::class, qualifiers = "w1840dp-h820dp-hdpi")
 class RewindSlidesRenderTest {
+    companion object { @org.junit.BeforeClass @JvmStatic fun englishLabels() = EnglishLabels.read() }
+
     @get:Rule val compose = createComposeRule()
 
     // Strings keeps the first test's resources (and so its language) for the JVM's life: each test reads its own.
@@ -96,6 +98,30 @@ class RewindSlidesRenderTest {
             ),
             finds = listOf(song(0, long), song(3), song(5)), findCount = 23,
         )
+    }
+
+    // Shared while its number still counted up, a slide's picture said 18h for a year of 82 (C54, 1.9.1's check).
+    @Test fun aSlideSharedWhileItCountsShowsTheWholeNumber() {
+        val s = story()
+        val done = androidx.compose.runtime.mutableStateOf(false)
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            PrismTheme(AppSettings(themeMode = ThemeMode.DARK, reduceMotion = false), artworkColor = null) {
+                Box(Modifier.size(360.dp, 780.dp)) { StorySlide(StoryPart.MINUTES, s, done.value) }
+            }
+        }
+        fun texts() = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text), useUnmergedTree = true).fetchSemanticsNodes()
+            .map { n -> n.config[SemanticsProperties.Text].joinToString { it.text } }
+        compose.mainClock.advanceTimeBy(900)
+        val early = texts()
+        done.value = true
+        repeat(3) { compose.mainClock.advanceTimeByFrame() }
+        val shared = texts()
+        done.value = false
+        compose.mainClock.advanceTimeBy(10_000)
+        val end = texts()
+        assertEquals(end, shared)
+        assertFalse("still counting at 0.9 s", early == end)
     }
 
     private fun shoot(name: String, ownFont: Boolean = false, fontScale: Float = 1f, rtl: Boolean = false, still: Boolean = true, inBounds: Boolean = true) {

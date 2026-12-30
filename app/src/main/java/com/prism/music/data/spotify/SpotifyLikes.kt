@@ -161,10 +161,11 @@ class SpotifyLikes(
         // Spotify → here: lined up for matching, liked once matched (some matched now).
         SpotifyQueue.remember(db, plan.toLikeHere)
         val waiting = state.waitingHere + plan.toLikeHere.associate { it.uri to SpotifyQueue.key(it) }
+        val byUri = spotify.associate { it.track.uri to it.track }
         val pending = SpotifyQueue.pending(db, waiting.values)
         for ((uri, key) in waiting.entries.filter { it.value in pending }.take(AT_ONCE)) {
             val row = db.imports().match(key) ?: continue
-            val t = spotify.firstOrNull { it.track.uri == uri }?.track ?: plan.toLikeHere.firstOrNull { it.uri == uri } ?: continue
+            val t = byUri[uri] ?: continue
             runCatching { match(TrackToMatch(t.title, t.artist, t.album, t.durationMs, 0, t.isrc)) }.getOrNull()?.let { importer.applyMatch(row, it) }
             pause(GAP_MS)
         }
@@ -177,6 +178,12 @@ class SpotifyLikes(
         val stillWaiting = waiting.filter { (_, key) -> key !in matched && statuses[key] != MatchStatus.SKIPPED && statuses[key] != null }
         val links = state.links.toMutableMap()
         waiting.forEach { (uri, key) -> matched[key]?.let { links[it.id] = uri } }
+        // Saved before Spotify is asked again: a rate limit below must not make these likes look like the listener's own.
+        save(state.copy(
+            waitingHere = stillWaiting, links = links, likedHere = state.likedHere + songs.size,
+            seenSpotify = state.seenSpotify + spotify.associate { it.track.uri to it.addedAt }.filterKeys { it in waiting },
+            seenPrism = state.seenPrism + songs.associate { it.id to LikesPlan.OURS },
+        ))
 
         // Here → Spotify: a few searches a run; sure ones saved.
         val found = ArrayList<String>()

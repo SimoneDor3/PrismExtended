@@ -127,6 +127,8 @@
     <string name="d_prism_mini_player">Trình phát thu nhỏ Prism</string>
     <string name="d_close_mini_player">Đóng trình phát thu nhỏ</string>
     <string name="d_close_player">Đóng trình phát</string>
+    <string name="d_hide_side_panel">Ẩn bảng bên</string>
+    <string name="d_show_side_panel">Hiện bảng bên</string>
 
     <!-- Update banner (UpdateStrings) -->
     <string name="d_update_is_out">Đã có Prism %1$s</string>
@@ -243,7 +245,6 @@
     <string name="d_related">Liên quan</string>
     <string name="d_loading">Đang tải…</string>
     <string name="d_loading_named">Đang tải %1$s…</string>
-    <string name="d_replay_subtitle">Thống kê nghe nhạc trên các thiết bị của bạn</string>
     <string name="d_home_shortcuts_hint">Space phát/tạm dừng · Ctrl → bài tiếp · Ctrl L lời bài hát</string>
     <string name="d_home_loading">Đang tải Trang chủ…</string>
     <string name="d_home_error">Không tải được Trang chủ</string>
@@ -322,7 +323,6 @@
     <string name="d_imp_bring_from_info">Spotify: trên spotify.com, vào Tài khoản → Quyền riêng tư → Tải dữ liệu của bạn. Dữ liệu tài khoản đến sau vài ngày (một năm lượt phát); Lịch sử phát trực tuyến mở rộng đến trong tối đa 30 ngày (mọi lượt phát từ khi bạn tham gia). Chọn tệp zip nhận được, hoặc các tệp bên trong.\n\nYouTube Music: trên takeout.google.com, chọn YouTube và YouTube Music, chỉ lịch sử, dạng JSON. Chọn tệp zip hoặc watch-history.json.\n\nKhông có gì được gửi đi đâu cả. Để tìm từng bài hát, Prism tìm bài đó giống như cách tìm kiếm của nó.</string>
     <string name="d_imp_spotify_detail">Bản tải dữ liệu của nó: lượt phát của bạn</string>
     <string name="d_imp_brought">Đã đưa vào %1$s lượt phát của %2$s bài hát. Prism đang khớp chúng ngay bây giờ.</string>
-    <string name="d_imp_library_on_phone">Bài hát đã thích, danh sách phát, album và nghệ sĩ của nó chưa được đưa vào trên máy tính. Hãy đưa bản tải này vào trên điện thoại cho những mục đó.</string>
     <string name="d_imp_remove_text">Lượt phát của nó sẽ rời khỏi Replay, Rewind và các bản mix của bạn.</string>
     <string name="d_imp_matching_now">Đang khớp: %1$s trên %2$s</string>
     <!-- desktop/lyric-tools -->
@@ -375,9 +375,7 @@
     <string name="d_smart_days">Ngày</string>
     <string name="d_tag_delete_confirm">Xóa thẻ \"%1$s\" khỏi mọi bài hát?</string>
     <!-- desktop/finish-m9 -->
-    <string name="d_open_files_not_ready">Chưa thể mở tệp nhạc trên máy.</string>
     <string name="d_link_opening">Đang mở liên kết…</string>
-    <string name="d_link_invalid">Không thể mở liên kết đó.</string>
     <string name="d_blend_subtitle">Danh sách phát của hai gu nhạc. Hãy để bạn bè quét mã QR của bạn trên điện thoại, hoặc dán mã của họ vào đây.</string>
     <string name="d_blend_copy_code">Sao chép mã của tôi</string>
     <string name="d_blend_paste_hint">Dán mã PRISMBLEND1:</string>
@@ -385,7 +383,7 @@
     <string name="d_tour_step_player">Nhấp vào thanh trình phát để mở toàn bộ lời bài hát và danh sách chờ.</string>
     <string name="d_tour_step_library">Mở Thư viện để xem bài hát đã thích, danh sách phát, podcast và Blend.</string>
     <string name="d_tour_step_settings">Mở Cài đặt để chọn một Phong cách, chỉnh âm thanh hoặc đọc Hướng dẫn.</string>
-    <string name="d_guide_playing_body">Nhấn Space để phát hoặc tạm dừng, Ctrl+Trái/Phải để chuyển bài, Ctrl+Lên/Xuống để chỉnh âm lượng và Ctrl+M để mở trình phát thu nhỏ.</string>
+    <string name="d_guide_playing_body">Nhấn Space để phát hoặc tạm dừng, Ctrl+Trái/Phải để chuyển bài, Ctrl+Lên/Xuống để chỉnh âm lượng và Ctrl+M để mở trình phát thu nhỏ. Shift+Trái/Phải để tua 10 giây, còn M để tắt tiếng.</string>
     <string name="d_guide_lyrics_body">Nhấn Ctrl+L để xem lời bài hát toàn cửa sổ và danh sách chờ, hoặc Ctrl+Shift+A để mở màn hình thư giãn yên tĩnh (nhấn Esc để đóng).</string>
     <string name="d_guide_library_body">Bài hát đã thích và danh sách phát của bạn luôn đồng bộ với YouTube Music. Dùng Blend trong Thư viện để trộn gu nhạc với bạn bè qua mã QR hoặc mã đã dán.</string>
     <string name="d_guide_looks_body">Tùy chỉnh màu sắc, hiệu ứng kính, hình nền và phông chữ trong Cài đặt → Phong cách, hoặc dán mã Phong cách từ điện thoại của bạn.</string>
@@ -465,9 +463,18 @@
     <string name="d_whats_new_sync_2">Quét mã QR ở đây bằng camera điện thoại: Prism mang danh sách phát, Look và Replay của bạn sang, và trên cùng Wi-Fi chúng luôn đồng bộ. Có trong %1$s.</string>
     <string name="d_sync_too_long">Mất quá lâu. Hãy kiểm tra điện thoại đang cùng Wi-Fi và Prism đang mở.</string>
     <string name="d_sync_not_pairing">%1$s hiện không ghép nối để đồng bộ. Mở %2$s trên đó rồi thử lại.</string>
-    <string name="d_sync_sign_in_first">%1$s chưa đăng nhập. Hãy quét mã QR của nó: việc này sẽ đăng nhập và ghép nối.</string>
     <string name="d_sync_scan_signed_out_2">Đã đăng xuất ở đây: quét mã QR bằng camera điện thoại. Việc này ghép nối máy tính này để đồng bộ, và đăng nhập nó nếu điện thoại của bạn đã đăng nhập.</string>
     <string name="d_sync_waiting">Đang chờ điện thoại. Nếu chưa đồng bộ sớm, hãy quét lại mã QR.</string>
     <string name="d_sync_mark_failed">Đã đăng nhập trên %1$s nhưng không lưu được ghép nối để đồng bộ. Hãy quét lại mã QR của nó.</string>
     <string name="d_sync_firewall">Windows có thể hỏi liệu Prism có được dùng mạng của bạn không. Hãy chọn Cho phép. Wi-Fi ở nhà của bạn nên được đặt là Riêng tư trong cài đặt Windows.</string>
+    <string name="d_once_lastfm">Last.fm đã kết nối ở đây với tên %1$s, từ %2$s</string>
+    <string name="d_once_settings">Số cài đặt đã sao chép từ %1$s: %2$d</string>
+    <string name="d_once_spotify">%1$s dùng Spotify. Đăng nhập Spotify ở đây luôn?</string>
+    <string name="d_override_offline_mode_info">Chặn mọi yêu cầu internet để Prism chỉ dùng nhạc, lời bài hát và ảnh bìa đã có trên máy tính này. Truyền phát, đồng bộ và Nghe cùng nhau trong mạng gia đình vẫn hoạt động.</string>
+    <string name="d_live_view_info">Khi nhạc đang phát trên thiết bị bạn đã ghép nối để đồng bộ, thanh phát ở đây sẽ hiện bài hát đó. Bạn có thể điều khiển từ đây, hoặc nhấp “Phát ở đây” để nghe tiếp trên máy tính này. Tính năng hoạt động khi cả hai thiết bị cùng Wi-Fi và đang mở Prism, và phải được bật trên cả hai. Khi tắt, không có gì được gửi đi.</string>
+    <string name="d_pause_canvas_hidden">Tạm dừng Canvas khi đang ẩn</string>
+    <string name="d_pause_canvas_hidden_info">Khi Prism được thu nhỏ hoặc nằm trong khay hệ thống, sẽ không tìm hay tải Canvas nào. Khi bạn mở lại Prism, có thể mất vài giây để Canvas hiện ra.</string>
+    <string name="d_party_paste">Dán liên kết bữa tiệc</string>
+    <string name="d_party_copied">Đã sao chép liên kết. Hãy dán vào tin nhắn gửi bạn bè.</string>
+    <string name="d_party_waits">Bữa tiệc tự bắt đầu nếu lúc đó Prism đang chạy.</string>
 </resources>

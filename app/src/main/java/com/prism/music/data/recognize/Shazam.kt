@@ -5,19 +5,24 @@ import com.prism.music.tr
 import com.prism.music.data.innertube.arr
 import com.prism.music.data.innertube.obj
 import com.prism.music.data.innertube.str
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
 import java.util.UUID
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resumeWithException
 
 /** What Shazam said about a signature. */
 sealed interface ShazamResult {
@@ -45,7 +50,20 @@ class Shazam(http: OkHttpClient) {
     private val http = http.newBuilder().callTimeout(20, TimeUnit.SECONDS).build()
     private val json = Json { ignoreUnknownKeys = true }
 
-    fun recognize(signature: ShazamSignature): ShazamResult {
+    /** Blocking (network). */
+    fun recognize(signature: ShazamSignature): ShazamResult = answer(http.newCall(request(signature)).execute())
+
+    /** [recognize], dropping the request when the caller is canceled instead of waiting it out. */
+    suspend fun recognizeCancellable(signature: ShazamSignature): ShazamResult = suspendCancellableCoroutine { cont ->
+        val call = http.newCall(request(signature))
+        cont.invokeOnCancellation { call.cancel() }
+        call.enqueue(object : Callback {
+            override fun onFailure(call: Call, e: java.io.IOException) = cont.resumeWithException(e)
+            override fun onResponse(call: Call, response: Response) = cont.resumeWith(runCatching { answer(response) })
+        })
+    }
+
+    private fun request(signature: ShazamSignature): Request {
         val now = System.currentTimeMillis()
         val body = buildJsonObject {
             putJsonObject("geolocation") { put("altitude", 300); put("latitude", 45); put("longitude", 2) }
@@ -63,12 +81,15 @@ class Shazam(http: OkHttpClient) {
             .addQueryParameter("connected", "").addQueryParameter("shazamapiversion", "v3").addQueryParameter("sharehub", "true")
             .addQueryParameter("video", "v3")
             .build()
-        val req = Request.Builder().url(url)
+        return Request.Builder().url(url)
             .header("User-Agent", USER_AGENT)
             .header("Content-Language", "en_US")
             .post(body.toString().toRequestBody("application/json".toMediaType()))
             .build()
-        http.newCall(req).execute().use { r ->
+    }
+
+    private fun answer(response: Response): ShazamResult {
+        response.use { r ->
             if (r.code == 429) return ShazamResult.RateLimited
             if (!r.isSuccessful) throw java.io.IOException(tr(R.string.shazam_answered_http, r.code))
             return parse(json.parseToJsonElement(r.body.string()).jsonObject)

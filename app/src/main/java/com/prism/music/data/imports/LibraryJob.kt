@@ -1,6 +1,7 @@
 package com.prism.music.data.imports
 
 import com.prism.music.data.model.Song
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 import java.io.File
 
@@ -31,9 +32,6 @@ data class LibraryJob(
 ) {
     /** Every song it waits on. */
     val keys: Set<String> get() = (liked.map { it.key } + playlists.flatMap { it.keys }).toSet()
-
-    /** Albums and artists done, every playlist made (songs still to be found or picked may follow). */
-    val settled: Boolean get() = albumsDone.size >= albums.size && artistsDone.size >= artists.size && playlists.all { it.prismId != null }
 
     /**
      * The same job with [lib] added (a newer download, or more of the same: nothing twice). A playlist brought before
@@ -97,6 +95,13 @@ data class LibraryJob(
         albumsDone = albumsDone, artistsDone = artistsDone,
     )
 
+    /**
+     * Drops any remembered playlist matching [incoming] whose Prism playlist no longer exists ([playlistExists] is
+     * false), so explicitly re-importing that playlist from its link recreates it (I438, #865).
+     */
+    fun forgetDeleted(incoming: LibraryPlaylist, playlistExists: (String) -> Boolean): LibraryJob =
+        copy(playlists = playlists.filterNot { it.isSame(incoming) && it.prismId != null && !playlistExists(it.prismId) })
+
     /** What the listener chose to bring from a download's library. */
     data class LibraryChoice(
         val liked: Boolean = true, val playlists: Boolean = true, val albums: Boolean = true, val artists: Boolean = true,
@@ -123,38 +128,62 @@ data class LibraryJob(
         suspend fun starArtist(name: String): Boolean
     }
 
-    /** Does what can be done now; returns the job as it stands after. */
-    suspend fun apply(hands: Hands): LibraryJob {
+    /**
+     * This job once [p] (as a run read it) has its Prism playlist [id] with [added] in it. The job may have changed since
+     * that run read it: only what the run did goes in, never the run's older songs or name.
+     */
+    private fun brought(p: PlaylistJob, id: String, added: Set<String>): LibraryJob {
+        val same = playlists.indices.filter { i ->
+            val o = playlists[i]
+            if (p.prismId != null) o.prismId == p.prismId else o.prismId == null && (if (o.uri != null && p.uri != null) o.uri == p.uri else o.name == p.name)
+        }
+        // Two of a download can share a name: the one with these songs first.
+        val at = same.firstOrNull { playlists[it].keys == p.keys } ?: same.firstOrNull { playlists[it].keys.containsAll(p.keys) } ?: same.firstOrNull()
+        if (at != null) return copy(playlists = playlists.mapIndexed { i, o -> if (i == at) o.copy(prismId = id, added = o.added + added) else o })
+        // Made earlier and forgotten since: stays forgotten. Made just now, its history removed meanwhile: remembered, as [remembered] would.
+        return if (p.prismId != null) this else copy(playlists = playlists + p.copy(keys = emptyList(), prismId = id, added = added))
+    }
+
+    /**
+     * Does what can be done now; returns the job as it stands after. [record] gets each thing done as soon as it is (the
+     * likes, each playlist, each album and artist), to put in the newest saved job ([LibraryJobFile.update]): a run cut
+     * short, or a job that changed meanwhile, never loses one or does it twice.
+     */
+    suspend fun apply(hands: Hands, record: ((LibraryJob) -> LibraryJob) -> Unit = {}): LibraryJob {
         var job = this
+        fun done(step: (LibraryJob) -> LibraryJob) { job = step(job); record(step) }
         val all = keys
         val matched = hands.matched(all)
         val pending = hands.pending(all - matched.keys)
         // Liked Songs, in the download's order; one found later (or picked in "Needs a look") is liked then.
         val toLike = liked.filter { it.key !in likedDone && it.key in matched }
         if (toLike.isNotEmpty()) hands.like(toLike.mapNotNull { matched[it.key] })
-        job = job.copy(likedDone = likedDone + toLike.map { it.key })
+        if (toLike.isNotEmpty()) done { j -> j.copy(likedDone = j.likedDone + toLike.map { it.key }) }
         // Playlists: made once every song has been looked up, with the ones found; later finds are added after.
-        job = job.copy(playlists = job.playlists.map { p ->
+        for (p in playlists) {
             if (p.prismId == null) {
-                if (p.keys.any { it in pending }) return@map p
+                if (p.keys.any { it in pending }) continue
                 val found = p.keys.filter { it in matched }
-                p.copy(prismId = hands.createPlaylist(p.name, found.mapNotNull { matched[it] }.distinctBy { it.id }), added = found.toSet())
-            } else if (!hands.playlistExists(p.prismId)) {
-                // The listener deleted it: left alone.
-                p.copy(added = p.keys.toSet())
+                val id = hands.createPlaylist(p.name, found.mapNotNull { matched[it] }.distinctBy { it.id })
+                done { it.brought(p, id, found.toSet()) }
             } else {
-                val more = p.keys.filter { it !in p.added && it in matched }
-                if (more.isNotEmpty()) hands.addToPlaylist(p.prismId, more.mapNotNull { matched[it] })
-                p.copy(added = p.added + more)
+                // The listener deleted it: left alone.
+                val gone = !hands.playlistExists(p.prismId)
+                val more = p.keys.filter { it !in p.added && (gone || it in matched) }
+                if (more.isEmpty()) continue
+                if (!gone) hands.addToPlaylist(p.prismId, more.mapNotNull { matched[it] })
+                done { it.brought(p, p.prismId, more.toSet()) }
             }
-        })
+        }
         val albumsLeft = job.albums.filter { albumKey(it) !in job.albumsDone }
         for (a in albumsLeft) {
-            runCatching { hands.saveAlbum(a) }.onSuccess { job = job.copy(albumsDone = job.albumsDone + albumKey(a)) }
+            runCatching { hands.saveAlbum(a) }.onFailure { if (it is CancellationException) throw it }
+                .onSuccess { done { j -> j.copy(albumsDone = j.albumsDone + albumKey(a)) } }
         }
         val artistsLeft = job.artists.filter { ImportKeys.norm(it) !in job.artistsDone }
         for (a in artistsLeft) {
-            runCatching { hands.starArtist(a) }.onSuccess { job = job.copy(artistsDone = job.artistsDone + ImportKeys.norm(a)) }
+            runCatching { hands.starArtist(a) }.onFailure { if (it is CancellationException) throw it }
+                .onSuccess { done { j -> j.copy(artistsDone = j.artistsDone + ImportKeys.norm(a)) } }
         }
         return job
     }
@@ -171,5 +200,21 @@ data class LibraryJob(
             tmp.writeText(ImportFiles.json.encodeToString(serializer(), job))
             if (!tmp.renameTo(file)) { file.delete(); tmp.renameTo(file) }
         }
+    }
+}
+
+/**
+ * The job's file, one load or save at a time: each change is made to the newest job and saved before the next, so a
+ * download being lined up and a running match never write over each other. Nothing here suspends, so a cancelled run
+ * still records what it just did.
+ */
+class LibraryJobFile(private val file: File) {
+    @Synchronized fun load(): LibraryJob = LibraryJob.load(file)
+
+    @Synchronized fun update(change: (LibraryJob) -> LibraryJob) {
+        val before = LibraryJob.load(file)
+        val after = change(before)
+        if (after == before) return
+        if (after == LibraryJob()) file.delete() else LibraryJob.save(file, after)
     }
 }
