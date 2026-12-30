@@ -4,8 +4,10 @@ For the owner: upstream Prism on Android and Windows with the fork's podcasts, a
 ## Now
 - Feature: Catch up with upstream 1.9.1
 - Size: small
-- Step: review
-- Turn: chef
-- Why: 1.9.1 is merged on the local branch `fix/catch-up-1.9.1`, not pushed. Next: `code-review`, try the podcast search in the real app, then the pull request, which replaces number 48. Android: 5862 tests, the 2 that failed pass alone. Core: 484 pass. Windows: 2375 tests, 2 fail, and both fail the same on plain upstream 1.9.1 with this PC's JDK 21 (`LiveViewUiTest`, `StartArchiveTest`); `SingEngineTest` left out, it crashes on that JDK.
+- Step: ship
+- Turn: owner
+- Why: pull request 51 is open, reviewed, and tried in the Android and Windows apps. It replaces number 48. Merging it, with a merge commit, lets the next daily run publish v1.9.1.1 to the Android app; a release has no easy way back.
+- Ask: Merge pull request 51 and close 48?
+- Options: Yes, merge
 
 ## Tickets
