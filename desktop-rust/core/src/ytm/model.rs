@@ -54,6 +54,47 @@ impl Song {
             unavailable: false,
         }
     }
+
+    pub fn artist_text(&self) -> String {
+        let names: Vec<&str> = self.artists.iter().map(|a| a.name.as_str()).collect();
+        let all = names.join(", ");
+        match all.trim().is_empty() {
+            true => "Unknown artist".into(),
+            false => all,
+        }
+    }
+}
+
+/// `hiRes` (`Models.kt`): a picture's address at `size` px a side, where its host serves sizes.
+pub fn hi_res(url: &str, size: u32) -> String {
+    if url.contains("googleusercontent.com") || url.contains("ggpht.com") {
+        let sized = format!("=w{size}-h{size}-l90-rj");
+        // The size comes last: "=w544-h544-l90-rj", or "=s576".
+        return match url.rsplit_once('=') {
+            Some((bare, old)) if is_size(old) => bare.to_owned() + &sized,
+            _ => url.to_owned() + &sized,
+        };
+    }
+    if url.contains("i.ytimg.com/vi/")
+        && let Some((bare, name)) = url.rsplit_once('/')
+        && let Some((kind, _)) = name.split_once("default.jpg")
+        // "/default.jpg" alone stays as it is, as on Android.
+        && !kind.is_empty()
+        && kind.bytes().all(|b| matches!(b, b'a'..=b'z' | b'0'..=b'9' | b'_'))
+    {
+        return format!("{bare}/hqdefault.jpg");
+    }
+    url.to_owned()
+}
+
+/// "w544-h544…" or "s576…", up to the address's end.
+fn is_size(text: &str) -> bool {
+    let digits = |t: &str| t.bytes().take_while(u8::is_ascii_digit).count();
+    let w = text.strip_prefix('w').is_some_and(|t| {
+        let n = digits(t);
+        n > 0 && t[n..].strip_prefix("-h").is_some_and(|t| digits(t) > 0)
+    });
+    !text.contains('/') && (w || text.strip_prefix('s').is_some_and(|t| digits(t) > 0))
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]

@@ -63,6 +63,18 @@ pub fn window(scheme: &Scheme, page: El) -> El {
         .child(page)
 }
 
+/// [window] with something behind both, the player's colours.
+pub fn window_over(scheme: &Scheme, behind: El, page: El) -> El {
+    let light = scheme.on_background.to_rune();
+    col()
+        .w_full()
+        .h_full()
+        .color(light)
+        .child(behind)
+        .child(title_bar(scheme))
+        .child(page)
+}
+
 /// The window's own title strip: the mark and "Prism" in quiet ink. Windows' caption buttons are Rune's.
 pub fn title_bar(scheme: &Scheme) -> El {
     row()
@@ -94,9 +106,38 @@ pub enum Dest {
     Search,
 }
 
-static HOME: Icon = Icon::svg("home", include_str!("../../../design/icons/Home.svg"));
-static LIBRARY: Icon = Icon::svg("library", include_str!("../../../design/icons/Library.svg"));
-static SEARCH: Icon = Icon::svg("search", include_str!("../../../design/icons/Search.svg"));
+/// One of Prism's icons (`design/icons`), as Rune reads them: it knows no `<style>`, so the only class they have is written
+/// out as attributes.
+pub(crate) fn prism_icon(name: &'static str, svg: &'static str) -> Icon {
+    let (head, rest) = svg.split_once("<style>").unwrap_or((svg, ""));
+    let rest = rest.split_once("</style>").map_or("", |(_, rest)| rest);
+    let body =
+        format!("{head}{rest}").replace("class=\"f\"", "fill=\"currentColor\" stroke=\"none\"");
+    // Once for each icon the app has: they are statics.
+    Icon::svg(name, body.leak())
+}
+
+/// `glyph!(HOME, "Home")`: the icon `design/icons/Home.svg`.
+macro_rules! glyph {
+    ($name:ident, $file:literal) => {
+        static $name: std::sync::LazyLock<rune::Icon> = std::sync::LazyLock::new(|| {
+            crate::shell::prism_icon(
+                $file,
+                include_str!(concat!(
+                    env!("CARGO_MANIFEST_DIR"),
+                    "/../../design/icons/",
+                    $file,
+                    ".svg"
+                )),
+            )
+        });
+    };
+}
+pub(crate) use glyph;
+
+glyph!(HOME, "Home");
+glyph!(LIBRARY, "Library");
+glyph!(SEARCH, "Search");
 
 impl Dest {
     pub(crate) fn label(self) -> &'static str {

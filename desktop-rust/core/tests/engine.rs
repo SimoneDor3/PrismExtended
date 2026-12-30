@@ -1032,3 +1032,27 @@ fn f005_ac004_mpv_an_old_songs_end_is_not_the_next_ones() {
     });
     assert_eq!(s.song.as_deref(), Some(B));
 }
+
+#[test]
+fn f005_ac004_a_state_says_which_asks_it_already_answers() {
+    let (e, _) = fake(&Streams::with(&[]));
+    assert_eq!(e.state().heard, 0);
+    let all = [
+        e.edit(|q| q.start(vec![song(A), song(B)], 0, Source::default(), false)),
+        e.set_paused(true),
+        e.seek(3.0),
+        e.next(),
+        e.previous(),
+    ];
+    assert_eq!(all, [1, 2, 3, 4, 5]);
+    // The lookups' own answers do not count, and a new song does not start the count again.
+    wait(&e, "all asks heard", |s| s.heard == 5);
+    std::thread::sleep(Duration::from_millis(200));
+    assert_eq!(e.state().heard, 5);
+    let n = e.edit(|q| {
+        let key = q.upcoming()[0].key;
+        q.remove(key);
+    });
+    let s = wait(&e, "the removal heard", |s| s.heard >= n);
+    assert!(s.queue.removed().is_some());
+}

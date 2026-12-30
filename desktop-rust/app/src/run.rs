@@ -1,6 +1,8 @@
 //! Start-up: the data folder, the db, the account, the PC's link side, the server and the mDNS advert, wired
 //! together behind [Port]. Nothing here is drawn.
 
+use crate::covers::{Covers, Look, LookOptions};
+use crate::player::{Ask, PlayerPrefs};
 use crate::{Avatar, Opened, Port, Snapshot, State, avatar, first_screen, text};
 use prism_core::account::{Accounts, fetch_avatar};
 use prism_core::db::{Db, DbError};
@@ -10,14 +12,19 @@ use prism_core::link::peer::{
     Clock, Local, PairingCode, PcLocal, Peer, Server, own_ipv4s, pairing_host, pairing_link,
     system_clock,
 };
+use prism_core::player::engine::{Asking, Engine, MpvAudio, Radio};
+use prism_core::player::queue::Queue;
 use prism_core::secrets::{DpapiFile, KEY_FILE, KeyStore};
+use prism_core::stream::{Resolver, YtDlp};
 use prism_core::ytm::client::Locale;
+use prism_core::ytm::model::Song;
+use rune::Pixels;
 use std::ffi::OsStr;
 use std::fmt;
 use std::io;
 use std::net::Ipv4Addr;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Condvar, Mutex, OnceLock, PoisonError};
 use std::time::Duration;
 
 /// How often the UI reads the core.
@@ -26,6 +33,10 @@ pub const POLL: Duration = Duration::from_millis(200);
 pub const DEVICE_STORE: &str = "device";
 /// The first-run flag's key in [DEVICE_STORE]: `b:true` once welcomed.
 pub const WELCOMED: &str = "welcomed";
+/// The `prefs` store with Android's settings (`prism_settings`), by Android's keys and typed values.
+pub const SETTINGS_STORE: &str = "settings";
+/// How long the engine gets to act on a press before it is asked what came of it.
+const SETTLES: Duration = Duration::from_millis(15);
 
 /// `<LOCALAPPDATA>\Prism Desktop`; `None` when it is missing or empty.
 pub fn data_dir(local_app_data: Option<&OsStr>) -> Option<PathBuf> {
@@ -110,6 +121,32 @@ pub struct Services {
     /// The QR's address, read once when pairing opens (not on every poll).
     host: Mutex<Option<Ipv4Addr>>,
     picture: Arc<Mutex<Picture>>,
+    covers: Covers,
+    player: OnceLock<Engine>,
+    /// The player's options as last read.
+    prefs: Mutex<PlayerPrefs>,
+    /// Something was asked of the player: the next look at it doesn't wait for [POLL].
+    news: (Mutex<bool>, Condvar),
+}
+
+/// The radio asked for as whoever is signed in now.
+struct AccountRadio(Arc<Accounts>);
+
+impl Radio for AccountRadio {
+    fn songs<'a>(&'a self, seed: &'a str, token: Option<&'a str>) -> Asking<'a> {
+        let client = self.0.client();
+        Box::pin(async move { client.songs(seed, token).await })
+    }
+}
+
+/// Where mpv and yt-dlp are: beside the program, or, while developing, where they are fetched to. Nowhere else, so that
+/// no other folder can put a library into Prism.
+fn vendor_dir() -> Option<PathBuf> {
+    let beside = std::env::current_exe().ok()?.parent()?.join("vendor");
+    if cfg!(debug_assertions) && !beside.exists() {
+        return Some(Path::new(env!("CARGO_MANIFEST_DIR")).join("../vendor"));
+    }
+    Some(beside)
 }
 
 impl Services {
@@ -148,7 +185,79 @@ impl Services {
             link: Mutex::new(None),
             host: Mutex::new(None),
             picture: Arc::default(),
+            covers: Covers::default(),
+            player: OnceLock::new(),
+            prefs: Mutex::default(),
+            news: Default::default(),
         })
+    }
+
+    /// Starts the player, once.
+    pub fn start_player(&self) -> Result<(), String> {
+        let vendor = vendor_dir().ok_or("the program's folder is not known")?;
+        let tools = YtDlp {
+            exe: vendor.join("yt-dlp/yt-dlp.exe"),
+            qjs: vendor.join("qjs/qjs.exe"),
+        };
+        // For trying the player without a sound, while developing.
+        let mute = cfg!(debug_assertions) && std::env::var_os("PRISM_MUTE").is_some();
+        let options: &[_] = if mute { &[("mute", "yes")] } else { &[] };
+        let engine = Engine::start(
+            move || MpvAudio::new(&vendor.join("mpv/libmpv-2.dll"), options).map_err(|e| e.0),
+            Arc::new(Resolver::new(self.accounts.locale(), tools)),
+            Arc::new(AccountRadio(self.accounts.clone())),
+            Arc::new(prism_core::net::online),
+        )?;
+        // A second one, if it was started meanwhile, stops as it is dropped.
+        let _ = self.player.set(engine);
+        Ok(())
+    }
+
+    /// Plays `song`, and then its radio.
+    pub fn play_song(&self, song: Song) {
+        self.edit(|q| q.play_radio(song));
+    }
+
+    fn edit(&self, change: impl FnOnce(&mut Queue) + Send + 'static) {
+        if let Some(e) = self.player.get() {
+            e.edit(change);
+        }
+    }
+
+    /// Waits for the next look at the core: `most`, or less when the player was asked for something.
+    pub fn wait_for_news(&self, most: Duration) {
+        let (news, came) = &self.news;
+        let held = news.lock().unwrap_or_else(PoisonError::into_inner);
+        let (mut held, _) = came
+            .wait_timeout_while(held, most, |news| !*news)
+            .unwrap_or_else(PoisonError::into_inner);
+        if std::mem::take(&mut *held) {
+            drop(held);
+            std::thread::sleep(SETTLES);
+        }
+    }
+
+    /// The listener's options for the player, as Android wrote them.
+    fn player_prefs(&self) -> PlayerPrefs {
+        let mut prefs = PlayerPrefs::default();
+        let db = self.db.lock().unwrap_or_else(PoisonError::into_inner);
+        let read = db
+            .conn()
+            .prepare_cached("SELECT key, value FROM prefs WHERE store = ?1 AND deleted = 0")
+            .and_then(|mut q| {
+                let mut rows = q.query([SETTINGS_STORE])?;
+                while let Some(r) = rows.next()? {
+                    prefs.set(&r.get::<_, String>(0)?, &r.get::<_, String>(1)?);
+                }
+                Ok(())
+            });
+        let mut last = self.prefs.lock().unwrap_or_else(PoisonError::into_inner);
+        match read {
+            Ok(()) => *last = prefs,
+            // The ones read before stay: one failed look doesn't change how the player looks.
+            Err(e) => eprintln!("Prism: the player's settings could not be read: {e}"),
+        }
+        last.clone()
     }
 
     fn running(&self) -> std::sync::MutexGuard<'_, Option<Running>> {
@@ -253,6 +362,9 @@ impl Services {
             bring: self.pc.bring_state(),
             account,
             avatar,
+            player: self.player.get().map(Engine::state).unwrap_or_default(),
+            prefs: self.player_prefs(),
+            covers: self.covers.revision(),
         }
     }
 }
@@ -270,6 +382,28 @@ impl Port for Services {
 
     fn close_pairing(&self) {
         self.pc.close_pairing();
+    }
+
+    fn play(&self, ask: Ask) -> u64 {
+        let number = self.player.get().map_or(0, |engine| match ask {
+            Ask::Pause(paused) => engine.set_paused(paused),
+            Ask::Next => engine.next(),
+            Ask::Previous => engine.previous(),
+            Ask::Seek(to) => engine.seek(to),
+            edit => engine.edit(|q| edit.edit(q)),
+        });
+        // Without a player too: the next look puts back what the press showed.
+        *self.news.0.lock().unwrap_or_else(PoisonError::into_inner) = true;
+        self.news.1.notify_one();
+        number
+    }
+
+    fn art(&self, url: &str, side: u32) -> Option<Pixels> {
+        self.covers.art(url, side)
+    }
+
+    fn look(&self, url: &str, options: LookOptions) -> Option<Option<Look>> {
+        self.covers.look(url, options)
     }
 
     fn mark_welcomed(&self) {

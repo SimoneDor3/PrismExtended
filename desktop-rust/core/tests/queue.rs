@@ -203,6 +203,62 @@ fn f005_ac004_remove_and_clear() {
     assert!(!q.previous() && !q.ended());
 }
 
+/// `IssueFixes1811Test`'s `undoSpot` cases, through the queue.
+#[test]
+fn f005_ac004_undo_puts_a_removed_song_back_where_it_was() {
+    let mut q = queue("abcd", 1);
+    q.remove(key(&q, "c"));
+    assert_eq!(q.removed().unwrap().song.id, "c");
+    q.undo_remove();
+    assert_eq!(look(&q), "a[b]cd");
+    assert!(q.removed().is_none());
+    q.undo_remove();
+    assert_eq!(look(&q), "a[b]cd", "once");
+
+    q.remove(key(&q, "a"));
+    q.undo_remove();
+    assert_eq!(look(&q), "a[b]cd", "one already heard stays behind");
+
+    // The song before it has played meanwhile: it is still to come.
+    q.remove(key(&q, "c"));
+    q.next();
+    q.undo_remove();
+    assert_eq!(look(&q), "ab[d]c");
+
+    // Both its neighbours are gone.
+    let mut q = queue("abcde", 0);
+    q.remove(key(&q, "c"));
+    q.move_beside(key(&q, "b"), key(&q, "a"), false);
+    q.clear_after(key(&q, "a"));
+    q.undo_remove();
+    assert_eq!(look(&q), "b[a]c");
+
+    q.remove(key(&q, "c"));
+    q.start(songs("xy"), 0, Source::default(), false);
+    q.undo_remove();
+    assert_eq!(look(&q), "[x]y", "not into another queue");
+    q.remove(key(&q, "y"));
+    q.clear();
+    q.undo_remove();
+    assert!(q.is_empty());
+
+    for _ in 0..50 {
+        let mut q = shuffled("abcdef", 2);
+        q.next();
+        let was = look(&q);
+        for row in [q.upcoming()[1].key, q.played()[0].key] {
+            q.remove(row);
+            assert_ne!(look(&q), was);
+            q.undo_remove();
+            assert_eq!(look(&q), was);
+        }
+        q.toggle_shuffle();
+        assert_eq!(sorted(&look(&q)), sorted(&was));
+        let list = [q.played(), q.current().into_iter().collect(), q.upcoming()].concat();
+        assert_eq!(ids(&list), "abcdef", "and in the list behind the order");
+    }
+}
+
 #[test]
 fn f005_ac004_a_dragged_song_moves_in_the_play_order() {
     let mut q = queue("abcde", 1);
@@ -344,4 +400,21 @@ fn f005_ac004_a_songs_radio_keeps_what_was_heard() {
     let mut q = Queue::default();
     q.play_radio(song("x"));
     assert_eq!((look(&q).as_str(), q.source().kind), ("[x]", Kind::Radio));
+}
+
+#[test]
+fn f005_ac004_the_queue_names_the_song_whose_radio_follows() {
+    let named = |q: &Queue| q.then_radio().map(|s| s.id.clone());
+    assert_eq!(named(&Queue::default()), None);
+    // From the last song of a list, or the one song played by itself.
+    let mut q = queue("abc", 0);
+    assert_eq!(named(&q).as_deref(), Some("c"));
+    let mut one = Queue::default();
+    one.start(songs("a"), 0, list(Kind::Single, "a"), false);
+    assert_eq!(named(&one).as_deref(), Some("a"));
+    // A list that repeats never reaches its radio.
+    while q.repeat() != Repeat::All {
+        q.cycle_repeat();
+    }
+    assert_eq!(named(&q), None);
 }

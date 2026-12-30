@@ -2,8 +2,10 @@
 //! can drive them.
 
 pub mod avatar;
+pub mod covers;
 #[doc(hidden)]
 pub mod fixtures;
+pub mod player;
 pub mod run;
 pub mod shell;
 pub mod single;
@@ -12,15 +14,19 @@ pub mod theme;
 pub mod screens {
     pub mod first_sync;
     pub mod pair;
+    pub mod player;
     pub mod welcome;
 }
 
+use crate::covers::{Look, LookOptions};
+use crate::player::{Player, PlayerPrefs};
 use crate::theme::ToRune;
 use prism_core::account::AccountInfo;
 use prism_core::link::bring::BringIn;
 use prism_core::link::peer::PairState;
+use prism_core::player::engine;
 use prism_core::sync::merge::BringMerged;
-use rune::{Cx, El};
+use rune::{Cx, El, Pixels};
 use screens::first_sync::{HOME_AFTER, Phase, SyncView};
 use screens::pair::{PairStatus, PairView};
 use shell::Dest;
@@ -36,11 +42,17 @@ pub enum Choice {
     WithoutAccount,
 }
 
-/// What the UI asks of the core, synchronously.
+/// What the UI asks of the core. Nothing here waits for the network or the player.
 pub trait Port: Send + Sync {
     fn open_pairing(&self) -> Opened;
     fn close_pairing(&self);
     fn mark_welcomed(&self);
+    /// The ask's number: the engine's states with a smaller `heard` are from before it.
+    fn play(&self, ask: player::Ask) -> u64;
+    /// A cover, `side` px square, once it is here ([Snapshot::covers] tells).
+    fn art(&self, url: &str, side: u32) -> Option<Pixels>;
+    /// The colours the player takes from a cover, likewise; `Some(None)` when the cover couldn't be had.
+    fn look(&self, url: &str, options: LookOptions) -> Option<Option<Look>>;
 }
 
 /// A pairing just opened: its code, and the QR link when the PC has an address to put in it.
@@ -66,6 +78,10 @@ pub struct Snapshot {
     pub bring: Option<BringIn>,
     pub account: Option<AccountInfo>,
     pub avatar: Option<Avatar>,
+    pub player: engine::State,
+    pub prefs: PlayerPrefs,
+    /// Grows whenever a cover came.
+    pub covers: u64,
 }
 
 impl Default for Snapshot {
@@ -77,6 +93,9 @@ impl Default for Snapshot {
             bring: None,
             account: None,
             avatar: None,
+            player: engine::State::default(),
+            prefs: PlayerPrefs::default(),
+            covers: 0,
         }
     }
 }
@@ -103,6 +122,9 @@ pub struct State {
     pub pc_name: String,
     pub now_ms: u64,
     pub choice: Option<Choice>,
+    pub player: Player,
+    /// The pages' colours: Prism's own, or the cover's when the listener chose that.
+    scheme: theme::Scheme,
     port: Arc<dyn Port>,
     /// The last snapshot seen: changes are read against it.
     last: Snapshot,
@@ -115,6 +137,8 @@ impl State {
             pc_name: pc_name.into(),
             now_ms: 0,
             choice: None,
+            player: Player::default(),
+            scheme: *SCHEME,
             port,
             last: Snapshot::default(),
         }
@@ -208,8 +232,33 @@ impl State {
                 self.screen = Screen::Home(Dest::Home);
             }
         }
+        let covers = snap.covers != self.last.covers;
+        let playing = self
+            .player
+            .observe(&snap.player, &snap.prefs, &*self.port, now_ms);
+        if playing {
+            self.scheme = self.colours();
+        }
         self.last = snap.clone();
-        self.screen != before || self.hint() != hint_before
+        self.screen != before || self.hint() != hint_before || playing || covers
+    }
+
+    /// `seedFor`: the cover's accent, where the listener's colour source is the cover.
+    fn colours(&self) -> theme::Scheme {
+        let accent = self.player.accent.as_ref();
+        match accent.filter(|_| self.player.prefs.accent_from_cover) {
+            Some((_, seed)) => theme::scheme_from_seed(*seed, true, false),
+            None => *SCHEME,
+        }
+    }
+
+    /// The pages' colours now.
+    pub fn scheme(&self) -> &theme::Scheme {
+        &self.scheme
+    }
+
+    pub(crate) fn art(&self, url: &str, side: u32) -> Option<Pixels> {
+        self.port.art(url, side)
     }
 
     fn hint(&self) -> bool {
@@ -253,7 +302,14 @@ pub fn announcement(before: &Screen, after: &Screen) -> Option<String> {
 static SCHEME: LazyLock<theme::Scheme> = LazyLock::new(theme::first_run_scheme);
 
 pub fn view(s: &State, cx: &mut Cx<State>) -> El {
-    let scheme = &*SCHEME;
+    let home = matches!(s.screen, Screen::Home(_));
+    if home && s.player.open {
+        // White, as everything on the cover's colours: an accent could be lost on them.
+        cx.focus_ring(2.0, 3.0, theme::Srgb::from_argb(0xffff_ffff).to_rune());
+        let page = screens::player::view(s, cx.window_size());
+        return shell::window_over(&s.scheme, screens::player::backdrop(s), page);
+    }
+    let scheme = if home { &s.scheme } else { &*SCHEME };
     cx.focus_ring(2.0, 3.0, scheme.primary.to_rune());
     let page = match &s.screen {
         Screen::Welcome => screens::welcome::view(scheme),
@@ -261,5 +317,9 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
         Screen::FirstSync(v) => screens::first_sync::view(v, scheme),
         Screen::Home(dest) => shell::home_placeholder(scheme, *dest),
     };
-    shell::window(scheme, page)
+    let window = shell::window(scheme, page);
+    match screens::player::mini(s, scheme).filter(|_| home) {
+        Some(mini) => window.child(mini),
+        None => window,
+    }
 }

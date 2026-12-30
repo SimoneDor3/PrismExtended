@@ -421,6 +421,24 @@ fn expiry_of(url: &str) -> u64 {
         })
 }
 
+/// What a link plays, from its own words (`qualityText` in `PlayerControls.kt`): "Opus 124 kbps", the bitrate being its bytes over its seconds.
+pub(crate) fn quality_of(url: &str) -> Option<String> {
+    let codec = match query(url, "mime")? {
+        "audio%2Fwebm" => "Opus",
+        "audio%2Fmp4" => "AAC",
+        _ => return None,
+    };
+    let number = |name| query(url, name).and_then(|v| v.parse::<f64>().ok());
+    let kbps = number("clen")
+        .zip(number("dur"))
+        .map(|(bytes, seconds)| bytes * 8.0 / seconds / 1000.0)
+        .filter(|k| k.is_finite() && *k >= 1.0);
+    Some(match kbps {
+        Some(k) => format!("{codec} {} kbps", k as u32),
+        None => codec.to_owned(),
+    })
+}
+
 fn bot_check(res: &Value) -> bool {
     let play = |k| json::str_at(Some(res), &["playabilityStatus", k]);
     play("status").as_deref() == Some("LOGIN_REQUIRED")
@@ -532,6 +550,16 @@ mod tests {
             ["--js-runtimes", r"quickjs:C:\v\qjs.exe"]
         );
         assert!(s.contains(&"--ignore-config") && s.contains(&"--no-remote-components"));
+    }
+
+    #[test]
+    fn a_link_says_its_codec_and_bitrate() {
+        let of = |q: &str| quality_of(&format!("https://a.googlevideo.com/videoplayback?{q}"));
+        let opus = of("itag=251&mime=audio%2Fwebm&clen=3100000&dur=200.0");
+        assert_eq!(opus.as_deref(), Some("Opus 124 kbps"));
+        assert_eq!(of("mime=audio%2Fmp4&dur=0&clen=5").as_deref(), Some("AAC"));
+        assert_eq!(of("mime=audio%2Fmp4").as_deref(), Some("AAC"));
+        assert_eq!(of("clen=3100000&dur=200.0"), None);
     }
 
     #[test]

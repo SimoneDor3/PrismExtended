@@ -1,0 +1,656 @@
+{
+  "role": "window",
+  "bounds": [
+    0.0,
+    0.0,
+    1280.0,
+    800.0
+  ],
+  "children": [
+    {
+      "role": "group",
+      "key": "title-bar",
+      "bounds": [
+        0.0,
+        0.0,
+        1280.0,
+        32.0
+      ],
+      "children": [
+        {
+          "role": "image",
+          "key": "title-mark",
+          "bounds": [
+            12.0,
+            8.0,
+            16.0,
+            16.0
+          ]
+        },
+        {
+          "role": "label",
+          "key": "title-name",
+          "name": "Prism",
+          "bounds": [
+            36.0,
+            8.5,
+            30.2,
+            15.0
+          ]
+        }
+      ]
+    },
+    {
+      "role": "region",
+      "key": "player",
+      "name": "Player",
+      "bounds": [
+        0.0,
+        32.0,
+        1280.0,
+        768.0
+      ],
+      "children": [
+        {
+          "role": "button",
+          "key": "player-close",
+          "name": "Close the player",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            64.0,
+            46.0,
+            44.0,
+            44.0
+          ]
+        },
+        {
+          "role": "label",
+          "key": "player-from",
+          "name": "From the album Blinding Lights",
+          "bounds": [
+            108.0,
+            59.0,
+            312.0,
+            18.0
+          ]
+        },
+        {
+          "role": "heading",
+          "key": "player-title",
+          "name": "Blinding Lights",
+          "level": 1,
+          "bounds": [
+            64.0,
+            484.0,
+            400.0,
+            36.0
+          ]
+        },
+        {
+          "role": "label",
+          "key": "player-artist",
+          "name": "The Weeknd",
+          "bounds": [
+            64.0,
+            520.0,
+            400.0,
+            24.0
+          ]
+        },
+        {
+          "role": "slider",
+          "key": "player-seek",
+          "name": "Position in the song",
+          "value": "0:00 of 4:21",
+          "range": [
+            0.0,
+            0.0,
+            261.0,
+            5.0
+          ],
+          "actions": [
+            "focus",
+            "increment",
+            "decrement",
+            "set-value"
+          ],
+          "bounds": [
+            64.0,
+            556.0,
+            400.0,
+            24.0
+          ],
+          "children": [
+            {
+              "role": "group",
+              "key": "player-played",
+              "bounds": [
+                64.0,
+                566.0,
+                0.0,
+                4.0
+              ]
+            }
+          ]
+        },
+        {
+          "role": "label",
+          "key": "player-elapsed",
+          "name": "0:00",
+          "bounds": [
+            64.0,
+            580.0,
+            56.0,
+            18.0
+          ]
+        },
+        {
+          "role": "status",
+          "key": "player-status",
+          "name": "",
+          "bounds": [
+            128.0,
+            580.0,
+            272.0,
+            18.0
+          ]
+        },
+        {
+          "role": "label",
+          "key": "player-left",
+          "name": "−4:21",
+          "bounds": [
+            408.0,
+            580.0,
+            56.0,
+            18.0
+          ]
+        },
+        {
+          "role": "button",
+          "key": "player-previous",
+          "name": "Previous",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            109.0,
+            630.0,
+            56.0,
+            56.0
+          ]
+        },
+        {
+          "role": "button",
+          "key": "player-play",
+          "name": "Pause",
+          "description": "Loading",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            218.0,
+            612.0,
+            92.0,
+            92.0
+          ]
+        },
+        {
+          "role": "button",
+          "key": "player-next",
+          "name": "Next",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            363.0,
+            630.0,
+            56.0,
+            56.0
+          ]
+        },
+        {
+          "role": "tab-list",
+          "name": "Beside the cover",
+          "bounds": [
+            194.0,
+            726.0,
+            140.0,
+            56.0
+          ],
+          "children": [
+            {
+              "role": "tab",
+              "key": "player-lyrics",
+              "name": "Lyrics",
+              "states": [
+                "unselected"
+              ],
+              "actions": [
+                "click",
+                "focus"
+              ],
+              "bounds": [
+                208.0,
+                734.0,
+                52.0,
+                40.0
+              ]
+            },
+            {
+              "role": "tab",
+              "key": "player-up-next",
+              "name": "Up next",
+              "states": [
+                "selected"
+              ],
+              "actions": [
+                "click",
+                "focus"
+              ],
+              "bounds": [
+                268.0,
+                734.0,
+                52.0,
+                40.0
+              ]
+            }
+          ]
+        },
+        {
+          "role": "scroll-view",
+          "key": "queue-scroll",
+          "states": [
+            "clips"
+          ],
+          "actions": [
+            "scroll-up",
+            "scroll-down",
+            "set-scroll-offset"
+          ],
+          "bounds": [
+            560.0,
+            32.0,
+            640.0,
+            768.0
+          ],
+          "scroll": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "children": [
+            {
+              "role": "heading",
+              "name": "Playing from Daily Mix 1",
+              "level": 2,
+              "actions": [
+                "scroll-into-view"
+              ],
+              "bounds": [
+                560.0,
+                78.0,
+                640.0,
+                16.0
+              ]
+            },
+            {
+              "role": "group",
+              "key": "queue-now",
+              "actions": [
+                "scroll-into-view"
+              ],
+              "bounds": [
+                560.0,
+                106.0,
+                640.0,
+                64.0
+              ],
+              "children": [
+                {
+                  "role": "label",
+                  "name": "Blinding Lights",
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    632.0,
+                    120.0,
+                    558.0,
+                    20.0
+                  ]
+                },
+                {
+                  "role": "label",
+                  "name": "The Weeknd",
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    632.0,
+                    140.0,
+                    558.0,
+                    16.0
+                  ]
+                }
+              ]
+            },
+            {
+              "role": "heading",
+              "name": "Up next",
+              "level": 2,
+              "actions": [
+                "scroll-into-view"
+              ],
+              "bounds": [
+                560.0,
+                192.0,
+                640.0,
+                16.0
+              ]
+            },
+            {
+              "role": "list",
+              "key": "queue-rows",
+              "name": "Up next",
+              "setSize": 6,
+              "actions": [
+                "scroll-into-view"
+              ],
+              "bounds": [
+                560.0,
+                220.0,
+                640.0,
+                368.0
+              ],
+              "children": [
+                {
+                  "role": "group",
+                  "key": "queue-2",
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    560.0,
+                    220.0,
+                    640.0,
+                    64.0
+                  ],
+                  "children": [
+                    {
+                      "role": "button",
+                      "key": "queue-2",
+                      "name": "Levitating by Dua Lipa",
+                      "description": "Enter plays it, Delete removes it, Alt with an arrow moves it",
+                      "actions": [
+                        "click",
+                        "focus",
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        570.0,
+                        220.0,
+                        549.0,
+                        64.0
+                      ]
+                    },
+                    {
+                      "role": "button",
+                      "key": "queue-remove-2",
+                      "name": "Remove Levitating",
+                      "actions": [
+                        "click",
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        1119.0,
+                        232.0,
+                        40.0,
+                        40.0
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "role": "group",
+                  "key": "queue-3",
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    560.0,
+                    284.0,
+                    640.0,
+                    64.0
+                  ],
+                  "children": [
+                    {
+                      "role": "button",
+                      "key": "queue-3",
+                      "name": "Espresso by Sabrina Carpenter",
+                      "description": "Enter plays it, Delete removes it, Alt with an arrow moves it",
+                      "actions": [
+                        "click",
+                        "focus",
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        570.0,
+                        284.0,
+                        549.0,
+                        64.0
+                      ]
+                    },
+                    {
+                      "role": "button",
+                      "key": "queue-remove-3",
+                      "name": "Remove Espresso",
+                      "actions": [
+                        "click",
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        1119.0,
+                        296.0,
+                        40.0,
+                        40.0
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "role": "group",
+                  "key": "queue-4",
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    560.0,
+                    348.0,
+                    640.0,
+                    64.0
+                  ],
+                  "children": [
+                    {
+                      "role": "button",
+                      "key": "queue-4",
+                      "name": "Starboy by The Weeknd",
+                      "description": "Enter plays it, Delete removes it, Alt with an arrow moves it",
+                      "actions": [
+                        "click",
+                        "focus",
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        570.0,
+                        348.0,
+                        549.0,
+                        64.0
+                      ]
+                    },
+                    {
+                      "role": "button",
+                      "key": "queue-remove-4",
+                      "name": "Remove Starboy",
+                      "actions": [
+                        "click",
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        1119.0,
+                        360.0,
+                        40.0,
+                        40.0
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "role": "group",
+                  "key": "queue-5",
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    560.0,
+                    412.0,
+                    640.0,
+                    64.0
+                  ],
+                  "children": [
+                    {
+                      "role": "button",
+                      "key": "queue-5",
+                      "name": "As It Was by Harry Styles",
+                      "description": "Enter plays it, Delete removes it, Alt with an arrow moves it",
+                      "actions": [
+                        "click",
+                        "focus",
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        570.0,
+                        412.0,
+                        549.0,
+                        64.0
+                      ]
+                    },
+                    {
+                      "role": "button",
+                      "key": "queue-remove-5",
+                      "name": "Remove As It Was",
+                      "actions": [
+                        "click",
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        1119.0,
+                        424.0,
+                        40.0,
+                        40.0
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "role": "group",
+                  "key": "queue-6",
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    560.0,
+                    476.0,
+                    640.0,
+                    64.0
+                  ],
+                  "children": [
+                    {
+                      "role": "button",
+                      "key": "queue-6",
+                      "name": "Flowers by Miley Cyrus",
+                      "description": "Enter plays it, Delete removes it, Alt with an arrow moves it",
+                      "actions": [
+                        "click",
+                        "focus",
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        570.0,
+                        476.0,
+                        549.0,
+                        64.0
+                      ]
+                    },
+                    {
+                      "role": "button",
+                      "key": "queue-remove-6",
+                      "name": "Remove Flowers",
+                      "actions": [
+                        "click",
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        1119.0,
+                        488.0,
+                        40.0,
+                        40.0
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "role": "group",
+                  "key": "queue-radio",
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    560.0,
+                    540.0,
+                    640.0,
+                    48.0
+                  ],
+                  "children": [
+                    {
+                      "role": "heading",
+                      "name": "Then: radio from Flowers",
+                      "level": 2,
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "bounds": [
+                        560.0,
+                        556.0,
+                        196.3,
+                        16.0
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "role": "status",
+      "states": [
+        "live-polite"
+      ],
+      "bounds": [
+        0.0,
+        0.0,
+        1.0,
+        1.0
+      ]
+    }
+  ]
+}

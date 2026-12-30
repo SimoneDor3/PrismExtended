@@ -11,11 +11,11 @@ use prism_desktop::run::Services;
 use prism_desktop::screens::first_sync::{HOME_AFTER, Phase};
 use prism_desktop::screens::pair::{NOT_FOUND_AFTER, PairStatus, PairView};
 use prism_desktop::shell::Dest;
-use prism_desktop::{OUTFIT, Opened, Screen, Snapshot, State, avatar, view};
+use prism_desktop::{OUTFIT, Screen, Snapshot, State, avatar, view};
 use rune::{Env, Key, KeyEvent, Mods, Runtime};
 use serde_json::Value;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
 
 const T0: u64 = 10_000;
 
@@ -25,13 +25,7 @@ struct H {
 }
 
 fn harness_at(screen: Screen, w: f32, h: f32) -> H {
-    let port = Arc::new(FakePort {
-        calls: Mutex::new(Vec::new()),
-        opened: Opened {
-            code: CODE.into(),
-            link: Some(LINK.into()),
-        },
-    });
+    let port = Arc::new(FakePort::default());
     let mut state = State::new(port.clone(), PC, screen);
     state.now_ms = T0;
     let mut rt = Runtime::new(state, view, (w, h), Env::new(true, 1.0));
@@ -137,6 +131,7 @@ fn signed_in_as(name: &str, email: &str, from: &str, bring: Option<BringIn>) -> 
             from: from.into(),
         }),
         avatar: None,
+        ..Snapshot::default()
     }
 }
 

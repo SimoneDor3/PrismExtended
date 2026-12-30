@@ -39,6 +39,8 @@ fn main() {
     {
         eprintln!("Prism: the link server could not start: {e}");
     }
+    let player = services.clone();
+    std::thread::spawn(move || start_player(&player));
     let first = services.clone();
 
     let app = rune::App::new(rune::AppSpec {
@@ -46,6 +48,7 @@ fn main() {
         families: ("Outfit", "ui-monospace"),
         min_size: Some(MIN_WINDOW),
         // `App::init` below builds the state; this one is never called.
+        on_key: Some(prism_desktop::player::on_key),
         ..rune::AppSpec::new("Prism", (1280.0, 800.0), || unreachable!(), view)
     })
     .init(move || init_state(first))
@@ -53,7 +56,7 @@ fn main() {
     let handle = app.handle();
     std::thread::spawn(move || {
         loop {
-            std::thread::sleep(POLL);
+            services.wait_for_news(POLL);
             let snap = services.snapshot();
             let now = SystemTime::now()
                 .duration_since(UNIX_EPOCH)
@@ -64,9 +67,31 @@ fn main() {
                 if let Some(said) = announcement(&before, &s.screen) {
                     tx.announce(said, rune::LiveRegion::Polite);
                 }
+                if let Some(said) = s.player.said.take() {
+                    tx.announce(said, rune::LiveRegion::Polite);
+                }
+                if std::mem::take(&mut s.player.recoloured) {
+                    // One cover's colours fade into the next one's, though no press caused it.
+                    tx.animated();
+                }
                 changed
             });
         }
     });
     app.run();
+}
+
+/// Off the window's thread, which doesn't wait for mpv. Without its player Prism still opens; what is missing is printed
+/// until there is a page for it.
+fn start_player(services: &Services) {
+    if let Err(e) = services.start_player() {
+        eprintln!("Prism: the player could not start: {e}");
+    }
+    // A song to try the player with, until Search can start one: `cargo run -p prism-desktop -- --play <video id>`.
+    #[cfg(debug_assertions)]
+    if let [_, flag, id] = &std::env::args().collect::<Vec<_>>()[..]
+        && flag == "--play"
+    {
+        services.play_song(prism_core::ytm::model::Song::new(id.clone(), id.clone()));
+    }
 }

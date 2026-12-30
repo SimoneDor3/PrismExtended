@@ -15,10 +15,10 @@ use prism_desktop::screens::first_sync::{
 };
 use prism_desktop::screens::pair::{NOT_FOUND_AFTER, PairStatus, PairView, steps};
 use prism_desktop::shell::Dest;
-use prism_desktop::{OUTFIT, Opened, Screen, Snapshot, State, avatar, first_screen, text, view};
+use prism_desktop::{OUTFIT, Screen, Snapshot, State, avatar, first_screen, text, view};
 use rune::{Env, Key, KeyEvent, Mods, Runtime};
 use serde_json::Value;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::Duration;
 
 const T0: u64 = 10_000;
@@ -32,13 +32,7 @@ struct H {
 }
 
 fn port() -> Arc<FakePort> {
-    Arc::new(FakePort {
-        calls: Mutex::new(Vec::new()),
-        opened: Opened {
-            code: CODE.into(),
-            link: Some(LINK.into()),
-        },
-    })
+    Arc::new(FakePort::default())
 }
 
 fn harness_at(screen: Screen, w: f32, h: f32) -> H {
@@ -179,6 +173,7 @@ fn signed_in(bring: Option<BringIn>) -> Snapshot {
             from: PHONE.into(),
         }),
         avatar: None,
+        ..Snapshot::default()
     }
 }
 

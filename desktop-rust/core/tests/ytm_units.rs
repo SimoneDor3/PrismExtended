@@ -1192,3 +1192,42 @@ fn s0_4_client_locale_validates_as_android_does() {
     assert_eq!(l("english", "USA"), pair("en", "US"));
     assert_eq!(l("e1", "U1"), pair("en", "US"));
 }
+
+/// As `hiRes` gives them on Android.
+#[test]
+fn f005_ac002_a_cover_is_asked_for_at_its_size() {
+    use prism_core::ytm::model::hi_res;
+    let google = "https://lh3.googleusercontent.com/abc-d";
+    for old in ["", "=w60-h60-l90-rj", "=s576", "=w1200-h1200"] {
+        let want = format!("{google}=w226-h226-l90-rj");
+        assert_eq!(hi_res(&format!("{google}{old}"), 226), want, "{old}");
+    }
+    let odd = "https://lh3.googleusercontent.com/a=b/c";
+    assert_eq!(hi_res(odd, 96), format!("{odd}=w96-h96-l90-rj"));
+    assert_eq!(
+        hi_res("https://i.ytimg.com/vi/dQw4w9WgXcQ/sddefault.jpg?sqp=x", 96),
+        "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"
+    );
+    assert_eq!(
+        hi_res("https://example.org/a.jpg", 96),
+        "https://example.org/a.jpg"
+    );
+}
+
+/// Android's own answers (`CoverParityTest.kt`).
+#[test]
+fn f005_ac002_cover_addresses_are_androids() {
+    let cases: Vec<serde_json::Value> =
+        serde_json::from_str(include_str!("fixtures/parity/player/hi_res.json")).unwrap();
+    assert!(!cases.is_empty());
+    for c in cases {
+        let url = c["url"].as_str().unwrap();
+        let size = c["size"].as_u64().unwrap() as u32;
+        let got = prism_core::ytm::model::hi_res(url, size);
+        assert_eq!(
+            Some(got.as_str()),
+            c["expected"].as_str(),
+            "{url} at {size}"
+        );
+    }
+}

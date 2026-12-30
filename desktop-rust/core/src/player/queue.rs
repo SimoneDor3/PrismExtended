@@ -82,6 +82,22 @@ pub struct Queue {
     pub(crate) started: u64,
     /// The last change also ends a pause.
     pub(crate) resume: bool,
+    /// The row last taken out by the listener, for Undo.
+    removed: Option<Removed>,
+}
+
+/// A row that was taken out, and where it was (`PlayerConnection.removeForUndo`).
+#[derive(Debug, Clone, PartialEq)]
+struct Removed {
+    item: Item,
+    /// Its place in the list.
+    index: usize,
+    /// Its place in the play order, and the rows it played after and before.
+    near: usize,
+    after: Option<u64>,
+    before: Option<u64>,
+    /// It was still to come.
+    ahead: bool,
 }
 
 impl Default for Queue {
@@ -99,6 +115,7 @@ impl Default for Queue {
             turn: 0,
             started: 0,
             resume: false,
+            removed: None,
         }
     }
 }
@@ -251,6 +268,7 @@ impl Queue {
         self.source = source;
         self.seed = None;
         self.token = None;
+        self.removed = None;
         self.started += 1;
     }
 
@@ -426,11 +444,51 @@ impl Queue {
         self.start(songs, 0, source, false);
     }
 
-    /// Takes a row out. The playing song stays.
+    /// Takes a row out. The playing song stays. [Queue::undo_remove] puts it back.
     pub fn remove(&mut self, key: u64) {
-        if let Some(i) = self.index(key).filter(|i| *i != self.current) {
-            self.take_out(i);
+        let Some(index) = self.index(key).filter(|i| *i != self.current) else {
+            return;
+        };
+        let order = self.play_order();
+        let near = place(&order, index).unwrap_or(0);
+        let row = |p: Option<usize>| p.and_then(|p| order.get(p)).map(|i| self.items[*i].key);
+        self.removed = Some(Removed {
+            item: self.items[index].clone(),
+            index,
+            near,
+            after: row(near.checked_sub(1)),
+            before: row(Some(near + 1)),
+            ahead: Some(near) > place(&order, self.current),
+        });
+        self.take_out(index);
+    }
+
+    /// The row [Queue::undo_remove] would put back.
+    pub fn removed(&self) -> Option<&Item> {
+        self.removed.as_ref().map(|r| &r.item)
+    }
+
+    /// Puts the row last removed back beside the songs it was between, on its own side of the playing song.
+    pub fn undo_remove(&mut self) {
+        let Some(r) = self.removed.take() else {
+            return;
+        };
+        let order = self.play_order();
+        let keys: Vec<u64> = order.iter().map(|i| self.items[*i].key).collect();
+        let spot = undo_spot(&keys, place(&order, self.current), &r);
+        let at = match &mut self.order {
+            None => spot,
+            Some(order) => {
+                let at = r.index.min(self.items.len());
+                order.iter_mut().filter(|i| **i >= at).for_each(|i| *i += 1);
+                order.insert(spot, at);
+                at
+            }
+        };
+        if !self.items.is_empty() && self.current >= at {
+            self.current += 1;
         }
+        self.items.insert(at, r.item);
     }
 
     /// Takes out all that plays after a row; after the playing one, all that is to come. The playing song stays.
@@ -539,6 +597,13 @@ impl Queue {
             && (radio || self.source.kind == Kind::Single || self.repeat == Repeat::Off)
     }
 
+    /// The song whose radio plays once the queue is over, if one will.
+    pub fn then_radio(&self) -> Option<&Song> {
+        let seed = |i: &&Item| Some(&i.song.id) == self.seed.as_ref();
+        let from = self.items.iter().find(seed).or(self.items.last());
+        from.filter(|_| self.takes_radio()).map(|i| &i.song)
+    }
+
     /// The song and the page to ask the radio for, when the queue nears its end.
     pub(crate) fn wants_radio(&self) -> Option<(String, Option<String>)> {
         let nearly = self.items.len() - self.current <= NEARLY_OVER || self.ahead().is_empty();
@@ -593,6 +658,21 @@ fn varied(songs: Vec<Song>) -> Vec<Song> {
 }
 
 // ---------------------------------------------------------------- helpers
+
+/// `QueueEdit.undoSpot`: where in the play order `keys` a removed row goes back. Its neighbours are known by their rows, so
+/// a song in the queue twice needs no nearest copy.
+fn undo_spot(keys: &[u64], now: Option<usize>, r: &Removed) -> usize {
+    let row = |key: Option<u64>| keys.iter().position(|k| Some(*k) == key);
+    let fits = |spot: &usize| now.is_none_or(|n| (*spot > n) == r.ahead);
+    let beside = row(r.after).map(|p| p + 1).filter(fits);
+    beside
+        .or_else(|| row(r.before).filter(fits))
+        .unwrap_or_else(|| match now {
+            None => r.near.min(keys.len()),
+            Some(n) if r.ahead => r.near.clamp(n + 1, keys.len()),
+            Some(n) => r.near.min(n),
+        })
+}
 
 fn place(order: &[usize], index: usize) -> Option<usize> {
     order.iter().position(|i| *i == index)

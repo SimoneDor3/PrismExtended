@@ -9,7 +9,7 @@ use prism_desktop::{Choice, OUTFIT, Opened, Screen, State, view};
 use rune::render::{Gpu, OFFSCREEN_FORMAT, Offscreen, Renderer, write_png};
 use rune::{Env, Key, KeyEvent, Mods, Runtime};
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 const W: u32 = 1280;
 const H: u32 = 800;
@@ -26,6 +26,7 @@ fn with_outfit<S>(rt: &mut Runtime<S>) {
 
 fn runtime_of(state: State) -> Runtime<State> {
     let mut rt = Runtime::new(state, view, (W as f32, H as f32), Env::new(true, 1.0));
+    rt.on_key = Some(prism_desktop::player::on_key);
     with_outfit(&mut rt);
     rt
 }
@@ -93,11 +94,34 @@ fn differing(a: &[u8], b: &[u8]) -> usize {
         .count()
 }
 
+/// Every icon left a mark: a few missing ones are too small for [`differing`]'s allowance.
+fn assert_icons_drawn(name: &str, rt: &Runtime<State>, rgba: &[u8]) {
+    // Not those kept hidden until their row is pointed at.
+    let shown = |path: &str| rt.presented(path).is_some_and(|(_, opacity)| opacity > 0.1);
+    for icon in rt.elements() {
+        if icon.role != "icon" || !shown(&icon.path) {
+            continue;
+        }
+        let [x, y, w, h] = icon.rect.map(|v| v.round() as usize);
+        let light = (y..y + h).flat_map(|y| (x..x + w).map(move |x| (y * W as usize + x) * 4));
+        let light: Vec<u8> = light
+            .filter_map(|i| rgba.get(i..i + 3)?.iter().copied().max())
+            .collect();
+        let (min, max) = (light.iter().min(), light.iter().max());
+        assert!(
+            max.zip(min).is_some_and(|(a, b)| a - b > 40),
+            "{name}: the icon at {} is not drawn",
+            icon.path
+        );
+    }
+}
+
 /// Renders `rt` as `name` and checks it against the approved copies.
 fn check(name: &str, rt: &mut Runtime<State>) {
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/renders");
     // Render before the Tab walk: tab_order moves focus, which would draw a ring.
     let rgba = render(rt);
+    assert_icons_drawn(name, rt, &rgba);
     let tree_json = rt.accessibility_json();
     let tree = serde_json::to_string_pretty(&tree_json).unwrap() + "\n";
     let tabs = tab_order(rt).join("\n") + "\n";
@@ -218,19 +242,28 @@ fn outfit_weight_axis_changes_the_drawn_text() {
 #[test]
 fn f009_ac001_every_render_matches_its_approved_copy() {
     assert!(!fixtures::RENDERS.is_empty());
-    let mut failures = Vec::new();
-    for name in fixtures::RENDERS {
-        let result = std::panic::catch_unwind(|| {
-            let mut rt = runtime(name);
-            if *name == "welcome-focus-continue-dark" {
-                press(&mut rt, Key::Tab);
-                press(&mut rt, Key::Tab);
-            }
-            check(name, &mut rt);
-        });
-        if result.is_err() {
-            failures.push(*name);
+    let one = |name: &'static str| {
+        let mut rt = runtime(name);
+        if name == "welcome-focus-continue-dark" {
+            press(&mut rt, Key::Tab);
+            press(&mut rt, Key::Tab);
         }
+        check(name, &mut rt);
+    };
+    // A few at a time: each has its own runtime and device.
+    let mut failures = Vec::new();
+    for names in fixtures::RENDERS.chunks(4) {
+        std::thread::scope(|scope| {
+            let running: Vec<_> = names
+                .iter()
+                .map(|name| (*name, scope.spawn(move || one(name))))
+                .collect();
+            for (name, render) in running {
+                if render.join().is_err() {
+                    failures.push(name);
+                }
+            }
+        });
     }
     assert!(failures.is_empty(), "renders that failed: {failures:?}");
 }
@@ -334,11 +367,11 @@ fn f009_ac001_the_drawn_qr_carries_a_long_name_with_a_middle_dot() {
         prism_core::link::peer::uri_encode(&name)
     );
     let port = Arc::new(FakePort {
-        calls: Mutex::new(Vec::new()),
         opened: Opened {
             code: fixtures::CODE.into(),
             link: Some(link.clone()),
         },
+        ..FakePort::default()
     });
     let screen = Screen::Pair(PairView {
         code: fixtures::CODE.into(),

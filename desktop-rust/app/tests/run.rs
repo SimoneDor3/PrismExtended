@@ -440,3 +440,67 @@ fn f009_ac001_a_phone_pairs_signs_in_and_brings_and_the_screens_follow() {
         "signing in marks the first run done"
     );
 }
+
+// ------------------------------------------------------------------------------------------------ plan S2.5
+
+/// Android's settings, as the bring or the sync stores them, reach the player on the next look.
+#[test]
+fn f005_ac003_the_players_options_come_from_the_settings_store() {
+    use prism_desktop::player::{Background, PlayerPrefs, Times};
+    let dir = Dir::new();
+    let s = start(dir.path());
+    assert_eq!(s.snapshot().prefs, PlayerPrefs::default());
+    let db = prism_core::db::Db::open(&dir.path().join("prism.db")).unwrap();
+    for (store, key, value, deleted) in [
+        ("settings", "player_background", "s:BLUR", 0),
+        ("settings", "player_times", "s:NONE", 1),
+        ("other", "player_layout", "s:COVER", 0),
+    ] {
+        db.conn()
+            .execute(
+                "INSERT INTO prefs (store, key, value, changed_at, deleted) VALUES (?1, ?2, ?3, 1, ?4)",
+                (store, key, value, deleted),
+            )
+            .unwrap();
+    }
+    let want = PlayerPrefs {
+        background: Background::Blur,
+        times: Times::Both,
+        ..PlayerPrefs::default()
+    };
+    assert_eq!(s.snapshot().prefs, want);
+}
+
+#[test]
+fn f005_without_its_player_prism_goes_on() {
+    use prism_desktop::player::Ask;
+    let dir = Dir::new();
+    let s = start(dir.path());
+    s.play(Ask::Next);
+    s.play(Ask::Pause(true));
+    s.play_song(prism_core::ytm::model::Song::new("a".into(), "A".into()));
+    assert_eq!(s.snapshot().player, Default::default());
+}
+
+#[test]
+fn f005_a_press_shortens_the_wait_for_the_next_look() {
+    use prism_desktop::player::Ask;
+    let dir = Dir::new();
+    let s = Arc::new(start(dir.path()));
+    let long = Duration::from_secs(20);
+    let from = Instant::now();
+    s.play(Ask::Next);
+    s.wait_for_news(long);
+    let pressed = s.clone();
+    let press = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(50));
+        pressed.play(Ask::Next);
+    });
+    s.wait_for_news(long);
+    press.join().unwrap();
+    assert!(from.elapsed() < Duration::from_secs(10));
+    // And only once.
+    let from = Instant::now();
+    s.wait_for_news(Duration::from_millis(80));
+    assert!(from.elapsed() >= Duration::from_millis(80));
+}

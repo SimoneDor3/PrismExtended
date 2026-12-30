@@ -1,0 +1,12 @@
+player-close
+player-seek
+player-previous
+player-play
+player-next
+player-lyrics
+player-up-next
+queue-2
+queue-3
+queue-4
+queue-5
+queue-6

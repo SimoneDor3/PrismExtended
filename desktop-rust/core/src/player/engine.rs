@@ -4,12 +4,13 @@
 use crate::player::mpv::{self, EndReason, Event, Mpv};
 use crate::player::queue::Queue;
 use crate::player::retry::{Retry, Step};
-use crate::stream::{Forget, Resolve, Stream, StreamError};
+use crate::stream::{Forget, Resolve, Stream, StreamError, quality_of};
 use crate::ytm::YtError;
 use crate::ytm::client::InnerTube;
 use crate::ytm::model::{Page, Song};
 use std::path::Path;
 use std::pin::Pin;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
@@ -112,7 +113,11 @@ pub struct State {
     /// Seconds.
     pub position: f64,
     pub duration: Option<f64>,
+    /// What the stream is, once it is found: "Opus 124 kbps".
+    pub quality: Option<String>,
     pub queue: Arc<Queue>,
+    /// How many of the listener's asks this already answers: [Engine::edit] and the others return their number.
+    pub heard: u64,
 }
 
 enum Ask {
@@ -131,6 +136,7 @@ enum Ask {
 /// The player. Dropping it stops the sound.
 pub struct Engine {
     asks: Option<UnboundedSender<Ask>>,
+    asked: AtomicU64,
     state: Arc<Mutex<State>>,
     thread: Option<std::thread::JoinHandle<()>>,
 }
@@ -189,40 +195,43 @@ impl Engine {
             .unwrap_or_else(|_| Err("the player's thread ended".into()))?;
         Ok(Engine {
             asks: Some(asks),
+            asked: AtomicU64::new(0),
             state,
             thread: Some(thread),
         })
     }
 
-    fn ask(&self, ask: Ask) {
-        if let Some(asks) = &self.asks {
-            // Fails only when the thread is gone, and then there is no sound to change.
-            let _ = asks.send(ask);
+    /// The ask's number: a state whose [State::heard] is less is from before it.
+    fn ask(&self, ask: Ask) -> u64 {
+        // Fails only when the thread is gone, and then there is no sound to change and no answer to wait for.
+        match self.asks.as_ref().map(|asks| asks.send(ask)) {
+            Some(Ok(())) => self.asked.fetch_add(1, Ordering::SeqCst) + 1,
+            _ => 0,
         }
     }
 
     /// Changes the queue: `engine.edit(|q| q.play_next(songs))`. What is playing follows it.
-    pub fn edit(&self, change: impl FnOnce(&mut Queue) + Send + 'static) {
-        self.ask(Ask::Edit(Box::new(change)));
+    pub fn edit(&self, change: impl FnOnce(&mut Queue) + Send + 'static) -> u64 {
+        self.ask(Ask::Edit(Box::new(change)))
     }
 
     /// The Next button: on from the song the listener sees, even if it ends by itself meanwhile.
-    pub fn next(&self) {
-        self.ask(Ask::Next(self.state().queue.turn));
+    pub fn next(&self) -> u64 {
+        self.ask(Ask::Next(self.state().queue.turn))
     }
 
     /// The Previous button: the song before, or this one again once it is under way or first.
-    pub fn previous(&self) {
-        self.ask(Ask::Previous);
+    pub fn previous(&self) -> u64 {
+        self.ask(Ask::Previous)
     }
 
     /// Playing again after the queue has ended starts it from its first song; after a failure, it tries again.
-    pub fn set_paused(&self, paused: bool) {
-        self.ask(Ask::Pause(paused));
+    pub fn set_paused(&self, paused: bool) -> u64 {
+        self.ask(Ask::Pause(paused))
     }
 
-    pub fn seek(&self, seconds: f64) {
-        self.ask(Ask::Seek(seconds));
+    pub fn seek(&self, seconds: f64) -> u64 {
+        self.ask(Ask::Seek(seconds))
     }
 
     pub fn state(&self) -> State {
@@ -270,14 +279,21 @@ impl<A: Audio> Running<A> {
     async fn run(mut self, mut inbox: UnboundedReceiver<Ask>, shared: &Mutex<State>) {
         let mut tick = tokio::time::interval(TICK);
         tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        // Kept here: a new song starts a new state.
+        let mut heard = 0;
         loop {
             tokio::select! {
                 ask = inbox.recv() => match ask {
-                    Some(ask) => self.take(ask),
+                    Some(ask) => {
+                        // The radio's and the lookup's answers are nobody's asks.
+                        heard += u64::from(!matches!(ask, Ask::Radio(..) | Ask::Found(..)));
+                        self.take(ask);
+                    }
                     None => break,
                 },
                 _ = tick.tick() => self.look(),
             }
+            self.state.heard = heard;
             *shared.lock().unwrap_or_else(PoisonError::into_inner) = self.state.clone();
         }
         self.audio.stop();
@@ -329,6 +345,7 @@ impl<A: Audio> Running<A> {
                 Ok(s) => {
                     self.audio.set_paused(self.state.paused);
                     self.loaded_at = self.state.position;
+                    self.state.quality = quality_of(&s.url);
                     if let Err(e) = self.audio.load(&s.url, self.loaded_at) {
                         self.dropped(PlayError::Audio(e), true);
                     }

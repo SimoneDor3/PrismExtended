@@ -1,0 +1,7 @@
+player-close
+player-seek
+player-previous
+player-play
+player-next
+player-lyrics
+player-up-next
