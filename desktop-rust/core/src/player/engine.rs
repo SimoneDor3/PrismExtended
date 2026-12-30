@@ -120,6 +120,23 @@ pub struct State {
     pub heard: u64,
 }
 
+impl State {
+    /// Sound is on, or on its way.
+    pub fn is_playing(&self) -> bool {
+        let under_way = matches!(
+            self.phase,
+            Phase::Loading | Phase::Playing | Phase::Reconnecting | Phase::Waiting
+        );
+        under_way && !self.paused
+    }
+
+    /// The song's length in seconds: the sound's own, or what YouTube Music says until that is known.
+    pub fn length(&self) -> Option<f64> {
+        let told = self.queue.current().map(|i| i.song.duration_sec.into());
+        self.duration.or(told).filter(|d| *d > 0.0)
+    }
+}
+
 enum Ask {
     Edit(Box<dyn FnOnce(&mut Queue) + Send>),
     /// Next, pressed during the queue's turn `.0`.

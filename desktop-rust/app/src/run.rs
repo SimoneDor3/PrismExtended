@@ -12,7 +12,7 @@ use prism_core::link::peer::{
     Clock, Local, PairingCode, PcLocal, Peer, Server, own_ipv4s, pairing_host, pairing_link,
     system_clock,
 };
-use prism_core::player::engine::{Asking, Engine, MpvAudio, Radio};
+use prism_core::player::engine::{self, Asking, Engine, MpvAudio, Radio};
 use prism_core::player::queue::Queue;
 use prism_core::secrets::{DpapiFile, KEY_FILE, KeyStore};
 use prism_core::stream::{Resolver, YtDlp};
@@ -36,7 +36,7 @@ pub const WELCOMED: &str = "welcomed";
 /// The `prefs` store with Android's settings (`prism_settings`), by Android's keys and typed values.
 pub const SETTINGS_STORE: &str = "settings";
 /// How long the engine gets to act on a press before it is asked what came of it.
-const SETTLES: Duration = Duration::from_millis(15);
+pub(crate) const SETTLES: Duration = Duration::from_millis(15);
 
 /// `<LOCALAPPDATA>\Prism Desktop`; `None` when it is missing or empty.
 pub fn data_dir(local_app_data: Option<&OsStr>) -> Option<PathBuf> {
@@ -213,6 +213,11 @@ impl Services {
         Ok(())
     }
 
+    /// What the player says now; nothing plays while there is none.
+    pub fn player_state(&self) -> engine::State {
+        self.player.get().map(Engine::state).unwrap_or_default()
+    }
+
     /// Plays `song`, and then its radio.
     pub fn play_song(&self, song: Song) {
         self.edit(|q| q.play_radio(song));
@@ -362,7 +367,7 @@ impl Services {
             bring: self.pc.bring_state(),
             account,
             avatar,
-            player: self.player.get().map(Engine::state).unwrap_or_default(),
+            player: self.player_state(),
             prefs: self.player_prefs(),
             covers: self.covers.revision(),
         }

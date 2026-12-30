@@ -14,6 +14,8 @@ qrcodegen = "1.8"
 rune.workspace = true
 
 [target.'cfg(windows)'.dependencies]
+# The media overlay is WinRT, which windows-sys doesn't have. Rune's own version: nothing more is built.
+windows = { version = "0.62", features = ["Foundation", "Media", "Storage_Streams", "Win32_Foundation", "Win32_System_WinRT"] }
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_UI_WindowsAndMessaging"] }
 
 [dev-dependencies]

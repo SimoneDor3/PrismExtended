@@ -5,6 +5,7 @@ pub mod avatar;
 pub mod covers;
 #[doc(hidden)]
 pub mod fixtures;
+pub mod media;
 pub mod player;
 pub mod run;
 pub mod shell;

@@ -327,8 +327,7 @@ impl Player {
     }
 
     pub fn duration(&self) -> Option<f64> {
-        let told = self.song().map(|s| f64::from(s.duration_sec));
-        self.now.duration.or(told).filter(|d| *d > 0.0)
+        self.now.length()
     }
 
     /// How far the song is, 0 to 1.
@@ -339,11 +338,7 @@ impl Player {
 
     /// The button shows Pause: sound is on, or on its way.
     pub fn playing(&self) -> bool {
-        let under_way = matches!(
-            self.now.phase,
-            Phase::Loading | Phase::Playing | Phase::Reconnecting | Phase::Waiting
-        );
-        under_way && !self.now.paused
+        self.now.is_playing()
     }
 
     /// The play button's ring turns.

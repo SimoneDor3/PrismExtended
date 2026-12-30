@@ -41,6 +41,7 @@ fn main() {
     }
     let player = services.clone();
     std::thread::spawn(move || start_player(&player));
+    let media = prism_desktop::media::start(services.clone());
     let first = services.clone();
 
     let app = rune::App::new(rune::AppSpec {
@@ -52,6 +53,7 @@ fn main() {
         ..rune::AppSpec::new("Prism", (1280.0, 800.0), || unreachable!(), view)
     })
     .init(move || init_state(first))
+    .on_window(media)
     .titlebar(rune::Titlebar::new(prism_desktop::shell::TITLE_BAR));
     let handle = app.handle();
     std::thread::spawn(move || {
