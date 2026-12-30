@@ -5,9 +5,7 @@ For the owner: upstream Prism on Android and Windows with the fork's podcasts, a
 - Feature: Catch up with upstream 1.9.1
 - Size: small
 - Step: ship
-- Turn: owner
-- Why: pull request 51 is open, reviewed, and tried in the Android and Windows apps. It replaces number 48. Merging it, with a merge commit, lets the next daily run publish v1.9.1.1 to the Android app; a release has no easy way back.
-- Ask: Merge pull request 51 and close 48?
-- Options: Yes, merge
+- Turn: chef
+- Why: pull request 51 is merged and 48 closed. Next: see the daily fork release publish v1.9.1.1, close its reports (issues 49 and 50), then the desktop player screen, S2.5.
 
 ## Tickets
