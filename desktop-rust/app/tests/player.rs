@@ -844,6 +844,8 @@ fn f005_ac002_a_cover_that_cannot_be_had_does_not_keep_the_last_songs_colours() 
         fn art(&self, _: &str, _: u32) -> Option<rune::Pixels> {
             None
         }
+
+        fn pages(&self, _: prism_core::pages::Ask) {}
         fn look(
             &self,
             url: &str,

@@ -1,0 +1,240 @@
+{
+    "popular": [
+        {
+            "plays": {},
+            "popular": []
+        },
+        {
+            "plays": {
+                "song00": 5,
+                "song01": 9
+            },
+            "popular": []
+        },
+        {
+            "plays": {
+                "song00": 1,
+                "song01": 1,
+                "song02": 2
+            },
+            "popular": [
+                "song02"
+            ]
+        },
+        {
+            "plays": {
+                "song00": 0,
+                "song01": 0,
+                "song02": 0,
+                "song03": 7
+            },
+            "popular": [
+                "song03"
+            ]
+        },
+        {
+            "plays": {
+                "song00": 100,
+                "song01": 40,
+                "song02": 50,
+                "song03": 210,
+                "song04": 60,
+                "song05": 45
+            },
+            "popular": [
+                "song03"
+            ]
+        },
+        {
+            "plays": {
+                "song00": 1,
+                "song01": 8,
+                "song02": 27,
+                "song03": 64,
+                "song04": 125,
+                "song05": 216,
+                "song06": 343,
+                "song07": 512,
+                "song08": 729,
+                "song09": 1000,
+                "song10": 1331,
+                "song11": 1728,
+                "song12": 2197,
+                "song13": 2744,
+                "song14": 3375,
+                "song15": 4096,
+                "song16": 4913,
+                "song17": 5832,
+                "song18": 6859,
+                "song19": 8000
+            },
+            "popular": [
+                "song15",
+                "song16",
+                "song17",
+                "song18",
+                "song19"
+            ]
+        },
+        {
+            "plays": {
+                "song00": 10,
+                "song01": 10,
+                "song02": 10,
+                "song03": 10,
+                "song04": 10,
+                "song05": 10,
+                "song06": 10,
+                "song07": 10,
+                "song08": 10
+            },
+            "popular": []
+        }
+    ],
+    "newest": [
+        {
+            "lines": [
+                "Album • 2013",
+                "Single • 2020",
+                "",
+                "2020 • Live",
+                "Album • 1997"
+            ],
+            "order": [
+                "1",
+                "3",
+                "0",
+                "4",
+                "2"
+            ]
+        },
+        {
+            "lines": [
+                "Album • 19991",
+                "EP • 1984 • 2024",
+                "x2020",
+                "2020s",
+                "Album (2001)"
+            ],
+            "order": [
+                "4",
+                "1",
+                "0",
+                "2",
+                "3"
+            ]
+        }
+    ],
+    "about": [
+        {
+            "text": "  Just words. ",
+            "about": {
+                "body": "Just words.",
+                "credit": null
+            }
+        },
+        {
+            "text": "Second album.\n\nFrom Wikipedia (https://en.wikipedia.org/wiki/Discovery_(Daft_Punk_album)) under Creative Commons Attribution CC-BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/legalcode)",
+            "about": {
+                "body": "Second album.",
+                "credit": [
+                    {
+                        "text": "From Wikipedia",
+                        "url": "https://en.wikipedia.org/wiki/Discovery_(Daft_Punk_album)"
+                    },
+                    {
+                        "text": " under ",
+                        "url": null
+                    },
+                    {
+                        "text": "Creative Commons Attribution CC-BY-SA 3.0",
+                        "url": "https://creativecommons.org/licenses/by-sa/3.0/legalcode"
+                    }
+                ]
+            }
+        },
+        {
+            "text": "Second album. Out now! From Wikipedia (https://en.wikipedia.org/wiki/Discovery_(Daft_Punk_album)) under Creative Commons (https://creativecommons.org/licenses/by-sa/3.0/legalcode)",
+            "about": {
+                "body": "Second album. Out now!",
+                "credit": [
+                    {
+                        "text": "From Wikipedia",
+                        "url": "https://en.wikipedia.org/wiki/Discovery_(Daft_Punk_album)"
+                    },
+                    {
+                        "text": " under ",
+                        "url": null
+                    },
+                    {
+                        "text": "Creative Commons",
+                        "url": "https://creativecommons.org/licenses/by-sa/3.0/legalcode"
+                    }
+                ]
+            }
+        },
+        {
+            "text": "My list, see https://en.wikipedia.org/wiki/Discovery_(Daft_Punk_album)\nand more",
+            "about": {
+                "body": "My list, see https://en.wikipedia.org/wiki/Discovery_(Daft_Punk_album)\nand more",
+                "credit": null
+            }
+        },
+        {
+            "text": "https://en.wikipedia.org/wiki/Discovery_(Daft_Punk_album)",
+            "about": {
+                "body": "",
+                "credit": [
+                    {
+                        "text": "en.wikipedia.org",
+                        "url": "https://en.wikipedia.org/wiki/Discovery_(Daft_Punk_album)"
+                    }
+                ]
+            }
+        },
+        {
+            "text": "二枚目。\n出典 ウィキペディア（https://creativecommons.org/licenses/by-sa/3.0/legalcode） より",
+            "about": {
+                "body": "二枚目。",
+                "credit": [
+                    {
+                        "text": "出典 ウィキペディア",
+                        "url": "https://creativecommons.org/licenses/by-sa/3.0/legalcode"
+                    },
+                    {
+                        "text": " より",
+                        "url": null
+                    }
+                ]
+            }
+        },
+        {
+            "text": "(https://creativecommons.org/licenses/by-sa/3.0/legalcode)",
+            "about": {
+                "body": "",
+                "credit": [
+                    {
+                        "text": "creativecommons.org",
+                        "url": "https://creativecommons.org/licenses/by-sa/3.0/legalcode"
+                    }
+                ]
+            }
+        },
+        {
+            "text": "A \"quote.\" Text https://en.wikipedia.org/wiki/Discovery_(Daft_Punk_album) end of it",
+            "about": {
+                "body": "A \"quote.\"",
+                "credit": [
+                    {
+                        "text": "Text",
+                        "url": "https://en.wikipedia.org/wiki/Discovery_(Daft_Punk_album)"
+                    },
+                    {
+                        "text": " end of it",
+                        "url": null
+                    }
+                ]
+            }
+        }
+    ]
+}

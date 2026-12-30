@@ -1,12 +1,14 @@
 //! What the Search page does, without drawing it: the box and its suggestions, which search is shown, and what a press on
 //! a result means (`design/search.md`).
 //!
-//! An artist, album, playlist or show has no page yet (S2.8): one picked from the suggestions or the landing page is
-//! searched by its name, and one among the results only shows.
+//! A show has no page yet (S5): one picked from the suggestions or the landing page is searched by its name, and one among
+//! the results only shows.
 
-use crate::player;
+use crate::pages::opens;
+use crate::player::{self, Start};
 use crate::shell::Dest;
 use crate::{Screen, State};
+use prism_core::player::queue::{Kind, Source};
 use prism_core::search::{Ask, Found, LONGEST, Results, Trouble, is_video};
 use prism_core::ytm::model::{BrowseItem, Song};
 use prism_core::ytm::req::SearchFilter;
@@ -170,7 +172,9 @@ pub fn playable(item: &BrowseItem) -> Option<&Song> {
 impl State {
     pub(crate) fn go_to(&mut self, dest: Dest, tx: &mut Tx) {
         let search = Screen::Home(Dest::Search);
-        if dest == Dest::Search && self.screen == search {
+        let over = self.pages.top().is_some();
+        self.close_pages();
+        if dest == Dest::Search && self.screen == search && !over {
             // A second press on Search is for typing, as on Android.
             return self.type_a_search(tx);
         }
@@ -189,6 +193,7 @@ impl State {
         if self.screen != Screen::Home(Dest::Search) {
             self.go_to(Dest::Search, tx);
         }
+        self.close_pages();
         let end = self.search.edit.text.len();
         self.search.edit.set_selection(0, end);
         tx.scroll_to(PAGE, 0.0, 0.0);
@@ -252,7 +257,7 @@ impl State {
         }
     }
 
-    /// Something picked by itself: a song plays with its radio; the rest is searched for by its name.
+    /// Something picked by itself: a song plays with its radio, and what has a page opens; the rest is searched for by its name.
     pub(crate) fn open_item(&mut self, item: &BrowseItem, tx: &mut Tx) {
         if let BrowseItem::Song { .. } = item {
             self.search.open = false;
@@ -260,13 +265,26 @@ impl State {
             let typed = self.search.edit.text.clone();
             self.port.search(Ask::Used(typed));
             self.play_one(item);
+        } else if opens(item) {
+            self.search.open = false;
+            self.search.picked = None;
+            self.port.search(Ask::Opened(item.clone()));
+            self.open_or_play(item, tx);
         } else {
             self.port.search(Ask::Opened(item.clone()));
             self.find(item.title(), SearchFilter::Top, tx);
         }
     }
 
-    pub(crate) fn play_one(&mut self, item: &BrowseItem) {
+    /// A press on a result.
+    pub(crate) fn use_result(&mut self, item: &BrowseItem, tx: &mut Tx) {
+        match opens(item) {
+            true => self.open_item(item, tx),
+            false => self.play_one(item),
+        }
+    }
+
+    fn play_one(&mut self, item: &BrowseItem) {
         if let Some(song) = playable(item) {
             self.port.search(Ask::Opened(item.clone()));
             self.ask(player::Ask::Radio(Box::new(song.clone())));
@@ -290,12 +308,21 @@ impl State {
         let item = items.iter().find(|i| i.id() == id).cloned();
         self.port
             .search(Ask::Opened(item.expect("it is one of the songs")));
-        self.ask(player::Ask::List(songs, at));
+        self.ask(player::Ask::Start(Box::new(Start {
+            songs,
+            from: at,
+            source: Source {
+                kind: Kind::Other,
+                title: "Search".into(),
+                origin: None,
+            },
+            shuffle: false,
+        })));
     }
 
-    pub(crate) fn play_listed(&mut self, id: &str) {
+    pub(crate) fn use_listed(&mut self, id: &str, tx: &mut Tx) {
         if let Some(item) = self.search.list().iter().find(|i| i.id() == id).cloned() {
-            self.play_one(&item);
+            self.use_result(&item, tx);
         }
     }
 

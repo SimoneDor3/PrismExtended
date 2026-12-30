@@ -2,6 +2,7 @@
 
 use crate::State;
 use crate::covers::{MEDIUM, SMALL};
+use crate::pages::opens;
 use crate::player::time;
 use crate::screens::player::{LIGHT, MINI_SPACE, button, figures, rgb, style};
 use crate::search::{BOX, FAILED, FILTERS, PAGE, Pick, SEARCHES_SHOWN, nothing, playable, reason};
@@ -24,34 +25,34 @@ glyph!(PERSON, "Person");
 
 const SUGGESTIONS: &str = "search-suggestions";
 /// The page's edge, and the widest the box is.
-const EDGE: f32 = 40.0;
+pub(crate) const EDGE: f32 = 40.0;
 const BOX_WIDTH: f32 = 760.0;
-const CARD: f32 = 150.0;
-const CARD_GAP: f32 = 18.0;
+pub(crate) const CARD: f32 = 150.0;
+pub(crate) const CARD_GAP: f32 = 18.0;
 /// A row of a list: 44 px of picture with 7 above and below.
-const ROW: f32 = 58.0;
+pub(crate) const ROW: f32 = 58.0;
 /// The songs beside the top result.
 const BESIDE: usize = 4;
 
 /// The page's inks and fills.
-struct Look<'a>(&'a Scheme);
+pub(crate) struct Look<'a>(pub(crate) &'a Scheme);
 
 impl Look<'_> {
     /// Quieter text.
-    fn quiet(&self) -> Color {
+    pub(crate) fn quiet(&self) -> Color {
         self.0.ink2(0).to_rune()
     }
 
-    fn soft(&self, a: f32) -> Color {
+    pub(crate) fn soft(&self, a: f32) -> Color {
         self.0.on_surface.alpha(a).to_rune()
     }
 
-    fn raised(&self) -> Color {
+    pub(crate) fn raised(&self) -> Color {
         self.0.surface_container_high.to_rune()
     }
 
     /// What is raised, with its hairline.
-    fn panel(&self, e: El) -> El {
+    pub(crate) fn panel(&self, e: El) -> El {
         e.fill(self.raised()).border(1.0, self.soft(0.1))
     }
 }
@@ -109,11 +110,11 @@ pub fn view(s: &State, scheme: &Scheme, window: f32) -> El {
 }
 
 /// Between the page's edges. Rows that scroll sideways reach past them.
-fn inside(e: El) -> El {
+pub(crate) fn inside(e: El) -> El {
     e.mx(EDGE)
 }
 
-fn heading(t: &str) -> El {
+pub(crate) fn heading(t: &str) -> El {
     text(t.to_owned())
         .role("heading")
         .level(2)
@@ -122,7 +123,7 @@ fn heading(t: &str) -> El {
 }
 
 /// A small button of text beside a heading.
-fn aside(look: &Look, key: String, label: &str, said: String) -> El {
+pub(crate) fn aside(look: &Look, key: String, label: &str, said: String) -> El {
     button(key, said)
         .px(10.0)
         .py(5.0)
@@ -269,7 +270,7 @@ fn suggestions(s: &State, look: &Look, picks: &[Pick]) -> El {
 // ---------------------------------------------------------------- items
 
 /// "Artist", "Album · Daft Punk": the line under an item. `kind`: it stands among other kinds, so a song says what it is.
-fn under(item: &BrowseItem, kind: bool) -> String {
+pub(crate) fn under(item: &BrowseItem, kind: bool) -> String {
     let name = match item {
         BrowseItem::Song { song, .. } if song.is_episode => "Episode",
         BrowseItem::Song { .. } if is_video(item) => "Video",
@@ -298,7 +299,7 @@ fn round(item: &BrowseItem) -> bool {
 }
 
 /// The item's picture; an artist's is round, and without one shows a person.
-fn picture(s: &State, look: &Look, item: &BrowseItem, side: f32, radius: f32) -> El {
+pub(crate) fn picture(s: &State, look: &Look, item: &BrowseItem, side: f32, radius: f32) -> El {
     let px = if side * 2.0 > SMALL as f32 {
         MEDIUM
     } else {
@@ -318,7 +319,7 @@ fn picture(s: &State, look: &Look, item: &BrowseItem, side: f32, radius: f32) ->
     }
 }
 
-fn two_lines(look: &Look, title: &str, size: f32, line: f32, under: String) -> El {
+pub(crate) fn two_lines(look: &Look, title: &str, size: f32, line: f32, under: String) -> El {
     let weight = if size > 15.0 { 400.0 } else { 500.0 };
     col()
         .grow(1.0)
@@ -336,7 +337,7 @@ fn two_lines(look: &Look, title: &str, size: f32, line: f32, under: String) -> E
         )
 }
 
-/// What a press on `item` does, and how it looks: a song plays, and the rest only shows until it has a page (S2.8).
+/// What a press on `item` does, and how it looks: a song plays, what has a page opens, and the rest only shows.
 fn pressable(
     e: El,
     look: &Look,
@@ -345,7 +346,7 @@ fn pressable(
     press: impl Fn(&mut State, &mut Tx) + 'static,
 ) -> El {
     let e = e.label(format!("{}, {under}", item.title()));
-    if playable(item).is_some() {
+    if playable(item).is_some() || opens(item) {
         return e
             .role("button")
             .focusable(true)
@@ -385,17 +386,17 @@ fn line(s: &State, look: &Look, item: &BrowseItem, among: bool) -> El {
         .child(picture(s, look, item, 44.0, ui::SMALL_ART))
         .child(two_lines(look, item.title(), 15.0, 18.0, under.clone()))
         .children(length.map(|t| text(t).font(figures(14.0)).color(look.quiet())));
-    pressable(e, look, item, &under, move |s, _| {
+    pressable(e, look, item, &under, move |s, tx| {
         if among {
             s.play_among(&id);
         } else {
-            s.play_listed(&id);
+            s.use_listed(&id, tx);
         }
     })
 }
 
 /// A card's picture and, under it, its two lines.
-fn card(s: &State, look: &Look, item: &BrowseItem, under: String) -> El {
+pub(crate) fn card(s: &State, look: &Look, item: &BrowseItem, under: String) -> El {
     let line = |t: El| {
         let t = t.w_full().truncate();
         if round(item) {
@@ -474,8 +475,13 @@ fn shelf(s: &State, look: &Look, name: &'static str, label: &str, items: &[Brows
                 }),
         )
     });
+    cards_row(format!("{name}-shelf"), label, EDGE).children(cards)
+}
+
+/// A row of cards that scrolls sideways, up to `edge` past them.
+pub(crate) fn cards_row(key: String, label: &str, edge: f32) -> El {
     row()
-        .key(format!("{name}-shelf"))
+        .key(key)
         .role("group")
         .label(label.to_owned())
         .w_full()
@@ -483,9 +489,8 @@ fn shelf(s: &State, look: &Look, name: &'static str, label: &str, items: &[Brows
         // Room for the focus ring, which the scrolling would cut.
         .py(6.0)
         .my(-6.0)
-        .px(EDGE)
+        .px(edge)
         .gap(CARD_GAP)
-        .children(cards)
 }
 
 /// The cross that shows under the pointer. Delete does the same, so it is not one more stop for Tab.
@@ -634,7 +639,7 @@ fn results(s: &State, look: &Look, r: &Results, query: &str, window: f32) -> Vec
     }
 }
 
-fn message(look: &Look, t: String) -> El {
+pub(crate) fn message(look: &Look, t: String) -> El {
     inside(col()).mt(98.0).items_center().child(
         text(t)
             .key("search-message")
@@ -646,19 +651,30 @@ fn message(look: &Look, t: String) -> El {
 }
 
 fn failed(look: &Look, why: Trouble) -> El {
-    let told = match reason(why) {
-        Some(why) => format!("{FAILED}\n{why}"),
-        None => FAILED.into(),
-    };
-    let again = button("search-again", "Try again")
+    didnt_load(look, FAILED, why)
+        .child(try_again(look, "search-again").on_press_tx(State::search_again))
+}
+
+/// What didn't load, and why.
+pub(crate) fn didnt_load(look: &Look, what: &str, why: Trouble) -> El {
+    message(
+        look,
+        match reason(why) {
+            Some(why) => format!("{what}\n{why}"),
+            None => what.into(),
+        },
+    )
+}
+
+pub(crate) fn try_again(look: &Look, key: &str) -> El {
+    let again = button(key, "Try again")
         .h(50.0)
         .mt(14.0)
         .px(30.0)
         .radius(ui::PILL)
         .hover_fill(look.0.surface_container_highest.to_rune())
-        .child(text("Try again").font(style(16.0, 500.0, 20.0)))
-        .on_press_tx(State::search_again);
-    message(look, told).child(look.panel(again))
+        .child(text("Try again").font(style(16.0, 500.0, 20.0)));
+    look.panel(again)
 }
 
 /// How many cards fit beside each other.
@@ -693,7 +709,9 @@ fn tops(s: &State, look: &Look, top: &TopSearch, window: f32) -> Vec<El> {
             let id = item.id().to_owned();
             let e = card(s, look, item, under.clone()).key(format!("card-{id}"));
             let picked = item.clone();
-            pressable(e, look, item, &under, move |s, _| s.play_one(&picked))
+            pressable(e, look, item, &under, move |s, tx| {
+                s.use_result(&picked, tx)
+            })
         });
         inside(col())
             .child(title(look, *kind, items.len() > most).mt(26.0).mb(12.0))
@@ -765,7 +783,9 @@ fn best(s: &State, look: &Look, item: &BrowseItem) -> El {
     let picked = item.clone();
     top_column(
         look,
-        pressable(inner, look, item, &under, move |s, _| s.play_one(&picked)),
+        pressable(inner, look, item, &under, move |s, tx| {
+            s.use_result(&picked, tx)
+        }),
     )
 }
 

@@ -432,6 +432,30 @@ impl Queue {
         self.insert(at, songs, By::Listener);
     }
 
+    /// The later pages of the list the queue was started from: behind its songs, before what was added after them; while
+    /// shuffled, anywhere among what is to come. Nothing when another list plays by now.
+    pub fn add_rest(&mut self, origin: &str, mut songs: Vec<Song>) {
+        songs.retain(|s| !s.unavailable);
+        if self.is_empty() || self.source.origin.as_deref() != Some(origin) {
+            return;
+        }
+        let list = self.items.iter().rposition(|i| i.by == By::List);
+        let at = list.map_or(0, |i| i + 1).max(self.current + 1);
+        let n = songs.len();
+        self.insert(at, songs, By::List);
+        let radio = |i: &usize| self.items[*i].by == By::Radio;
+        if let Some(order) = &mut self.order {
+            order.retain(|i| !(at..at + n).contains(i));
+            let from = place(order, self.current).map_or(order.len(), |p| p + 1);
+            let mut to = order[from..].iter().position(radio);
+            for i in at..at + n {
+                let end = to.map_or(order.len(), |t| from + t);
+                order.insert(from + below(end - from + 1), i);
+                to = to.map(|t| t + 1);
+            }
+        }
+    }
+
     fn start_with(&mut self, songs: Vec<Song>) {
         let kind = match songs.len() {
             1 => Kind::Single,

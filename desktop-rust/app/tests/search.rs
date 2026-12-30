@@ -1,5 +1,6 @@
 //! F-004 AC-001: what the Search page does (`prism_desktop::search`, `screens::search`), headless, with a fake core.
 
+use prism_core::pages;
 use prism_core::search::{self, Ask, Found, Paging, Trouble};
 use prism_core::ytm::model::{BrowseItem, Song};
 use prism_core::ytm::req::SearchFilter::{self, Albums, Songs, Top, Videos};
@@ -139,6 +140,10 @@ impl Desk {
         .collect()
     }
 
+    fn paged(&self) -> Vec<pages::Ask> {
+        std::mem::take(&mut *self.port.paged.lock().unwrap())
+    }
+
     fn asked(&self) -> Vec<player::Ask> {
         std::mem::take(&mut *self.port.asked.lock().unwrap())
     }
@@ -164,6 +169,10 @@ impl Desk {
     fn tree(&self) -> String {
         self.rt.accessibility_json().to_string()
     }
+}
+
+fn artist_place(id: &str) -> pages::Place {
+    pages::Place::Artist(id.into())
 }
 
 fn find(query: &str, filter: SearchFilter) -> (String, SearchFilter) {
@@ -236,22 +245,25 @@ fn f004_ac001_a_suggestion_is_taken_with_the_mouse() {
     d.searched();
     d.click("suggested-abba");
     assert_eq!(d.finds(), [find("abba", Top)]);
-    // An artist has no page yet: its name is searched for.
+    // An artist's page opens.
     d.key(Key::Down);
     d.click("suggested-item-artist-1");
     assert_eq!(
-        d.searched()[..2],
+        d.searched(),
         [
             Ask::Typed("abba".into()),
             Ask::Opened(artist(1, "ABBA", ""))
         ]
     );
-    assert_eq!(d.text(), "ABBA");
+    assert_eq!(d.paged(), [pages::Ask::Open(artist_place("artist-1"))]);
+    d.key(Key::Escape);
+    assert_eq!(d.text(), "abba");
+    d.click(BOX);
     // A song plays, with its radio.
     d.key(Key::Down);
     d.searched();
     d.click("suggested-item-s1");
-    assert_eq!(d.searched()[0], Ask::Used("ABBA".into()));
+    assert_eq!(d.searched()[0], Ask::Used("abba".into()));
     let s1 = Song::new("s1".into(), "s1".into());
     assert_eq!(d.asked(), [player::Ask::Radio(Box::new(s1))]);
 }
@@ -379,7 +391,10 @@ fn f004_ac001_a_song_beside_the_top_result_plays_with_the_others_after_it() {
         BrowseItem::Song { song, .. } => Some(song),
         _ => None,
     });
-    assert_eq!(d.asked(), [player::Ask::List(songs.collect(), 1)]);
+    let songs: Vec<Song> = songs.collect();
+    assert!(
+        matches!(&d.asked()[..], [player::Ask::Start(s)] if s.songs == songs && s.from == 1 && !s.shuffle)
+    );
     assert_eq!(d.searched(), [Ask::Opened(found_songs()[1].clone())]);
 }
 
@@ -420,7 +435,7 @@ fn f004_ac001_videos_and_greyed_songs_do_nothing() {
     assert!(d.tree().contains("Music videos don't play here yet"));
     // The greyed one isn't among what follows either.
     d.click("found-s1");
-    assert!(matches!(&d.asked()[..], [player::Ask::List(s, 0)] if s.len() == 1));
+    assert!(matches!(&d.asked()[..], [player::Ask::Start(s)] if s.songs.len() == 1 && s.from == 0));
 }
 
 #[test]
@@ -517,7 +532,7 @@ fn f004_ac001_the_landing_page_offers_what_was_searched_and_opened() {
     assert_eq!(d.finds(), [find("q3", Top)]);
     d.click("search-clear");
     d.click("artist-artist-2");
-    assert_eq!(d.finds(), [find("Queen", Top)]);
+    assert_eq!(d.paged(), [pages::Ask::Open(artist_place("artist-2"))]);
 }
 
 #[test]

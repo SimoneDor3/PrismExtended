@@ -75,6 +75,9 @@ fn main() {
                 if let Some(said) = s.search.said.take() {
                     tx.announce(said, rune::LiveRegion::Polite);
                 }
+                if let Some(said) = s.pages.said.take() {
+                    tx.announce(said, rune::LiveRegion::Polite);
+                }
                 if std::mem::take(&mut s.player.recoloured) {
                     // One cover's colours fade into the next one's, though no press caused it.
                     tx.animated();

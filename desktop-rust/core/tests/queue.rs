@@ -418,3 +418,33 @@ fn f005_ac004_the_queue_names_the_song_whose_radio_follows() {
     }
     assert_eq!(named(&q), None);
 }
+
+#[test]
+fn f004_ac003_the_rest_of_a_long_list_joins_it() {
+    let mut q = queue("abc", 0);
+    q.start(songs("abc"), 0, list(Kind::Playlist, "long"), false);
+    q.add_to_queue(songs("x"));
+    q.add_rest("other", songs("z"));
+    q.add_rest("long", songs("de"));
+    // Behind the list's own songs, before what the listener added after them.
+    assert_eq!(look(&q), "[a]bcdex");
+    // Playing on: still where the list ends.
+    q.next();
+    q.next();
+    q.add_rest("long", songs("f"));
+    assert_eq!(look(&q), "ab[c]defx");
+}
+
+#[test]
+fn f004_ac003_the_rest_of_a_shuffled_list_plays_once_and_after_the_playing_song() {
+    let mut q = queue("abc", 0);
+    q.start(songs("abc"), 0, list(Kind::Playlist, "long"), true);
+    let first = q.current().unwrap().song.id.clone();
+    q.add_rest("long", songs("defgh"));
+    assert_eq!(q.current().unwrap().song.id, first);
+    assert_eq!(
+        sorted(&format!("{first}{}", ids(&q.upcoming()))),
+        "abcdefgh"
+    );
+    assert!(q.played().is_empty());
+}

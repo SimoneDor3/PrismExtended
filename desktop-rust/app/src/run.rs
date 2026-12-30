@@ -12,6 +12,7 @@ use prism_core::link::peer::{
     Clock, Local, PairingCode, PcLocal, Peer, Server, own_ipv4s, pairing_host, pairing_link,
     system_clock,
 };
+use prism_core::pages::{self, Pages};
 use prism_core::player::engine::{self, Asking, Engine, MpvAudio, Radio};
 use prism_core::player::queue::Queue;
 use prism_core::search::{self, Search};
@@ -81,7 +82,8 @@ pub fn mdns_host(pc_name: &str) -> String {
 pub enum StartError {
     Folder(io::Error),
     Db(DbError),
-    Search(io::Error),
+    /// One of the core's threads.
+    Worker(io::Error),
 }
 
 impl fmt::Display for StartError {
@@ -89,7 +91,7 @@ impl fmt::Display for StartError {
         match self {
             StartError::Folder(e) => write!(f, "the data folder could not be made: {e}"),
             StartError::Db(e) => write!(f, "the database could not be opened: {e}"),
-            StartError::Search(e) => write!(f, "Search could not start: {e}"),
+            StartError::Worker(e) => write!(f, "a part of Prism could not start: {e}"),
         }
     }
 }
@@ -130,7 +132,8 @@ pub struct Services {
     /// The player's options as last read.
     prefs: Mutex<PlayerPrefs>,
     search: Search,
-    /// Something was asked of the player, or came for Search: the next look doesn't wait for [POLL].
+    pages: Pages,
+    /// Something was asked of the player, or came for Search or a page: the next look doesn't wait for [POLL].
     news: Arc<News>,
 }
 
@@ -210,13 +213,14 @@ impl Services {
             .with_bring(bring::TRANSFER);
         let news = Arc::<News>::default();
         let tell = news.clone();
-        let search = Search::start(
-            db.clone(),
-            music(accounts.clone()),
-            clock.clone(),
-            move || tell.tell(),
-        )
-        .map_err(StartError::Search)?;
+        let music = music(accounts.clone());
+        let search = Search::start(db.clone(), music.clone(), clock.clone(), move || {
+            tell.tell();
+        })
+        .map_err(StartError::Worker)?;
+        let tell = news.clone();
+        let pages = Pages::start(db.clone(), music, clock.clone(), move || tell.tell())
+            .map_err(StartError::Worker)?;
         Ok(Services {
             db,
             pc: Arc::new(pc),
@@ -230,6 +234,7 @@ impl Services {
             player: OnceLock::new(),
             prefs: Mutex::default(),
             search,
+            pages,
             news,
         })
     }
@@ -413,6 +418,7 @@ impl Services {
             prefs: self.player_prefs(),
             covers: self.covers.revision(),
             search: self.search.state(),
+            pages: self.pages.state(),
         }
     }
 }
@@ -447,6 +453,10 @@ impl Port for Services {
 
     fn search(&self, ask: search::Ask) {
         self.search.ask(ask);
+    }
+
+    fn pages(&self, ask: pages::Ask) {
+        self.pages.ask(ask);
     }
 
     fn art(&self, url: &str, side: u32) -> Option<Pixels> {

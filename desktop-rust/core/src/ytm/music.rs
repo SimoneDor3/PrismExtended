@@ -6,7 +6,7 @@
 use crate::ytm::YtError;
 use crate::ytm::client::InnerTube;
 use crate::ytm::model::{
-    ArtistPage, BrowseItem, CollectionPage, Page, PlaylistChunk, Suggestions, TopPage,
+    ArtistPage, BrowseItem, CollectionPage, Page, PlaylistChunk, Song, Suggestions, TopPage,
 };
 use crate::ytm::read;
 use crate::ytm::req::{self, Request, SearchFilter};
@@ -231,6 +231,22 @@ impl Music {
             token = more.next;
         }
         Ok((page, token.is_none() && !cut))
+    }
+
+    /// The songs of a radio, a mix or an artist's shuffle, music videos as their songs (`AppContainer.radio`).
+    pub async fn radio(
+        &self,
+        video_id: Option<&str>,
+        playlist_id: &str,
+        params: Option<&str>,
+    ) -> Result<Vec<Song>, YtError> {
+        let asked = self
+            .api
+            .next_or_why(video_id, Some(playlist_id), params, None);
+        match asked.await? {
+            (_, Some(e)) => Err(e),
+            (page, None) => Ok(page.songs_only()),
+        }
     }
 
     pub async fn artist(&self, id: &str) -> Result<ArtistPage, YtError> {

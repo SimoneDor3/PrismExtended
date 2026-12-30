@@ -251,7 +251,7 @@ pub struct Suggestions {
 }
 
 /// A row or grid of a page.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Shelf {
     pub title: String,
     /// The small line over the title.
@@ -353,7 +353,7 @@ pub struct PlaylistChunk {
     pub set_video_ids: BTreeMap<String, String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct ArtistPage {
     pub id: String,
     pub name: String,
@@ -383,4 +383,41 @@ pub struct UploadRows {
     pub rows: usize,
     pub next: Option<String>,
     pub entities: BTreeMap<String, String>,
+}
+
+/// An album's standout tracks (`popularTracks`): played clearly more than its typical one, about a third of them at most,
+/// and never more than five.
+pub fn popular_tracks(plays: &BTreeMap<String, u64>) -> HashSet<String> {
+    if plays.len() < 3 {
+        return HashSet::new();
+    }
+    let mut most: Vec<(&String, u64)> = plays.iter().map(|(id, n)| (id, *n)).collect();
+    most.sort_by_key(|(_, n)| std::cmp::Reverse(*n));
+    // Kotlin's is the middle one from the least played up.
+    let typical = most[most.len() - 1 - most.len() / 2].1.max(1);
+    let cap = most.len().div_ceil(3).clamp(1, 5);
+    let popular = most
+        .into_iter()
+        .take(cap)
+        .filter(|(_, n)| *n >= typical.saturating_mul(2));
+    popular.map(|(id, _)| id.clone()).collect()
+}
+
+/// `Releases.yearOf`: the first year in the line under it; 0 without one.
+fn year_of(item: &BrowseItem) -> u32 {
+    let line = item.subtitle();
+    let words = line.split(|c: char| !(c.is_alphanumeric() || c == '_'));
+    let year = |w: &str| w.len() == 4 && (w.starts_with("19") || w.starts_with("20"));
+    words
+        .filter(|w| year(w))
+        .find_map(|w| w.parse().ok())
+        .unwrap_or(0)
+}
+
+/// `Releases.newestFirst`: a row with albums, the newest first, in YouTube's order within a year.
+pub fn newest_first(mut items: Vec<BrowseItem>) -> Vec<BrowseItem> {
+    if items.iter().any(|i| matches!(i, BrowseItem::Album { .. })) {
+        items.sort_by_key(|i| std::cmp::Reverse(year_of(i)));
+    }
+    items
 }

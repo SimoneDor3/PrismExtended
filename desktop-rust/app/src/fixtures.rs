@@ -1,16 +1,20 @@
 //! The render and state tests' hook: each render name's state, built with a [FakePort] and fixed values.
 
 use crate::covers::{Look, LookOptions, look_of};
+use crate::pages::Open;
 use crate::player::{Ask, Background, Layout, Pane, PlayerPrefs, Times, TitleAlign};
 use crate::screens::first_sync::{Phase, SyncView};
 use crate::screens::pair::{PairStatus, PairView};
 use crate::shell::Dest;
 use crate::{Opened, Port, Screen, Snapshot, State};
 use image::{DynamicImage, RgbaImage};
+use prism_core::pages::{Artist, Collection, Page, Place};
 use prism_core::player::engine;
 use prism_core::player::queue::{Kind, Queue, Repeat, Source};
-use prism_core::search::{Found, Results, Suggested, Trouble};
-use prism_core::ytm::model::{AlbumRef, ArtistRef, BrowseItem, Song};
+use prism_core::search::{Found, Paging, Results, Suggested, Trouble};
+use prism_core::ytm::model::{
+    AlbumRef, ArtistPage, ArtistRef, BrowseItem, CollectionKind, CollectionPage, Shelf, Song,
+};
 use prism_core::ytm::req::SearchFilter;
 use prism_core::ytm::search_rank::TopSearch;
 use rune::Pixels;
@@ -23,6 +27,7 @@ pub struct FakePort {
     pub opened: Opened,
     pub asked: Mutex<Vec<Ask>>,
     pub searched: Mutex<Vec<prism_core::search::Ask>>,
+    pub paged: Mutex<Vec<prism_core::pages::Ask>>,
     /// The covers handed out: the same picture each time, as [crate::covers::Covers] does.
     pub art: Mutex<HashMap<(String, u32), Pixels>>,
     /// No cover comes.
@@ -41,6 +46,7 @@ impl Default for FakePort {
             },
             asked: Mutex::default(),
             searched: Mutex::default(),
+            paged: Mutex::default(),
             art: Mutex::default(),
             no_covers: false,
             number: Default::default(),
@@ -75,6 +81,10 @@ impl Port for FakePort {
 
     fn search(&self, ask: prism_core::search::Ask) {
         self.searched.lock().unwrap().push(ask);
+    }
+
+    fn pages(&self, ask: prism_core::pages::Ask) {
+        self.paged.lock().unwrap().push(ask);
     }
 
     fn art(&self, url: &str, side: u32) -> Option<Pixels> {
@@ -134,6 +144,16 @@ pub const RENDERS: &[&str] = &[
     "search-error-dark",
     "search-no-results-dark",
     "search-songs-dark",
+    "album-default-dark",
+    "album-loading-dark",
+    "album-error-dark",
+    "artist-default-dark",
+    "artist-loading-dark",
+    "artist-offline-dark",
+    "artist-error-dark",
+    "playlist-default-dark",
+    "playlist-loading-dark",
+    "playlist-new-playlist-dark",
 ];
 
 /// The mockups' songs: title, artist and the cover's two colours.
@@ -332,7 +352,13 @@ pub fn state(name: &str) -> Option<State> {
         "first-sync-dropped-dark" => sync(Phase::Dropped),
         "first-sync-phone-is-new-dark" => sync(Phase::PhoneIsNew),
         "shell-home-dark" => Screen::Home(Dest::Home),
-        n if n.starts_with("search-") => Screen::Home(Dest::Search),
+        n if n.starts_with("playlist-") => Screen::Home(Dest::Library),
+        n if ["search-", "album-", "artist-"]
+            .iter()
+            .any(|p| n.starts_with(p)) =>
+        {
+            Screen::Home(Dest::Search)
+        }
         n if RENDERS.contains(&n) => Screen::Home(Dest::Home),
         _ => return None,
     };
@@ -344,7 +370,198 @@ pub fn state(name: &str) -> Option<State> {
             with_player(s, None, PlayerPrefs::default(), |_| {}),
         ));
     }
+    let page = name.split_once('-').and_then(|(kind, state)| {
+        let place = place(kind)?;
+        Some((page(&place, state)?, place))
+    });
+    if let Some((page, place)) = page {
+        let s = with_player(s, None, PlayerPrefs::default(), |_| {});
+        return Some(opened(s, place, page));
+    }
     Some(player(name, s))
+}
+
+/// Where the pages of the renders are.
+fn place(kind: &str) -> Option<Place> {
+    Some(match kind {
+        "album" => Place::Album("album-0".into()),
+        "artist" => Place::Artist("artist-1".into()),
+        "playlist" => Place::Playlist("prism:late".into()),
+        _ => return None,
+    })
+}
+
+/// Page [place] in the `state` of a render's name.
+fn page(place: &Place, state: &str) -> Option<Page> {
+    Some(match state {
+        "loading-dark" => Page::Coming,
+        "error-dark" => Page::Failed(Trouble::Other),
+        "offline-dark" => Page::Artist(Arc::new(Artist {
+            kept: Some(Trouble::Offline),
+            ..artist_page()
+        })),
+        "default-dark" => match place {
+            Place::Album(_) => Page::Collection(Arc::new(album_page())),
+            Place::Playlist(_) => Page::Collection(Arc::new(own_list(page_songs()))),
+            Place::Artist(_) => Page::Artist(Arc::new(artist_page())),
+        },
+        "new-playlist-dark" => Page::Collection(Arc::new(own_list(Vec::new()))),
+        _ => return None,
+    })
+}
+
+/// [s] with `page` open.
+pub fn opened(mut s: State, place: Place, page: Page) -> State {
+    s.pages.open.push(Open::new(place.clone(), None));
+    let mut snap = s.last.clone();
+    snap.pages = Arc::new(prism_core::pages::State {
+        pages: vec![(place, page)],
+        ..Default::default()
+    });
+    s.observe(&snap, NOW);
+    s.pages.said = None;
+    s
+}
+
+fn named(name: &str) -> ArtistRef {
+    ArtistRef {
+        name: name.into(),
+        id: Some(format!("of-{name}")),
+    }
+}
+
+/// The songs of the album's and the playlist's mockups.
+pub fn page_songs() -> Vec<Song> {
+    let song = |i, title: &str, with: Option<&str>, duration_sec| Song {
+        artists: ["Daft Punk"].into_iter().chain(with).map(named).collect(),
+        album: Some(AlbumRef {
+            title: "Random Access Memories".into(),
+            id: Some("album-0".into()),
+        }),
+        duration_sec,
+        thumbnail: Some(format!("https://covers.test/{i}")),
+        ..Song::new(format!("track-{i}"), title.into())
+    };
+    vec![
+        song(1, "Get Lucky", Some("Pharrell Williams"), 369),
+        song(2, "Instant Crush", Some("Julian Casablancas"), 337),
+        song(3, "Lose Yourself to Dance", None, 353),
+        song(4, "Giorgio by Moroder", None, 544),
+        song(5, "Within", None, 228),
+        song(6, "Doin' it Right", Some("Panda Bear"), 251),
+        song(7, "Fragments of Time", Some("Todd Edwards"), 279),
+        song(8, "Touch", Some("Paul Williams"), 498),
+    ]
+}
+
+fn collection(id: &str, kind: CollectionKind, title: &str, songs: Vec<Song>) -> Collection {
+    Collection {
+        page: CollectionPage {
+            id: id.into(),
+            kind,
+            title: title.into(),
+            subtitle: String::new(),
+            second_subtitle: String::new(),
+            description: None,
+            thumbnail: Some("https://covers.test/2".into()),
+            songs,
+            next: None,
+            playlist_id: None,
+            artists: Vec::new(),
+            track_plays: Default::default(),
+            artist_thumbnail: None,
+            owned: false,
+            privacy: None,
+            saved_to_library: None,
+            set_video_ids: Default::default(),
+            other_versions: Vec::new(),
+            library_id: None,
+            explicit: false,
+        },
+        paging: Paging::Idle,
+        popular: Default::default(),
+        more: Vec::new(),
+    }
+}
+
+/// The album of the mockup, "Random Access Memories".
+pub fn album_page() -> Collection {
+    let title = "Random Access Memories";
+    let mut c = collection("album-0", CollectionKind::Album, title, page_songs());
+    c.page.second_subtitle = "Album • 2013".into();
+    c.page.artists = vec![named("Daft Punk")];
+    c.page.playlist_id = Some("OLAK-ram".into());
+    c.page.description = Some(
+        "The fourth studio album, recorded with live musicians in Paris, New York and Los Angeles over four years, \
+         without samples but for one.\n\nFrom Wikipedia (https://en.wikipedia.org/wiki/Random_Access_Memories) under \
+         Creative Commons Attribution CC-BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/legalcode)"
+            .into(),
+    );
+    c.popular = ["track-1".to_owned()].into();
+    c.more = vec![album(3, "Discovery"), album(4, "Homework")];
+    c
+}
+
+/// One of Prism's own playlists.
+pub fn own_list(songs: Vec<Song>) -> Collection {
+    let title = match songs.is_empty() {
+        true => "New playlist",
+        false => "Late night drive",
+    };
+    let mut c = collection("prism:late", CollectionKind::Playlist, title, songs);
+    c.page.subtitle = "Prism playlist".into();
+    c.page.thumbnail = Some("https://covers.test/5".into());
+    c
+}
+
+/// The artist of the mockup, Dua Lipa.
+pub fn artist_page() -> Artist {
+    const TOP: [&str; 8] = [
+        "Levitating",
+        "Don't Start Now",
+        "Houdini",
+        "New Rules",
+        "Physical",
+        "Training Season",
+        "Dance The Night",
+        "One Kiss",
+    ];
+    let top = TOP.iter().enumerate().map(|(i, title)| Song {
+        artists: vec![ArtistRef {
+            name: "Dua Lipa".into(),
+            id: Some("artist-1".into()),
+        }],
+        thumbnail: Some(format!("https://covers.test/{i}")),
+        ..Song::new(format!("top-{i}"), (*title).into())
+    });
+    let shelf = |title: &str, items| Shelf {
+        title: title.into(),
+        items,
+        ..Shelf::default()
+    };
+    let albums = ["Radical Optimism", "Future Nostalgia", "Dua Lipa"];
+    let albums = albums.iter().enumerate().map(|(i, t)| album(i, t));
+    let fans = ["Ava Max", "Bebe Rexha", "Rita Ora"];
+    let fans = fans.iter().enumerate().map(|(i, t)| artist(i + 2, t, ""));
+    Artist {
+        page: ArtistPage {
+            id: "artist-1".into(),
+            name: "Dua Lipa".into(),
+            thumbnail: Some("https://covers.test/1".into()),
+            subscribers: Some("61M monthly audience".into()),
+            radio_playlist_id: Some("RDEM-dua".into()),
+            shuffle_playlist_id: Some("RDAO-dua".into()),
+            ..ArtistPage::default()
+        },
+        top: top.collect(),
+        all: Vec::new(),
+        paging: Paging::Idle,
+        shelves: vec![
+            shelf("Albums", albums.collect()),
+            shelf("Fans might also like", fans.collect()),
+        ],
+        kept: None,
+    }
 }
 
 pub fn artist(i: usize, title: &str, subtitle: &str) -> BrowseItem {

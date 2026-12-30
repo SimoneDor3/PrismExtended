@@ -117,7 +117,7 @@ pub enum Paging {
     Failed,
 }
 
-/// Why a search didn't load, as far as the listener can do something about it.
+/// Why a search or a page didn't load, as far as the listener can do something about it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Trouble {
     Offline,
@@ -126,7 +126,7 @@ pub enum Trouble {
     Other,
 }
 
-fn trouble(e: &YtError) -> Trouble {
+pub(crate) fn trouble(e: &YtError) -> Trouble {
     match e {
         _ if !net::online() => Trouble::Offline,
         YtError::Http {
@@ -524,7 +524,7 @@ impl Shared {
     }
 
     fn hides_explicit(&self) -> bool {
-        self.setting("explicit_content") == Some(Typed::Str("HIDE".into()))
+        self.read("a setting", hides_explicit)
     }
 
     /// `HistoryPause.paused`: nothing searched or opened is kept meanwhile.
@@ -585,6 +585,12 @@ impl Shared {
             eprintln!("Prism: a recent search could not be saved: {e}");
         }
     }
+}
+
+/// The listener's "Hide them" for explicit songs.
+pub(crate) fn hides_explicit(db: &Db) -> Result<bool, DbError> {
+    let kept = pref(db, "settings", "explicit_content")?;
+    Ok(kept.as_deref().and_then(decode) == Some(Typed::Str("HIDE".into())))
 }
 
 fn kept_text(db: &Db, key: &str) -> Result<String, DbError> {

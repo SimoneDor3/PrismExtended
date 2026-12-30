@@ -6,6 +6,7 @@ pub mod covers;
 #[doc(hidden)]
 pub mod fixtures;
 pub mod media;
+pub mod pages;
 pub mod player;
 pub mod run;
 pub mod search;
@@ -15,6 +16,7 @@ pub mod text;
 pub mod theme;
 pub mod screens {
     pub mod first_sync;
+    pub mod pages;
     pub mod pair;
     pub mod player;
     pub mod search;
@@ -54,6 +56,8 @@ pub trait Port: Send + Sync {
     fn play(&self, ask: player::Ask) -> u64;
     /// What comes of it is in [Snapshot::search].
     fn search(&self, ask: prism_core::search::Ask);
+    /// What comes of it is in [Snapshot::pages].
+    fn pages(&self, ask: prism_core::pages::Ask);
     /// A cover, `side` px square, once it is here ([Snapshot::covers] tells).
     fn art(&self, url: &str, side: u32) -> Option<Pixels>;
     /// The colours the player takes from a cover, likewise; `Some(None)` when the cover couldn't be had.
@@ -88,6 +92,7 @@ pub struct Snapshot {
     /// Grows whenever a cover came.
     pub covers: u64,
     pub search: Arc<prism_core::search::State>,
+    pub pages: Arc<prism_core::pages::State>,
 }
 
 impl Default for Snapshot {
@@ -103,6 +108,7 @@ impl Default for Snapshot {
             prefs: PlayerPrefs::default(),
             covers: 0,
             search: Arc::default(),
+            pages: Arc::default(),
         }
     }
 }
@@ -131,6 +137,8 @@ pub struct State {
     pub choice: Option<Choice>,
     pub player: Player,
     pub search: search::Search,
+    /// The album, artist and playlist pages open over the rail's.
+    pub pages: pages::Pages,
     /// The pages' colours: Prism's own, or the cover's when the listener chose that.
     scheme: theme::Scheme,
     port: Arc<dyn Port>,
@@ -147,6 +155,7 @@ impl State {
             choice: None,
             player: Player::default(),
             search: search::Search::default(),
+            pages: pages::Pages::default(),
             scheme: *SCHEME,
             port,
             last: Snapshot::default(),
@@ -248,15 +257,21 @@ impl State {
         if playing {
             self.scheme = self.colours();
         }
-        let searching = self.screen == Screen::Home(Dest::Search);
+        let over = self.pages.top().is_some();
+        let searching = self.screen == Screen::Home(Dest::Search) && !over;
         let found = self
             .search
             .observe(&snap.search, searching && !self.player.open);
+        let (asks, paged) = self.pages.observe(&snap.pages, &*self.port, now_ms);
+        for ask in asks {
+            self.ask(ask);
+        }
         self.last = snap.clone();
         self.screen != before
             || self.hint() != hint_before
             || playing
             || covers
+            || paged
             || found && searching
     }
 
@@ -332,12 +347,18 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
         Screen::Welcome => screens::welcome::view(scheme),
         Screen::Pair(v) => screens::pair::view(s, v, scheme, cx.window_size().0),
         Screen::FirstSync(v) => screens::first_sync::view(v, scheme),
+        Screen::Home(dest) if s.pages.top().is_some() => {
+            screens::pages::view(s, scheme, *dest, cx.window_size().0)
+        }
         Screen::Home(Dest::Search) => screens::search::view(s, scheme, cx.window_size().0),
         Screen::Home(dest) => shell::home_placeholder(scheme, *dest),
     };
     let window = shell::window(scheme, page);
-    match screens::player::mini(s, scheme).filter(|_| home) {
-        Some(mini) => window.child(mini),
-        None => window,
+    if !home {
+        return window;
     }
+    window
+        .children(screens::player::mini(s, scheme))
+        .children(screens::pages::toast(s, scheme))
+        .children(screens::pages::popup(s, scheme))
 }

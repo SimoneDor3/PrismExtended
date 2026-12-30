@@ -6,6 +6,7 @@
 use crate::db::{Db, DbError};
 use crate::link::peer::cut;
 use crate::sync::bundle::{ArtistRef, BringContent, BringSong, LibSong, LibraryFile};
+use crate::ytm::model::Song;
 use regex::Regex;
 use rusqlite::{OptionalExtension, Transaction, TransactionBehavior, params};
 use serde::{Deserialize, Serialize};
@@ -37,7 +38,7 @@ const MAX_PLAYLIST_ID: usize = 120;
 
 pub(crate) const UNKNOWN_ARTIST: &str = "Unknown artist";
 const LOCAL_PREFIX: &str = "local:";
-const PRISM_PREFIX: &str = "prism:";
+pub(crate) const PRISM_PREFIX: &str = "prism:";
 const IMAGE_HOSTS: &[&str] = &[".googleusercontent.com", ".ggpht.com", ".ytimg.com"];
 
 static VIDEO_ID: LazyLock<Regex> =
@@ -270,6 +271,25 @@ pub fn clean_lib_song(s: &LibSong) -> Option<SongRow> {
     )
 }
 
+/// A song of YouTube Music as the `songs` table holds it, checked and cut as a brought one is.
+pub(crate) fn row_of(s: &Song) -> Option<SongRow> {
+    let artists = s.artists.iter().map(|a| ArtistRef {
+        name: a.name.clone(),
+        id: a.id.clone(),
+    });
+    peer_row(
+        &s.id,
+        &s.title,
+        &artists.collect::<Vec<_>>(),
+        s.album
+            .as_ref()
+            .map(|a| (a.title.as_str(), a.id.as_deref())),
+        s.duration_sec.try_into().unwrap_or(i32::MAX),
+        s.thumbnail.as_deref(),
+        s.is_video,
+    )
+}
+
 #[derive(Deserialize, Serialize)]
 pub(crate) struct Favorite {
     pub id: String,
@@ -277,7 +297,7 @@ pub(crate) struct Favorite {
     #[serde(default)]
     pub thumbnail: Option<String>,
     #[serde(default)]
-    at: i64,
+    pub at: i64,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -450,7 +470,7 @@ pub fn same_playlist(a: &str, b: &str) -> bool {
 }
 
 /// [row] into `songs`: inserted when missing (true), else only its empty details filled.
-fn put_song(tx: &Transaction, row: &SongRow) -> Result<bool, DbError> {
+pub(crate) fn put_song(tx: &Transaction, row: &SongRow) -> Result<bool, DbError> {
     let mine: Option<(Option<String>, String, Option<String>)> = tx
         .prepare_cached("SELECT thumbnail, primary_artist, artists_json FROM songs WHERE id = ?1")?
         .query_row([&row.id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))

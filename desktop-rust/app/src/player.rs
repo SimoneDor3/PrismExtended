@@ -5,7 +5,7 @@ use crate::covers::{Look, LookOptions};
 use crate::{Port, Screen, State};
 use prism_core::palette::cover::ArtworkSwatch;
 use prism_core::player::engine::{self, Phase, PlayError};
-use prism_core::player::queue::{By, Item, Kind, Queue, Source};
+use prism_core::player::queue::{By, Item, Queue, Source};
 use prism_core::stream::StreamError;
 use prism_core::sync::merge::{Typed, decode};
 use prism_core::ytm::model::Song;
@@ -232,8 +232,20 @@ pub enum Ask {
     Repeat,
     /// This song, then songs like it.
     Radio(Box<Song>),
-    /// These songs from Search, from the one at this place.
-    List(Vec<Song>, usize),
+    Start(Box<Start>),
+    PlayNext(Vec<Song>),
+    AddToQueue(Vec<Song>),
+    /// The later songs of the list with this [Source::origin], if it is still the one playing.
+    Rest(String, Vec<Song>),
+}
+
+/// A list to play, from the song at `from`, or shuffled.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Start {
+    pub songs: Vec<Song>,
+    pub from: usize,
+    pub source: Source,
+    pub shuffle: bool,
 }
 
 impl Ask {
@@ -247,14 +259,10 @@ impl Ask {
             Ask::Shuffle => q.toggle_shuffle(),
             Ask::Repeat => q.cycle_repeat(),
             Ask::Radio(song) => q.play_radio(*song),
-            Ask::List(songs, from) => {
-                let source = Source {
-                    kind: Kind::Other,
-                    title: "Search".into(),
-                    origin: None,
-                };
-                q.start(songs, from, source, false);
-            }
+            Ask::Start(s) => q.start(s.songs, s.from, s.source, s.shuffle),
+            Ask::PlayNext(songs) => q.play_next(songs),
+            Ask::AddToQueue(songs) => q.add_to_queue(songs),
+            Ask::Rest(origin, songs) => q.add_rest(&origin, songs),
             Ask::Pause(_) | Ask::Next | Ask::Previous | Ask::Seek(_) => {}
         }
     }
@@ -578,8 +586,11 @@ impl State {
         p.asked = p.asked.max(number);
         p.awaited |= matches!(
             ask,
-            Ask::Next | Ask::Previous | Ask::SkipTo(_) | Ask::Radio(_) | Ask::List(..)
+            Ask::Next | Ask::Previous | Ask::SkipTo(_) | Ask::Radio(_) | Ask::Start(_)
         );
+        if matches!(ask, Ask::Radio(_) | Ask::Start(_)) {
+            self.pages.other_music();
+        }
         match ask {
             Ask::Pause(paused) => p.now.paused = paused,
             Ask::Seek(to) => p.now.position = to,
@@ -593,7 +604,10 @@ impl State {
             | Ask::SkipTo(_)
             | Ask::Shuffle
             | Ask::Radio(_)
-            | Ask::List(..) => {}
+            | Ask::Start(_)
+            | Ask::PlayNext(_)
+            | Ask::AddToQueue(_)
+            | Ask::Rest(..) => {}
         }
     }
 
@@ -737,12 +751,26 @@ impl State {
 }
 
 /// The window's keys, after whatever has focus: `player.md`'s map. Space, Ctrl+← and → and Ctrl+P work on every page, and so
-/// does Ctrl+K, which goes to Search.
+/// does Ctrl+K, which goes to Search. Escape and Alt+← go back from an album, artist or playlist.
 pub fn on_key(s: &mut State, ev: &KeyEvent, tx: &mut Tx) -> bool {
     let home = matches!(s.screen, Screen::Home(_));
     if home && ev.is_command('k') {
         s.type_a_search(tx);
         return true;
+    }
+    if home && !s.player.open && s.pages.top().is_some() {
+        let back = match ev.key {
+            Key::BrowserBack => true,
+            Key::Left => ev.mods.alt && !ev.mods.cmd,
+            Key::Escape => !tx.text_focused(),
+            _ => false,
+        };
+        if back {
+            if !tx.key_repeat() {
+                s.go_back(tx);
+            }
+            return true;
+        }
     }
     let playing = home && s.player.song().is_some();
     if !playing || tx.text_focused() || ev.mods.alt {

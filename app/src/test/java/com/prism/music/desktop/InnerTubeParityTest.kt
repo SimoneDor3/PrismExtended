@@ -265,6 +265,37 @@ class InnerTubeParityTest {
         expected("pages", obj("pages" to pages, "shelves" to shelves, "episodes" to episodes))
     }
 
+    // ---------------------------------------------------------------- what the pages make of their lists (S2.8)
+
+    @Test fun s28WritesTheLists() {
+        val plays = listOf(
+            listOf(), listOf(5L, 9L), listOf(1L, 1L, 2L), listOf(0L, 0L, 0L, 7L), listOf(100L, 40L, 50L, 210L, 60L, 45L),
+            (1L..20L).map { it * it * it }, List(9) { 10L },
+        ).map { l -> l.mapIndexed { i, n -> "song%02d".format(i) to n }.toMap() }
+        val lines = listOf(
+            listOf("Album • 2013", "Single • 2020", "", "2020 • Live", "Album • 1997"),
+            listOf("Album • 19991", "EP • 1984 • 2024", "x2020", "2020s", "Album (2001)"),
+        )
+        val wiki = "https://en.wikipedia.org/wiki/Discovery_(Daft_Punk_album)"
+        val license = "https://creativecommons.org/licenses/by-sa/3.0/legalcode"
+        val texts = listOf(
+            "  Just words. ", "Second album.\n\nFrom Wikipedia ($wiki) under Creative Commons Attribution CC-BY-SA 3.0 ($license)",
+            "Second album. Out now! From Wikipedia ($wiki) under Creative Commons ($license)", "My list, see $wiki\nand more", "$wiki",
+            "二枚目。\n出典 ウィキペディア（$license） より", "($license)", "A \"quote.\" Text $wiki end of it",
+        )
+        expected("lists", obj(
+            "popular" to plays.map { obj("plays" to it, "popular" to com.prism.music.data.model.popularTracks(it).sorted()) },
+            "newest" to lines.map { l ->
+                val albums = l.mapIndexed { i, line -> AlbumItem(i.toString(), "", line, null, null) }
+                obj("lines" to l, "order" to com.prism.music.data.model.Releases.newestFirst(albums).map { it.id })
+            },
+            "about" to texts.map { t ->
+                val a = com.prism.music.ui.screens.splitCredit(t)
+                obj("text" to t, "about" to obj("body" to a.body, "credit" to a.credit?.map { obj("text" to it.text, "url" to it.url) }))
+            },
+        ))
+    }
+
     // ---------------------------------------------------------------- the search ranking (S2.7a)
 
     /**
