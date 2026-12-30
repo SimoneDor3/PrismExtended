@@ -292,11 +292,12 @@ fn s0_4_parity_authorization_hash() {
 
 // ---------------------------------------------------------------- the port has not fallen behind Android
 
-const PORTED: [(&str, &str); 7] = [
+const PORTED: [(&str, &str); 8] = [
     ("Json.kt", "innertube/Json.kt"),
     ("Parser.kt", "innertube/Parser.kt"),
     ("InnerTube.kt", "innertube/InnerTube.kt"),
     ("YouTubeMusic.kt", "innertube/YouTubeMusic.kt"),
+    ("PlaylistEdits.kt", "innertube/PlaylistEdits.kt"),
     ("SearchRank.kt", "innertube/SearchRank.kt"),
     ("SearchAccount.kt", "innertube/SearchAccount.kt"),
     ("Models.kt", "model/Models.kt"),

@@ -2,13 +2,13 @@
 For the owner: upstream Prism on Android and Windows with the fork's podcasts, and Prism Desktop, a Windows app in Rust.
 
 ## Now
-- Feature: Prism Desktop, the Library page (S2.9)
+- Feature: Prism Desktop, changing your YouTube Music library, the groundwork (S2.10a)
 - Size: small
 - Step: build
 - Turn: owner
-- Why: The Library page is done: built, tried in the real app signed out, and its pictures approved. It has not been tried with a signed-in account.
-- After: Changing your YouTube Music library from the PC (S2.10a, then S2.10): like, make, edit and delete playlists, because Library can only be read now.
-- Ask: Start on the account writes (S2.10a), the groundwork for changing your library from the PC?
+- Why: The groundwork is done and tested with made-up answers: the PC can ask YouTube Music for every change that Android can. Nothing on screen uses it yet, and it was never tried on a real account.
+- After: The buttons for it in the app (S2.10): like, make, edit and delete playlists from the PC.
+- Ask: Build the buttons that change your library from the PC (S2.10)?
 - Options: Yes, build | Try Library with my account first
 
 ## Tickets

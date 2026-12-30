@@ -23,7 +23,7 @@ pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(20);
 const REFRESH_GAP: Duration = Duration::from_secs(10);
 /// A body over this is refused: no answer YouTube Music gives comes near it.
 const MAX_BODY: usize = 16 * 1024 * 1024;
-/// YouTube's `error.message` is cut to this many bytes in `YtError::Http`.
+/// YouTube's message is cut to this many bytes in a `YtError`.
 const MAX_MESSAGE: usize = 512;
 
 static CLIENT_VERSION: LazyLock<Regex> =
@@ -137,8 +137,8 @@ pub fn authorization(cookie: &str, now_secs: u64) -> Option<String> {
     Some(format!("SAPISIDHASH {now_secs}_{hash}"))
 }
 
-/// What went wrong with a request. No variant holds a body, a header or the cookie; `message` is YouTube's own
-/// `error.message` only, cut to `MAX_MESSAGE` bytes.
+/// What went wrong with a request. No variant holds a body, a header or the cookie; a message is YouTube's
+/// own, cut to `MAX_MESSAGE` bytes.
 #[derive(Debug)]
 pub enum YtError {
     Network,
@@ -148,6 +148,8 @@ pub enum YtError {
     },
     Json,
     NotSignedIn,
+    /// What was asked wasn't done, though nothing failed on the way: YouTube's message, when it said no.
+    Refused(Option<String>),
 }
 
 impl fmt::Display for YtError {
@@ -164,11 +166,24 @@ impl fmt::Display for YtError {
             } => write!(f, "YouTube Music returned HTTP {status}"),
             YtError::Json => write!(f, "YouTube Music's answer is not JSON"),
             YtError::NotSignedIn => write!(f, "not signed in to YouTube Music"),
+            YtError::Refused(Some(m)) => write!(f, "YouTube Music refused: {m}"),
+            YtError::Refused(None) => write!(f, "YouTube Music didn't do it"),
         }
     }
 }
 
 impl std::error::Error for YtError {}
+
+impl YtError {
+    pub(crate) fn refused(message: String) -> YtError {
+        YtError::Refused(Some(cut(message)))
+    }
+}
+
+fn cut(mut message: String) -> String {
+    message.truncate(message.floor_char_boundary(MAX_MESSAGE));
+    message
+}
 
 /// What the one-time read of the web app's page found.
 struct Fetched {
@@ -454,10 +469,7 @@ impl InnerTube {
             let message = serde_json::from_str::<Value>(&text)
                 .ok()
                 .and_then(|v| json::str_at(Some(&v), &["error", "message"]))
-                .map(|mut m| {
-                    m.truncate(m.floor_char_boundary(MAX_MESSAGE));
-                    m
-                });
+                .map(cut);
             return Err(YtError::Http {
                 status: status.as_u16(),
                 message,
@@ -467,7 +479,7 @@ impl InnerTube {
     }
 
     /// As the account, with the 400 rule of `InnerTube.kt:198-216`: on a 400 when not plain, set plain and retry once;
-    /// if the retry fails, clear plain and return the first error. The body comes back exactly as returned. Kept as
+    /// if the retry fails, clear plain and return the first error (`Network` when it was cut off). The body comes back exactly as returned. Kept as
     /// Android does: a request running at once with the retry sees plain set, and a failed retry clears it for all.
     /// On a 403, once more after [InnerTube::refresh_after_refusal]; the second answer stands.
     pub async fn post_raw(&self, req: &Request) -> Result<String, YtError> {
@@ -489,9 +501,13 @@ impl InnerTube {
                 self.plain.store(true, Ordering::SeqCst);
                 match self.post_once(req, false).await {
                     Ok(body) => Ok(body),
-                    Err(_) => {
+                    Err(again) => {
                         self.plain.store(false, Ordering::SeqCst);
-                        Err(first)
+                        // The connection dropped: the retry may have gone through, so the first "no" isn't the answer.
+                        Err(match again {
+                            YtError::Network => again,
+                            _ => first,
+                        })
                     }
                 }
             }

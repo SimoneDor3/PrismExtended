@@ -17,6 +17,7 @@ pub struct Asked {
     /// What is searched for or typed, the page asked for, or the token of a further one.
     pub text: String,
     pub account: bool,
+    pub body: Value,
 }
 
 impl Asked {
@@ -27,7 +28,7 @@ impl Asked {
 
 pub type Seen = Arc<Mutex<Vec<Asked>>>;
 
-/// A YouTube Music that gives each request what `answer` says: a status and a body.
+/// A YouTube Music that gives each request what `answer` says: a status and a body. The status 0 drops the connection.
 pub fn music(
     signed_in: bool,
     answer: impl Fn(&Asked) -> (u16, String) + Send + Sync + 'static,
@@ -83,11 +84,15 @@ pub fn serve(answer: impl Fn(&Asked) -> (u16, String) + Send + Sync + 'static) -
                                 .unwrap_or_default()
                                 .into(),
                             account: headers.contains("\ncookie: "),
+                            body,
                         };
                         log.lock().unwrap().push(asked.clone());
                         answer(&asked)
                     }
                 };
+                if status == 0 {
+                    return;
+                }
                 let _ = write!(
                     stream.get_mut(),
                     "HTTP/1.1 {status} X\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",

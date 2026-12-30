@@ -1,0 +1,680 @@
+{
+    "requests": [
+        {
+            "name": "like",
+            "endpoint": "like/like",
+            "body": {
+                "target": {
+                    "videoId": "songsong-_1"
+                }
+            }
+        },
+        {
+            "name": "unlike",
+            "endpoint": "like/removelike",
+            "body": {
+                "target": {
+                    "videoId": "songsong-_1"
+                }
+            }
+        },
+        {
+            "name": "dislike",
+            "endpoint": "like/dislike",
+            "body": {
+                "target": {
+                    "videoId": "songsong-_1"
+                }
+            }
+        },
+        {
+            "name": "undislike",
+            "endpoint": "like/removelike",
+            "body": {
+                "target": {
+                    "videoId": "songsong-_1"
+                }
+            }
+        },
+        {
+            "name": "add",
+            "endpoint": "browse/edit_playlist",
+            "body": {
+                "playlistId": "PLmine",
+                "actions": [
+                    {
+                        "action": "ACTION_ADD_VIDEO",
+                        "addedVideoId": "songsong-_1",
+                        "dedupeOption": "DEDUPE_OPTION_SKIP"
+                    },
+                    {
+                        "action": "ACTION_ADD_VIDEO",
+                        "addedVideoId": "songsong002",
+                        "dedupeOption": "DEDUPE_OPTION_SKIP"
+                    }
+                ]
+            }
+        },
+        {
+            "name": "create",
+            "endpoint": "playlist/create",
+            "body": {
+                "title": "Mine \"é\"",
+                "description": "About it",
+                "privacyStatus": "UNLISTED",
+                "videoIds": [
+                    "songsong-_1",
+                    "songsong002"
+                ]
+            }
+        },
+        {
+            "name": "create_empty",
+            "endpoint": "playlist/create",
+            "body": {
+                "title": "Mine",
+                "description": "",
+                "privacyStatus": "PRIVATE",
+                "videoIds": []
+            }
+        },
+        {
+            "name": "edit",
+            "endpoint": "browse/edit_playlist",
+            "body": {
+                "playlistId": "PLmine",
+                "actions": [
+                    {
+                        "action": "ACTION_SET_PLAYLIST_NAME",
+                        "playlistName": "New"
+                    },
+                    {
+                        "action": "ACTION_SET_PLAYLIST_DESCRIPTION",
+                        "playlistDescription": ""
+                    },
+                    {
+                        "action": "ACTION_SET_PLAYLIST_PRIVACY",
+                        "playlistPrivacy": "PUBLIC"
+                    }
+                ]
+            }
+        },
+        {
+            "name": "edit_title",
+            "endpoint": "browse/edit_playlist",
+            "body": {
+                "playlistId": "PLmine",
+                "actions": [
+                    {
+                        "action": "ACTION_SET_PLAYLIST_NAME",
+                        "playlistName": "New"
+                    }
+                ]
+            }
+        },
+        {
+            "name": "remove",
+            "endpoint": "browse/edit_playlist",
+            "body": {
+                "playlistId": "PLmine",
+                "actions": [
+                    {
+                        "action": "ACTION_REMOVE_VIDEO",
+                        "removedVideoId": "songsong-_1",
+                        "setVideoId": "SLOT1"
+                    }
+                ]
+            }
+        },
+        {
+            "name": "remove_by_video",
+            "endpoint": "browse/edit_playlist",
+            "body": {
+                "playlistId": "PLmine",
+                "actions": [
+                    {
+                        "action": "ACTION_REMOVE_VIDEO_BY_VIDEO_ID",
+                        "removedVideoId": "songsong-_1"
+                    }
+                ]
+            }
+        },
+        {
+            "name": "remove_all",
+            "endpoint": "browse/edit_playlist",
+            "body": {
+                "playlistId": "PLmine",
+                "actions": [
+                    {
+                        "action": "ACTION_REMOVE_VIDEO",
+                        "removedVideoId": "songsong-_1",
+                        "setVideoId": "SLOT1"
+                    },
+                    {
+                        "action": "ACTION_REMOVE_VIDEO",
+                        "removedVideoId": "songsong002",
+                        "setVideoId": "SLOT2"
+                    }
+                ]
+            }
+        },
+        {
+            "name": "move",
+            "endpoint": "browse/edit_playlist",
+            "body": {
+                "playlistId": "PLmine",
+                "actions": [
+                    {
+                        "action": "ACTION_MOVE_VIDEO_BEFORE",
+                        "setVideoId": "SLOT1",
+                        "movedSetVideoIdSuccessor": "SLOT2"
+                    }
+                ]
+            }
+        },
+        {
+            "name": "move_to_end",
+            "endpoint": "browse/edit_playlist",
+            "body": {
+                "playlistId": "PLmine",
+                "actions": [
+                    {
+                        "action": "ACTION_MOVE_VIDEO_BEFORE",
+                        "setVideoId": "SLOT1"
+                    }
+                ]
+            }
+        },
+        {
+            "name": "delete",
+            "endpoint": "playlist/delete",
+            "body": {
+                "playlistId": "PLmine"
+            }
+        },
+        {
+            "name": "save",
+            "endpoint": "like/like",
+            "body": {
+                "target": {
+                    "playlistId": "PLtheirs"
+                }
+            }
+        },
+        {
+            "name": "unsave",
+            "endpoint": "like/removelike",
+            "body": {
+                "target": {
+                    "playlistId": "PLtheirs"
+                }
+            }
+        },
+        {
+            "name": "subscribe",
+            "endpoint": "subscription/subscribe",
+            "body": {
+                "channelIds": [
+                    "UCartist"
+                ]
+            }
+        },
+        {
+            "name": "unsubscribe",
+            "endpoint": "subscription/unsubscribe",
+            "body": {
+                "channelIds": [
+                    "UCartist"
+                ]
+            }
+        }
+    ],
+    "answers": [
+        {
+            "answer": {
+                "status": "STATUS_SUCCEEDED",
+                "playlistEditResults": [
+                    {
+                        "playlistEditVideoAddedResultData": {
+                            "videoId": "songsong-_1"
+                        }
+                    },
+                    {
+                        "playlistEditVideoAddedResultData": {
+                            "videoId": "songsong-_1"
+                        }
+                    }
+                ]
+            },
+            "asked": 3,
+            "read": {
+                "done": 2
+            }
+        },
+        {
+            "answer": {
+                "playlistEditResults": [
+                    {
+                        "playlistEditVideoAddedResultData": {
+                            "videoId": "songsong-_1"
+                        }
+                    },
+                    {
+                        "playlistEditVideoAddedResultData": {
+                            "videoId": "songsong-_1"
+                        }
+                    }
+                ]
+            },
+            "asked": 1,
+            "read": {
+                "done": 1
+            }
+        },
+        {
+            "answer": {
+                "status": "STATUS_SUCCEEDED",
+                "playlistEditResults": [
+                    {}
+                ]
+            },
+            "asked": 1,
+            "read": {
+                "done": 0
+            }
+        },
+        {
+            "answer": {
+                "status": "STATUS_SUCCEEDED",
+                "playlistEditResults": []
+            },
+            "asked": 2,
+            "read": {
+                "done": 0
+            }
+        },
+        {
+            "answer": {
+                "status": "STATUS_SUCCEEDED"
+            },
+            "asked": 1,
+            "read": "unclear"
+        },
+        {
+            "answer": {
+                "playlistEditResults": []
+            },
+            "asked": 1,
+            "read": "unclear"
+        },
+        {
+            "answer": {},
+            "asked": 1,
+            "read": "unclear"
+        },
+        {
+            "answer": {
+                "status": null,
+                "playlistEditResults": []
+            },
+            "asked": 1,
+            "read": "unclear"
+        },
+        {
+            "answer": {
+                "status": "STATUS_FAILED"
+            },
+            "asked": 1,
+            "read": {
+                "refused": "STATUS_FAILED"
+            }
+        },
+        {
+            "answer": {
+                "status": "STATUS_FAILED",
+                "playlistEditResults": [
+                    {
+                        "playlistEditVideoAddedResultData": {
+                            "videoId": "songsong-_1"
+                        }
+                    }
+                ]
+            },
+            "asked": 1,
+            "read": {
+                "refused": "STATUS_FAILED"
+            }
+        },
+        {
+            "answer": {
+                "status": "STATUS_FAILED",
+                "actions": [
+                    {
+                        "addToToastAction": {
+                            "item": {
+                                "notificationTextRenderer": {
+                                    "text": {
+                                        "runs": [
+                                            {
+                                                "text": "Can't "
+                                            },
+                                            {
+                                                "text": "change it"
+                                            }
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    }
+                ]
+            },
+            "asked": 1,
+            "read": {
+                "refused": "Can't change it"
+            }
+        },
+        {
+            "answer": {
+                "status": "STATUS_FAILED",
+                "x": {
+                    "notificationActionRenderer": {
+                        "responseText": {
+                            "simpleText": "Not yours"
+                        }
+                    }
+                }
+            },
+            "asked": 1,
+            "read": {
+                "refused": "Not yours"
+            }
+        }
+    ],
+    "owned": {
+        "VLPLtwice": {
+            "contents": {
+                "musicEditablePlaylistDetailHeaderRenderer": {
+                    "header": {
+                        "musicResponsiveHeaderRenderer": {
+                            "title": {
+                                "runs": [
+                                    {
+                                        "text": "Mine"
+                                    }
+                                ]
+                            }
+                        }
+                    }
+                },
+                "x": {
+                    "musicPlaylistShelfRenderer": {
+                        "contents": [
+                            {
+                                "musicResponsiveListItemRenderer": {
+                                    "playlistItemData": {
+                                        "videoId": "songsong-_1",
+                                        "playlistSetVideoId": "S1"
+                                    },
+                                    "flexColumns": [
+                                        {
+                                            "musicResponsiveListItemFlexColumnRenderer": {
+                                                "text": {
+                                                    "runs": [
+                                                        {
+                                                            "text": "Song songsong-_1"
+                                                        }
+                                                    ]
+                                                }
+                                            }
+                                        },
+                                        {
+                                            "musicResponsiveListItemFlexColumnRenderer": {
+                                                "text": {
+                                                    "runs": [
+                                                        {
+                                                            "text": "Artist"
+                                                        }
+                                                    ]
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            },
+                            {
+                                "musicResponsiveListItemRenderer": {
+                                    "playlistItemData": {
+                                        "videoId": "songsong002",
+                                        "playlistSetVideoId": "S2"
+                                    },
+                                    "flexColumns": [
+                                        {
+                                            "musicResponsiveListItemFlexColumnRenderer": {
+                                                "text": {
+                                                    "runs": [
+                                                        {
+                                                            "text": "Song songsong002"
+                                                        }
+                                                    ]
+                                                }
+                                            }
+                                        },
+                                        {
+                                            "musicResponsiveListItemFlexColumnRenderer": {
+                                                "text": {
+                                                    "runs": [
+                                                        {
+                                                            "text": "Artist"
+                                                        }
+                                                    ]
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            },
+                            {
+                                "musicResponsiveListItemRenderer": {
+                                    "playlistItemData": {
+                                        "videoId": "songsong-_1",
+                                        "playlistSetVideoId": "S3"
+                                    },
+                                    "flexColumns": [
+                                        {
+                                            "musicResponsiveListItemFlexColumnRenderer": {
+                                                "text": {
+                                                    "runs": [
+                                                        {
+                                                            "text": "Song songsong-_1"
+                                                        }
+                                                    ]
+                                                }
+                                            }
+                                        },
+                                        {
+                                            "musicResponsiveListItemFlexColumnRenderer": {
+                                                "text": {
+                                                    "runs": [
+                                                        {
+                                                            "text": "Artist"
+                                                        }
+                                                    ]
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        ],
+                        "continuations": [
+                            {
+                                "nextContinuationData": {
+                                    "continuation": "MORE"
+                                }
+                            }
+                        ]
+                    }
+                }
+            }
+        },
+        "MORE": {
+            "continuationContents": {
+                "musicPlaylistShelfContinuation": {
+                    "contents": [
+                        {
+                            "musicResponsiveListItemRenderer": {
+                                "playlistItemData": {
+                                    "videoId": "songsong-_1",
+                                    "playlistSetVideoId": "S4"
+                                },
+                                "flexColumns": [
+                                    {
+                                        "musicResponsiveListItemFlexColumnRenderer": {
+                                            "text": {
+                                                "runs": [
+                                                    {
+                                                        "text": "Song songsong-_1"
+                                                    }
+                                                ]
+                                            }
+                                        }
+                                    },
+                                    {
+                                        "musicResponsiveListItemFlexColumnRenderer": {
+                                            "text": {
+                                                "runs": [
+                                                    {
+                                                        "text": "Artist"
+                                                    }
+                                                ]
+                                            }
+                                        }
+                                    }
+                                ]
+                            }
+                        },
+                        {
+                            "musicResponsiveListItemRenderer": {
+                                "playlistItemData": {
+                                    "videoId": "songsong003"
+                                },
+                                "flexColumns": [
+                                    {
+                                        "musicResponsiveListItemFlexColumnRenderer": {
+                                            "text": {
+                                                "runs": [
+                                                    {
+                                                        "text": "Song songsong003"
+                                                    }
+                                                ]
+                                            }
+                                        }
+                                    },
+                                    {
+                                        "musicResponsiveListItemFlexColumnRenderer": {
+                                            "text": {
+                                                "runs": [
+                                                    {
+                                                        "text": "Artist"
+                                                    }
+                                                ]
+                                            }
+                                        }
+                                    }
+                                ]
+                            }
+                        }
+                    ]
+                }
+            }
+        }
+    },
+    "owned_read": [
+        [
+            {
+                "id": "songsong-_1",
+                "title": "Song songsong-_1",
+                "artists": [],
+                "album": null,
+                "duration_sec": 0,
+                "thumbnail": null,
+                "is_video": false,
+                "explicit": false,
+                "is_episode": false,
+                "podcast_id": null,
+                "is_upload": false,
+                "unavailable": false
+            },
+            "S1"
+        ],
+        [
+            {
+                "id": "songsong002",
+                "title": "Song songsong002",
+                "artists": [],
+                "album": null,
+                "duration_sec": 0,
+                "thumbnail": null,
+                "is_video": false,
+                "explicit": false,
+                "is_episode": false,
+                "podcast_id": null,
+                "is_upload": false,
+                "unavailable": false
+            },
+            "S2"
+        ],
+        [
+            {
+                "id": "songsong-_1",
+                "title": "Song songsong-_1",
+                "artists": [],
+                "album": null,
+                "duration_sec": 0,
+                "thumbnail": null,
+                "is_video": false,
+                "explicit": false,
+                "is_episode": false,
+                "podcast_id": null,
+                "is_upload": false,
+                "unavailable": false
+            },
+            "S3"
+        ],
+        [
+            {
+                "id": "songsong-_1",
+                "title": "Song songsong-_1",
+                "artists": [],
+                "album": null,
+                "duration_sec": 0,
+                "thumbnail": null,
+                "is_video": false,
+                "explicit": false,
+                "is_episode": false,
+                "podcast_id": null,
+                "is_upload": false,
+                "unavailable": false
+            },
+            "S4"
+        ],
+        [
+            {
+                "id": "songsong003",
+                "title": "Song songsong003",
+                "artists": [],
+                "album": null,
+                "duration_sec": 0,
+                "thumbnail": null,
+                "is_video": false,
+                "explicit": false,
+                "is_episode": false,
+                "podcast_id": null,
+                "is_upload": false,
+                "unavailable": false
+            },
+            null
+        ]
+    ]
+}

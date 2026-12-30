@@ -1,14 +1,18 @@
 //! Port of Android's `YouTubeMusic.kt`, the calls a screen makes: a request, and what it gives. Search (S2.7a), with
-//! `SearchAccount.kt`, and the album, playlist and artist pages (S2.8a), and the account's library (S2.9).
+//! `SearchAccount.kt`, and the album, playlist and artist pages (S2.8a), and the account's library (S2.9) and
+//! the changes to it (S2.10a).
 //!
 //! Left out: the pages of uploaded albums and artists (`uploadAlbum`, `uploadArtist`).
 
+use crate::stream::is_video_id;
 use crate::ytm::YtError;
 use crate::ytm::client::InnerTube;
+use crate::ytm::json;
 use crate::ytm::model::{
     ArtistPage, BrowseItem, CollectionPage, Page, PlaylistChunk, Song, Suggestions, TopPage,
     UploadRows,
 };
+use crate::ytm::playlist_edits::{self, Outcome};
 use crate::ytm::read;
 use crate::ytm::req::{self, Request, SearchFilter};
 use crate::ytm::search_rank::{
@@ -16,7 +20,7 @@ use crate::ytm::search_rank::{
 };
 use serde::Serialize;
 use serde_json::Value;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -28,6 +32,26 @@ const LIBRARY_PAGES: usize = 20;
 pub struct LikedRead {
     pub songs: Vec<Song>,
     pub complete: bool,
+}
+
+/// Songs, and each row's video id and slot.
+type OwnedRows = (Vec<Song>, Vec<(String, String)>);
+
+/// Songs to one request that changes a playlist.
+const EDIT_CHUNK: usize = 50;
+/// The songs of an owned playlist read whole; YouTube takes 5,000.
+const PLAYLIST_LIMIT: usize = 10_000;
+
+/// What adding songs to a playlist did.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PlaylistAdd {
+    pub added: usize,
+    pub already_there: usize,
+    /// How many didn't go in, with those that aren't YouTube's.
+    pub refused: usize,
+    /// Of the `refused`, those that YouTube never said no to: the connection dropped, it was busy, or its answer didn't
+    /// say and the playlist couldn't be read. Another try may well work.
+    pub unsure: Vec<String>,
 }
 
 pub struct Music {
@@ -332,6 +356,267 @@ impl Music {
             }
         };
         Ok(read::uploads(&page))
+    }
+
+    /// A change to the account's library. Signed out nothing is sent.
+    async fn write(&self, request: &Request) -> Result<Value, YtError> {
+        self.need_account()?;
+        self.api.post(request).await
+    }
+
+    fn need_account(&self) -> Result<(), YtError> {
+        match self.api.signed_in() {
+            true => Ok(()),
+            false => Err(YtError::NotSignedIn),
+        }
+    }
+
+    /// [Music::write] for a song: a file's on this PC, say, is not YouTube's to like.
+    async fn rate(&self, video_id: &str, request: Request) -> Result<(), YtError> {
+        if !is_video_id(video_id) {
+            return Err(YtError::Refused(None));
+        }
+        self.write(&request).await.map(drop)
+    }
+
+    /// A change to a playlist, but for songs to add. Android takes a refusal that comes as an answer for done.
+    async fn edit(&self, request: &Request) -> Result<(), YtError> {
+        match playlist_edits::read(&self.write(request).await?, 0) {
+            Outcome::Refused(why) => Err(YtError::refused(why)),
+            _ => Ok(()),
+        }
+    }
+
+    pub async fn like(&self, video_id: &str, liked: bool) -> Result<(), YtError> {
+        self.rate(video_id, req::like(video_id, liked)).await
+    }
+
+    pub async fn dislike(&self, video_id: &str, disliked: bool) -> Result<(), YtError> {
+        self.rate(video_id, req::dislike(video_id, disliked)).await
+    }
+
+    /// Adds songs to an owned playlist, [EDIT_CHUNK] to a request; ones already in it are skipped. Only what YouTube says
+    /// went in counts as added, and an answer that doesn't say is checked against the playlist. A request refused whole
+    /// (one song it won't take spoils it) is asked again song by song. An error when nothing went in and nothing was
+    /// there already.
+    pub async fn add_to_playlist(
+        &self,
+        playlist_id: &str,
+        video_ids: &[String],
+    ) -> Result<PlaylistAdd, YtError> {
+        let ids = req::video_ids_for(video_ids);
+        let mut done = PlaylistAdd {
+            refused: video_ids.iter().collect::<HashSet<_>>().len() - ids.len(),
+            ..PlaylistAdd::default()
+        };
+        let (mut failed, mut said_no) = (None, None);
+        let mut unclear = Vec::new();
+        let mut to_send: VecDeque<&[String]> = ids.chunks(EDIT_CHUNK).collect();
+        while let Some(chunk) = to_send.pop_front() {
+            let outcome = match self.write(&req::add_songs(playlist_id, chunk)).await {
+                Ok(res) => playlist_edits::read(&res, chunk.len()),
+                Err(YtError::Json) => Outcome::Unclear,
+                Err(YtError::Http { status: 400, .. }) if chunk.len() > 1 => {
+                    chunk.chunks(1).rev().for_each(|id| to_send.push_front(id));
+                    continue;
+                }
+                Err(e) => {
+                    if matches!(
+                        e,
+                        YtError::Network
+                            | YtError::Http {
+                                status: 429 | 500..,
+                                ..
+                            }
+                    ) {
+                        done.unsure.extend_from_slice(chunk);
+                    }
+                    done.refused += chunk.len();
+                    failed = Some(e);
+                    continue;
+                }
+            };
+            match outcome {
+                Outcome::Done(added) => {
+                    done.added += added;
+                    done.already_there += chunk.len() - added;
+                }
+                Outcome::Refused(why) => {
+                    done.refused += chunk.len();
+                    said_no.get_or_insert(YtError::refused(why));
+                }
+                Outcome::Unclear => unclear.extend_from_slice(chunk),
+            }
+        }
+        if !unclear.is_empty() {
+            match self.owned_rows(playlist_id).await {
+                Ok((songs, slots)) => {
+                    let in_it: HashSet<&String> = songs
+                        .iter()
+                        .map(|s| &s.id)
+                        .chain(slots.iter().map(|(id, _)| id))
+                        .collect();
+                    let added = unclear.iter().filter(|id| in_it.contains(id)).count();
+                    done.added += added;
+                    done.refused += unclear.len() - added;
+                }
+                Err(e) => {
+                    done.refused += unclear.len();
+                    done.unsure.append(&mut unclear);
+                    failed = failed.or(Some(e));
+                }
+            }
+        }
+        if done.added == 0 && done.already_there == 0 {
+            return Err(failed.or(said_no).unwrap_or(YtError::Refused(None)));
+        }
+        Ok(done)
+    }
+
+    /// Takes a song out of an owned playlist; `slot` says which copy. A slot that is out of date (the playlist changed
+    /// since its page was read) is refused: then it's asked again with the song's slot now, and it's done if the song is
+    /// no longer there.
+    pub async fn remove_from_playlist(
+        &self,
+        playlist_id: &str,
+        video_id: &str,
+        slot: Option<&str>,
+    ) -> Result<(), YtError> {
+        let slot = slot.filter(|s| !s.trim().is_empty());
+        let remove = |slot| req::remove_from_playlist(playlist_id, &[(video_id, slot)]);
+        let refused = match (self.edit(&remove(slot)).await, slot) {
+            (Err(e @ YtError::Http { status: 400, .. }), Some(_)) => e,
+            (other, _) => return other,
+        };
+        let Ok((songs, slots)) = self.owned_rows(playlist_id).await else {
+            return Err(refused);
+        };
+        let now = slots.iter().filter(|(id, _)| id == video_id);
+        let now: Vec<&str> = now.map(|(_, slot)| slot.as_str()).collect();
+        match now.first() {
+            Some(_) if now.iter().any(|s| Some(*s) == slot) => Err(refused),
+            Some(fresh) => self.edit(&remove(Some(fresh))).await,
+            None if songs.iter().any(|s| s.id == video_id) => Err(refused),
+            None => Ok(()),
+        }
+    }
+
+    /// Takes many songs out of an owned playlist, each a video id and its slot. An error leaves those of the requests
+    /// before it out.
+    pub async fn remove_all_from_playlist(
+        &self,
+        playlist_id: &str,
+        items: &[(String, String)],
+    ) -> Result<(), YtError> {
+        for chunk in items.chunks(EDIT_CHUNK) {
+            let of = chunk.iter().map(|(id, slot)| (id.as_str(), Some(&**slot)));
+            let request = req::remove_from_playlist(playlist_id, &of.collect::<Vec<_>>());
+            self.edit(&request).await?;
+        }
+        Ok(())
+    }
+
+    /// Moves the song in `slot` just before the one in `before`, or to the end. Slots stay the same.
+    pub async fn move_playlist_item(
+        &self,
+        playlist_id: &str,
+        slot: &str,
+        before: Option<&str>,
+    ) -> Result<(), YtError> {
+        self.edit(&req::move_item(playlist_id, slot, before)).await
+    }
+
+    /// Makes a playlist, and gives its id, when YouTube says it.
+    pub async fn create_playlist(
+        &self,
+        title: &str,
+        video_ids: &[String],
+        description: &str,
+        privacy: &str,
+    ) -> Result<Option<String>, YtError> {
+        let request = req::create_playlist(title, video_ids, description, privacy);
+        let res = self.write(&request).await?;
+        Ok(json::str_at(Some(&res), &["playlistId"]))
+    }
+
+    /// Changes what is given of an owned playlist's name, description and privacy.
+    pub async fn edit_playlist(
+        &self,
+        playlist_id: &str,
+        title: Option<&str>,
+        description: Option<&str>,
+        privacy: Option<&str>,
+    ) -> Result<(), YtError> {
+        if title.or(description).or(privacy).is_none() {
+            return Ok(());
+        }
+        let request = req::edit_playlist(playlist_id, title, description, privacy);
+        self.edit(&request).await
+    }
+
+    pub async fn delete_playlist(&self, playlist_id: &str) -> Result<(), YtError> {
+        let request = req::delete_playlist(playlist_id);
+        self.write(&request).await.map(drop)
+    }
+
+    /// Saves an album or someone else's playlist to the library, or takes it out. An album's page id ("MPREb_…") is
+    /// turned into the playlist that the page's own button saves: YouTube refuses the id itself.
+    pub async fn set_saved(&self, id: &str, saved: bool) -> Result<(), YtError> {
+        self.need_account()?;
+        let mut id = id.to_owned();
+        if id.starts_with("MPRE") {
+            let page = self.album(&id).await?;
+            let list = page.library_id.or(page.playlist_id);
+            id = list.ok_or(YtError::Refused(None))?;
+        }
+        self.write(&req::set_saved(&id, saved)).await.map(drop)
+    }
+
+    pub async fn subscribe(&self, channel_id: &str, subscribed: bool) -> Result<(), YtError> {
+        let request = req::subscribe(channel_id, subscribed);
+        self.write(&request).await.map(drop)
+    }
+
+    /// Every row of a playlist of the account's, each with its own slot, so that one of two copies of a song can be taken
+    /// out or moved (`ownedPlaylistWhole`). An error when it can't be read to its end.
+    pub async fn owned_playlist(&self, id: &str) -> Result<Vec<(Song, Option<String>)>, YtError> {
+        let (songs, rows) = self.owned_rows(id).await?;
+        let mut slots: HashMap<String, VecDeque<String>> = HashMap::new();
+        for (id, slot) in rows {
+            slots.entry(id).or_default().push_back(slot);
+        }
+        let with_slot = |song: Song| {
+            let slot = slots.get_mut(&song.id).and_then(VecDeque::pop_front);
+            (song, slot)
+        };
+        Ok(songs.into_iter().map(with_slot).collect())
+    }
+
+    /// The songs of a playlist of the account's and each row's video id and slot. Unlike
+    /// `ownedPlaylistWhole` it reads Episodes for later too, as `playlistSlots` does.
+    async fn owned_rows(&self, id: &str) -> Result<OwnedRows, YtError> {
+        let id = req::bare(id);
+        let res = self.of_account(&format!("VL{id}")).await?;
+        let page = read::playlist(&res, id, self.api.signed_in());
+        if !page.owned && id != "SE" {
+            return Err(YtError::Refused(None));
+        }
+        let mut slots = read::slots(read::playlist_shelf(&res));
+        let (mut songs, mut token) = (page.songs, page.next);
+        let mut seen = HashSet::new();
+        while let Some(t) = token {
+            let more = self.api.continue_browse(&t).await?;
+            let page = read::playlist_page(&more);
+            slots.extend(read::slots(Some(&more)));
+            // Pages that go round, or an empty one before the end: what is missing isn't known.
+            let stuck = !seen.insert(t) || page.songs.is_empty() || songs.len() >= PLAYLIST_LIMIT;
+            if stuck && page.next.is_some() {
+                return Err(YtError::Refused(None));
+            }
+            songs.extend(page.songs);
+            token = page.next;
+        }
+        Ok((songs, slots))
     }
 
     /// The songs of a radio, a mix or an artist's shuffle, music videos as their songs (`AppContainer.radio`).

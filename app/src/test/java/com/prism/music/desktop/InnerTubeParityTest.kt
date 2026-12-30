@@ -3,8 +3,10 @@ package com.prism.music.desktop
 import com.prism.music.FakeYouTube
 import com.prism.music.data.innertube.InnerTube
 import com.prism.music.data.innertube.Parser
+import com.prism.music.data.innertube.PlaylistEdits
 import com.prism.music.data.innertube.SearchFilter
 import com.prism.music.data.innertube.SearchRank
+import com.prism.music.data.innertube.YouTubeMusic
 import com.prism.music.data.innertube.str
 import com.prism.music.data.model.AlbumItem
 import com.prism.music.data.model.AlbumRef
@@ -342,6 +344,69 @@ class InnerTubeParityTest {
         id = id, title = "Song $id", artists = listOf(ArtistRef("By $artist", artist)), album = album?.let { AlbumRef("On $it", it) },
         durationSec = 100, thumbnail = "https://covers.test/$id", isVideo = video,
     )
+
+    // ---------------------------------------------------------------- the writes (S2.10a)
+
+    /** What Android sends to change the account's library, how it reads the answers, and an owned playlist read whole. */
+    @Test fun s210aWritesTheWrites() = runBlocking {
+        val (a, b) = "songsong-_1" to "songsong002"
+        val ok = """{"status":"STATUS_SUCCEEDED","playlistId":"PLnew","playlistEditResults":[{"playlistEditVideoAddedResultData":{"videoId":"$a"}}]}"""
+        suspend fun sent(name: String, call: suspend (YouTubeMusic) -> Unit): JsonObject {
+            val yt = FakeYouTube { _, _ -> 200 to ok }
+            call(yt.ytm)
+            val (endpoint, body) = yt.sent.single()
+            return obj("name" to name, "endpoint" to endpoint, "body" to JsonObject(body.filterKeys { it != "context" }))
+        }
+        val requests = listOf(
+            sent("like") { it.like(a, true) }, sent("unlike") { it.like(a, false) },
+            sent("dislike") { it.dislike(a, true) }, sent("undislike") { it.dislike(a, false) },
+            sent("add") { it.addSongsToPlaylist("VLPLmine", listOf(a, b, a)) },
+            sent("create") { it.createPlaylist("Mine \"é\"", listOf(a, "local:1", b, a, "tooshort"), "About it", "UNLISTED") },
+            sent("create_empty") { it.createPlaylist("Mine", emptyList()) },
+            sent("edit") { it.editPlaylist("VLPLmine", "New", "", "PUBLIC") }, sent("edit_title") { it.editPlaylist("PLmine", title = "New") },
+            sent("remove") { it.removeFromPlaylist("VLPLmine", a, "SLOT1") }, sent("remove_by_video") { it.removeFromPlaylist("PLmine", a, null) },
+            sent("remove_all") { it.removeAllFromPlaylist("VLPLmine", listOf(a to "SLOT1", b to "SLOT2")) },
+            sent("move") { it.movePlaylistItem("VLPLmine", "SLOT1", "SLOT2") }, sent("move_to_end") { it.movePlaylistItem("PLmine", "SLOT1", null) },
+            sent("delete") { it.deletePlaylist("VLPLmine") },
+            sent("save") { it.setLibrarySaved("VLPLtheirs", true) }, sent("unsave") { it.setLibrarySaved("PLtheirs", false) },
+            sent("subscribe") { it.subscribe("UCartist", true) }, sent("unsubscribe") { it.subscribe("UCartist", false) },
+        )
+
+        val added = """{"playlistEditVideoAddedResultData":{"videoId":"$a"}}"""
+        val toast = """[{"addToToastAction":{"item":{"notificationTextRenderer":{"text":{"runs":[{"text":"Can't "},{"text":"change it"}]}}}}}]"""
+        val answers = listOf(
+            """{"status":"STATUS_SUCCEEDED","playlistEditResults":[$added,$added]}""" to 3, """{"playlistEditResults":[$added,$added]}""" to 1,
+            """{"status":"STATUS_SUCCEEDED","playlistEditResults":[{}]}""" to 1, """{"status":"STATUS_SUCCEEDED","playlistEditResults":[]}""" to 2,
+            """{"status":"STATUS_SUCCEEDED"}""" to 1, """{"playlistEditResults":[]}""" to 1, "{}" to 1, """{"status":null,"playlistEditResults":[]}""" to 1,
+            """{"status":"STATUS_FAILED"}""" to 1, """{"status":"STATUS_FAILED","playlistEditResults":[$added]}""" to 1,
+            """{"status":"STATUS_FAILED","actions":$toast}""" to 1,
+            """{"status":"STATUS_FAILED","x":{"notificationActionRenderer":{"responseText":{"simpleText":"Not yours"}}}}""" to 1,
+        ).map { (text, asked) ->
+            val answer = InnerTube.json.parseToJsonElement(text).jsonObject
+            val read = when (val o = PlaylistEdits.read(answer, asked)) {
+                is PlaylistEdits.Outcome.Done -> obj("done" to o.added)
+                is PlaylistEdits.Outcome.Refused -> obj("refused" to o.message)
+                PlaylistEdits.Outcome.Unclear -> json("unclear")
+            }
+            obj("answer" to answer, "asked" to asked, "read" to read)
+        }
+
+        // A playlist with a song in it three times, on two pages; the last row has no slot.
+        fun row(id: String, slot: String?) = """{"musicResponsiveListItemRenderer":{"playlistItemData":{"videoId":"$id"${slot?.let { ""","playlistSetVideoId":"$it"""" } ?: ""}},
+            "flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Song $id"}]}}},
+            {"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Artist"}]}}}]}}"""
+        val owned = InnerTube.json.parseToJsonElement("""{
+            "VLPLtwice":{"contents":{"musicEditablePlaylistDetailHeaderRenderer":{"header":{"musicResponsiveHeaderRenderer":{"title":{"runs":[{"text":"Mine"}]}}}},
+                "x":{"musicPlaylistShelfRenderer":{"contents":[${row(a, "S1")},${row(b, "S2")},${row(a, "S3")}],"continuations":[{"nextContinuationData":{"continuation":"MORE"}}]}}}},
+            "MORE":{"continuationContents":{"musicPlaylistShelfContinuation":{"contents":[${row(a, "S4")},${row("songsong003", null)}]}}}}""").jsonObject
+        val whole = FakeYouTube { _, body -> 200 to owned.getValue(body.str("browseId") ?: body.str("continuation")!!).toString() }
+            .ytm.ownedPlaylistWhole("PLtwice")!!
+
+        write(File(dir, "writes.json"), obj(
+            "requests" to requests, "answers" to answers, "owned" to owned,
+            "owned_read" to whole.entries.map { (s, slot) -> listOf(song(s), slot) },
+        ))
+    }
 
     // ---------------------------------------------------------------- the search ranking (S2.7a)
 

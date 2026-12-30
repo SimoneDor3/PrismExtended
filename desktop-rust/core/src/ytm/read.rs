@@ -75,7 +75,7 @@ fn first_in<'a>(m: &'a Map<String, Value>, key: &str) -> Option<&'a Value> {
 }
 
 /// The list of a playlist's page.
-fn playlist_shelf(res: &Value) -> Option<&Value> {
+pub(crate) fn playlist_shelf(res: &Value) -> Option<&Value> {
     find_first(res, "musicPlaylistShelfRenderer").or_else(|| find_first(res, "musicShelfRenderer"))
 }
 
@@ -109,10 +109,19 @@ pub fn playlist_songs(res: &Value) -> Page<Song> {
     Page { items, next }
 }
 
-/// Each song's slot in an owned playlist, by its id; of a song that is in it twice, the first. A row says it itself, or
-/// in its menu's "Remove".
+/// Each song's slot in an owned playlist, by its id; of a song that is in it twice, the first.
 fn set_video_ids(node: Option<&Value>) -> BTreeMap<String, String> {
     let mut out = BTreeMap::new();
+    for (id, slot) in slots(node) {
+        out.entry(id).or_insert(slot);
+    }
+    out
+}
+
+/// Every row's video id and slot in an owned playlist (`setVideoIdEntriesIn`). A row says it itself, or in its menu's
+/// "Remove".
+pub(crate) fn slots(node: Option<&Value>) -> Vec<(String, String)> {
+    let mut out = Vec::new();
     let mut read = |r: &Map<String, Value>, played: Option<String>| {
         let of = |key: &str| json::str_at(r.get("playlistItemData"), &[key]);
         let filled = |slot: &String| !slot.trim().is_empty();
@@ -132,9 +141,7 @@ fn set_video_ids(node: Option<&Value>) -> BTreeMap<String, String> {
                 ))
             })
         });
-        if let Some((id, slot)) = entry {
-            out.entry(id).or_insert(slot);
-        }
+        out.extend(entry);
     };
     let rows = |key| node.map(|n| find_all(n, key)).unwrap_or_default();
     for r in rows("musicResponsiveListItemRenderer") {
