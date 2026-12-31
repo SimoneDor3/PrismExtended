@@ -61,6 +61,14 @@ pub struct Music {
     search_with_account: AtomicBool,
 }
 
+/// What tells one play from another (`cpn`).
+fn nonce() -> String {
+    const OF: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    let mut b = [0; 16];
+    getrandom::getrandom(&mut b).expect("the system's random numbers");
+    b.iter().map(|b| OF[usize::from(b % 64)] as char).collect()
+}
+
 impl Music {
     pub fn new(api: InnerTube) -> Music {
         Music {
@@ -353,6 +361,26 @@ impl Music {
             songs: page.songs,
             complete,
         })
+    }
+
+    /// Puts a play in the account's history (`playerExtras`, then `registerPlayback`): asks YouTube where to tell it of
+    /// one of this song, and tells it. An error: YouTube didn't take it.
+    pub async fn register_play(
+        &self,
+        video_id: &str,
+        signature_timestamp: Option<u32>,
+    ) -> Result<(), YtError> {
+        if !self.signed_in() {
+            return Err(YtError::NotSignedIn);
+        }
+        let request = req::player(video_id, signature_timestamp);
+        let res = self.api.post(&request).await?;
+        let text = |path: &[&str]| json::str_at(Some(&res), path);
+        let Some(url) = text(&["playbackTracking", "videostatsPlaybackUrl", "baseUrl"]) else {
+            let why = text(&["playabilityStatus", "reason"]);
+            return Err(why.map_or(YtError::Refused(None), YtError::refused));
+        };
+        self.api.ping(&url, &nonce()).await
     }
 
     /// The account's history, as YouTube groups it (`historySections`).

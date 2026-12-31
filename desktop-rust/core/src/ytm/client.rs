@@ -432,10 +432,39 @@ impl InnerTube {
             "{base}/youtubei/v1/{}?prettyPrint=false{}",
             req.endpoint, req.query
         );
-        let mut b = self
+        let b = self
             .http
             .post(url)
-            .header("Content-Type", "application/json; charset=utf-8")
+            .header("Content-Type", "application/json; charset=utf-8");
+        let resp = self
+            .headers(b, anonymous, plain)?
+            .body(payload.to_string())
+            .send()
+            .await
+            .map_err(|_| YtError::Network)?;
+        let status = resp.status();
+        let text = read_body(resp).await?;
+        if !status.is_success() {
+            let message = serde_json::from_str::<Value>(&text)
+                .ok()
+                .and_then(|v| json::str_at(Some(&v), &["error", "message"]))
+                .map(cut);
+            return Err(YtError::Http {
+                status: status.as_u16(),
+                message,
+            });
+        }
+        Ok(text)
+    }
+
+    /// `InnerTube.applyHeaders`.
+    fn headers(
+        &self,
+        b: reqwest::RequestBuilder,
+        anonymous: bool,
+        plain: bool,
+    ) -> Result<reqwest::RequestBuilder, YtError> {
+        let mut b = b
             .header("User-Agent", USER_AGENT)
             .header("Origin", ORIGIN)
             .header("Referer", format!("{ORIGIN}/"))
@@ -456,24 +485,41 @@ impl InnerTube {
             }
             b = b.header("X-Goog-AuthUser", s.auth_user.to_string());
         }
-        let resp = b
-            .body(payload.to_string())
-            .send()
-            .await
-            .map_err(|_| YtError::Network)?;
-        let status = resp.status();
-        let text = read_body(resp).await?;
-        if !status.is_success() {
-            let message = serde_json::from_str::<Value>(&text)
-                .ok()
-                .and_then(|v| json::str_at(Some(&v), &["error", "message"]))
-                .map(cut);
-            return Err(YtError::Http {
-                status: status.as_u16(),
-                message,
-            });
+        Ok(b)
+    }
+
+    /// Tells YouTube of a play: `InnerTube.ping`, to the address it gave for that, with what `registerPlayback` adds.
+    /// A brand account is named, or the play would land in the Google account's own channel. The session goes along, so
+    /// an address that isn't YouTube's is refused.
+    pub async fn ping(&self, tracking_url: &str, cpn: &str) -> Result<(), YtError> {
+        let joint = if tracking_url.contains('?') { '&' } else { '?' };
+        let version = self.client_version();
+        let url = format!("{tracking_url}{joint}ver=2&c=WEB_REMIX&cver={version}&cpn={cpn}");
+        let url = reqwest::Url::parse(&url).map_err(|_| YtError::refused("no address".into()))?;
+        if !self.is_youtube(&url) {
+            return Err(YtError::refused("not YouTube's address".into()));
         }
-        Ok(text)
+        let plain = self.plain.load(Ordering::SeqCst);
+        let mut b = self.headers(self.http.get(url), false, plain)?;
+        if let Some(brand) = self.on_behalf_of_user() {
+            b = b.header("X-Goog-PageId", brand);
+        }
+        let status = b.send().await.map_err(|_| YtError::Network)?.status();
+        match status.is_success() {
+            true => Ok(()),
+            false => Err(YtError::Http {
+                status: status.as_u16(),
+                message: None,
+            }),
+        }
+    }
+
+    /// https on YouTube's servers, or where this client's requests go (the tests' servers).
+    fn is_youtube(&self, url: &reqwest::Url) -> bool {
+        let base = self.base_url.as_deref().map(reqwest::Url::parse);
+        let host = url.host_str().unwrap_or("");
+        url.scheme() == "https" && (host == "youtube.com" || host.ends_with(".youtube.com"))
+            || base.is_some_and(|b| b.is_ok_and(|b| b.origin() == url.origin()))
     }
 
     /// As the account, with the 400 rule of `InnerTube.kt:198-216`: on a 400 when not plain, set plain and retry once;

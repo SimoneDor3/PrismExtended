@@ -9,7 +9,7 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
 use std::sync::{Arc, Mutex};
 
-/// One request: its endpoint, its `params`, and whether it went with the account.
+/// One request: its endpoint (another address of the server: that, with its query), its `params`, and whether it went with the account.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Asked {
     pub endpoint: String,
@@ -18,6 +18,7 @@ pub struct Asked {
     pub text: String,
     pub account: bool,
     pub body: Value,
+    pub head: String,
 }
 
 impl Asked {
@@ -71,10 +72,12 @@ pub fn serve(answer: impl Fn(&Asked) -> (u16, String) + Send + Sync + 'static) -
                     .split("/youtubei/v1/")
                     .nth(1)
                     .and_then(|r| r.split('?').next());
+                let path = head.split(' ').nth(1).unwrap_or("/");
                 let (status, body) = match endpoint {
-                    None => (200, "<html></html>".into()),
-                    Some(endpoint) => {
-                        let body: Value = serde_json::from_slice(&body).unwrap();
+                    None if path == "/" => (200, "<html></html>".into()),
+                    _ => {
+                        let endpoint = endpoint.unwrap_or(path);
+                        let body: Value = serde_json::from_slice(&body).unwrap_or_default();
                         let asked = Asked {
                             endpoint: endpoint.into(),
                             params: body["params"].as_str().map(String::from),
@@ -85,6 +88,7 @@ pub fn serve(answer: impl Fn(&Asked) -> (u16, String) + Send + Sync + 'static) -
                                 .into(),
                             account: headers.contains("\ncookie: "),
                             body,
+                            head: head.clone(),
                         };
                         log.lock().unwrap().push(asked.clone());
                         answer(&asked)

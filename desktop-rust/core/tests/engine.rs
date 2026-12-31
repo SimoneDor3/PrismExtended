@@ -2,7 +2,8 @@
 //! mpv playing from a server on this PC. mpv plays to `ao=null`, so no sound card is needed; it needs `scripts/fetch-deps.ps1`.
 
 use prism_core::player::engine::{
-    Asking, Audio, AudioEvent, Engine, MpvAudio, Phase, PlayError, Radio, State, nobody,
+    Asking, Audio, AudioEvent, Engine, MpvAudio, Phase, PlayError, Radio, State, Telling, Tells,
+    nobody,
 };
 use prism_core::player::mpv::{Event, Mpv};
 use prism_core::player::queue::{By, Kind, Queue, Repeat, Source};
@@ -17,6 +18,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+use tokio::sync::watch;
 
 const A: &str = "aaaaaaaaaaa";
 const B: &str = "bbbbbbbbbbb";
@@ -193,6 +195,7 @@ fn with_radio(streams: &Arc<Streams>, radio: Arc<dyn Radio>) -> (Engine, Arc<Mut
         radio,
         Arc::new(|| true),
         nobody(),
+        Arc::new(()),
     );
     (e.unwrap(), sound)
 }
@@ -361,6 +364,7 @@ fn f005_ac009_without_a_network_it_waits_and_the_listener_still_decides() {
         Arc::new(FakeRadio::default()),
         Arc::new(move || flag.load(SeqCst)),
         nobody(),
+        Arc::new(()),
     )
     .unwrap();
     play_all(&e, &[A, B]);
@@ -774,6 +778,7 @@ fn f005_ac001_a_sound_that_cannot_start_is_an_error() {
         radio,
         Arc::new(|| true),
         nobody(),
+        Arc::new(()),
     );
     assert_eq!(made.err().as_deref(), Some("no mpv"));
 }
@@ -797,6 +802,7 @@ fn telling() -> (Engine, Arc<Mutex<Sound>>, Told) {
                 .unwrap()
                 .push((song.id.clone(), source.kind, heard));
         }),
+        Arc::new(()),
     );
     (e.unwrap(), sound, told)
 }
@@ -894,6 +900,7 @@ fn f008_ac003_a_song_that_never_sounded_is_not_told() {
         Arc::new(FakeRadio::default()),
         Arc::new(|| true),
         Box::new(move |_, _, _| log.store(true, SeqCst)),
+        Arc::new(()),
     )
     .unwrap();
     play(&e, A);
@@ -901,6 +908,120 @@ fn f008_ac003_a_song_that_never_sounded_is_not_told() {
     std::thread::sleep(Duration::from_millis(200));
     e.tell();
     assert!(!told.load(SeqCst));
+}
+
+// ---------------------------------------------------------------- who is told while it plays (S2.14)
+
+/// Notes each play's song, when it has sounded for 300 ms, and when it is dropped.
+#[derive(Default)]
+struct Listening(Mutex<Vec<String>>);
+
+struct Dropped(Arc<Listening>, String);
+
+impl Drop for Dropped {
+    fn drop(&mut self) {
+        self.0.note(format!("{} over", self.1));
+    }
+}
+
+impl Listening {
+    fn note(&self, what: String) {
+        self.0.lock().unwrap().push(what);
+    }
+    fn log(&self) -> Vec<String> {
+        self.0.lock().unwrap().clone()
+    }
+}
+
+impl Tells for Listening {
+    fn playing(self: Arc<Self>, song: Song, mut heard: watch::Receiver<Duration>) -> Telling {
+        self.note(format!("{} sounds", song.id));
+        Box::pin(async move {
+            let _over = Dropped(self.clone(), song.id.clone());
+            let long = Duration::from_millis(300);
+            if heard.wait_for(|h| *h >= long).await.is_ok() {
+                self.note(format!("{} heard", song.id));
+            }
+            std::future::pending::<()>().await;
+        })
+    }
+}
+
+fn listened(streams: &Arc<Streams>) -> (Engine, Arc<Mutex<Sound>>, Arc<Listening>) {
+    let (sound, told) = (
+        Arc::new(Mutex::new(Sound::default())),
+        Arc::<Listening>::default(),
+    );
+    let given = sound.clone();
+    let e = Engine::start(
+        move || Ok(FakeAudio(given)),
+        streams.clone(),
+        Arc::new(FakeRadio::default()),
+        Arc::new(|| true),
+        nobody(),
+        told.clone(),
+    );
+    (e.unwrap(), sound, told)
+}
+
+fn until_told(told: &Listening, want: &[String]) {
+    let begun = Instant::now();
+    while told.log() != want {
+        assert!(begun.elapsed() < Duration::from_secs(5), "{:?}", told.log());
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+#[test]
+fn s2_14_a_play_is_told_once_as_it_sounds_and_dropped_as_the_next_begins() {
+    let (e, sound, told) = listened(&Streams::with(&[]));
+    play_all(&e, &[A, B]);
+    let mut want = vec![format!("{A} sounds"), format!("{A} heard")];
+    until_told(&told, &want);
+    // Paused, cut off and sought, it is the same play.
+    e.set_paused(true);
+    e.set_paused(false);
+    e.seek(1.0);
+    stop_at(&sound, 50.0, AudioEvent::Ended);
+    wait(&e, "a is cut", |s| s.phase == Phase::Reconnecting);
+    wait(&e, "a plays on", playing(A));
+    std::thread::sleep(Duration::from_millis(400));
+    assert_eq!(told.log(), want);
+    e.next();
+    want.extend([format!("{A} over"), format!("{B} sounds")]);
+    want.push(format!("{B} heard"));
+    until_told(&told, &want);
+}
+
+#[test]
+fn s2_14_the_same_song_again_is_another_play() {
+    let (e, sound, told) = listened(&Streams::with(&[]));
+    play(&e, A);
+    e.edit(|q| {
+        q.cycle_repeat();
+        q.cycle_repeat();
+    });
+    let mut want = vec![format!("{A} sounds"), format!("{A} heard")];
+    until_told(&told, &want);
+    end(&sound);
+    want.push(format!("{A} over"));
+    want.extend_from_within(..2);
+    until_told(&told, &want);
+}
+
+#[test]
+fn s2_14_a_song_that_never_sounds_or_waits_paused_is_not_told() {
+    let gone = StreamError::YtDlp("gone".into());
+    let (e, _, told) = listened(&Streams::with(&[(A, 0, Err(gone))]));
+    play(&e, A);
+    wait(&e, "a fails", |s| matches!(s.phase, Phase::Failed(_)));
+    play(&e, B);
+    e.set_paused(true);
+    wait(&e, "b waits", |s| playing(B)(s) && s.paused);
+    std::thread::sleep(Duration::from_millis(200));
+    // The moment between the two asks may have been heard, never the failed song.
+    assert!(!told.log().contains(&format!("{A} sounds")));
+    assert!(!told.log().contains(&format!("{B} heard")));
 }
 
 // ------------------------------------------------------------------------------------------------ mpv
@@ -1007,6 +1128,7 @@ fn mpv_while(streams: Arc<Streams>, up: Arc<AtomicBool>) -> Engine {
         Arc::new(FakeRadio::default()),
         Arc::new(move || up.load(SeqCst)),
         nobody(),
+        Arc::new(()),
     )
     .unwrap()
 }

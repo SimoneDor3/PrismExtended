@@ -1,6 +1,7 @@
 package com.prism.music.desktop
 
 import com.prism.music.FakeYouTube
+import com.prism.music.data.PlayCount
 import com.prism.music.data.innertube.InnerTube
 import com.prism.music.data.innertube.Parser
 import com.prism.music.data.innertube.PlaylistEdits
@@ -23,6 +24,8 @@ import com.prism.music.data.model.Shelf
 import com.prism.music.data.model.Song
 import com.prism.music.data.model.SongItem
 import com.prism.music.data.model.quickPicks
+import com.prism.music.data.prefs.AppSettings
+import com.prism.music.data.prefs.BehaviorPrefs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -32,6 +35,12 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
+import okhttp3.Interceptor
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.After
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -459,6 +468,48 @@ class InnerTubeParityTest {
         write(File(dir, "writes.json"), obj(
             "requests" to requests, "answers" to answers, "owned" to owned,
             "owned_read" to whole.entries.map { (s, slot) -> listOf(song(s), slot) },
+        ))
+    }
+
+    // ---------------------------------------------------------------- a play for the account's history (S2.14)
+
+    /** What Android sends to put a play in the account's history, whether it counts as sent, and when it is sent. */
+    @Test fun s214WritesThePlay() = runBlocking {
+        val id = "songsong-_1"
+        val home = "https://s.youtube.com/api/stats/playback"
+        suspend fun play(url: String?, sync: String, visitor: String, code: Int, timestamp: Int?): JsonObject {
+            val sent = mutableListOf<JsonObject>()
+            val http = OkHttpClient.Builder().addInterceptor(Interceptor { chain ->
+                val req = chain.request()
+                val player = req.url.encodedPath == "/youtubei/v1/player"
+                if (player || req.url.host == "s.youtube.com") {
+                    val body = req.body?.let { b -> InnerTube.json.parseToJsonElement(okio.Buffer().also { b.writeTo(it) }.readUtf8()).jsonObject }
+                    sent += obj(
+                        // The part that is drawn for each play is left out, and so is the time in the signature.
+                        "url" to req.url.toString().replace(Regex("(?<=&cpn=)[\\w-]{16}$"), "CPN"),
+                        "headers" to JsonObject(req.headers.associate { (k, v) -> k.lowercase() to json(v.replace(Regex("(?<=SAPISIDHASH ).*"), "")) }.toSortedMap()),
+                        "body" to body?.let { b -> JsonObject(b.filterKeys { it != "context" }) },
+                    )
+                }
+                val answer = if (player) url?.let { """{"playbackTracking":{"videostatsPlaybackUrl":{"baseUrl":"$it"}}}""" } ?: "{}" else "<html></html>"
+                Response.Builder().request(req).protocol(Protocol.HTTP_1_1).code(if (player) 200 else if (req.url.host == "s.youtube.com") code else 200)
+                    .message("fake").body(answer.toResponseBody("application/json".toMediaType())).build()
+            }).build()
+            val settings = AppSettings(cookie = "SAPISID=abc", dataSyncId = sync, visitorData = visitor)
+            val ytm = YouTubeMusic(InnerTube(http, { settings }))
+            val counted = ytm.registerPlayback(ytm.playerExtras(id, timestamp), id)
+            return obj("tracking_url" to url, "data_sync_id" to sync, "visitor_data" to visitor, "code" to code, "timestamp" to timestamp, "sent" to sent, "counted" to counted)
+        }
+        val after = listOf(0, 5, 10, 60).flatMap { seconds -> listOf(false, true).map { seconds to it } }.map { (seconds, same) ->
+            obj("seconds" to seconds, "same" to same, "after_ms" to PlayCount.accountAfterMs(BehaviorPrefs(playCountSeconds = seconds, playCountOnAccount = same)))
+        }
+        write(File(dir, "play.json"), obj(
+            "id" to id,
+            "plays" to listOf(
+                play("$home?docid=x", "brand123||user456", "VISITOR", 204, 20123), play("$home?docid=x", "user456||", "VISITOR", 204, 20123),
+                play(home, "user456", "VISITOR", 200, null), play("$home?docid=x", "", "VISITOR", 403, 20123), play(null, "", "VISITOR", 204, 20123),
+            ),
+            "after" to after,
         ))
     }
 

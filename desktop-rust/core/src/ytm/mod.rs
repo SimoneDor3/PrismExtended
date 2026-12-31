@@ -6,6 +6,7 @@ pub mod json;
 pub mod model;
 pub mod music;
 pub mod parser;
+pub mod player_js;
 pub mod playlist_edits;
 pub mod read;
 pub mod req;

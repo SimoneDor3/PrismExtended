@@ -1,0 +1,291 @@
+{
+    "id": "songsong-_1",
+    "plays": [
+        {
+            "tracking_url": "https://s.youtube.com/api/stats/playback?docid=x",
+            "data_sync_id": "brand123||user456",
+            "visitor_data": "VISITOR",
+            "code": 204,
+            "timestamp": 20123,
+            "sent": [
+                {
+                    "url": "https://music.youtube.com/youtubei/v1/player?prettyPrint=false",
+                    "headers": {
+                        "authorization": "SAPISIDHASH ",
+                        "cookie": "SAPISID=abc",
+                        "origin": "https://music.youtube.com",
+                        "referer": "https://music.youtube.com/",
+                        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36",
+                        "x-goog-authuser": "0",
+                        "x-goog-visitor-id": "VISITOR",
+                        "x-origin": "https://music.youtube.com",
+                        "x-youtube-client-name": "67",
+                        "x-youtube-client-version": "1.20260928.13.00"
+                    },
+                    "body": {
+                        "videoId": "songsong-_1",
+                        "racyCheckOk": true,
+                        "contentCheckOk": true,
+                        "playbackContext": {
+                            "contentPlaybackContext": {
+                                "html5Preference": "HTML5_PREF_WANTS",
+                                "signatureTimestamp": 20123
+                            }
+                        }
+                    }
+                },
+                {
+                    "url": "https://s.youtube.com/api/stats/playback?docid=x&ver=2&c=WEB_REMIX&cver=1.20260928.13.00&cpn=CPN",
+                    "headers": {
+                        "authorization": "SAPISIDHASH ",
+                        "cookie": "SAPISID=abc",
+                        "origin": "https://music.youtube.com",
+                        "referer": "https://music.youtube.com/",
+                        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36",
+                        "x-goog-authuser": "0",
+                        "x-goog-pageid": "brand123",
+                        "x-goog-visitor-id": "VISITOR",
+                        "x-origin": "https://music.youtube.com",
+                        "x-youtube-client-name": "67",
+                        "x-youtube-client-version": "1.20260928.13.00"
+                    },
+                    "body": null
+                }
+            ],
+            "counted": true
+        },
+        {
+            "tracking_url": "https://s.youtube.com/api/stats/playback?docid=x",
+            "data_sync_id": "user456||",
+            "visitor_data": "VISITOR",
+            "code": 204,
+            "timestamp": 20123,
+            "sent": [
+                {
+                    "url": "https://music.youtube.com/youtubei/v1/player?prettyPrint=false",
+                    "headers": {
+                        "authorization": "SAPISIDHASH ",
+                        "cookie": "SAPISID=abc",
+                        "origin": "https://music.youtube.com",
+                        "referer": "https://music.youtube.com/",
+                        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36",
+                        "x-goog-authuser": "0",
+                        "x-goog-visitor-id": "VISITOR",
+                        "x-origin": "https://music.youtube.com",
+                        "x-youtube-client-name": "67",
+                        "x-youtube-client-version": "1.20260928.13.00"
+                    },
+                    "body": {
+                        "videoId": "songsong-_1",
+                        "racyCheckOk": true,
+                        "contentCheckOk": true,
+                        "playbackContext": {
+                            "contentPlaybackContext": {
+                                "html5Preference": "HTML5_PREF_WANTS",
+                                "signatureTimestamp": 20123
+                            }
+                        }
+                    }
+                },
+                {
+                    "url": "https://s.youtube.com/api/stats/playback?docid=x&ver=2&c=WEB_REMIX&cver=1.20260928.13.00&cpn=CPN",
+                    "headers": {
+                        "authorization": "SAPISIDHASH ",
+                        "cookie": "SAPISID=abc",
+                        "origin": "https://music.youtube.com",
+                        "referer": "https://music.youtube.com/",
+                        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36",
+                        "x-goog-authuser": "0",
+                        "x-goog-visitor-id": "VISITOR",
+                        "x-origin": "https://music.youtube.com",
+                        "x-youtube-client-name": "67",
+                        "x-youtube-client-version": "1.20260928.13.00"
+                    },
+                    "body": null
+                }
+            ],
+            "counted": true
+        },
+        {
+            "tracking_url": "https://s.youtube.com/api/stats/playback",
+            "data_sync_id": "user456",
+            "visitor_data": "VISITOR",
+            "code": 200,
+            "timestamp": null,
+            "sent": [
+                {
+                    "url": "https://music.youtube.com/youtubei/v1/player?prettyPrint=false",
+                    "headers": {
+                        "authorization": "SAPISIDHASH ",
+                        "cookie": "SAPISID=abc",
+                        "origin": "https://music.youtube.com",
+                        "referer": "https://music.youtube.com/",
+                        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36",
+                        "x-goog-authuser": "0",
+                        "x-goog-visitor-id": "VISITOR",
+                        "x-origin": "https://music.youtube.com",
+                        "x-youtube-client-name": "67",
+                        "x-youtube-client-version": "1.20260928.13.00"
+                    },
+                    "body": {
+                        "videoId": "songsong-_1",
+                        "racyCheckOk": true,
+                        "contentCheckOk": true,
+                        "playbackContext": {
+                            "contentPlaybackContext": {
+                                "html5Preference": "HTML5_PREF_WANTS"
+                            }
+                        }
+                    }
+                },
+                {
+                    "url": "https://s.youtube.com/api/stats/playback?ver=2&c=WEB_REMIX&cver=1.20260928.13.00&cpn=CPN",
+                    "headers": {
+                        "authorization": "SAPISIDHASH ",
+                        "cookie": "SAPISID=abc",
+                        "origin": "https://music.youtube.com",
+                        "referer": "https://music.youtube.com/",
+                        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36",
+                        "x-goog-authuser": "0",
+                        "x-goog-visitor-id": "VISITOR",
+                        "x-origin": "https://music.youtube.com",
+                        "x-youtube-client-name": "67",
+                        "x-youtube-client-version": "1.20260928.13.00"
+                    },
+                    "body": null
+                }
+            ],
+            "counted": true
+        },
+        {
+            "tracking_url": "https://s.youtube.com/api/stats/playback?docid=x",
+            "data_sync_id": "",
+            "visitor_data": "VISITOR",
+            "code": 403,
+            "timestamp": 20123,
+            "sent": [
+                {
+                    "url": "https://music.youtube.com/youtubei/v1/player?prettyPrint=false",
+                    "headers": {
+                        "authorization": "SAPISIDHASH ",
+                        "cookie": "SAPISID=abc",
+                        "origin": "https://music.youtube.com",
+                        "referer": "https://music.youtube.com/",
+                        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36",
+                        "x-goog-authuser": "0",
+                        "x-goog-visitor-id": "VISITOR",
+                        "x-origin": "https://music.youtube.com",
+                        "x-youtube-client-name": "67",
+                        "x-youtube-client-version": "1.20260928.13.00"
+                    },
+                    "body": {
+                        "videoId": "songsong-_1",
+                        "racyCheckOk": true,
+                        "contentCheckOk": true,
+                        "playbackContext": {
+                            "contentPlaybackContext": {
+                                "html5Preference": "HTML5_PREF_WANTS",
+                                "signatureTimestamp": 20123
+                            }
+                        }
+                    }
+                },
+                {
+                    "url": "https://s.youtube.com/api/stats/playback?docid=x&ver=2&c=WEB_REMIX&cver=1.20260928.13.00&cpn=CPN",
+                    "headers": {
+                        "authorization": "SAPISIDHASH ",
+                        "cookie": "SAPISID=abc",
+                        "origin": "https://music.youtube.com",
+                        "referer": "https://music.youtube.com/",
+                        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36",
+                        "x-goog-authuser": "0",
+                        "x-goog-visitor-id": "VISITOR",
+                        "x-origin": "https://music.youtube.com",
+                        "x-youtube-client-name": "67",
+                        "x-youtube-client-version": "1.20260928.13.00"
+                    },
+                    "body": null
+                }
+            ],
+            "counted": false
+        },
+        {
+            "tracking_url": null,
+            "data_sync_id": "",
+            "visitor_data": "VISITOR",
+            "code": 204,
+            "timestamp": 20123,
+            "sent": [
+                {
+                    "url": "https://music.youtube.com/youtubei/v1/player?prettyPrint=false",
+                    "headers": {
+                        "authorization": "SAPISIDHASH ",
+                        "cookie": "SAPISID=abc",
+                        "origin": "https://music.youtube.com",
+                        "referer": "https://music.youtube.com/",
+                        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36",
+                        "x-goog-authuser": "0",
+                        "x-goog-visitor-id": "VISITOR",
+                        "x-origin": "https://music.youtube.com",
+                        "x-youtube-client-name": "67",
+                        "x-youtube-client-version": "1.20260928.13.00"
+                    },
+                    "body": {
+                        "videoId": "songsong-_1",
+                        "racyCheckOk": true,
+                        "contentCheckOk": true,
+                        "playbackContext": {
+                            "contentPlaybackContext": {
+                                "html5Preference": "HTML5_PREF_WANTS",
+                                "signatureTimestamp": 20123
+                            }
+                        }
+                    }
+                }
+            ],
+            "counted": false
+        }
+    ],
+    "after": [
+        {
+            "seconds": 0,
+            "same": false,
+            "after_ms": 0
+        },
+        {
+            "seconds": 0,
+            "same": true,
+            "after_ms": 0
+        },
+        {
+            "seconds": 5,
+            "same": false,
+            "after_ms": 0
+        },
+        {
+            "seconds": 5,
+            "same": true,
+            "after_ms": 5000
+        },
+        {
+            "seconds": 10,
+            "same": false,
+            "after_ms": 0
+        },
+        {
+            "seconds": 10,
+            "same": true,
+            "after_ms": 10000
+        },
+        {
+            "seconds": 60,
+            "same": false,
+            "after_ms": 0
+        },
+        {
+            "seconds": 60,
+            "same": true,
+            "after_ms": 60000
+        }
+    ]
+}

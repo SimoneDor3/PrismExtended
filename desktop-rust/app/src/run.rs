@@ -23,6 +23,7 @@ use prism_core::stream::{Resolver, YtDlp};
 use prism_core::ytm::client::Locale;
 use prism_core::ytm::model::Song;
 use prism_core::ytm::music::Music;
+use prism_core::ytm::player_js::{PLAYER_ORIGIN, PlayerJs};
 use rune::Pixels;
 use std::collections::HashSet;
 use std::ffi::OsStr;
@@ -124,6 +125,7 @@ pub struct Services {
     db: Arc<Mutex<Db>>,
     pc: Arc<PcLocal>,
     accounts: Arc<Accounts>,
+    music: search::Source,
     pc_name: String,
     clock: Clock,
     link: Mutex<Option<Running>>,
@@ -224,12 +226,15 @@ impl Services {
         })
         .map_err(StartError::Worker)?;
         let tell = news.clone();
-        let pages = Pages::start(db.clone(), music, clock.clone(), move || tell.tell())
-            .map_err(StartError::Worker)?;
+        let pages = Pages::start(db.clone(), music.clone(), clock.clone(), move || {
+            tell.tell()
+        })
+        .map_err(StartError::Worker)?;
         Ok(Services {
             db,
             pc: Arc::new(pc),
             accounts,
+            music,
             pc_name: pc_name.into(),
             clock,
             link: Mutex::new(None),
@@ -261,6 +266,12 @@ impl Services {
             Arc::new(AccountRadio(self.accounts.clone())),
             Arc::new(prism_core::net::online),
             self.keeps_plays(),
+            Arc::new(plays::ToAccount {
+                db: self.db.clone(),
+                music: self.music.clone(),
+                clock: self.clock.clone(),
+                player_js: PlayerJs::new(PLAYER_ORIGIN),
+            }),
         )?;
         // A second one, if it was started meanwhile, stops as it is dropped.
         let _ = self.player.set(engine);

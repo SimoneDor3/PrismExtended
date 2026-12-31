@@ -8,6 +8,7 @@ pub const BROWSE: &str = "browse";
 pub const SEARCH: &str = "search";
 pub const SUGGESTIONS: &str = "music/get_search_suggestions";
 pub const NEXT: &str = "next";
+pub const PLAYER: &str = "player";
 
 /// One request: where it goes, its body, and the URL suffix after `?prettyPrint=false` (`""` except continuations).
 #[derive(Debug, Clone, PartialEq)]
@@ -87,6 +88,26 @@ pub fn next(
             ("isAudioOnly", Some(Value::Bool(true))),
             ("enablePersistentPlaylistPanel", Some(Value::Bool(true))),
             ("tunerSettingValue", text(Some("AUTOMIX_SETTING_NORMAL"))),
+        ],
+    )
+}
+
+/// `YouTubeMusic.playerExtras`. Without the `signature_timestamp` YouTube says "Video unavailable".
+pub fn player(video_id: &str, signature_timestamp: Option<u32>) -> Request {
+    let mut playback = json!({ "html5Preference": "HTML5_PREF_WANTS" });
+    if let Some(sts) = signature_timestamp {
+        playback["signatureTimestamp"] = sts.into();
+    }
+    request(
+        PLAYER,
+        &[
+            ("videoId", text(Some(video_id))),
+            ("racyCheckOk", Some(Value::Bool(true))),
+            ("contentCheckOk", Some(Value::Bool(true))),
+            (
+                "playbackContext",
+                Some(json!({ "contentPlaybackContext": playback })),
+            ),
         ],
     )
 }

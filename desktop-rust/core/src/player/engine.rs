@@ -14,6 +14,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
+use tokio::sync::watch;
 use tokio::task::JoinHandle;
 
 /// How often the audio is asked where it is.
@@ -46,6 +47,21 @@ pub type Heard = Box<dyn Fn(&Song, &Source, Duration) + Send>;
 /// For a player whose plays are not kept.
 pub fn nobody() -> Heard {
     Box::new(|_, _, _| {})
+}
+
+pub type Telling = Pin<Box<dyn Future<Output = ()> + Send>>;
+
+/// Who is told of a song while it plays: the account's history ([crate::plays::ToAccount]), or a test's fake.
+pub trait Tells: Send + Sync {
+    /// Begun once a play of `song` sounds, and dropped when the song gives way. `heard`: how long it has sounded so far.
+    fn playing(self: Arc<Self>, song: Song, heard: watch::Receiver<Duration>) -> Telling;
+}
+
+/// Nobody.
+impl Tells for () {
+    fn playing(self: Arc<Self>, _: Song, _: watch::Receiver<Duration>) -> Telling {
+        Box::pin(async {})
+    }
 }
 
 pub type Asking<'a> = Pin<Box<dyn Future<Output = Result<Page<Song>, YtError>> + Send + 'a>>;
@@ -182,6 +198,7 @@ impl Engine {
         radio: Arc<dyn Radio>,
         online: Online,
         heard: Heard,
+        tells: Arc<dyn Tells>,
     ) -> Result<Engine, String> {
         let (asks, inbox) = unbounded_channel();
         let state = Arc::new(Mutex::new(State::default()));
@@ -219,6 +236,8 @@ impl Engine {
                     preparing: None,
                     asking: None,
                     on_heard: heard,
+                    tells,
+                    telling: None,
                     playing: None,
                     sounded: Duration::ZERO,
                     counted: Instant::now(),
@@ -321,6 +340,9 @@ struct Running<A> {
     /// The radio's answer on its way, and the number of the queue it is for.
     asking: Option<(u64, JoinHandle<()>)>,
     on_heard: Heard,
+    tells: Arc<dyn Tells>,
+    /// Being told of this turn's song, and how long it sounded in all.
+    telling: Option<(watch::Sender<Duration>, JoinHandle<()>)>,
     /// The song of this turn, and what it was started from.
     playing: Option<(Song, Source)>,
     /// How long it sounded that was not told yet, and when that was last counted.
@@ -364,7 +386,17 @@ impl<A: Audio> Running<A> {
         let since = self.counted.elapsed();
         self.counted = Instant::now();
         if self.state.phase == Phase::Playing && !self.state.paused {
-            self.sounded += since.min(LONGEST_LOOK);
+            let since = since.min(LONGEST_LOOK);
+            self.sounded += since;
+            let Some((song, _)) = &self.playing else {
+                return;
+            };
+            let (heard, _) = self.telling.get_or_insert_with(|| {
+                let (heard, so_far) = watch::channel(Duration::ZERO);
+                let telling = self.tells.clone().playing(song.clone(), so_far);
+                (heard, tokio::spawn(telling))
+            });
+            heard.send_modify(|heard| *heard += since);
         }
     }
 
@@ -506,6 +538,9 @@ impl<A: Audio> Running<A> {
         }
         self.turn = turn;
         self.tell();
+        if let Some((_, old)) = self.telling.take() {
+            old.abort();
+        }
         self.halt();
         let queue = &self.state.queue;
         self.playing = queue
