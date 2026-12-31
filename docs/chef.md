@@ -5,10 +5,8 @@ For the owner: upstream Prism on Android and Windows with the fork's podcasts, a
 - Feature: Prism Desktop, the yt-dlp updater (S2.15)
 - Size: small
 - Step: ship
-- Turn: owner
-- Why: In the real app an older yt-dlp was replaced from GitHub, and a song that failed then played. All tests pass. It is committed on this PC, not on GitHub, and your portable Prism doesn't have it yet.
+- Turn: chef
+- Why: In the real app an older yt-dlp was replaced from GitHub, and a song that failed then played. It is on feat/desktop-app on GitHub, where its own checks run. Your portable Prism gets it when it is made again, which needs it closed.
 - After: One more try for a song when YouTube gives yt-dlp no format, since that failed about half the time for one song here.
-- Ask: Push it to GitHub?
-- Options: Yes, push
 
 ## Tickets
