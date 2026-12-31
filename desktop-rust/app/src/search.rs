@@ -172,7 +172,9 @@ impl State {
         match dest {
             Dest::Search => self.port.search(Ask::Shown),
             Dest::Library => self.library_shown(),
-            Dest::Home => {}
+            Dest::Home => {
+                self.port.pages(prism_core::pages::Ask::Home);
+            }
         }
     }
 

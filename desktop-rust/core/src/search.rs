@@ -5,7 +5,9 @@
 //! requests, and nothing shows them before that.
 
 use crate::db::{Db, DbError};
+use crate::my_library;
 use crate::net;
+use crate::plays;
 use crate::sync::merge::{Typed, decode, pref, put_pref};
 use crate::taste::{known, your_artists};
 use crate::ytm::YtError;
@@ -530,20 +532,13 @@ impl Shared {
         made.await.unwrap_or_default()
     }
 
-    /// A setting from the phone, by Android's key.
-    fn setting(&self, key: &str) -> Option<Typed> {
-        self.read(key, |db| pref(db, "settings", key))
-            .and_then(|v| decode(&v))
-    }
-
     fn hides_explicit(&self) -> bool {
         self.read("a setting", hides_explicit)
     }
 
-    /// `HistoryPause.paused`: nothing searched or opened is kept meanwhile.
     fn paused(&self) -> bool {
-        matches!(self.setting("history_paused_until"),
-            Some(Typed::Long(until)) if until > (self.clock)() as i64)
+        let now = (self.clock)() as i64;
+        self.read("a setting", |db| plays::paused(db, now))
     }
 
     fn keep_search(&self, query: &str) {
@@ -607,8 +602,5 @@ pub(crate) fn hides_explicit(db: &Db) -> Result<bool, DbError> {
 }
 
 fn kept_text(db: &Db, key: &str) -> Result<String, DbError> {
-    Ok(match pref(db, STORE, key)?.as_deref().and_then(decode) {
-        Some(Typed::Str(text)) => text,
-        _ => String::new(),
-    })
+    Ok(my_library::text(db, STORE, key)?.unwrap_or_default())
 }

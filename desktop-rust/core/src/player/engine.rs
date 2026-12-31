@@ -2,7 +2,7 @@
 //! YouTube or mpv, and the music goes on when the window doesn't draw. A stream that drops plays on from the same place ([Retry]).
 
 use crate::player::mpv::{self, EndReason, Event, Mpv};
-use crate::player::queue::Queue;
+use crate::player::queue::{Queue, Source};
 use crate::player::retry::{Retry, Step};
 use crate::stream::{Forget, Resolve, Stream, StreamError, quality_of};
 use crate::ytm::YtError;
@@ -33,6 +33,20 @@ const BACK_ONLINE: Duration = Duration::from_secs(1);
 
 /// Whether this PC has a network: [crate::net::online], or a test's flag.
 pub type Online = Arc<dyn Fn() -> bool + Send + Sync>;
+
+/// The most that counts as heard between two looks: a PC that slept in between played nothing.
+const LONGEST_LOOK: Duration = Duration::from_secs(1);
+/// How long closing waits for the player.
+const CLOSES: Duration = Duration::from_secs(3);
+
+/// Called on the engine's thread once a song gives way, ends, or Prism closes: the song, what it was started from, and how
+/// long it sounded.
+pub type Heard = Box<dyn Fn(&Song, &Source, Duration) + Send>;
+
+/// For a player whose plays are not kept.
+pub fn nobody() -> Heard {
+    Box::new(|_, _, _| {})
+}
 
 pub type Asking<'a> = Pin<Box<dyn Future<Output = Result<Page<Song>, YtError>> + Send + 'a>>;
 
@@ -148,6 +162,8 @@ enum Ask {
     Radio(u64, Result<Page<Song>, YtError>),
     /// The answer to lookup number `.0`.
     Found(u64, Result<Stream, StreamError>),
+    /// Prism closes; `.0` is dropped once what was heard is told.
+    Tell(std::sync::mpsc::Sender<()>),
 }
 
 /// The player. Dropping it stops the sound.
@@ -165,6 +181,7 @@ impl Engine {
         streams: Arc<dyn Resolve>,
         radio: Arc<dyn Radio>,
         online: Online,
+        heard: Heard,
     ) -> Result<Engine, String> {
         let (asks, inbox) = unbounded_channel();
         let state = Arc::new(Mutex::new(State::default()));
@@ -201,6 +218,10 @@ impl Engine {
                     looking: None,
                     preparing: None,
                     asking: None,
+                    on_heard: heard,
+                    playing: None,
+                    sounded: Duration::ZERO,
+                    counted: Instant::now(),
                 };
                 rt.block_on(running.run(inbox, &shared));
                 // Ends yt-dlp without waiting for its output: a process it started may still hold that open.
@@ -251,6 +272,15 @@ impl Engine {
         self.ask(Ask::Seek(seconds))
     }
 
+    /// Prism closes: returns once what was heard so far is told, or after [CLOSES]: the process ends right after this, so
+    /// here the UI does wait. The sound goes on, as the PC may not shut down after all.
+    pub fn tell(&self) {
+        let (done, told) = std::sync::mpsc::channel();
+        self.ask(Ask::Tell(done));
+        // An error is what it waits for: the other end is gone.
+        let _ = told.recv_timeout(CLOSES);
+    }
+
     pub fn state(&self) -> State {
         self.state
             .lock()
@@ -290,6 +320,12 @@ struct Running<A> {
     preparing: Option<(String, JoinHandle<()>)>,
     /// The radio's answer on its way, and the number of the queue it is for.
     asking: Option<(u64, JoinHandle<()>)>,
+    on_heard: Heard,
+    /// The song of this turn, and what it was started from.
+    playing: Option<(Song, Source)>,
+    /// How long it sounded that was not told yet, and when that was last counted.
+    sounded: Duration,
+    counted: Instant,
 }
 
 impl<A: Audio> Running<A> {
@@ -304,16 +340,42 @@ impl<A: Audio> Running<A> {
                     Some(ask) => {
                         // The radio's and the lookup's answers are nobody's asks.
                         heard += u64::from(!matches!(ask, Ask::Radio(..) | Ask::Found(..)));
+                        self.count();
                         self.take(ask);
                     }
                     None => break,
                 },
-                _ = tick.tick() => self.look(),
+                _ = tick.tick() => {
+                    self.count();
+                    self.look();
+                }
             }
             self.state.heard = heard;
             *shared.lock().unwrap_or_else(PoisonError::into_inner) = self.state.clone();
         }
+        self.count();
         self.audio.stop();
+        self.tell();
+    }
+
+    /// Adds the time since the last count, if the song sounded.
+    // shortcut: a stream that stalls counts as heard until mpv gives it up (15 s), count what mpv played if that shows
+    fn count(&mut self) {
+        let since = self.counted.elapsed();
+        self.counted = Instant::now();
+        if self.state.phase == Phase::Playing && !self.state.paused {
+            self.sounded += since.min(LONGEST_LOOK);
+        }
+    }
+
+    /// Tells how long the song sounded, once.
+    fn tell(&mut self) {
+        let sounded = std::mem::take(&mut self.sounded);
+        if let Some((song, source)) = &self.playing
+            && !sounded.is_zero()
+        {
+            (self.on_heard)(song, source, sounded);
+        }
     }
 
     fn take(&mut self, ask: Ask) {
@@ -380,6 +442,7 @@ impl<A: Audio> Running<A> {
                 }
             },
             Ask::Found(..) => {}
+            Ask::Tell(_done) => self.tell(),
             Ask::Pause(false) if self.state.phase == Phase::Ended => {
                 self.queue().from_the_top();
                 self.follow();
@@ -442,7 +505,12 @@ impl<A: Audio> Running<A> {
             return;
         }
         self.turn = turn;
+        self.tell();
         self.halt();
+        let queue = &self.state.queue;
+        self.playing = queue
+            .current()
+            .map(|i| (i.song.clone(), queue.source().clone()));
         let song = self.state.queue.current().map(|i| i.song.id.clone());
         self.state = State {
             phase: song.as_ref().map_or(Phase::Idle, |_| Phase::Loading),
@@ -609,6 +677,7 @@ impl<A: Audio> Running<A> {
                         self.follow();
                         continue;
                     }
+                    self.tell();
                     self.ask_radio();
                     self.state.phase = Phase::Ended;
                     if let Some(d) = self.state.duration {

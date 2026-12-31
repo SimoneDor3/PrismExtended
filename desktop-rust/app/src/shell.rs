@@ -203,19 +203,6 @@ pub fn rail(scheme: &Scheme, selected: Dest) -> El {
         .child(item("rail-search", Dest::Search, &SEARCH))
 }
 
-/// The rail and a page naming [dest]. Replaced by Home (S2.11) and the pages that follow.
-pub fn home_placeholder(scheme: &Scheme, dest: Dest) -> El {
-    row().w_full().grow(1.0).child(rail(scheme, dest)).child(
-        col().grow(1.0).px(44.0).pt(36.0).child(
-            text(dest.label())
-                .key("home-heading")
-                .role("heading")
-                .level(1)
-                .font(type_style(TypeRole::HeadlineLarge)),
-        ),
-    )
-}
-
 /// A ring with a gap turning once every 0.8 s (the mockup's `.spin`), in the text colour.
 static SPIN: Icon = Icon::svg(
     "spin",

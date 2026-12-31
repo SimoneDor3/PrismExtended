@@ -4,6 +4,7 @@
 pub mod about;
 pub mod account;
 pub mod db;
+pub mod home;
 pub mod library;
 pub mod link {
     pub mod bring;
@@ -24,6 +25,7 @@ pub mod my_library;
 pub mod net;
 pub mod pages;
 pub mod palette;
+pub mod plays;
 pub mod search;
 pub mod secrets;
 pub mod stream;

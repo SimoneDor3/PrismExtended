@@ -301,15 +301,15 @@ pub(crate) struct Favorite {
 }
 
 #[derive(Deserialize, Serialize)]
-struct Excluded {
-    id: String,
-    name: String,
+pub(crate) struct Excluded {
+    pub id: String,
+    pub name: String,
     #[serde(default)]
     thumbnail: Option<String>,
 }
 
 /// The JSON list in an `s:` value.
-fn str_list<T: for<'de> Deserialize<'de>>(v: Option<&str>) -> Option<Vec<T>> {
+pub(crate) fn str_list<T: for<'de> Deserialize<'de>>(v: Option<&str>) -> Option<Vec<T>> {
     match decode(v?)? {
         Typed::Str(t) => serde_json::from_str(&t).ok(),
         _ => None,
@@ -332,7 +332,7 @@ pub(crate) fn pref(db: &Db, store: &str, key: &str) -> Result<Option<String>, Db
 }
 
 /// Kotlin's `equals(ignoreCase = true)`.
-fn same_ignoring_case(a: &str, b: &str) -> bool {
+pub(crate) fn same_ignoring_case(a: &str, b: &str) -> bool {
     fn one(c: char, mut it: impl ExactSizeIterator<Item = char>) -> char {
         if it.len() == 1 {
             it.next().unwrap_or(c)

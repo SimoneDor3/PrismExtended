@@ -1,0 +1,614 @@
+{
+    "now": 1790000000000,
+    "rules": [
+        {
+            "seconds": 10,
+            "ms": 0,
+            "paused_until": 0,
+            "episode": false,
+            "kept": false
+        },
+        {
+            "seconds": 10,
+            "ms": 0,
+            "paused_until": 0,
+            "episode": true,
+            "kept": false
+        },
+        {
+            "seconds": 10,
+            "ms": 1,
+            "paused_until": 0,
+            "episode": false,
+            "kept": false
+        },
+        {
+            "seconds": 10,
+            "ms": 1,
+            "paused_until": 0,
+            "episode": true,
+            "kept": false
+        },
+        {
+            "seconds": 10,
+            "ms": 4999,
+            "paused_until": 0,
+            "episode": false,
+            "kept": false
+        },
+        {
+            "seconds": 10,
+            "ms": 4999,
+            "paused_until": 0,
+            "episode": true,
+            "kept": false
+        },
+        {
+            "seconds": 10,
+            "ms": 5000,
+            "paused_until": 0,
+            "episode": false,
+            "kept": false
+        },
+        {
+            "seconds": 10,
+            "ms": 5000,
+            "paused_until": 0,
+            "episode": true,
+            "kept": false
+        },
+        {
+            "seconds": 10,
+            "ms": 9999,
+            "paused_until": 0,
+            "episode": false,
+            "kept": false
+        },
+        {
+            "seconds": 10,
+            "ms": 9999,
+            "paused_until": 0,
+            "episode": true,
+            "kept": false
+        },
+        {
+            "seconds": 10,
+            "ms": 10000,
+            "paused_until": 0,
+            "episode": false,
+            "kept": true
+        },
+        {
+            "seconds": 10,
+            "ms": 10000,
+            "paused_until": 0,
+            "episode": true,
+            "kept": false
+        },
+        {
+            "seconds": 10,
+            "ms": 59999,
+            "paused_until": 0,
+            "episode": false,
+            "kept": true
+        },
+        {
+            "seconds": 10,
+            "ms": 59999,
+            "paused_until": 0,
+            "episode": true,
+            "kept": false
+        },
+        {
+            "seconds": 10,
+            "ms": 60000,
+            "paused_until": 0,
+            "episode": false,
+            "kept": true
+        },
+        {
+            "seconds": 10,
+            "ms": 60000,
+            "paused_until": 0,
+            "episode": true,
+            "kept": false
+        },
+        {
+            "seconds": 0,
+            "ms": 0,
+            "paused_until": 0,
+            "episode": false,
+            "kept": false
+        },
+        {
+            "seconds": 0,
+            "ms": 0,
+            "paused_until": 0,
+            "episode": true,
+            "kept": false
+        },
+        {
+            "seconds": 0,
+            "ms": 1,
+            "paused_until": 0,
+            "episode": false,
+            "kept": true
+        },
+        {
+            "seconds": 0,
+            "ms": 1,
+            "paused_until": 0,
+            "episode": true,
+            "kept": false
+        },
+        {
+            "seconds": 0,
+            "ms": 4999,
+            "paused_until": 0,
+            "episode": false,
+            "kept": true
+        },
+        {
+            "seconds": 0,
+            "ms": 4999,
+            "paused_until": 0,
+            "episode": true,
+            "kept": false
+        },
+        {
+            "seconds": 0,
+            "ms": 5000,
+            "paused_until": 0,
+            "episode": false,
+            "kept": true
+        },
+        {
+            "seconds": 0,
+            "ms": 5000,
+            "paused_until": 0,
+            "episode": true,
+            "kept": false
+        },
+        {
+            "seconds": 0,
+            "ms": 9999,
+            "paused_until": 0,
+            "episode": false,
+            "kept": true
+        },
+        {
+            "seconds": 0,
+            "ms": 9999,
+            "paused_until": 0,
+            "episode": true,
+            "kept": false
+        },
+        {
+            "seconds": 0,
+            "ms": 10000,
+            "paused_until": 0,
+            "episode": false,
+            "kept": true
+        },
+        {
+            "seconds": 0,
+            "ms": 10000,
+            "paused_until": 0,
+            "episode": true,
+            "kept": false
+        },
+        {
+            "seconds": 0,
+            "ms": 59999,
+            "paused_until": 0,
+            "episode": false,
+            "kept": true
+        },
+        {
+            "seconds": 0,
+            "ms": 59999,
+            "paused_until": 0,
+            "episode": true,
+            "kept": false
+        },
+        {
+            "seconds": 0,
+            "ms": 60000,
+            "paused_until": 0,
+            "episode": false,
+            "kept": true
+        },
+        {
+            "seconds": 0,
+            "ms": 60000,
+            "paused_until": 0,
+            "episode": true,
+            "kept": false
+        },
+        {
+            "seconds": 5,
+            "ms": 0,
+            "paused_until": 0,
+            "episode": false,
+            "kept": false
+        },
+        {
+            "seconds": 5,
+            "ms": 0,
+            "paused_until": 0,
+            "episode": true,
+            "kept": false
+        },
+        {
+            "seconds": 5,
+            "ms": 1,
+            "paused_until": 0,
+            "episode": false,
+            "kept": false
+        },
+        {
+            "seconds": 5,
+            "ms": 1,
+            "paused_until": 0,
+            "episode": true,
+            "kept": false
+        },
+        {
+            "seconds": 5,
+            "ms": 4999,
+            "paused_until": 0,
+            "episode": false,
+            "kept": false
+        },
+        {
+            "seconds": 5,
+            "ms": 4999,
+            "paused_until": 0,
+            "episode": true,
+            "kept": false
+        },
+        {
+            "seconds": 5,
+            "ms": 5000,
+            "paused_until": 0,
+            "episode": false,
+            "kept": true
+        },
+        {
+            "seconds": 5,
+            "ms": 5000,
+            "paused_until": 0,
+            "episode": true,
+            "kept": false
+        },
+        {
+            "seconds": 5,
+            "ms": 9999,
+            "paused_until": 0,
+            "episode": false,
+            "kept": true
+        },
+        {
+            "seconds": 5,
+            "ms": 9999,
+            "paused_until": 0,
+            "episode": true,
+            "kept": false
+        },
+        {
+            "seconds": 5,
+            "ms": 10000,
+            "paused_until": 0,
+            "episode": false,
+            "kept": true
+        },
+        {
+            "seconds": 5,
+            "ms": 10000,
+            "paused_until": 0,
+            "episode": true,
+            "kept": false
+        },
+        {
+            "seconds": 5,
+            "ms": 59999,
+            "paused_until": 0,
+            "episode": false,
+            "kept": true
+        },
+        {
+            "seconds": 5,
+            "ms": 59999,
+            "paused_until": 0,
+            "episode": true,
+            "kept": false
+        },
+        {
+            "seconds": 5,
+            "ms": 60000,
+            "paused_until": 0,
+            "episode": false,
+            "kept": true
+        },
+        {
+            "seconds": 5,
+            "ms": 60000,
+            "paused_until": 0,
+            "episode": true,
+            "kept": false
+        },
+        {
+            "seconds": 60,
+            "ms": 0,
+            "paused_until": 0,
+            "episode": false,
+            "kept": false
+        },
+        {
+            "seconds": 60,
+            "ms": 0,
+            "paused_until": 0,
+            "episode": true,
+            "kept": false
+        },
+        {
+            "seconds": 60,
+            "ms": 1,
+            "paused_until": 0,
+            "episode": false,
+            "kept": false
+        },
+        {
+            "seconds": 60,
+            "ms": 1,
+            "paused_until": 0,
+            "episode": true,
+            "kept": false
+        },
+        {
+            "seconds": 60,
+            "ms": 4999,
+            "paused_until": 0,
+            "episode": false,
+            "kept": false
+        },
+        {
+            "seconds": 60,
+            "ms": 4999,
+            "paused_until": 0,
+            "episode": true,
+            "kept": false
+        },
+        {
+            "seconds": 60,
+            "ms": 5000,
+            "paused_until": 0,
+            "episode": false,
+            "kept": false
+        },
+        {
+            "seconds": 60,
+            "ms": 5000,
+            "paused_until": 0,
+            "episode": true,
+            "kept": false
+        },
+        {
+            "seconds": 60,
+            "ms": 9999,
+            "paused_until": 0,
+            "episode": false,
+            "kept": false
+        },
+        {
+            "seconds": 60,
+            "ms": 9999,
+            "paused_until": 0,
+            "episode": true,
+            "kept": false
+        },
+        {
+            "seconds": 60,
+            "ms": 10000,
+            "paused_until": 0,
+            "episode": false,
+            "kept": false
+        },
+        {
+            "seconds": 60,
+            "ms": 10000,
+            "paused_until": 0,
+            "episode": true,
+            "kept": false
+        },
+        {
+            "seconds": 60,
+            "ms": 59999,
+            "paused_until": 0,
+            "episode": false,
+            "kept": false
+        },
+        {
+            "seconds": 60,
+            "ms": 59999,
+            "paused_until": 0,
+            "episode": true,
+            "kept": false
+        },
+        {
+            "seconds": 60,
+            "ms": 60000,
+            "paused_until": 0,
+            "episode": false,
+            "kept": true
+        },
+        {
+            "seconds": 60,
+            "ms": 60000,
+            "paused_until": 0,
+            "episode": true,
+            "kept": false
+        },
+        {
+            "seconds": 10,
+            "ms": 60000,
+            "paused_until": 1789999999999,
+            "episode": false,
+            "kept": true
+        },
+        {
+            "seconds": 10,
+            "ms": 60000,
+            "paused_until": 1789999999999,
+            "episode": true,
+            "kept": false
+        },
+        {
+            "seconds": 10,
+            "ms": 60000,
+            "paused_until": 1790000000000,
+            "episode": false,
+            "kept": true
+        },
+        {
+            "seconds": 10,
+            "ms": 60000,
+            "paused_until": 1790000000000,
+            "episode": true,
+            "kept": false
+        },
+        {
+            "seconds": 10,
+            "ms": 60000,
+            "paused_until": 1790000000001,
+            "episode": false,
+            "kept": false
+        },
+        {
+            "seconds": 10,
+            "ms": 60000,
+            "paused_until": 1790000000001,
+            "episode": true,
+            "kept": false
+        },
+        {
+            "seconds": 10,
+            "ms": 60000,
+            "paused_until": 9223372036854775807,
+            "episode": false,
+            "kept": false
+        },
+        {
+            "seconds": 10,
+            "ms": 60000,
+            "paused_until": 9223372036854775807,
+            "episode": true,
+            "kept": false
+        }
+    ],
+    "left_out": {
+        "artists": "[{\"id\":\"UCx\",\"name\":\"Beyoncé\"}]",
+        "playlists": "[{\"id\":\"PLkids\",\"name\":\"Kids\"}]",
+        "songs": "[{\"id\":\"sssssssssss\",\"name\":\"S\"}]"
+    },
+    "taste": [
+        {
+            "id": "aaaaaaaaaaa",
+            "origin": null,
+            "artists": [
+                {
+                    "name": "Moby",
+                    "id": "UCmoby"
+                }
+            ],
+            "excluded": false
+        },
+        {
+            "id": "aaaaaaaaaaa",
+            "origin": "PLother",
+            "artists": [
+                {
+                    "name": "Moby",
+                    "id": null
+                }
+            ],
+            "excluded": false
+        },
+        {
+            "id": "aaaaaaaaaaa",
+            "origin": "PLkids",
+            "artists": [
+                {
+                    "name": "Moby",
+                    "id": null
+                }
+            ],
+            "excluded": true
+        },
+        {
+            "id": "aaaaaaaaaaa",
+            "origin": null,
+            "artists": [
+                {
+                    "name": "Someone",
+                    "id": "UCx"
+                }
+            ],
+            "excluded": true
+        },
+        {
+            "id": "aaaaaaaaaaa",
+            "origin": null,
+            "artists": [
+                {
+                    "name": " BEYONCÉ ",
+                    "id": null
+                }
+            ],
+            "excluded": true
+        },
+        {
+            "id": "aaaaaaaaaaa",
+            "origin": null,
+            "artists": [
+                {
+                    "name": "Beyonce",
+                    "id": "UCy"
+                }
+            ],
+            "excluded": false
+        },
+        {
+            "id": "aaaaaaaaaaa",
+            "origin": null,
+            "artists": [
+                {
+                    "name": "Moby",
+                    "id": null
+                },
+                {
+                    "name": "Beyoncé",
+                    "id": "UCz"
+                }
+            ],
+            "excluded": true
+        },
+        {
+            "id": "sssssssssss",
+            "origin": null,
+            "artists": [
+                {
+                    "name": "Moby",
+                    "id": null
+                }
+            ],
+            "excluded": true
+        },
+        {
+            "id": "sssssssssss",
+            "origin": null,
+            "artists": [],
+            "excluded": true
+        }
+    ]
+}

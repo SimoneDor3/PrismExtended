@@ -6,7 +6,7 @@ use crate::library::{COLUMN_CHOICES, COLUMNS, Grab, ROW, songs_of};
 use crate::player::{self, Start};
 use crate::shell::Dest;
 use crate::theme::{Srgb, scheme_from_seed};
-use crate::{Port, Screen, State, library};
+use crate::{Port, Screen, State, home, library};
 use prism_core::library::{self as kept, is_mix, is_own, is_saved, plain};
 use prism_core::my_library::{self, Folder, ORDER_STORE, Tab, Yours, count_of};
 use prism_core::pages::{Ask, Collection, How, NewList, Page, Place, Radio};
@@ -902,6 +902,8 @@ impl State {
             tx.scroll_to_instant(scroll_key(&open.place), 0.0, open.scrolled.get());
         } else if self.screen == Screen::Home(Dest::Library) {
             tx.scroll_to_instant(library::PAGE, 0.0, self.library.scrolled.get());
+        } else if self.screen == Screen::Home(Dest::Home) {
+            tx.scroll_to_instant(home::PAGE, 0.0, self.home_scrolled.get());
         }
         p.arrange();
         p.colour(&*self.port);

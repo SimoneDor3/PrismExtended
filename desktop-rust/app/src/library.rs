@@ -1,6 +1,7 @@
 //! What the Library page does, without drawing it (`design/library.md`): its tabs, what a press on a tile does, the
 //! listener's own order, and what the options change.
 
+use crate::home;
 use crate::pages::{Ahead, Menu};
 use crate::player::{self, Start};
 use crate::shell::Dest;
@@ -302,10 +303,14 @@ impl State {
         }
     }
 
-    /// Pairs a phone to sign in, from Library.
+    /// Pairs a phone to sign in, from Library or Home.
     pub(crate) fn sign_in_here(&mut self, tx: &mut Tx) {
+        let from = match self.screen {
+            Screen::Home(dest) => dest,
+            _ => Dest::Home,
+        };
         self.choose(Choice::SignIn);
-        self.paired_from = Some(Dest::Library);
+        self.paired_from = Some(from);
         tx.focus_when_shown(LEAVE_PAIR, tx.focus_visible());
     }
 
@@ -313,7 +318,11 @@ impl State {
         if let Some(dest) = self.paired_from.take() {
             self.port.close_pairing();
             self.screen = Screen::Home(dest);
-            tx.focus_when_shown("library-sign-in", tx.focus_visible());
+            let from = match dest {
+                Dest::Home => home::SIGN_IN,
+                _ => "library-sign-in",
+            };
+            tx.focus_when_shown(from, tx.focus_visible());
         }
     }
 

@@ -110,24 +110,35 @@ impl SyncView {
 const AVATAR_FILL: u32 = 0xFF1E8E6E;
 
 fn avatar(v: &SyncView) -> El {
+    let label = if v.account.is_empty() {
+        Part::Account.label().into()
+    } else {
+        v.account.clone()
+    };
+    avatar_circle("sync-avatar", label, v.avatar.as_ref(), v.initial)
+}
+
+/// The account's picture, or its letter.
+pub(crate) fn avatar_circle(
+    key: &'static str,
+    label: String,
+    picture: Option<&Avatar>,
+    initial: Option<char>,
+) -> El {
     let circle = el()
-        .key("sync-avatar")
+        .key(key)
         .role("image")
-        .label(if v.account.is_empty() {
-            Part::Account.label().into()
-        } else {
-            v.account.clone()
-        })
+        .label(label)
         .size(52.0, 52.0)
         .radius(26.0);
-    match &v.avatar {
+    match picture {
         Some(a) => circle.pixels(&Pixels::from_rgba(a.side, a.side, a.rgba.to_vec())),
         None => circle
             .center()
             .fill(Srgb::from_argb(AVATAR_FILL).to_rune())
             .color(rune::Color::WHITE)
             .child(
-                text(v.initial.map(String::from).unwrap_or_default())
+                text(initial.map(String::from).unwrap_or_default())
                     .font(TextStyle::new(22.0, 500.0)),
             ),
     }

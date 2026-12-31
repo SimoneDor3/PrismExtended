@@ -26,7 +26,7 @@ const KEPT: &str = "library";
 pub const ORDER_STORE: &str = "library_order";
 pub const SETTINGS_STORE: &str = "settings";
 /// What History shows of this PC.
-// shortcut: only the latest plays are listed, page them once this PC writes its own plays.
+// shortcut: only the latest plays are listed, page them when a listener misses the older ones.
 const PLAYS: i64 = 1_000;
 /// `LibraryTile.initial`, with Uploads, which only an account that has some shows.
 const TILES: &str =
@@ -302,7 +302,7 @@ pub struct Yours {
     pub plays: Vec<(String, Song)>,
     /// How many liked songs an album or an artist has.
     counts: HashMap<String, usize>,
-    /// [ORDER_STORE], and the settings that start with "library_".
+    /// [ORDER_STORE], and the settings that start with "library_", "home_" or "greeting_".
     kept: HashMap<String, Typed>,
 }
 
@@ -637,6 +637,14 @@ fn distinct(all: impl IntoIterator<Item = BrowseItem>) -> Vec<BrowseItem> {
 
 // ---------------------------------------------------------------- reading
 
+/// A preference that is text.
+pub(crate) fn text(db: &Db, store: &str, key: &str) -> Result<Option<String>, DbError> {
+    Ok(match pref(db, store, key)?.as_deref().and_then(decode) {
+        Some(Typed::Str(text)) => Some(text),
+        _ => None,
+    })
+}
+
 pub fn account(db: &Db) -> Result<Account, DbError> {
     let kept = pref(db, PREFS_STORE, KEPT)?;
     Ok(match kept.as_deref().and_then(decode) {
@@ -806,7 +814,8 @@ fn folders(db: &Db) -> Result<Vec<Folder>, DbError> {
 fn kept(db: &Db) -> Result<HashMap<String, Typed>, DbError> {
     let mut q = db.conn().prepare_cached(
         "SELECT key, value FROM prefs WHERE deleted = 0 \
-         AND (store = ?1 OR store = ?2 AND (key = ?3 OR key LIKE 'library\\_%' ESCAPE '\\'))",
+         AND (store = ?1 OR store = ?2 AND (key = ?3 OR key LIKE 'library\\_%' ESCAPE '\\' \
+         OR key LIKE 'home\\_%' ESCAPE '\\' OR key LIKE 'greeting\\_%' ESCAPE '\\'))",
     )?;
     let mut rows = q.query([ORDER_STORE, SETTINGS_STORE, MERGE_VIDEOS])?;
     let mut out = HashMap::new();

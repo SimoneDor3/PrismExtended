@@ -58,6 +58,7 @@ fn engine(base: &str) -> Engine {
         streams,
         Arc::new(InnerTube::new(None, Locale::new("en", "US"))),
         Arc::new(prism_core::net::online),
+        prism_core::player::engine::nobody(),
     )
     .unwrap()
 }

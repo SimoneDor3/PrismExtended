@@ -2,13 +2,13 @@
 For the owner: upstream Prism on Android and Windows with the fork's podcasts, and Prism Desktop, a Windows app in Rust.
 
 ## Now
-- Feature: Prism Desktop, changing your library from the PC (S2.10)
+- Feature: Prism Desktop, Home with your music on it (S2.11)
 - Size: small
 - Step: ship
 - Turn: owner
-- Why: Built, reviewed and tried signed out. The owner approved the pictures and the push; the retro is done. Never tried with a signed-in account.
-- After: Home with your music on it (S2.11), so the app opens on something to play.
-- Ask: Build Home next (S2.11)?
-- Options: Yes, build Home | Try changes on my account first
+- Why: Home is built, reviewed and tried signed out; its five new pictures wait for the owner's yes, and so does the push. Never tried with a signed-in account. Decided on 2026-12-31: this PC remembers what is played on it, for ten seconds or more; plays don't go to the YouTube Music history yet; Quick picks are YouTube's own; Podcasts and Customize stay hidden until they have a page.
+- After: Send plays to your YouTube Music history, once changes were tried with a signed-in account; or the portable build (S2.12), so it runs without building it.
+- Ask: Approve Home's five new pictures?
+- Options: Approve all
 
 ## Tickets

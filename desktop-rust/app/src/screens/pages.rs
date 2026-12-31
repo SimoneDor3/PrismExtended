@@ -419,7 +419,14 @@ pub(crate) fn heart_icon(liked: bool, size: f32) -> El {
 }
 
 /// A row of albums, artists or playlists, each with its page.
-fn shelf(s: &State, look: &Look, name: &str, label: &str, items: &[BrowseItem], edge: f32) -> El {
+pub(crate) fn shelf(
+    s: &State,
+    look: &Look,
+    name: &str,
+    label: &str,
+    items: &[BrowseItem],
+    edge: f32,
+) -> El {
     let cards = items.iter().map(|item| {
         let under = under(item, false);
         let e = card(s, look, item, under.clone())

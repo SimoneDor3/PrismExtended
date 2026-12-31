@@ -1,7 +1,0 @@
-rail-home
-rail-library
-rail-search
-mini-open
-mini-previous
-mini-play
-mini-next

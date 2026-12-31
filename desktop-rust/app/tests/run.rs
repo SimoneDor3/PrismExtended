@@ -11,7 +11,9 @@ use prism_core::link::peer::{
     pairing_link, system_clock,
 };
 use prism_core::link::wire::Link;
+use prism_core::player::queue::{Kind, Source};
 use prism_core::secrets::MemoryKeys;
+use prism_core::ytm::model::Song;
 use prism_desktop::fixtures::PC;
 use prism_desktop::run::{
     DEVICE_STORE, POLL, Services, StartError, WELCOMED, data_dir, mdns_host, pc_name,
@@ -236,7 +238,13 @@ fn f009_ac001_a_new_install_is_not_signed_in() {
     let s = start(d.path());
     assert!(!s.signed_in());
     let snap = s.snapshot();
-    assert_eq!(snap, prism_desktop::Snapshot::default());
+    let moment = snap.moment;
+    assert!((1..=12).contains(&moment.month) && (1..=31).contains(&moment.day));
+    let new = prism_desktop::Snapshot {
+        moment,
+        ..Default::default()
+    };
+    assert_eq!(snap, new);
 }
 
 // ------------------------------------------------------------------------------------------------ the link
@@ -503,4 +511,29 @@ fn f005_a_press_shortens_the_wait_for_the_next_look() {
     let from = Instant::now();
     s.wait_for_news(Duration::from_millis(80));
     assert!(from.elapsed() >= Duration::from_millis(80));
+}
+
+#[test]
+fn f008_ac003_what_was_heard_joins_the_history_that_shows() {
+    let dir = Dir::new();
+    let s = start(dir.path());
+    let heard = s.keeps_plays();
+    let song = Song::new("aaaaaaaaaaa".into(), "One".into());
+    let from = Source {
+        kind: Kind::Other,
+        title: "Search".into(),
+        origin: None,
+    };
+    heard(&song, &from, Duration::from_secs(9));
+    heard(&song, &from, Duration::from_secs(10));
+    let plays = |s: &Services| s.snapshot().pages.yours.plays.clone();
+    wait_until("the play shows", || !plays(&s).is_empty());
+    assert_eq!(plays(&s)[0].1.id, song.id);
+    drop((heard, s));
+    // It is there at the next start too.
+    let s = start(dir.path());
+    s.pages(prism_core::pages::Ask::Shown);
+    wait_until("the play is kept", || plays(&s).len() == 1);
+    // Without a player there is nothing to keep, and closing goes on.
+    s.quitting();
 }

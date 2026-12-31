@@ -2,6 +2,7 @@
 //! together behind [Port]. Nothing here is drawn.
 
 use crate::covers::{Covers, Look, LookOptions};
+use crate::home::Moment;
 use crate::player::{Ask, PlayerPrefs};
 use crate::{Avatar, Opened, Port, Snapshot, State, avatar, first_screen, text};
 use prism_core::account::{Accounts, fetch_avatar};
@@ -15,6 +16,7 @@ use prism_core::link::peer::{
 use prism_core::pages::{self, Pages};
 use prism_core::player::engine::{self, Asking, Engine, MpvAudio, Radio};
 use prism_core::player::queue::Queue;
+use prism_core::plays;
 use prism_core::search::{self, Search};
 use prism_core::secrets::{DpapiFile, KEY_FILE, KeyStore};
 use prism_core::stream::{Resolver, YtDlp};
@@ -133,7 +135,7 @@ pub struct Services {
     /// The player's options as last read.
     prefs: Mutex<PlayerPrefs>,
     search: Search,
-    pages: Pages,
+    pages: Arc<Pages>,
     /// The songs that aren't for the listener, as the player was last told.
     disliked: Mutex<Arc<HashSet<String>>>,
     /// Something was asked of the player, or came for Search or a page: the next look doesn't wait for [POLL].
@@ -237,7 +239,7 @@ impl Services {
             player: OnceLock::new(),
             prefs: Mutex::default(),
             search,
-            pages,
+            pages: Arc::new(pages),
             disliked: Mutex::default(),
             news,
         })
@@ -258,10 +260,29 @@ impl Services {
             Arc::new(Resolver::new(self.accounts.locale(), tools)),
             Arc::new(AccountRadio(self.accounts.clone())),
             Arc::new(prism_core::net::online),
+            self.keeps_plays(),
         )?;
         // A second one, if it was started meanwhile, stops as it is dropped.
         let _ = self.player.set(engine);
         Ok(())
+    }
+
+    /// Keeps what was heard in the listener's history, and has the pages that show it read again.
+    pub fn keeps_plays(&self) -> engine::Heard {
+        let (db, clock, pages) = (self.db.clone(), self.clock.clone(), self.pages.clone());
+        Box::new(move |song, from, heard| {
+            let ms = heard.as_millis() as i64;
+            let mut held = db.lock().unwrap_or_else(PoisonError::into_inner);
+            let kept = plays::keep(&mut held, song, from, ms, clock() as i64);
+            drop(held);
+            match kept {
+                Ok(true) => {
+                    pages.ask(pages::Ask::Played);
+                }
+                Ok(false) => {}
+                Err(e) => eprintln!("Prism: what was played could not be saved: {e}"),
+            }
+        })
     }
 
     /// What the player says now; nothing plays while there is none.
@@ -431,6 +452,7 @@ impl Services {
             bring: self.pc.bring_state(),
             account,
             avatar,
+            moment: moment(),
             player: self.player_state(),
             prefs: self.player_prefs(),
             covers: self.covers.revision(),
@@ -484,6 +506,12 @@ impl Port for Services {
         self.covers.look(url, options)
     }
 
+    fn quitting(&self) {
+        if let Some(engine) = self.player.get() {
+            engine.tell();
+        }
+    }
+
     fn mark_welcomed(&self) {
         let db = self.db.lock().unwrap_or_else(PoisonError::into_inner);
         if let Err(e) = db.conn().execute(
@@ -497,9 +525,34 @@ impl Port for Services {
     }
 }
 
+/// The PC's date and hour, in its own time zone.
+#[cfg(windows)]
+fn moment() -> Moment {
+    use windows_sys::Win32::Foundation::SYSTEMTIME;
+    use windows_sys::Win32::System::SystemInformation::GetLocalTime;
+    let mut t = SYSTEMTIME::default();
+    // SAFETY: it only writes the struct, which lives through the call.
+    unsafe { GetLocalTime(&mut t) };
+    Moment {
+        hour: t.wHour,
+        weekday: t.wDayOfWeek,
+        month: t.wMonth,
+        day: t.wDay,
+    }
+}
+
+#[cfg(not(windows))]
+fn moment() -> Moment {
+    Moment::default()
+}
+
 /// The window's first state: the first screen for this PC.
 pub fn init_state(services: Arc<Services>) -> State {
     let screen = first_screen(services.is_welcomed(), services.signed_in());
     let name = services.pc_name.clone();
-    State::new(services, &name, screen)
+    let (now, clock) = (services.snapshot(), services.clock.clone());
+    let mut state = State::new(services, &name, screen);
+    // Who is signed in and what day it is show from the first frame.
+    state.observe(&now, clock());
+    state
 }

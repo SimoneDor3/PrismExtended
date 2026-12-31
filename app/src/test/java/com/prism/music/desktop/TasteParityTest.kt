@@ -4,10 +4,16 @@ import android.app.Application
 import com.prism.music.AppContainer
 import com.prism.music.closeAfterTest
 import com.prism.music.data.FavoriteArtist
+import com.prism.music.data.HistoryPause
 import com.prism.music.data.db.PlayEventEntity
 import com.prism.music.data.db.SongEntity
+import com.prism.music.data.foryou.Excluded
+import com.prism.music.data.model.ArtistRef
+import com.prism.music.data.model.Song
+import com.prism.music.data.prefs.BehaviorPrefs
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -76,6 +82,47 @@ class TasteParityTest {
         is Boolean -> JsonPrimitive(v)
         is List<*> -> JsonArray(v.map(::json))
         else -> error("not a JSON value: $v")
+    }
+
+    /** S2.11: which plays are kept, and which of them say nothing of the listener's taste. */
+    @Test fun writesThePlaysForTheDesktop() {
+        val now = 1_790_000_000_000
+        val kept = listOf(10, 0, 5, 60).flatMap { seconds ->
+            listOf(0L, 1L, 4_999L, 5_000L, 9_999L, 10_000L, 59_999L, 60_000L).map { Triple(seconds, it, 0L) }
+        } + listOf(now - 1, now, now + 1, HistoryPause.FOREVER).map { Triple(10, 60_000L, it) }
+        val rules = kept.flatMap { (seconds, ms, until) ->
+            listOf(false, true).map { episode ->
+                val prefs = BehaviorPrefs(playCountSeconds = seconds, historyPausedUntil = until)
+                obj("seconds" to seconds, "ms" to ms, "paused_until" to until, "episode" to episode, "kept" to HistoryPause.keepsPlay(prefs, ms, episode, now))
+            }
+        }
+        val artist = Excluded("UCx", "Beyoncé")
+        val playlist = Excluded("PLkids", "Kids")
+        val song = Excluded("sssssssssss", "S")
+        c.exclusions.setArtist(artist, true)
+        c.exclusions.setPlaylist(playlist, true)
+        c.exclusions.setSong(song, true)
+        fun case(id: String, origin: String?, vararg by: Pair<String, String?>): JsonObject {
+            val played = Song(id = id, title = id, artists = by.map { (name, artistId) -> ArtistRef(name, artistId) })
+            return obj(
+                "id" to id, "origin" to origin, "artists" to by.map { (name, artistId) -> obj("name" to name, "id" to artistId) },
+                "excluded" to c.exclusions.outOfTaste(played, origin),
+            )
+        }
+        val taste = listOf(
+            case("aaaaaaaaaaa", null, "Moby" to "UCmoby"),
+            case("aaaaaaaaaaa", "PLother", "Moby" to null),
+            case("aaaaaaaaaaa", "PLkids", "Moby" to null),
+            case("aaaaaaaaaaa", null, "Someone" to "UCx"),
+            case("aaaaaaaaaaa", null, " BEYONCÉ " to null),
+            case("aaaaaaaaaaa", null, "Beyonce" to "UCy"),
+            case("aaaaaaaaaaa", null, "Moby" to null, "Beyoncé" to "UCz"),
+            case("sssssssssss", null, "Moby" to null),
+            case("sssssssssss", null),
+        )
+        fun one(e: Excluded) = Json.encodeToString(ListSerializer(Excluded.serializer()), listOf(e))
+        val out = obj("now" to now, "rules" to rules, "left_out" to obj("artists" to one(artist), "playlists" to one(playlist), "songs" to one(song)), "taste" to taste)
+        File("../desktop-rust/core/tests/fixtures/parity/plays.json").writeText(Json { prettyPrint = true }.encodeToString(JsonElement.serializer(), out) + "\n")
     }
 
     @Test fun writesTheTasteForTheDesktop() = runBlocking {

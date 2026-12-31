@@ -834,6 +834,7 @@ fn f005_focus_stays_on_next_when_the_last_song_starts() {
 fn f005_ac002_a_cover_that_cannot_be_had_does_not_keep_the_last_songs_colours() {
     struct Broken(FakePort);
     impl prism_desktop::Port for Broken {
+        fn quitting(&self) {}
         fn open_pairing(&self) -> prism_desktop::Opened {
             self.0.open_pairing()
         }

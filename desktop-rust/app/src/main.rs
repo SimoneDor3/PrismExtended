@@ -44,6 +44,7 @@ fn main() {
     std::thread::spawn(move || start_player(&player));
     // The account's library is read as the app starts, as on Android.
     services.pages(prism_core::pages::Ask::Shown);
+    services.pages(prism_core::pages::Ask::Home);
     let media = prism_desktop::media::start(services.clone());
     let first = services.clone();
 
@@ -57,6 +58,8 @@ fn main() {
     })
     .init(move || init_state(first))
     .on_window(media)
+    // The process ends without dropping anything.
+    .on_quit(|s, _| s.quitting())
     .titlebar(rune::Titlebar::new(prism_desktop::shell::TITLE_BAR));
     let handle = app.handle();
     std::thread::spawn(move || {

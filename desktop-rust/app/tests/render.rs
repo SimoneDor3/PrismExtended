@@ -290,7 +290,7 @@ fn f009_ac001_tab_orders_are_the_tables() {
         ("first-sync-phone-is-new-dark", &["go-home"]),
         (
             "shell-home-dark",
-            &["rail-home", "rail-library", "rail-search"],
+            &["rail-home", "rail-library", "rail-search", "home-sign-in"],
         ),
     ];
     for (name, want) in table {

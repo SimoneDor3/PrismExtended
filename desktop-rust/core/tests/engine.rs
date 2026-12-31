@@ -2,10 +2,10 @@
 //! mpv playing from a server on this PC. mpv plays to `ao=null`, so no sound card is needed; it needs `scripts/fetch-deps.ps1`.
 
 use prism_core::player::engine::{
-    Asking, Audio, AudioEvent, Engine, MpvAudio, Phase, PlayError, Radio, State,
+    Asking, Audio, AudioEvent, Engine, MpvAudio, Phase, PlayError, Radio, State, nobody,
 };
 use prism_core::player::mpv::{Event, Mpv};
-use prism_core::player::queue::{By, Queue, Source};
+use prism_core::player::queue::{By, Kind, Queue, Repeat, Source};
 use prism_core::stream::{Forget, Resolve, Resolving, Stream, StreamError};
 use prism_core::ytm::YtError;
 use prism_core::ytm::client::{InnerTube, Locale};
@@ -192,6 +192,7 @@ fn with_radio(streams: &Arc<Streams>, radio: Arc<dyn Radio>) -> (Engine, Arc<Mut
         streams.clone(),
         radio,
         Arc::new(|| true),
+        nobody(),
     );
     (e.unwrap(), sound)
 }
@@ -359,6 +360,7 @@ fn f005_ac009_without_a_network_it_waits_and_the_listener_still_decides() {
         streams.clone(),
         Arc::new(FakeRadio::default()),
         Arc::new(move || flag.load(SeqCst)),
+        nobody(),
     )
     .unwrap();
     play_all(&e, &[A, B]);
@@ -771,8 +773,134 @@ fn f005_ac001_a_sound_that_cannot_start_is_an_error() {
         streams,
         radio,
         Arc::new(|| true),
+        nobody(),
     );
     assert_eq!(made.err().as_deref(), Some("no mpv"));
+}
+
+// ---------------------------------------------------------------- what was heard (S2.11, F-008 AC-003)
+
+type Told = Arc<Mutex<Vec<(String, Kind, u64)>>>;
+
+/// A player that says what was heard: each song's id, what it was started from, and for how many ms.
+fn telling() -> (Engine, Arc<Mutex<Sound>>, Told) {
+    let (sound, told) = (Arc::new(Mutex::new(Sound::default())), Told::default());
+    let (given, log) = (sound.clone(), told.clone());
+    let e = Engine::start(
+        move || Ok(FakeAudio(given)),
+        Streams::with(&[]),
+        Arc::new(FakeRadio::default()),
+        Arc::new(|| true),
+        Box::new(move |song, source, heard| {
+            let heard = heard.as_millis() as u64;
+            log.lock()
+                .unwrap()
+                .push((song.id.clone(), source.kind, heard));
+        }),
+    );
+    (e.unwrap(), sound, told)
+}
+
+fn album(ids: &[&str]) -> impl FnOnce(&mut Queue) + Send + 'static {
+    let songs: Vec<Song> = ids.iter().map(|id| song(id)).collect();
+    let source = Source {
+        kind: Kind::Album,
+        ..Source::default()
+    };
+    move |q| q.start(songs, 0, source, false)
+}
+
+fn around(ms: u64, want: u64) -> bool {
+    (want - 100..want + 1_000).contains(&ms)
+}
+
+#[test]
+fn f008_ac003_a_song_is_told_once_with_the_time_it_sounded() {
+    let (e, _, told) = telling();
+    e.edit(album(&[A, B]));
+    wait(&e, "a plays", playing(A));
+    std::thread::sleep(Duration::from_millis(400));
+    e.set_paused(true);
+    // Not heard: the pause.
+    std::thread::sleep(Duration::from_millis(2_000));
+    e.set_paused(false);
+    std::thread::sleep(Duration::from_millis(400));
+    assert!(told.lock().unwrap().is_empty(), "not while it plays");
+    // From another list, which is not what the first was started from.
+    play(&e, B);
+    wait(&e, "b plays", playing(B));
+    let told = told.lock().unwrap().clone();
+    let [(id, kind, ms)] = &told[..] else {
+        panic!("{told:?}");
+    };
+    assert_eq!((id.as_str(), *kind), (A, Kind::Album));
+    assert!(around(*ms, 800), "{ms}");
+}
+
+#[test]
+fn f008_ac003_a_song_that_ends_and_plays_again_is_told_twice() {
+    let (e, sound, told) = telling();
+    e.edit(album(&[A]));
+    e.edit(|q| {
+        q.set_autoplay(false);
+        q.cycle_repeat();
+        q.cycle_repeat();
+    });
+    wait(&e, "a plays", |s| {
+        playing(A)(s) && s.queue.repeat() == Repeat::One
+    });
+    std::thread::sleep(Duration::from_millis(300));
+    end(&sound);
+    let begun = Instant::now();
+    while told.lock().unwrap().is_empty() {
+        assert!(begun.elapsed() < Duration::from_secs(5), "never told");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    e.edit(Queue::cycle_repeat);
+    wait(&e, "a again", playing(A));
+    std::thread::sleep(Duration::from_millis(300));
+    end(&sound);
+    wait(&e, "the end", |s| s.phase == Phase::Ended);
+    assert_eq!(told.lock().unwrap().len(), 2);
+    // At the end nothing sounds any more, and closing has nothing to add.
+    e.tell();
+    assert_eq!(told.lock().unwrap().len(), 2);
+}
+
+#[test]
+fn f008_ac003_what_plays_as_prism_closes_is_told_before_it_is_gone() {
+    let (e, _, told) = telling();
+    e.edit(album(&[A]));
+    wait(&e, "a plays", playing(A));
+    std::thread::sleep(Duration::from_millis(300));
+    e.tell();
+    assert_eq!(told.lock().unwrap().len(), 1);
+    // The PC stays on after all: the song goes on, and only the rest of it is told next.
+    std::thread::sleep(Duration::from_millis(300));
+    assert!(playing(A)(&e.state()));
+    drop(e);
+    let told = told.lock().unwrap();
+    assert!(told.len() == 2 && around(told[1].2, 300), "{told:?}");
+}
+
+#[test]
+fn f008_ac003_a_song_that_never_sounded_is_not_told() {
+    let sound = Arc::new(Mutex::new(Sound::default()));
+    let told = Arc::new(AtomicBool::new(false));
+    let log = told.clone();
+    let e = Engine::start(
+        move || Ok(FakeAudio(sound)),
+        Streams::with(&[(A, 60_000, Ok("a"))]),
+        Arc::new(FakeRadio::default()),
+        Arc::new(|| true),
+        Box::new(move |_, _, _| log.store(true, SeqCst)),
+    )
+    .unwrap();
+    play(&e, A);
+    wait(&e, "a loads", |s| s.phase == Phase::Loading);
+    std::thread::sleep(Duration::from_millis(200));
+    e.tell();
+    assert!(!told.load(SeqCst));
 }
 
 // ------------------------------------------------------------------------------------------------ mpv
@@ -878,6 +1006,7 @@ fn mpv_while(streams: Arc<Streams>, up: Arc<AtomicBool>) -> Engine {
         streams,
         Arc::new(FakeRadio::default()),
         Arc::new(move || up.load(SeqCst)),
+        nobody(),
     )
     .unwrap()
 }

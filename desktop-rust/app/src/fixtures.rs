@@ -1,6 +1,7 @@
 //! The render and state tests' hook: each render name's state, built with a [FakePort] and fixed values.
 
 use crate::covers::{Look, LookOptions, look_of};
+use crate::home::Moment;
 use crate::pages::{Menu, Open};
 use crate::player::{Ask, Background, Layout, Pane, PlayerPrefs, Times, TitleAlign};
 use crate::screens::first_sync::{Phase, SyncView};
@@ -8,7 +9,9 @@ use crate::screens::pair::{PairStatus, PairView};
 use crate::shell::Dest;
 use crate::{Opened, Port, Screen, Snapshot, State};
 use image::{DynamicImage, RgbaImage};
+use prism_core::account::AccountInfo;
 use prism_core::db::Db;
+use prism_core::home::Home;
 use prism_core::library;
 use prism_core::my_library::{self, Account, SETTINGS_STORE, Tab, Yours};
 use prism_core::pages::{Artist, Collection, Items, Page, Place};
@@ -92,6 +95,10 @@ impl Port for FakePort {
         self.number.load(std::sync::atomic::Ordering::Relaxed)
     }
 
+    fn quitting(&self) {
+        self.call("quitting");
+    }
+
     fn art(&self, url: &str, side: u32) -> Option<Pixels> {
         if self.no_covers {
             return None;
@@ -133,7 +140,10 @@ pub const RENDERS: &[&str] = &[
     "first-sync-dropped-dark",
     "first-sync-phone-is-new-dark",
     "shell-home-dark",
-    "home-mini-player-dark",
+    "home-default-dark",
+    "home-loading-dark",
+    "home-new-listener-dark",
+    "home-no-internet-dark",
     "player-up-next-dark",
     "player-no-lyrics-dark",
     "player-loading-dark",
@@ -280,7 +290,6 @@ fn player(name: &str, s: State) -> State {
     let lyrics = Some(Some(Pane::Lyrics));
     let plain = PlayerPrefs::default;
     match name {
-        "home-mini-player-dark" => with_player(s, None, plain(), |_| {}),
         "player-up-next-dark" => with_player(s, up_next, plain(), |_| {}),
         "player-no-lyrics-dark" => with_player(s, lyrics, plain(), |_| {}),
         "player-song-menu-dark" => {
@@ -408,6 +417,18 @@ pub fn state(name: &str) -> Option<State> {
             with_player(s, None, PlayerPrefs::default(), |_| {}),
         ));
     }
+    if name == "shell-home-dark" {
+        // Signed out, before anything came.
+        let moment = home("loading-dark").moment;
+        let snap = Snapshot {
+            moment,
+            ..Snapshot::default()
+        };
+        return Some(at_home(s, snap));
+    }
+    if let Some(name) = name.strip_prefix("home-") {
+        return Some(at_home(s, home(name)));
+    }
     if let Some(name) = name.strip_prefix("library-") {
         let s = with_player(s, None, PlayerPrefs::default(), |_| {});
         return Some(in_library(name, s));
@@ -511,6 +532,89 @@ pub fn opened(mut s: State, place: Place, page: Page) -> State {
         pages: vec![(place, page)],
         ..Default::default()
     });
+    s.observe(&snap, NOW);
+    s.pages.said = None;
+    s
+}
+
+/// What the core holds in render "home-[name]": the evening of the mockups, and Alex signed in.
+pub fn home(name: &str) -> Snapshot {
+    let mut yours = library(|_| {});
+    yours.plays = songs().into_iter().map(|s| ("Today".into(), s)).collect();
+    let new = name == "new-listener-dark";
+    if new {
+        let db = Db::open_in_memory().unwrap();
+        yours = my_library::read(&db, Some(&Account::default()), false, NOW as i64).unwrap();
+    }
+    let shelf =
+        |title: &str, line: Option<&str>, more: Option<&str>, items: Vec<BrowseItem>| Shelf {
+            title: title.into(),
+            strapline: line.map(String::from),
+            more_browse_id: more.map(String::from),
+            items,
+            ..Shelf::default()
+        };
+    let picks = songs().into_iter().chain(page_songs());
+    let picks = picks.map(|song| BrowseItem::Song { song, plays: None });
+    let lists = ["Fall vibes", "Coffee shop", "Rainy day", "Soft pop"];
+    let lists = lists.iter().enumerate();
+    let albums = ["Discovery", "Homework", "Human After All"];
+    let albums = albums.iter().enumerate();
+    let here = Home {
+        picks: Some(shelf("Quick picks", None, None, picks.collect())),
+        shelves: vec![
+            shelf(
+                "Low key vibes",
+                Some("EASE INTO THE DAY"),
+                None,
+                lists.map(|(i, t)| list(i, t, "YouTube Music")).collect(),
+            ),
+            shelf(
+                "New releases",
+                None,
+                Some("FEmusic_new_releases_albums"),
+                albums.map(|(i, t)| album(i, t)).collect(),
+            ),
+        ],
+        failed: None,
+    };
+    let home = match name {
+        "loading-dark" => Home::default(),
+        "no-internet-dark" => Home {
+            failed: Some(Trouble::Offline),
+            ..Home::default()
+        },
+        _ => here,
+    };
+    Snapshot {
+        account: Some(AccountInfo {
+            name: ACCOUNT.into(),
+            email: "alex@example.com".into(),
+            avatar: String::new(),
+            from: PHONE.into(),
+        }),
+        moment: Moment {
+            hour: 19,
+            weekday: 3,
+            month: 12,
+            day: 2,
+        },
+        player: if new {
+            engine::State::default()
+        } else {
+            playing()
+        },
+        pages: Arc::new(prism_core::pages::State {
+            yours: Arc::new(yours),
+            home: Arc::new(home),
+            ..Default::default()
+        }),
+        ..Snapshot::default()
+    }
+}
+
+/// [s] with `snap` seen.
+pub fn at_home(mut s: State, snap: Snapshot) -> State {
     s.observe(&snap, NOW);
     s.pages.said = None;
     s

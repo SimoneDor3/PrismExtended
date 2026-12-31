@@ -6,6 +6,7 @@
 //! `design/artist.md` has it.
 
 use crate::db::{Db, DbError};
+use crate::home::{self, Home};
 use crate::library::{self, Library, is_mix, is_own, pin_key};
 use crate::like_waiting::Settle;
 use crate::my_library::{self, Account, Folder, Tab, Yours};
@@ -20,7 +21,7 @@ use crate::ytm::model::{
 use crate::ytm::model::{newest_first, popular_tracks};
 use crate::ytm::music::Music;
 use std::collections::HashSet;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
@@ -41,6 +42,13 @@ const PAUSE: Duration = Duration::from_millis(400);
 const LIST_LIMIT: Duration = Duration::from_secs(120);
 /// Library reads the account again when it is shown after this long (`AccountPull`).
 const FRESH: Duration = Duration::from_secs(5 * 60);
+/// Home reads YouTube Music's shelves again when it is shown after this long.
+const HOME_FRESH: Duration = Duration::from_secs(30 * 60);
+/// `HomeScreen`: the pages Home reads, and the most while Quick picks, which only an account always has, hasn't come.
+const HOME_PAGES: usize = 3;
+const MOST_HOME_PAGES: usize = 8;
+/// How often Home looks whether the network is back.
+const RECHECK: Duration = Duration::from_secs(1);
 /// `likedSongs`' limit.
 const MOST_LIKED: usize = 5_000;
 /// `ArtistScreen.TOP_SONGS`, and the most of `MoreBy`.
@@ -146,6 +154,10 @@ pub enum Ask {
     },
     /// Deletes a playlist of the listener's; anything else is only taken out of the library.
     Delete(BrowseItem),
+    /// Home shows: YouTube Music's shelves are read, unless they are here and not from long ago.
+    Home,
+    /// A play was kept: what goes by the plays is read again.
+    Played,
     /// Library shows: it is read, and the account's part too when that is not from just now.
     Shown,
     /// Reads the account's library again.
@@ -203,7 +215,8 @@ pub struct Radio {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct State {
     pub library: Library,
-    /// What the Library page shows.
+    pub home: Arc<Home>,
+    /// What the Library page shows, and Home's tiles.
     pub yours: Arc<Yours>,
     /// The tabs whose lists are being read from the account, and those that couldn't be.
     pub reading: Vec<Tab>,
@@ -290,6 +303,8 @@ struct Shared {
     writes: Mutex<writes::Writes>,
     /// Called after every change of the state.
     changed: Box<dyn Fn() + Send + Sync>,
+    /// There is a network.
+    online: Box<dyn Fn() -> bool + Send + Sync>,
 }
 
 /// Whose lists are here: the account's, as last read.
@@ -315,6 +330,17 @@ impl Pages {
         clock: Clock,
         changed: impl Fn() + Send + Sync + 'static,
     ) -> std::io::Result<Pages> {
+        Pages::start_with(db, music, clock, changed, net::online)
+    }
+
+    /// [Pages::start], with another word on whether there is a network.
+    pub fn start_with(
+        db: Arc<Mutex<Db>>,
+        music: Source,
+        clock: Clock,
+        changed: impl Fn() + Send + Sync + 'static,
+        online: impl Fn() -> bool + Send + Sync + 'static,
+    ) -> std::io::Result<Pages> {
         let (writes, jobs) = writes::Writes::new();
         let shared = Arc::new(Shared {
             db,
@@ -324,6 +350,7 @@ impl Pages {
             state: Mutex::default(),
             account: Mutex::default(),
             changed: Box::new(changed),
+            online: Box::new(online),
         });
         let (asks, inbox) = unbounded_channel();
         let rt = tokio::runtime::Builder::new_current_thread()
@@ -360,6 +387,7 @@ async fn run(shared: &Arc<Shared>, mut inbox: UnboundedReceiver<Ask>, jobs: writ
     shared.read_library();
     tokio::spawn(writes::run(shared.clone(), jobs));
     let mut radio: Option<tokio::task::JoinHandle<()>> = None;
+    let mut home: Option<ReadingHome> = None;
     while let Some(ask) = inbox.recv().await {
         let me = shared.clone();
         match ask {
@@ -417,6 +445,32 @@ async fn run(shared: &Arc<Shared>, mut inbox: UnboundedReceiver<Ask>, jobs: writ
                 privacy,
             } => shared.describe(place, title, about, privacy),
             Ask::Delete(item) => shared.delete(item),
+            Ask::Home => {
+                let music = (shared.music)();
+                let by = Arc::new(shared.home_choices(&music));
+                let same = home.as_ref().is_some_and(|h| Arc::ptr_eq(&h.of, &music));
+                let fresh = home.as_ref().is_some_and(|h| {
+                    h.by == by && h.at.elapsed() < HOME_FRESH && !h.cut.load(Ordering::Relaxed)
+                });
+                if !(same && fresh) || shared.state().home.failed.is_some() {
+                    home.take().inspect(|h| h.task.abort());
+                    shared.change(|s| match same {
+                        true => Arc::make_mut(&mut s.home).failed = None,
+                        // Another account's stay on no one else's Home.
+                        false => s.home = Arc::default(),
+                    });
+                    let cut = Arc::<AtomicBool>::default();
+                    let reading = read_home(me, music.clone(), by.clone(), cut.clone());
+                    home = Some(ReadingHome {
+                        of: music,
+                        by,
+                        at: Instant::now(),
+                        cut,
+                        task: tokio::spawn(reading),
+                    });
+                }
+            }
+            Ask::Played => shared.read_yours(),
             Ask::Shown => {
                 shared.read_yours();
                 if let Some(music) = shared.begin_sync(false) {
@@ -483,6 +537,97 @@ async fn run(shared: &Arc<Shared>, mut inbox: UnboundedReceiver<Ask>, jobs: writ
         }
         shared.change(|s| s.handled += 1);
     }
+}
+
+/// What Home goes by besides YouTube's answer. When it changes, Home is read again.
+#[derive(PartialEq)]
+struct HomeChoices {
+    /// The account's name.
+    owner: Option<String>,
+    /// `home_hide_kinds`.
+    hidden: String,
+    hide_explicit: bool,
+}
+
+struct ReadingHome {
+    of: Arc<Music>,
+    by: Arc<HomeChoices>,
+    at: Instant,
+    /// Not all of it came, so it is read again when Home is next shown.
+    cut: Arc<AtomicBool>,
+    task: tokio::task::JoinHandle<()>,
+}
+
+/// Reads Home, and from then on says when there is no network. What didn't load is read once there is one again.
+async fn read_home(me: Arc<Shared>, music: Arc<Music>, by: Arc<HomeChoices>, cut: Arc<AtomicBool>) {
+    let fail = |why| me.change(|s| Arc::make_mut(&mut s.home).failed = why);
+    let mut read = true;
+    loop {
+        if read {
+            let came = home_pages(&me, &music, &by).await;
+            read = !matches!(came, Ok(true));
+            cut.store(read, Ordering::Relaxed);
+            if !me.is_current(&music) {
+                return;
+            }
+            if let Err(e) = came {
+                eprintln!("Prism: Home didn't load: {e}");
+                fail(Some(trouble(&e)));
+            }
+        }
+        while (me.online)() && me.state().home.failed != Some(Trouble::Offline) {
+            tokio::time::sleep(RECHECK).await;
+        }
+        fail(Some(Trouble::Offline));
+        loop {
+            tokio::time::sleep(RECHECK).await;
+            if (me.online)() {
+                break;
+            }
+        }
+        fail(None);
+    }
+}
+
+/// `fullHomePages`: a page after the first that doesn't come ends it. Whether all of it came.
+async fn home_pages(me: &Shared, music: &Arc<Music>, by: &HomeChoices) -> Result<bool, YtError> {
+    let owner = by.owner.as_deref();
+    // The first time each page shows as it comes; later the old ones stay until all of the new are here.
+    let first = me.state().home.is_empty();
+    let mut all = Vec::new();
+    let mut token = None;
+    for n in 1..=MOST_HOME_PAGES {
+        let (shelves, next) = match within(music.home(token.as_deref())).await {
+            Ok(page) => page,
+            Err(e) if n == 1 => return Err(e),
+            Err(e) => {
+                eprintln!("Prism: a part of Home didn't load: {e}");
+                return Ok(false);
+            }
+        };
+        all.extend(shelves);
+        let found = !music.signed_in() || home::quick_picks(&all, owner).is_some();
+        let last = next.is_none() || n >= HOME_PAGES && found || n == MOST_HOME_PAGES;
+        if !me.is_current(music) {
+            return Ok(false);
+        }
+        if first || last {
+            let mut new = home::arranged(&all, owner, &by.hidden, by.hide_explicit);
+            if last && new.is_empty() {
+                new.failed = Some(Trouble::Other);
+            }
+            me.change(|s| {
+                // As on Android, a Home without Quick picks keeps the last ones.
+                let picks = new.picks.take().or_else(|| s.home.picks.clone());
+                s.home = Arc::new(Home { picks, ..new });
+            });
+        }
+        if last {
+            break;
+        }
+        token = next;
+    }
+    Ok(true)
 }
 
 async fn within<T>(asked: impl Future<Output = Result<T, YtError>>) -> Result<T, YtError> {
@@ -875,6 +1020,19 @@ fn artist(page: ArtistPage, hide: bool, kept: Option<Trouble>) -> Artist {
 }
 
 impl Shared {
+    fn home_choices(&self, music: &Music) -> HomeChoices {
+        let name = |db: &Db| my_library::text(db, "account", "account_name");
+        let hidden = |db: &Db| my_library::text(db, my_library::SETTINGS_STORE, "home_hide_kinds");
+        HomeChoices {
+            owner: match music.signed_in() {
+                true => self.read("the account's name", name),
+                false => None,
+            },
+            hidden: self.read("a setting", hidden).unwrap_or_default(),
+            hide_explicit: self.hides_explicit(),
+        }
+    }
+
     fn state(&self) -> Arc<State> {
         lock(&self.state).clone()
     }

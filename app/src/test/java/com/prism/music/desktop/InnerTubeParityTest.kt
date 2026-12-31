@@ -22,6 +22,7 @@ import com.prism.music.data.model.PodcastItem
 import com.prism.music.data.model.Shelf
 import com.prism.music.data.model.Song
 import com.prism.music.data.model.SongItem
+import com.prism.music.data.model.quickPicks
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -344,6 +345,59 @@ class InnerTubeParityTest {
         id = id, title = "Song $id", artists = listOf(ArtistRef("By $artist", artist)), album = album?.let { AlbumRef("On $it", it) },
         durationSec = 100, thumbnail = "https://covers.test/$id", isVideo = video,
     )
+
+    // ---------------------------------------------------------------- Home (S2.11)
+
+    /**
+     * The Home recorded for the in-app tests (signed out: the pages HomeQuickPicksParityTest reads), as Android's own code
+     * reads and pages it; and which shelf is Quick picks, and which kind each is, among made-up ones.
+     */
+    @Test fun s211WritesHome() = runBlocking {
+        val files = listOf("cc501cf54554", "2fa6c1604384", "3aa4e9636e03", "eaeb301c5d2d")
+        val bodies = files.map {
+            val recorded = File("src/androidTest/assets/recorded/music_youtube_com_youtubei_v1_browse_$it.json")
+            (InnerTube.json.parseToJsonElement(recorded.readText()).jsonObject.getValue("body") as JsonPrimitive).content
+        }
+        val pages = bodies.map { body ->
+            val feed = FakeYouTube { _, _ -> 200 to body }.ytm.home()
+            obj(
+                "shelves" to feed.shelves.map { s ->
+                    obj(
+                        "title" to s.title, "strapline" to s.strapline, "items" to s.items.map { it.id }, "more_browse_id" to s.moreBrowseId,
+                        "rows" to s.rows, "stacked" to s.stacked, "starts_radios" to s.startsRadios, "kind" to com.prism.music.ui.screens.shelfKind(s),
+                    )
+                },
+                "next" to feed.continuation,
+            )
+        }
+        fun row(id: String, video: Boolean = false, episode: Boolean = false) = SongItem(Song(id = id, title = id, isVideo = video, isEpisode = episode))
+        val songs = listOf(row("a"), row("b"))
+        val album = AlbumItem("MP", "Album", "", null, null)
+        fun picks(title: String, strapline: String? = null, items: List<BrowseItem> = songs) =
+            Shelf(title, strapline, items, rows = true, startsRadios = true)
+        val cases = listOf(
+            null to listOf(Shelf("New", items = listOf(album)), picks("Selección rápida")),
+            null to listOf(picks("Listen Again"), picks("Keep listening"), picks("Schnellauswahl")),
+            "Alex" to listOf(picks("Vuelve", " alex "), picks("Selección rápida", "Otra")),
+            "" to listOf(picks("Vuelve", "")),
+            null to listOf(picks("Half", items = listOf(songs[0], album)), Shelf("QUICK PICKS", items = listOf(album))),
+            null to listOf(Shelf("Trending songs for you", items = songs, rows = true, stacked = true)),
+            null to listOf(
+                Shelf("Videos", items = listOf(row("v", video = true), row("w", video = true), row("s"))),
+                Shelf("Half videos", items = listOf(row("v", video = true), row("s"))),
+                Shelf("Podcasts", items = listOf(PodcastItem("P", "P", "", null), row("e", video = true, episode = true), album)),
+            ),
+        )
+        expected("home", obj(
+            "files" to files, "pages" to pages,
+            "cases" to cases.map { (owner, shelves) ->
+                obj(
+                    "owner" to owner, "shelves" to shelves.map(::shelf), "picks" to shelves.quickPicks(owner)?.title,
+                    "kinds" to shelves.map { com.prism.music.ui.screens.shelfKind(it) },
+                )
+            },
+        ))
+    }
 
     // ---------------------------------------------------------------- the writes (S2.10a)
 

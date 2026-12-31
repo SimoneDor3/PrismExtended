@@ -5,6 +5,7 @@ pub mod avatar;
 pub mod covers;
 #[doc(hidden)]
 pub mod fixtures;
+pub mod home;
 pub mod library;
 pub mod media;
 pub mod pages;
@@ -17,6 +18,7 @@ pub mod text;
 pub mod theme;
 pub mod screens {
     pub mod first_sync;
+    pub mod home;
     pub mod library;
     pub mod pages;
     pub mod pair;
@@ -26,6 +28,7 @@ pub mod screens {
 }
 
 use crate::covers::{Look, LookOptions};
+use crate::home::Moment;
 use crate::player::{Player, PlayerPrefs};
 use crate::theme::ToRune;
 use prism_core::account::AccountInfo;
@@ -37,6 +40,8 @@ use rune::{Cx, El, Pixels};
 use screens::first_sync::{HOME_AFTER, Phase, SyncView};
 use screens::pair::{PairStatus, PairView};
 use shell::Dest;
+use std::cell::Cell;
+use std::rc::Rc;
 use std::sync::{Arc, LazyLock};
 
 /// Prism's own typeface, the Android app's file.
@@ -63,6 +68,8 @@ pub trait Port: Send + Sync {
     fn pages(&self, ask: prism_core::pages::Ask) -> u64;
     /// A cover, `side` px square, once it is here ([Snapshot::covers] tells).
     fn art(&self, url: &str, side: u32) -> Option<Pixels>;
+    /// The app closes: what must not be lost is kept now.
+    fn quitting(&self);
     /// The colours the player takes from a cover, likewise; `Some(None)` when the cover couldn't be had.
     fn look(&self, url: &str, options: LookOptions) -> Option<Option<Look>>;
 }
@@ -90,6 +97,7 @@ pub struct Snapshot {
     pub bring: Option<BringIn>,
     pub account: Option<AccountInfo>,
     pub avatar: Option<Avatar>,
+    pub moment: Moment,
     pub player: engine::State,
     pub prefs: PlayerPrefs,
     /// Grows whenever a cover came.
@@ -107,6 +115,7 @@ impl Default for Snapshot {
             bring: None,
             account: None,
             avatar: None,
+            moment: Moment::default(),
             player: engine::State::default(),
             prefs: PlayerPrefs::default(),
             covers: 0,
@@ -141,6 +150,8 @@ pub struct State {
     pub player: Player,
     pub search: search::Search,
     pub library: library::Library,
+    /// How far Home is scrolled, for coming back to it.
+    pub home_scrolled: Rc<Cell<f32>>,
     /// The album, artist and playlist pages open over the rail's.
     pub pages: pages::Pages,
     /// Where pairing was asked for, when that wasn't Welcome.
@@ -162,6 +173,7 @@ impl State {
             player: Player::default(),
             search: search::Search::default(),
             library: library::Library::default(),
+            home_scrolled: Rc::default(),
             pages: pages::Pages::default(),
             paired_from: None,
             scheme: *SCHEME,
@@ -203,6 +215,7 @@ impl State {
         let brought = snap.bring.as_ref().is_some_and(|b| b.done);
         if pair_changed && signed_in || bring_changed && brought {
             self.library_shown();
+            self.port.pages(prism_core::pages::Ask::Home);
         }
 
         if let PairState::SignedIn { from, .. } = &snap.pair
@@ -279,6 +292,14 @@ impl State {
         let before_pages = self.pages.now.clone();
         let (asks, paged) = self.pages.observe(&snap.pages, &*self.port, now_ms);
         self.library_came(&before_pages);
+        let greets = self.on_home()
+            && (snap.moment != self.last.moment
+                || snap.account != self.last.account
+                || snap.avatar != self.last.avatar);
+        let trouble = self.home_trouble().filter(|_| self.on_home());
+        if trouble.is_some() && before_pages.home.failed != trouble {
+            self.pages.said = trouble.map(home::words);
+        }
         for ask in asks {
             self.ask(ask);
         }
@@ -287,6 +308,7 @@ impl State {
             || self.hint() != hint_before
             || playing
             || covers
+            || greets
             || paged
             || found && searching
     }
@@ -303,6 +325,11 @@ impl State {
     /// The pages' colours now.
     pub fn scheme(&self) -> &theme::Scheme {
         &self.scheme
+    }
+
+    /// The app closes.
+    pub fn quitting(&self) {
+        self.port.quitting();
     }
 
     pub(crate) fn art(&self, url: &str, side: u32) -> Option<Pixels> {
@@ -368,9 +395,9 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
         Screen::Home(dest) if s.pages.top().is_some() => {
             screens::pages::view(s, scheme, *dest, cx.window_size().0)
         }
+        Screen::Home(Dest::Home) => screens::home::view(s, scheme, cx.window_size().0),
         Screen::Home(Dest::Search) => screens::search::view(s, scheme, cx.window_size().0),
         Screen::Home(Dest::Library) => screens::library::view(s, scheme, cx.window_size().0),
-        Screen::Home(dest) => shell::home_placeholder(scheme, *dest),
     };
     let window = shell::window(scheme, page);
     if !home {

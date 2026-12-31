@@ -451,6 +451,7 @@ fn f005_ac001_closing_prism_does_not_wait_for_yt_dlp() {
         Arc::new(resolver(&yt, &s)),
         Arc::new(InnerTube::with_base_url(None, Locale::new("en", "US"), "")),
         Arc::new(|| true),
+        prism_core::player::engine::nobody(),
     )
     .unwrap();
     let song = Song::new(ID.to_owned(), String::new());

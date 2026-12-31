@@ -1,6 +1,6 @@
 //! Port of Android's `YouTubeMusic.kt`, the calls a screen makes: a request, and what it gives. Search (S2.7a), with
 //! `SearchAccount.kt`, and the album, playlist and artist pages (S2.8a), and the account's library (S2.9) and
-//! the changes to it (S2.10a).
+//! the changes to it (S2.10a), and Home (S2.11).
 //!
 //! Left out: the pages of uploaded albums and artists (`uploadAlbum`, `uploadArtist`).
 
@@ -9,9 +9,10 @@ use crate::ytm::YtError;
 use crate::ytm::client::InnerTube;
 use crate::ytm::json;
 use crate::ytm::model::{
-    ArtistPage, BrowseItem, CollectionPage, Page, PlaylistChunk, Song, Suggestions, TopPage,
+    ArtistPage, BrowseItem, CollectionPage, Page, PlaylistChunk, Shelf, Song, Suggestions, TopPage,
     UploadRows,
 };
+use crate::ytm::parser;
 use crate::ytm::playlist_edits::{self, Outcome};
 use crate::ytm::read;
 use crate::ytm::req::{self, Request, SearchFilter};
@@ -271,6 +272,19 @@ impl Music {
 
     pub fn signed_in(&self) -> bool {
         self.api.signed_in()
+    }
+
+    /// Home's first page, or the one that `token` names, and the token of the next (`home`).
+    pub async fn home(&self, token: Option<&str>) -> Result<(Vec<Shelf>, Option<String>), YtError> {
+        let page = match token {
+            Some(token) => self.api.continue_browse(token).await?,
+            None => self.api.browse("FEmusic_home", None).await?,
+        };
+        // A further page has a stale "contents" too.
+        let next = ["continuationContents", "contents"]
+            .iter()
+            .find_map(|key| page.get(*key).filter(|v| v.is_object()));
+        Ok((parser::shelves(&page), parser::continuation(next)))
     }
 
     /// A list of the account's library, or a grid behind "See all", with its further pages (`libraryItems`): up to
