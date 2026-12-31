@@ -6,9 +6,9 @@ For the owner: upstream Prism on Android and Windows with the fork's podcasts, a
 - Size: small
 - Step: ship
 - Turn: owner
-- Why: Home is built, reviewed and tried signed out; the owner approved its pictures. The push waits for the owner's yes. Never tried with a signed-in account. Decided on 2026-12-31: this PC remembers what is played on it, for ten seconds or more; plays don't go to the YouTube Music history yet; Quick picks are YouTube's own; Podcasts and Customize stay hidden until they have a page.
-- After: Send plays to your YouTube Music history, once changes were tried with a signed-in account; or the portable build (S2.12), so it runs without building it.
-- Ask: Push Home to GitHub?
-- Options: Yes, push
+- Why: Home is out on feat/desktop-app, reviewed and tried signed out, its pictures approved. Never tried with a signed-in account.
+- After: The portable build (S2.12): Prism Desktop as a folder that runs without building it, so it can be tried every day and signed in.
+- Ask: Make the portable build next (S2.12)?
+- Options: Yes, build it | Try Home on my account first
 
 ## Tickets
