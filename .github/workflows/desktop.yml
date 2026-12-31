@@ -40,6 +40,9 @@ jobs:
       - name: Pinned runtime files (libmpv for the player tests)
         run: ./scripts/fetch-deps.ps1
       - run: cargo test --workspace --locked
+      # S2.12: the portable folder is made and Prism opens from it. Nothing is uploaded.
+      - name: Portable build
+        run: ./scripts/package-test.ps1
       # S0.6: every screen and state the design files name still captures, and the committed reference
       # PNGs (app/tests/mockups) are the same set: a mockup that gained or lost a state needs a new capture.
       - uses: actions/setup-node@v4 # the script needs Node 22+'s own WebSocket

@@ -18,6 +18,7 @@ By part; there is no one command for all of them:
 - Prism Desktop's pictures (`app/tests/renders`) are saved with `UPDATE_RENDERS=1 cargo test -p prism-desktop --test render`, after the owner has approved those in `target/tmp/renders`.
 - `desktop-rust/scripts/ui.ps1` drives the real app, signed out and in a scratch data folder.
 - The player's tests need `desktop-rust/scripts/fetch-deps.ps1` run once.
+- `desktop-rust/scripts/package-test.ps1` makes Prism Desktop's portable folder in a scratch place and opens it; `desktop.yml` runs it, `check.ps1` doesn't.
 - Tests that go to YouTube or need the owner's recordings are `#[ignore]`: run by hand.
 - Run the Android and Windows suites one after the other: side by side, timing tests fail.
 - On JDK 21.0.5 the Sing engine's tests crash the test JVM (`SingEngineTest`, `shippedFfmpegTest`).
@@ -30,7 +31,8 @@ Local, and the CI run. No server. "Production" is a published release on people'
 
 - **Android:** `fork-release.yml`, daily or by hand, on `main`. It merges a new upstream release, tests, signs with the fork's key and publishes `v<upstream>.<n>` on GitHub. The signing secrets are in GitHub's settings.
 - **When it stops** (a conflict, or tests that fail twice) it publishes nothing and pushes the merge to `catch-up/<tag>`, with a pull request or an issue. **That branch holds conflict markers, though GitHub shows it as mergeable: never merge it as it is.** Each daily run overwrites the branch, so settle the conflicts on another one.
-- **Prism Desktop and upstream's Windows app:** no fork release.
+- **Prism Desktop:** no release. `desktop-rust/scripts/package.ps1` makes a folder that runs without building it, in `desktop-rust/target/package/Prism Desktop`; `-Out` puts it elsewhere. Close Prism first when making it again.
+- **Upstream's Windows app:** no fork release.
 
 ## Way back
 
