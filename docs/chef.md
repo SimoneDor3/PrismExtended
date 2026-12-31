@@ -6,9 +6,9 @@ For the owner: upstream Prism on Android and Windows with the fork's podcasts, a
 - Size: small
 - Step: ship
 - Turn: owner
-- Why: The folder is made, opens without building it and played a song signed out. Pushing it also runs its test on GitHub for the first time.
-- After: Trying Prism Desktop with a signed-in account from the folder: nothing has been tried signed in yet, and sending plays to YouTube Music waits for it.
-- Ask: Push the portable build to feat/desktop-app?
-- Options: Yes, push
+- Why: The portable build is out on feat/desktop-app: it opens without building it, played a song signed out, and its test passed on GitHub. Never tried with a signed-in account.
+- After: Trying Prism Desktop signed in, from the folder: the owner signs in with the phone, and what is wrong there gets fixed. Sending plays to YouTube Music waits for it.
+- Ask: Try Prism Desktop signed in next?
+- Options: Yes, signed in next | The yt-dlp updater first
 
 ## Tickets
