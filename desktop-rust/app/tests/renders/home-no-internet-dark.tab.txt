@@ -1,0 +1,15 @@
+rail-home
+rail-library
+rail-search
+home-continue
+home-liked
+recent-song-000000
+recent-song-000001
+recent-song-000002
+recent-song-000003
+recent-song-000004
+home-again
+mini-open
+mini-previous
+mini-play
+mini-next

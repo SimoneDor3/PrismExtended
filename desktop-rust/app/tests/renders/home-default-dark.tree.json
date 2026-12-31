@@ -1,0 +1,973 @@
+{
+  "role": "window",
+  "bounds": [
+    0.0,
+    0.0,
+    1280.0,
+    800.0
+  ],
+  "children": [
+    {
+      "role": "group",
+      "key": "title-bar",
+      "bounds": [
+        0.0,
+        0.0,
+        1280.0,
+        32.0
+      ],
+      "children": [
+        {
+          "role": "image",
+          "key": "title-mark",
+          "bounds": [
+            12.0,
+            8.0,
+            16.0,
+            16.0
+          ]
+        },
+        {
+          "role": "label",
+          "key": "title-name",
+          "name": "Prism",
+          "bounds": [
+            36.0,
+            8.5,
+            30.2,
+            15.0
+          ]
+        }
+      ]
+    },
+    {
+      "role": "navigation",
+      "key": "rail",
+      "bounds": [
+        0.0,
+        32.0,
+        88.0,
+        768.0
+      ],
+      "children": [
+        {
+          "role": "button",
+          "key": "rail-home",
+          "name": "Home",
+          "current": "page",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            16.0,
+            58.0,
+            56.0,
+            53.0
+          ]
+        },
+        {
+          "role": "button",
+          "key": "rail-library",
+          "name": "Library",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            16.0,
+            133.0,
+            56.0,
+            53.0
+          ]
+        },
+        {
+          "role": "button",
+          "key": "rail-search",
+          "name": "Search",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            16.0,
+            208.0,
+            56.0,
+            53.0
+          ]
+        }
+      ]
+    },
+    {
+      "role": "scroll-view",
+      "key": "home-page",
+      "states": [
+        "clips"
+      ],
+      "actions": [
+        "scroll-up",
+        "scroll-down",
+        "set-scroll-offset"
+      ],
+      "bounds": [
+        88.0,
+        32.0,
+        1192.0,
+        768.0
+      ],
+      "scroll": [
+        0.0,
+        0.0,
+        524.0
+      ],
+      "children": [
+        {
+          "role": "group",
+          "key": "home-header",
+          "actions": [
+            "scroll-into-view"
+          ],
+          "bounds": [
+            128.0,
+            68.0,
+            1112.0,
+            150.0
+          ],
+          "children": [
+            {
+              "role": "label",
+              "name": "Wednesday, December 2",
+              "actions": [
+                "scroll-into-view"
+              ],
+              "bounds": [
+                128.0,
+                68.0,
+                175.8,
+                14.0
+              ]
+            },
+            {
+              "role": "heading",
+              "key": "home-heading",
+              "name": "Good evening",
+              "level": 1,
+              "actions": [
+                "scroll-into-view"
+              ],
+              "bounds": [
+                128.0,
+                88.0,
+                284.2,
+                54.0
+              ]
+            },
+            {
+              "role": "label",
+              "name": "Alex",
+              "actions": [
+                "scroll-into-view"
+              ],
+              "bounds": [
+                128.0,
+                144.0,
+                35.0,
+                23.0
+              ]
+            },
+            {
+              "role": "button",
+              "key": "home-continue",
+              "name": "Continue Blinding Lights",
+              "actions": [
+                "click",
+                "focus",
+                "scroll-into-view"
+              ],
+              "bounds": [
+                128.0,
+                181.0,
+                255.3,
+                37.0
+              ]
+            },
+            {
+              "role": "image",
+              "key": "home-account",
+              "name": "Your account: Alex",
+              "actions": [
+                "scroll-into-view"
+              ],
+              "bounds": [
+                1188.0,
+                98.0,
+                52.0,
+                52.0
+              ],
+              "children": [
+                {
+                  "role": "label",
+                  "name": "A",
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    1206.3,
+                    110.3,
+                    15.5,
+                    27.5
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "role": "group",
+          "key": "home-tiles",
+          "name": "Shortcuts",
+          "actions": [
+            "scroll-into-view"
+          ],
+          "bounds": [
+            128.0,
+            244.0,
+            1112.0,
+            140.0
+          ],
+          "children": [
+            {
+              "role": "button",
+              "key": "home-liked",
+              "name": "Liked songs",
+              "actions": [
+                "click",
+                "focus",
+                "scroll-into-view"
+              ],
+              "bounds": [
+                128.0,
+                244.0,
+                362.7,
+                64.0
+              ]
+            },
+            {
+              "role": "button",
+              "key": "recent-song-000000",
+              "name": "Blinding Lights",
+              "actions": [
+                "click",
+                "focus",
+                "scroll-into-view"
+              ],
+              "bounds": [
+                502.7,
+                244.0,
+                362.7,
+                64.0
+              ]
+            },
+            {
+              "role": "button",
+              "key": "recent-song-000001",
+              "name": "Levitating",
+              "actions": [
+                "click",
+                "focus",
+                "scroll-into-view"
+              ],
+              "bounds": [
+                877.3,
+                244.0,
+                362.7,
+                64.0
+              ]
+            },
+            {
+              "role": "button",
+              "key": "recent-song-000002",
+              "name": "Espresso",
+              "actions": [
+                "click",
+                "focus",
+                "scroll-into-view"
+              ],
+              "bounds": [
+                128.0,
+                320.0,
+                362.7,
+                64.0
+              ]
+            },
+            {
+              "role": "button",
+              "key": "recent-song-000003",
+              "name": "Starboy",
+              "actions": [
+                "click",
+                "focus",
+                "scroll-into-view"
+              ],
+              "bounds": [
+                502.7,
+                320.0,
+                362.7,
+                64.0
+              ]
+            },
+            {
+              "role": "button",
+              "key": "recent-song-000004",
+              "name": "As It Was",
+              "actions": [
+                "click",
+                "focus",
+                "scroll-into-view"
+              ],
+              "bounds": [
+                877.3,
+                320.0,
+                362.7,
+                64.0
+              ]
+            }
+          ]
+        },
+        {
+          "role": "group",
+          "key": "picks-section",
+          "actions": [
+            "scroll-into-view"
+          ],
+          "bounds": [
+            88.0,
+            414.0,
+            1192.0,
+            240.0
+          ],
+          "children": [
+            {
+              "role": "heading",
+              "name": "Quick picks",
+              "level": 2,
+              "actions": [
+                "scroll-into-view"
+              ],
+              "bounds": [
+                128.0,
+                414.0,
+                1112.0,
+                32.0
+              ]
+            },
+            {
+              "role": "scroll-view",
+              "key": "picks-row",
+              "name": "Quick picks",
+              "states": [
+                "clips"
+              ],
+              "actions": [
+                "scroll-into-view",
+                "scroll-up",
+                "scroll-down",
+                "scroll-left",
+                "scroll-right",
+                "set-scroll-offset"
+              ],
+              "bounds": [
+                88.0,
+                452.0,
+                1192.0,
+                208.0
+              ],
+              "scroll": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "children": [
+                {
+                  "role": "button",
+                  "key": "picks-song-000000",
+                  "name": "Blinding Lights, The Weeknd",
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    128.0,
+                    458.0,
+                    150.0,
+                    196.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "picks-song-000001",
+                  "name": "Levitating, Dua Lipa",
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    296.0,
+                    458.0,
+                    150.0,
+                    196.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "picks-song-000002",
+                  "name": "Espresso, Sabrina Carpenter",
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    464.0,
+                    458.0,
+                    150.0,
+                    196.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "picks-song-000003",
+                  "name": "Starboy, The Weeknd",
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    632.0,
+                    458.0,
+                    150.0,
+                    196.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "picks-song-000004",
+                  "name": "As It Was, Harry Styles",
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    800.0,
+                    458.0,
+                    150.0,
+                    196.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "picks-song-000005",
+                  "name": "Flowers, Miley Cyrus",
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    968.0,
+                    458.0,
+                    150.0,
+                    196.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "picks-track-00001",
+                  "name": "Get Lucky, Daft Punk, Pharrell Williams",
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    1136.0,
+                    458.0,
+                    150.0,
+                    196.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "picks-track-00002",
+                  "name": "Instant Crush, Daft Punk, Julian Casablancas",
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    1304.0,
+                    458.0,
+                    150.0,
+                    196.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "picks-track-00003",
+                  "name": "Lose Yourself to Dance, Daft Punk",
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    1472.0,
+                    458.0,
+                    150.0,
+                    196.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "picks-track-00004",
+                  "name": "Giorgio by Moroder, Daft Punk",
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    1640.0,
+                    458.0,
+                    150.0,
+                    196.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "picks-track-00005",
+                  "name": "Within, Daft Punk",
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    1808.0,
+                    458.0,
+                    150.0,
+                    196.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "picks-track-00006",
+                  "name": "Doin' it Right, Daft Punk, Panda Bear",
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    1976.0,
+                    458.0,
+                    150.0,
+                    196.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "picks-track-00007",
+                  "name": "Fragments of Time, Daft Punk, Todd Edwards",
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    2144.0,
+                    458.0,
+                    150.0,
+                    196.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "picks-track-00008",
+                  "name": "Touch, Daft Punk, Paul Williams",
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    2312.0,
+                    458.0,
+                    150.0,
+                    196.0
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "role": "group",
+          "key": "home-Low key vibes-section",
+          "actions": [
+            "scroll-into-view"
+          ],
+          "bounds": [
+            88.0,
+            684.0,
+            1192.0,
+            256.0
+          ],
+          "children": [
+            {
+              "role": "label",
+              "name": "EASE INTO THE DAY",
+              "actions": [
+                "scroll-into-view"
+              ],
+              "bounds": [
+                128.0,
+                684.0,
+                1112.0,
+                16.0
+              ]
+            },
+            {
+              "role": "heading",
+              "name": "Low key vibes",
+              "level": 2,
+              "actions": [
+                "scroll-into-view"
+              ],
+              "bounds": [
+                128.0,
+                700.0,
+                1112.0,
+                32.0
+              ]
+            },
+            {
+              "role": "scroll-view",
+              "key": "home-Low key vibes-row",
+              "name": "Low key vibes",
+              "states": [
+                "clips"
+              ],
+              "actions": [
+                "scroll-into-view",
+                "scroll-up",
+                "scroll-down",
+                "set-scroll-offset"
+              ],
+              "bounds": [
+                88.0,
+                738.0,
+                1192.0,
+                208.0
+              ],
+              "scroll": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "children": [
+                {
+                  "role": "button",
+                  "key": "home-Low key vibes-PL-0",
+                  "name": "Fall vibes, Playlist · YouTube Music",
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    128.0,
+                    744.0,
+                    150.0,
+                    196.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "home-Low key vibes-PL-1",
+                  "name": "Coffee shop, Playlist · YouTube Music",
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    296.0,
+                    744.0,
+                    150.0,
+                    196.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "home-Low key vibes-PL-2",
+                  "name": "Rainy day, Playlist · YouTube Music",
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    464.0,
+                    744.0,
+                    150.0,
+                    196.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "home-Low key vibes-PL-3",
+                  "name": "Soft pop, Playlist · YouTube Music",
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    632.0,
+                    744.0,
+                    150.0,
+                    196.0
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "role": "group",
+          "key": "home-New releases-section",
+          "actions": [
+            "scroll-into-view"
+          ],
+          "bounds": [
+            88.0,
+            970.0,
+            1192.0,
+            240.0
+          ],
+          "children": [
+            {
+              "role": "heading",
+              "name": "New releases",
+              "level": 2,
+              "actions": [
+                "scroll-into-view"
+              ],
+              "bounds": [
+                128.0,
+                970.0,
+                1041.9,
+                32.0
+              ]
+            },
+            {
+              "role": "button",
+              "key": "home-New releases-all",
+              "name": "See all of New releases",
+              "actions": [
+                "click",
+                "focus",
+                "scroll-into-view"
+              ],
+              "bounds": [
+                1179.9,
+                974.0,
+                60.1,
+                28.0
+              ]
+            },
+            {
+              "role": "scroll-view",
+              "key": "home-New releases-row",
+              "name": "New releases",
+              "states": [
+                "clips"
+              ],
+              "actions": [
+                "scroll-into-view",
+                "scroll-up",
+                "scroll-down",
+                "set-scroll-offset"
+              ],
+              "bounds": [
+                88.0,
+                1008.0,
+                1192.0,
+                208.0
+              ],
+              "scroll": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "children": [
+                {
+                  "role": "button",
+                  "key": "home-New releases-album-0",
+                  "name": "Discovery, Album · Daft Punk",
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    128.0,
+                    1014.0,
+                    150.0,
+                    196.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "home-New releases-album-1",
+                  "name": "Homework, Album · Daft Punk",
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    296.0,
+                    1014.0,
+                    150.0,
+                    196.0
+                  ]
+                },
+                {
+                  "role": "button",
+                  "key": "home-New releases-album-2",
+                  "name": "Human After All, Album · Daft Punk",
+                  "actions": [
+                    "click",
+                    "focus",
+                    "scroll-into-view"
+                  ],
+                  "bounds": [
+                    464.0,
+                    1014.0,
+                    150.0,
+                    196.0
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "role": "group",
+          "key": "page-foot",
+          "actions": [
+            "scroll-into-view"
+          ],
+          "bounds": [
+            88.0,
+            1210.0,
+            1192.0,
+            114.0
+          ]
+        }
+      ]
+    },
+    {
+      "role": "region",
+      "key": "mini",
+      "name": "Now playing",
+      "bounds": [
+        120.0,
+        704.0,
+        1128.0,
+        78.0
+      ],
+      "children": [
+        {
+          "role": "button",
+          "key": "mini-open",
+          "name": "Open the player: Blinding Lights by The Weeknd",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            134.0,
+            710.0,
+            970.0,
+            54.0
+          ]
+        },
+        {
+          "role": "button",
+          "key": "mini-previous",
+          "name": "Previous",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            1104.0,
+            715.0,
+            44.0,
+            44.0
+          ]
+        },
+        {
+          "role": "button",
+          "key": "mini-play",
+          "name": "Pause",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            1148.0,
+            715.0,
+            44.0,
+            44.0
+          ]
+        },
+        {
+          "role": "button",
+          "key": "mini-next",
+          "name": "Next",
+          "actions": [
+            "click",
+            "focus"
+          ],
+          "bounds": [
+            1192.0,
+            715.0,
+            44.0,
+            44.0
+          ]
+        }
+      ]
+    },
+    {
+      "role": "status",
+      "states": [
+        "live-polite"
+      ],
+      "bounds": [
+        0.0,
+        0.0,
+        1.0,
+        1.0
+      ]
+    }
+  ]
+}
