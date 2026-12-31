@@ -258,6 +258,7 @@ pub fn playing() -> engine::State {
         position: 124.4,
         duration: Some(261.0),
         quality: Some("Opus 124 kbps".into()),
+        updated: false,
         queue: Arc::new(queue),
         heard: 0,
     }

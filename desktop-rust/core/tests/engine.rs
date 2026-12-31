@@ -59,6 +59,7 @@ impl Resolve for Streams {
         Box::pin(async move {
             tokio::time::sleep(wait).await;
             url.map(|url| Stream {
+                updated: url == "updated",
                 url,
                 expires_at_ms: u64::MAX,
             })
@@ -254,6 +255,16 @@ fn f005_ac001_the_window_never_waits_for_a_slow_stream() {
         longest < Duration::from_millis(100),
         "a tick took {longest:?}"
     );
+}
+
+#[test]
+fn d018_the_player_knows_which_song_an_update_let_play() {
+    let streams = Streams::with(&[(A, 0, Ok("updated")), (B, 0, Ok("b"))]);
+    let (e, _) = fake(&streams);
+    play(&e, A);
+    assert!(wait(&e, "the first song", playing(A)).updated);
+    play(&e, B);
+    assert!(!wait(&e, "the next song", playing(B)).updated);
 }
 
 #[test]

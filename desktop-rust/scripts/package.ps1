@@ -87,7 +87,7 @@ Source: https://github.com/SimoneDor3/PrismExtended, commit $commit
 With it come:
 - mpv and the libraries inside it, FFmpeg among them (vendor\mpv): GPL, licenses\gpl-3.0.txt
   https://github.com/shinchiro/mpv-winbuild-cmake, https://github.com/mpv-player/mpv
-- yt-dlp (vendor\yt-dlp): licenses\yt-dlp.txt, and vendor\yt-dlp\_internal\THIRD_PARTY_LICENSES.txt for what is inside it
+- yt-dlp (vendor\yt-dlp; Prism keeps newer ones, signed by yt-dlp, in %LOCALAPPDATA%\Prism Desktop\yt-dlp): licenses\yt-dlp.txt, and vendor\yt-dlp\_internal\THIRD_PARTY_LICENSES.txt for what is inside it
   https://github.com/yt-dlp/yt-dlp
 - QuickJS-NG (vendor\qjs): MIT, licenses\quickjs-ng.txt
   https://github.com/quickjs-ng/quickjs

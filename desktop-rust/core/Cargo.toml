@@ -18,6 +18,8 @@ mdns-sd = "0.22.1"
 regex = "1"
 rusqlite = { version = "0.32", features = ["bundled"] }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "gzip"] }
+# yt-dlp's signature (docs/adr/0001); `rustls` already builds it.
+ring = "0.17"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 sha1 = "0.10"

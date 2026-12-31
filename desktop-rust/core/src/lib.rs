@@ -34,4 +34,5 @@ pub mod sync {
     pub mod merge;
 }
 pub mod taste;
+pub mod updater;
 pub mod ytm;

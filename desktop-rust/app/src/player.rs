@@ -387,6 +387,13 @@ impl Player {
         })
     }
 
+    /// What is new, for the song's first ten seconds.
+    pub fn notice(&self) -> Option<&'static str> {
+        let now = &self.now;
+        (now.updated && now.phase == Phase::Playing && now.position < 10.0)
+            .then_some("Prism updated its YouTube tool, and this plays again.")
+    }
+
     /// The row [grab] would land beside, and on which side; `None` where it stands.
     pub fn landing(&self) -> Option<(u64, bool)> {
         let grab = self.grab?;

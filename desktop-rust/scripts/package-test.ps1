@@ -49,11 +49,14 @@ try {
     try { & "$PSScriptRoot\package.ps1" -Out $out | Out-Null } catch { $refused = "$_" -like '*is in use*' }
     Assert ($refused -and (Test-Path "$out\vendor\mpv\libmpv-2.dll")) 'while it runs the folder is left whole'
     Stop-Process -Id $app.Id; $app.WaitForExit(); $app = $null
+    # The look for a newer yt-dlp may still have one running, which holds its folder.
+    Get-Process yt-dlp -ErrorAction SilentlyContinue | Where-Object Path -like "$scratch\*" | Wait-Process -Timeout 30
     & "$PSScriptRoot\package.ps1" -Out $out | Out-Null
     Assert ((& $names $scratch) -eq 'data Prism Desktop') 'once closed, a new one takes its place'
 }
 finally {
     $env:LOCALAPPDATA = $was
     if ($app) { Stop-Process -Id $app.Id; $app.WaitForExit() }
+    Get-Process yt-dlp -ErrorAction SilentlyContinue | Where-Object Path -like "$scratch\*" | Stop-Process -Force
     Remove-Item -Recurse -Force $scratch
 }

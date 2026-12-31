@@ -3068,6 +3068,7 @@ dependencies = [
  "mdns-sd",
  "regex",
  "reqwest",
+ "ring",
  "rusqlite",
  "serde",
  "serde_json",

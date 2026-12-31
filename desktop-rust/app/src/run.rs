@@ -20,6 +20,7 @@ use prism_core::plays;
 use prism_core::search::{self, Search};
 use prism_core::secrets::{DpapiFile, KEY_FILE, KeyStore};
 use prism_core::stream::{Resolver, YtDlp};
+use prism_core::updater::Updater;
 use prism_core::ytm::client::Locale;
 use prism_core::ytm::model::Song;
 use prism_core::ytm::music::Music;
@@ -122,6 +123,8 @@ struct Picture {
 }
 
 pub struct Services {
+    /// The data folder.
+    dir: PathBuf,
     db: Arc<Mutex<Db>>,
     pc: Arc<PcLocal>,
     accounts: Arc<Accounts>,
@@ -182,7 +185,8 @@ impl Radio for AccountRadio {
 }
 
 /// Where mpv and yt-dlp are: beside the program, or, while developing, where they are fetched to. Nowhere else, so that
-/// no other folder can put a library into Prism.
+/// no other folder can put a library into Prism. A newer yt-dlp, a program of its own, comes from the data folder
+/// (docs/adr/0001).
 fn vendor_dir() -> Option<PathBuf> {
     let beside = std::env::current_exe().ok()?.parent()?.join("vendor");
     if cfg!(debug_assertions) && !beside.exists() {
@@ -231,6 +235,7 @@ impl Services {
         })
         .map_err(StartError::Worker)?;
         Ok(Services {
+            dir: dir.into(),
             db,
             pc: Arc::new(pc),
             accounts,
@@ -257,12 +262,13 @@ impl Services {
             exe: vendor.join("yt-dlp/yt-dlp.exe"),
             qjs: vendor.join("qjs/qjs.exe"),
         };
+        let updater = Arc::new(Updater::new(tools.clone(), self.dir.join("yt-dlp")));
         // For trying the player without a sound, while developing.
         let mute = cfg!(debug_assertions) && std::env::var_os("PRISM_MUTE").is_some();
         let options: &[_] = if mute { &[("mute", "yes")] } else { &[] };
         let engine = Engine::start(
             move || MpvAudio::new(&vendor.join("mpv/libmpv-2.dll"), options).map_err(|e| e.0),
-            Arc::new(Resolver::new(self.accounts.locale(), tools)),
+            Arc::new(Resolver::new(self.accounts.locale(), tools).updated_by(updater.clone())),
             Arc::new(AccountRadio(self.accounts.clone())),
             Arc::new(prism_core::net::online),
             self.keeps_plays(),
@@ -274,7 +280,11 @@ impl Services {
             }),
         )?;
         // A second one, if it was started meanwhile, stops as it is dropped.
-        let _ = self.player.set(engine);
+        if self.player.set(engine).is_ok()
+            && let Err(e) = updater.start()
+        {
+            eprintln!("Prism: yt-dlp could not be checked: {e}");
+        }
         Ok(())
     }
 

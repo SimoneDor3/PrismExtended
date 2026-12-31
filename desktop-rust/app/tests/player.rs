@@ -441,6 +441,20 @@ fn f005_ac009_trouble_is_said_in_place_of_the_codec() {
 }
 
 #[test]
+fn d018_an_update_that_let_a_song_play_is_said_as_it_starts() {
+    let of = |updated, phase, position| {
+        let d = desk_of((1280.0, 800.0), None, PlayerPrefs::default(), |p| {
+            (p.updated, p.phase, p.position) = (updated, phase, position);
+        });
+        d.rt.state.player.notice()
+    };
+    assert!(of(true, Phase::Playing, 2.0).unwrap().contains("updated"));
+    assert_eq!(of(true, Phase::Playing, 10.0), None);
+    assert_eq!(of(true, Phase::Loading, 0.0), None);
+    assert_eq!(of(false, Phase::Playing, 2.0), None);
+}
+
+#[test]
 fn f005_only_what_is_drawn_asks_for_a_new_picture() {
     let mut d = desk(true);
     let now = playing();

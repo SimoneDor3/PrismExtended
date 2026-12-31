@@ -424,18 +424,20 @@ fn seek_line(p: &Player) -> El {
     let left_over = |d: f64| format!("−{}", time((d.floor() - at.floor()).max(0.0)));
     let left_over = total.map_or(String::new(), left_over);
     let trouble = p.trouble();
-    let said = trouble.is_some();
+    let wrong = trouble.is_some();
+    let said = trouble.or_else(|| p.notice().map(str::to_owned));
+    let aloud = said.is_some();
     let quality = p.now.quality.clone().unwrap_or_default();
-    let status = text(trouble.unwrap_or(quality))
+    let status = text(said.unwrap_or(quality))
         .key("player-status")
         .role("status")
-        .live_region(if said {
+        .live_region(if aloud {
             LiveRegion::Polite
         } else {
             LiveRegion::Off
         })
         .font(style(14.0, 400.0, 18.0))
-        .color(if said { rgb(WARN) } else { white(INK_LOW) })
+        .color(if wrong { rgb(WARN) } else { white(INK_LOW) })
         .align(Align::Center)
         .truncate()
         .grow(1.0)
@@ -813,13 +815,13 @@ pub fn mini(s: &State, scheme: &Scheme) -> Option<El> {
             .hover_fill(soft(0.06))
             .press_fill(soft(0.12))
     };
-    let trouble = p.trouble();
-    let under = text(trouble.clone().unwrap_or_else(|| song.artist_text()))
+    let said = p.trouble().or_else(|| p.notice().map(str::to_owned));
+    let under = text(said.clone().unwrap_or_else(|| song.artist_text()))
         .key("mini-status")
         .font(style(14.0, 400.0, 18.0))
         .color(scheme.ink2(0).to_rune())
         .truncate();
-    let under = match trouble {
+    let under = match said {
         Some(_) => under.role("status").live_region(LiveRegion::Polite),
         None => under,
     };

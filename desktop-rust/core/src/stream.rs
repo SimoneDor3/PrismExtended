@@ -2,6 +2,7 @@
 //! request as YouTube's visionOS app first, yt-dlp for the songs that has no plain answer for. Links are kept until
 //! they expire, so the next song can be looked up ahead.
 
+use crate::updater::Updater;
 use crate::ytm::client::{Locale, base_allowed, read_body};
 use crate::ytm::{YtError, json, read::read_json};
 use serde_json::{Value, json};
@@ -24,6 +25,8 @@ const VISION_VERSION: &str = "1.02";
 const VISION_LIMIT: Duration = Duration::from_secs(8);
 /// yt-dlp took 7 to 12 s in S0.3's measurements.
 const YT_DLP_LIMIT: Duration = Duration::from_secs(45);
+/// For what it answers by itself, in under a second; more on a slow PC, or while a virus scanner reads it first.
+const YT_DLP_TRY: Duration = Duration::from_secs(30);
 /// yt-dlp's output kept, each of stdout and stderr: a link is about 1 KB.
 const YT_DLP_OUTPUT: u64 = 64 * 1024;
 /// How long the quick request is left alone after a bot check (`BLOCK_BACKOFF_MS`).
@@ -60,9 +63,9 @@ pub struct YtDlp {
 }
 
 impl YtDlp {
-    /// The arguments for `id`'s best audio URL: no user config, no fetched scripts (the release bundles its solver),
-    /// only the given runtime, and the id after `--` (an id may start with `-`).
-    pub fn args(&self, id: &str) -> Vec<OsString> {
+    /// What every run is told: no user config, no fetched scripts (the release bundles its solver), and only the given
+    /// runtime.
+    fn options(&self) -> Vec<OsString> {
         let mut runtime = OsString::from("quickjs:");
         runtime.push(&self.qjs);
         let mut a: Vec<OsString> = [
@@ -76,6 +79,12 @@ impl YtDlp {
         .map(OsString::from)
         .into();
         a.extend([OsString::from("--js-runtimes"), runtime]);
+        a
+    }
+
+    /// The arguments for `id`'s best audio URL, the id after `--` (it may start with `-`).
+    pub fn args(&self, id: &str) -> Vec<OsString> {
+        let mut a = self.options();
         a.extend(["-f", "bestaudio", "--get-url", "--", id].map(OsString::from));
         a
     }
@@ -85,8 +94,33 @@ impl YtDlp {
         if !is_video_id(id) {
             return Err(StreamError::NotAnId);
         }
+        let out = self.run(self.args(id), limit).await?;
+        match out.lines().next() {
+            Some(url) if is_stream_url(url) => Ok(url.to_owned()),
+            _ => Err(StreamError::YtDlp("yt-dlp failed".into())),
+        }
+    }
+
+    /// Its version, as it says it.
+    pub(crate) async fn version(&self) -> Result<String, StreamError> {
+        let args = ["--ignore-config", "--version"].map(OsString::from);
+        let out = self.run(args.into(), YT_DLP_TRY).await?;
+        Ok(out.trim().to_owned())
+    }
+
+    /// Whether it knows every option of [YtDlp::args], without the network (`--version` doesn't look at the others).
+    pub(crate) async fn takes_our_options(&self) -> Result<(), StreamError> {
+        let mut args = self.options();
+        args.extend(
+            ["-f", "bestaudio", "--get-url", "--list-impersonate-targets"].map(OsString::from),
+        );
+        self.run(args, YT_DLP_TRY).await.map(drop)
+    }
+
+    /// What it writes when it goes well, within `limit`; its last line of complaint when not.
+    async fn run(&self, args: Vec<OsString>, limit: Duration) -> Result<String, StreamError> {
         let mut cmd = tokio::process::Command::new(&self.exe);
-        cmd.args(self.args(id))
+        cmd.args(args)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -109,14 +143,12 @@ impl YtDlp {
         let Ok((status, out, err)) = tokio::time::timeout(limit, run).await else {
             return Err(StreamError::YtDlp("yt-dlp took too long".into()));
         };
-        match out.lines().next() {
-            Some(url) if status.map_err(failed)?.success() && is_stream_url(url) => {
-                Ok(url.to_owned())
-            }
-            _ => Err(StreamError::YtDlp(
-                err.lines().last().unwrap_or("yt-dlp failed").to_owned(),
-            )),
+        if status.map_err(failed)?.success() {
+            return Ok(out);
         }
+        Err(StreamError::YtDlp(
+            err.lines().last().unwrap_or("yt-dlp failed").to_owned(),
+        ))
     }
 }
 
@@ -135,6 +167,8 @@ async fn head(pipe: Option<impl AsyncRead + Unpin>) -> String {
 pub struct Stream {
     pub url: String,
     pub expires_at_ms: u64,
+    /// yt-dlp had to be updated to find it.
+    pub updated: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -197,6 +231,7 @@ pub struct Resolver {
     base_url: String,
     locale: Locale,
     yt_dlp: YtDlp,
+    updater: Option<Arc<Updater>>,
     /// The visitor id the quick requests go out with, asked for once and again after a bot check.
     visitor: tokio::sync::Mutex<Option<String>>,
     direct_off_until: Mutex<Option<Instant>>,
@@ -222,11 +257,42 @@ impl Resolver {
             base_url: base_url.trim_end_matches('/').to_owned(),
             locale,
             yt_dlp,
+            updater: None,
             visitor: tokio::sync::Mutex::default(),
             direct_off_until: Mutex::default(),
             links: Mutex::default(),
             other_way: Mutex::default(),
         }
+    }
+
+    /// yt-dlp is the one `updater` has, which is asked for a newer one when a song fails.
+    pub fn updated_by(self, updater: Arc<Updater>) -> Resolver {
+        Resolver {
+            updater: Some(updater),
+            ..self
+        }
+    }
+
+    async fn by_yt_dlp(&self, id: &str) -> Result<Stream, StreamError> {
+        let stream = |url: String, updated| Stream {
+            expires_at_ms: expiry_of(&url),
+            url,
+            updated,
+        };
+        let Some(updater) = &self.updater else {
+            let url = self.yt_dlp.audio_url(id, YT_DLP_LIMIT).await?;
+            return Ok(stream(url, false));
+        };
+        let tool = updater.current().await;
+        let failed = match tool.audio_url(id, YT_DLP_LIMIT).await {
+            Ok(url) => return Ok(stream(url, false)),
+            Err(e) => e,
+        };
+        let Some((other, newer)) = updater.after_failure(&tool).await else {
+            return Err(failed);
+        };
+        let url = other.audio_url(id, YT_DLP_LIMIT).await?;
+        Ok(stream(url, newer))
     }
 
     fn slot(&self, id: &str) -> Slot {
@@ -239,31 +305,33 @@ impl Resolver {
             return Err(StreamError::NotAnId);
         }
         let slot = self.slot(id);
-        let mut kept = slot.lock().await;
-        if let Some(s) = kept.as_ref().filter(|s| s.expires_at_ms > now_ms()) {
-            return Ok(s.clone());
-        }
-        let by_yt_dlp = async || {
-            let url = self.yt_dlp.audio_url(id, YT_DLP_LIMIT).await?;
-            Ok(Stream {
-                expires_at_ms: expiry_of(&url),
-                url,
-            })
+        // That yt-dlp was updated is news to who waited for it, not to who uses the link later.
+        let (mut kept, waited) = match slot.try_lock() {
+            Ok(kept) => (kept, false),
+            Err(_) => (slot.lock().await, true),
         };
+        if let Some(s) = kept.as_ref().filter(|s| s.expires_at_ms > now_ms()) {
+            return Ok(Stream {
+                updated: s.updated && waited,
+                ..s.clone()
+            });
+        }
         let other_way = self
             .other_way
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .remove(id);
         let other = match other_way {
-            true => by_yt_dlp().await.ok(),
+            true => Some(self.by_yt_dlp(id).await),
             false => None,
         };
         let found = match other {
-            Some(s) => s,
-            None => match self.direct(id).await? {
-                Direct::Plain(s) => s,
-                Direct::No => by_yt_dlp().await?,
+            Some(Ok(s)) => s,
+            other => match (self.direct(id).await?, other) {
+                (Direct::Plain(s), _) => s,
+                // Not a second time: it may have waited a minute for an update.
+                (Direct::No, Some(failed)) => failed?,
+                (Direct::No, None) => self.by_yt_dlp(id).await?,
             },
         };
         *kept = Some(found.clone());
@@ -398,7 +466,7 @@ impl Resolve for Resolver {
     }
 }
 
-fn now_ms() -> u64 {
+pub(crate) fn now_ms() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| d.as_millis() as u64)
@@ -480,6 +548,7 @@ fn plain_stream(res: &Value, now: u64) -> Result<Direct, StreamError> {
         url: url.to_owned(),
         expires_at_ms: (now.saturating_add(lasts.saturating_mul(1000)))
             .saturating_sub(EXPIRY_MARGIN_MS),
+        updated: false,
     }))
 }
 

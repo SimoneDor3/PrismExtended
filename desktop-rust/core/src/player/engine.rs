@@ -145,6 +145,8 @@ pub struct State {
     pub duration: Option<f64>,
     /// What the stream is, once it is found: "Opus 124 kbps".
     pub quality: Option<String>,
+    /// yt-dlp had to be updated for this song to be found.
+    pub updated: bool,
     pub queue: Arc<Queue>,
     /// How many of the listener's asks this already answers: [Engine::edit] and the others return their number.
     pub heard: u64,
@@ -457,6 +459,7 @@ impl<A: Audio> Running<A> {
                     self.audio.set_paused(self.state.paused);
                     self.loaded_at = self.state.position;
                     self.state.quality = quality_of(&s.url);
+                    self.state.updated |= s.updated;
                     if let Err(e) = self.audio.load(&s.url, self.loaded_at) {
                         self.dropped(PlayError::Audio(e), true);
                     }
