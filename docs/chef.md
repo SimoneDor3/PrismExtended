@@ -4,11 +4,11 @@ For the owner: upstream Prism on Android and Windows with the fork's podcasts, a
 ## Now
 - Feature: Prism Desktop, sending plays to YouTube Music (S2.14)
 - Size: small
-- Step: review
+- Step: ship
 - Turn: owner
-- Why: Built, and every test passes. What is left is one song played on your real account, to see it in your YouTube Music history. For that the open Prism is closed and its folder made again.
+- Why: It works on your real account: a song played on the PC came up first in your YouTube Music history. The portable build has it; GitHub does not yet.
 - After: The yt-dlp updater, so songs keep playing when YouTube changes something.
-- Ask: Play one song on your account to check it?
-- Options: Yes, play one | I'll try it myself
+- Ask: Push it to GitHub?
+- Options: Yes, push
 
 ## Tickets
