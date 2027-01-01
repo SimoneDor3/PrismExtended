@@ -6,6 +6,11 @@ members = ["core", "app"]
 edition = "2024"
 license = "GPL-3.0-or-later"
 
+# Full debug info filled target/debug with 85 GB of .pdb files. Line tables keep file and line numbers
+# in backtraces; set this to "full" for a while to see local variables in a debugger.
+[profile.dev]
+debug = "line-tables-only"
+
 [workspace.dependencies]
 # D-001, D-022: Rune's dev tip on S0.1's day (2026-12-05), by full hash. Bump only at a milestone
 # boundary or for a D-013 fix, in its own commit, with every test and approved render rerun.
